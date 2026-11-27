@@ -8,9 +8,9 @@ use base64::Engine;
 use serde_json::{Value, json};
 
 use super::super::PublicKey;
+use super::super::error::{JwsError, SignatureLengthError};
 use super::super::verifier::{
-    extract_kid_from_jws, header_refusal, is_payload_decode_error, verify_jws,
-    verify_jws_with_payload,
+    extract_kid_from_jws, header_refusal, verify_jws, verify_jws_with_payload,
 };
 use crate::test_support::temp_store;
 
@@ -52,7 +52,16 @@ fn signed_flattened_with_payload(
 
 /// The authenticated payload, or `None` for a refusal; a malformed token is a test failure.
 fn authenticated(jws: &str, key: &PublicKey) -> Option<Vec<u8>> {
-    verify_jws_with_payload(jws, key).expect("well-formed flattened JWS")
+    match verify_jws_with_payload(jws, key) {
+        Ok(payload) => Some(payload),
+        Err(
+            JwsError::MalformedCompact
+            | JwsError::MalformedFlattened
+            | JwsError::HeaderRefused(_)
+            | JwsError::SignatureDoesNotVerify,
+        ) => None,
+        Err(error) => panic!("well-formed flattened JWS expected: {error}"),
+    }
 }
 
 #[test]
@@ -138,9 +147,11 @@ fn invalid_base64url_payload_is_rejected_even_with_a_valid_signature() {
     let key = store.load_key("flattened").expect("load signing key");
     let flattened =
         signed_flattened_with_payload(&store, &json!({"alg": "EdDSA"}), None, "not*base64url");
-    let error = verify_jws_with_payload(&flattened, &key.public_key())
-        .expect_err("a signed payload with invalid base64url is malformed");
-    assert!(is_payload_decode_error(&error));
+    assert_eq!(
+        verify_jws_with_payload(&flattened, &key.public_key()),
+        Err(JwsError::BadPayload),
+        "a signed payload with invalid base64url is malformed"
+    );
 
     let value: Value = serde_json::from_str(&flattened).expect("flattened JSON");
     let compact = format!(
@@ -149,19 +160,20 @@ fn invalid_base64url_payload_is_rejected_even_with_a_valid_signature() {
         value["payload"].as_str().expect("payload segment"),
         value["signature"].as_str().expect("signature segment"),
     );
-    let error = verify_jws(&compact, &key.public_key())
-        .expect_err("a signed payload with invalid base64url is malformed");
-    assert!(is_payload_decode_error(&error));
+    assert_eq!(
+        verify_jws(&compact, &key.public_key()),
+        Err(JwsError::BadPayload),
+        "a signed payload with invalid base64url is malformed"
+    );
 
     {
         let mut invalid_signature: Value =
             serde_json::from_str(&flattened).expect("flattened JSON");
         invalid_signature["signature"] = Value::String("!".to_owned());
         let invalid_signature = serde_json::to_string(&invalid_signature).expect("flattened JSON");
-        let error = verify_jws_with_payload(&invalid_signature, &key.public_key())
-            .expect_err("malformed signature base64 is an error");
-        assert!(
-            !is_payload_decode_error(&error),
+        assert_eq!(
+            verify_jws_with_payload(&invalid_signature, &key.public_key()),
+            Err(JwsError::BadBase64),
             "malformed signature encoding must not be reported as malformed payload encoding"
         );
     }
@@ -185,9 +197,16 @@ fn wrong_length_flattened_signature_is_an_error_and_not_a_refusal() {
     value["signature"] = Value::String(B64.encode([0u8; 63]));
     let short = serde_json::to_string(&value).expect("flattened JSON");
 
-    let error = verify_jws_with_payload(&short, &key.public_key())
-        .expect_err("a signature of the wrong length is not a signature");
-    assert!(!is_payload_decode_error(&error));
+    assert!(
+        matches!(
+            verify_jws_with_payload(&short, &key.public_key()),
+            Err(JwsError::SignatureLength(SignatureLengthError {
+                actual: 63,
+                ..
+            }))
+        ),
+        "a signature of the wrong length is not a signature"
+    );
 }
 
 #[test]
@@ -249,8 +268,9 @@ fn verify_jws_withholds_its_verdict_from_a_flattened_jws() {
         Some(forged_payload.as_str()),
         "the construction reads as payload B when split on dots, which is the point of the test"
     );
-    assert!(
-        !verify_jws(&jws, &public).expect("a flattened JWS is a refusal, not an error"),
+    assert_eq!(
+        verify_jws(&jws, &public),
+        Err(JwsError::JsonSerialization),
         "a verdict without the payload would let the caller act on the text it holds"
     );
     assert_eq!(
@@ -274,6 +294,9 @@ fn leading_whitespace_does_not_turn_flattened_json_into_compact() {
         signed_flattened(&store, &json!({"alg": "EdDSA"}), None)
     );
 
-    assert!(!verify_jws(&jws, &key.public_key()).expect("refusal"));
+    assert_eq!(
+        verify_jws(&jws, &key.public_key()),
+        Err(JwsError::JsonSerialization)
+    );
     assert!(authenticated(&jws, &key.public_key()).is_some());
 }

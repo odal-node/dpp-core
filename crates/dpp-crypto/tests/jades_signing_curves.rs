@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use dpp_crypto::jades::{CertificateRef, JadesHeader, JadesUnprotectedHeader, prepare};
+use dpp_crypto::jws::JwsError;
 use dpp_crypto::jws::verifier::{verify_jws, verify_jws_with_payload};
 use dpp_crypto::keystore::KeyEntry;
 use serde_json::Value;
@@ -56,7 +57,7 @@ fn assert_jades_curve_signs_and_verifies(fixture: &str, algorithm: &str, signatu
     )
     .expect("protected header is JSON");
     assert_eq!(protected["alg"], algorithm);
-    assert!(verify_jws(jades.as_str(), &public_key).expect("well-formed JAdES JWS"));
+    assert!(verify_jws(jades.as_str(), &public_key).is_ok());
 
     let flattened = prepared
         .assemble_with_unprotected_header(
@@ -68,15 +69,14 @@ fn assert_jades_curve_signs_and_verifies(fixture: &str, algorithm: &str, signatu
         )
         .expect("serializes flattened JAdES");
     assert_eq!(
-        verify_jws_with_payload(flattened.as_str(), &public_key)
-            .expect("well-formed flattened JAdES")
-            .as_deref(),
-        Some(payload.as_slice()),
+        verify_jws_with_payload(flattened.as_str(), &public_key).as_deref(),
+        Ok(payload.as_slice()),
         "B-T and later JAdES levels must be verifiable from flattened serialization, and \
          verification returns the payload the signature covers"
     );
-    assert!(
-        !verify_jws(flattened.as_str(), &public_key).expect("a flattened JWS is a refusal"),
+    assert_eq!(
+        verify_jws(flattened.as_str(), &public_key),
+        Err(JwsError::JsonSerialization),
         "the verdict-only API withholds its answer from the JSON form"
     );
 
@@ -88,21 +88,21 @@ fn assert_jades_curve_signs_and_verifies(fixture: &str, algorithm: &str, signatu
         B64URL.encode(&changed_payload),
         parts[2]
     );
-    assert!(
-        !verify_jws(&tampered, &public_key).expect("tampered token is well-formed JWS"),
+    assert_eq!(
+        verify_jws(&tampered, &public_key),
+        Err(JwsError::SignatureDoesNotVerify),
         "the signature must bind the JAdES payload"
     );
 
     let mut tampered_flattened: Value =
         serde_json::from_str(flattened.as_str()).expect("flattened JWS JSON");
     tampered_flattened["payload"] = Value::String(B64URL.encode(changed_payload));
-    assert!(
+    assert_eq!(
         verify_jws_with_payload(
             &serde_json::to_string(&tampered_flattened).expect("flattened JSON"),
             &public_key
-        )
-        .expect("tampered flattened JWS is well-formed")
-        .is_none(),
+        ),
+        Err(JwsError::SignatureDoesNotVerify),
         "the signature must bind the flattened JAdES payload"
     );
 }
