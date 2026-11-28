@@ -31,6 +31,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `#archived-`, which is how an archived key is named: a current key by that name was left
   out of the listing and read as an archive of another key. (#646)
 
+- **`build_did_document` no longer creates a missing signing key.** It now returns an
+  error when `key_id` is absent. During application startup, before constructing the
+  identity service or serving the DID document, create the issuer's key only when the
+  store holds none: `if !store.has_key(key_id) { store.generate_key(key_id)?; }`.
+  `generate_key` replaces an existing key without archiving it, so calling it on every
+  start discards the issuer key, and every signature made with it stops verifying. (#689)
+
 - **Verification takes a `PublicKey`, not base64 text.**
   `jws::verifier::verify_jws` takes `&PublicKey`, a validated key that carries the
   algorithm it is used under. Build the key once with
