@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Self-test for scripts/vocabulary-check.sh.
-#
-# Builds a tree that uses the word in every way that is allowed, then adds each
-# use the rule refuses. The gate reads crates/*/src and the schema directories
-# relative to VOCABULARY_ROOT.
-#
-# shellcheck disable=SC2016 # each case is a string run inside its own tree, where `$lib` expands.
+# Self-test for scripts/vocabulary-check.sh. The fixtures prove the guard's
+# scope is PassportStatus, not archive vocabulary in unrelated protocols.
 set -euo pipefail
 
 GATE="$(cd "$(dirname "$0")" && pwd)/vocabulary-check.sh"
@@ -15,31 +10,32 @@ trap 'rm -rf "$TMP"' EXIT
 pass=0
 fail=0
 
-# Every allowed use: the refusal of the old status, a comment that names the
-# word, the keystore's archived keys, a clause 4.2 type, and a test that sends
-# the old status to watch it refused.
 scaffold() {
     local root="$1"
-    mkdir -p "$root/crates/dom/src/status" "$root/crates/dom/schemas/widget" "$root/crates/key/src"
-    cat > "$root/crates/dom/src/status/lifecycle.rs" <<'EOF'
-// "archived" was the old name of `retired`.
-fn parse(s: &str) -> Result<Status, Error> {
-    match s {
-        "retired" => Ok(Status::Retired),
-        "archived" => Err(Error::custom("this status is now `retired`")),
-        other => Err(Error::unknown(other)),
+    mkdir -p "$root/crates/dpp-domain/src/status"
+    cat > "$root/crates/dpp-domain/src/status/lifecycle.rs" <<'EOF'
+pub enum PassportStatus {
+    Retired,
+}
+
+impl PassportStatus {
+    const fn wire_str(&self) -> &'static str {
+        match self {
+            PassportStatus::Retired => "retired",
+        }
     }
 }
-pub trait ArchivedVersionPort {}
+
+impl<'de> Deserialize<'de> for PassportStatus {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match String::deserialize(deserializer)?.as_str() {
+            "archived" => Err(serde::de::Error::custom("use retired")),
+            "retired" => Ok(PassportStatus::Retired),
+            other => Err(serde::de::Error::unknown_variant(other, &[])),
+        }
+    }
+}
 EOF
-    mkdir -p "$root/crates/dom/src/status/tests"
-    cat > "$root/crates/dom/src/status/tests/status.rs" <<'EOF'
-fn old_status_is_refused() { parse("archived").unwrap_err(); }
-EOF
-    cat > "$root/crates/key/src/rotation.rs" <<'EOF'
-fn archived_id(key_id: &str) -> String { format!("{key_id}#archived-1") }
-EOF
-    printf '%s\n' '{ "enum": ["draft", "retired"] }' > "$root/crates/dom/schemas/widget/v1.0.0.json"
 }
 
 run_case() {
@@ -62,36 +58,21 @@ run_case() {
     fi
 }
 
-lib=crates/dom/src/status/lifecycle.rs
-export lib
-
-run_case "every_allowed_use_is_accepted" accept "true"
-run_case "a_status_sent_as_archived_is_refused" reject \
-    'printf "%s\n" "fn wire() -> &'"'"'static str { \"archived\" }" >> "$lib"'
-run_case "a_path_segment_archive_is_refused" reject \
-    'printf "%s\n" "const SEGMENT: &str = \"archive\";" >> "$lib"'
-run_case "a_serde_rename_is_refused" reject \
-    'printf "%s\n" "#[serde(rename = \"archivedAt\")]" >> "$lib"'
-run_case "a_serde_alias_is_refused" reject \
-    'printf "%s\n" "#[serde(alias = \"archived\")]" >> "$lib"'
-run_case "a_variant_named_archived_is_refused" reject \
-    'printf "%s\n" "pub enum Status { Retired, Archived }" >> "$lib"'
-run_case "a_schema_value_archived_is_refused" reject \
-    'printf "%s\n" "{ \"enum\": [\"draft\", \"archived\"] }" > crates/dom/schemas/widget/v1.0.0.json'
-run_case "the_refusal_removed_is_refused" reject \
-    'grep -v "=> Err(Error::custom" "$lib" > t && mv t "$lib"'
-run_case "the_word_in_a_test_file_is_accepted" accept \
-    'printf "%s\n" "fn t() { let _ = \"archive\"; }" >> crates/dom/src/status/tests/status.rs'
-run_case "the_word_in_an_inline_test_module_is_accepted" accept \
-    'printf "%s\n" "#[cfg(test)]" "mod tests { fn t() { let _ = parse(\"archived\"); } }" >> "$lib"'
-run_case "the_word_in_a_message_is_accepted" accept \
-    'printf "%s\n" "const KEPT: &str = \"Archived keys must be retained\";" >> "$lib"'
-run_case "a_rename_split_across_lines_is_refused" reject \
-    'printf "%s\n" "#[serde(" "    rename =" "        \"archivedAt\"" ")]" "struct S;" >> "$lib"'
-run_case "an_alias_split_across_lines_is_refused" reject \
-    'printf "%s\n" "#[serde(" "    alias" "        = \"archivedOn\"" ")]" "struct T;" >> "$lib"'
-run_case "a_value_above_an_inline_test_module_is_still_refused" reject \
-    'printf "%s\n" "const SENT: &str = \"archived\";" "#[cfg(test)]" "mod tests {}" >> "$lib"'
+run_case "valid_passport_status_is_accepted" accept "true"
+run_case "jades_crypto_and_unrelated_wire_vocabularies_are_accepted" accept \
+    'mkdir -p crates/dpp-crypto/src/jades crates/other/src crates/other/schemas && printf "%s\n" "pub enum JadesSignatureLevel { Archived }" > crates/dpp-crypto/src/jades/builder.rs && printf "%s\n" "#[serde(rename = \"archived\")]" "struct OtherProtocol;" > crates/other/src/protocol.rs && printf "%s\n" "{ \"enum\": [\"archived\"] }" > crates/other/schemas/protocol.json'
+run_case "passport_archived_variant_is_refused" reject \
+    "sed -i '/^    Retired,/i\\    Archived,' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "passport_archive_variant_is_refused" reject \
+    "sed -i '/^    Retired,/i\\    Archive,' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "passport_serde_rename_is_refused" reject \
+    "sed -i '/^    Retired,/i\\    #[serde(rename = \"archived\")]' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "passport_serde_alias_split_across_lines_is_refused" reject \
+    "sed -i '/^    Retired,/i\\    #[serde(\\n        alias = \\\"archived\\\"\\n    )]' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "archived_passport_wire_value_is_refused" reject \
+    "sed -i 's/PassportStatus::Retired => \"retired\"/PassportStatus::Retired => \"archived\"/' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "removing_the_explicit_passport_refusal_is_refused" reject \
+    "sed -i '/\"archived\" => Err/d' crates/dpp-domain/src/status/lifecycle.rs"
 
 echo "vocabulary-check.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

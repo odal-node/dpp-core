@@ -4,6 +4,7 @@ mod common;
 mod crit;
 mod es256;
 mod es384_es512;
+mod flattened;
 mod header_refusal;
 mod properties;
 mod resolve;

@@ -1,0 +1,298 @@
+//! B-LTA archive time-stamping and renewal.
+
+use std::cell::RefCell;
+
+use base64::Engine;
+use serde_json::Value;
+
+use super::super::*;
+use super::common::header;
+
+struct TestAuthority {
+    inputs: RefCell<Vec<Vec<u8>>>,
+}
+
+impl ArchiveTimestampAuthority for TestAuthority {
+    type Error = std::io::Error;
+
+    fn timestamp_archive(&self, archive_imprint_input: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        self.inputs
+            .borrow_mut()
+            .push(archive_imprint_input.to_vec());
+        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+    }
+}
+
+struct SignatureAuthority;
+
+impl TimestampAuthority for SignatureAuthority {
+    type Error = std::io::Error;
+
+    fn timestamp(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+    }
+}
+
+fn b_lt_signature(payload: &[u8]) -> JadesSignature {
+    let b_t = prepare(&header(), payload)
+        .expect("prepares")
+        .assemble_with_timestamp_with_encoding(
+            &[0x42; 64],
+            &SignatureAuthority,
+            EtsiUEncoding::ClearJson,
+        )
+        .expect("the test TSA returns a signature time-stamp");
+    b_t.add_long_term_evidence(JadesLongTermEvidence {
+        signature: JadesValidationValues {
+            certificates: vec![vec![0x30, 0x01, 0x01]],
+            ..JadesValidationValues::default()
+        },
+        signature_timestamp: JadesValidationValues {
+            certificates: vec![vec![0x30, 0x01, 0x04]],
+            ..JadesValidationValues::default()
+        },
+    })
+    .expect("adds B-LT validation values")
+}
+
+#[test]
+fn archive_imprint_is_payload_protected_signature_then_jcs_components() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archive = b_lt_signature(b"payload")
+        .add_archive_timestamp(&authority)
+        .expect("the archive authority issues a token");
+    let jws: Value = serde_json::from_str(archive.as_str()).expect("flattened JWS JSON");
+    let components = jws["header"]["etsiU"].as_array().expect("etsiU components");
+    let imprint = authority.inputs.borrow();
+    let imprint = std::str::from_utf8(&imprint[0]).expect("imprint contains JSON and ASCII");
+    let expected = format!(
+        "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}\
+         {{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}\
+         {{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
+        jws["payload"].as_str().expect("payload segment"),
+        jws["protected"].as_str().expect("protected segment"),
+        jws["signature"].as_str().expect("signature segment"),
+    );
+
+    assert_eq!(imprint, expected);
+    assert_eq!(components.len(), 4);
+    assert_eq!(
+        components[3]["arcTst"]["canonAlg"],
+        "https://www.rfc-editor.org/rfc/rfc8785"
+    );
+    assert_eq!(
+        components[3]["arcTst"]["tstTokens"][0]["val"],
+        base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+    );
+}
+
+#[test]
+fn base64url_archive_imprint_covers_the_encoded_etsi_u_components() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let b_t = prepare(&header(), b"payload")
+        .expect("prepares")
+        .assemble_with_timestamp_with_encoding(
+            &[0x42; 64],
+            &SignatureAuthority,
+            EtsiUEncoding::Base64Url,
+        )
+        .expect("adds a Base64url-encoded sigTst");
+    let b_lt = b_t
+        .add_long_term_evidence(JadesLongTermEvidence {
+            signature: JadesValidationValues {
+                certificates: vec![vec![0x30, 0x01, 0x01]],
+                ..JadesValidationValues::default()
+            },
+            signature_timestamp: JadesValidationValues::default(),
+        })
+        .expect("adds Base64url-encoded B-LT values");
+    let archived = b_lt
+        .add_archive_timestamp(&authority)
+        .expect("the archive authority issues a token");
+    let jws: Value = serde_json::from_str(archived.as_str()).expect("flattened JWS JSON");
+    let components = jws["header"]["etsiU"].as_array().expect("etsiU components");
+    let encoded_components: Vec<&str> = components
+        .iter()
+        .map(|component| component.as_str().expect("Base64url etsiU entry"))
+        .collect();
+    let expected_input = format!(
+        "{}.{}.{}.{}{}",
+        jws["payload"].as_str().expect("payload segment"),
+        jws["protected"].as_str().expect("protected segment"),
+        jws["signature"].as_str().expect("signature segment"),
+        encoded_components[0],
+        encoded_components[1],
+    );
+
+    assert_eq!(components.len(), 3);
+    assert_eq!(
+        std::str::from_utf8(&authority.inputs.borrow()[0]).expect("ASCII imprint"),
+        expected_input
+    );
+    let decoded_archive: Value = serde_json::from_slice(
+        &base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(encoded_components[2])
+            .expect("archive component is Base64url"),
+    )
+    .expect("archive component JSON");
+    assert!(decoded_archive["arcTst"].get("canonAlg").is_none());
+    assert_eq!(
+        decoded_archive["arcTst"]["tstTokens"][0]["val"],
+        base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+    );
+}
+
+#[test]
+fn invalid_archive_timestamp_validation_is_rejected_before_calling_authority() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let invalid_validation = JadesValidationValues {
+        certificates: vec![Vec::new()],
+        ..JadesValidationValues::default()
+    };
+
+    let error = b_lt_signature(b"payload")
+        .add_archive_timestamp_with_validation(invalid_validation, &authority)
+        .expect_err("empty validation values are rejected");
+
+    assert!(matches!(
+        error,
+        JadesArchiveTimestampError::Validation(JadesValidationError::EmptyValue)
+    ));
+    assert!(
+        authority.inputs.borrow().is_empty(),
+        "invalid archive validation values must not consume a TSA request"
+    );
+}
+
+#[test]
+fn invalid_renewal_timestamp_validation_is_rejected_before_calling_authority() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&authority)
+        .expect("initial archive time-stamp");
+    let invalid_validation = JadesValidationValues {
+        certificates: vec![Vec::new()],
+        ..JadesValidationValues::default()
+    };
+
+    let error = archived
+        .renew_archive_timestamp_with_validation(
+            JadesValidationValues::default(),
+            invalid_validation,
+            &authority,
+        )
+        .expect_err("empty validation values are rejected");
+
+    assert!(matches!(
+        error,
+        JadesArchiveTimestampError::Validation(JadesValidationError::EmptyValue)
+    ));
+    assert_eq!(
+        authority.inputs.borrow().len(),
+        1,
+        "the initial TSA request is the only one made"
+    );
+}
+
+#[test]
+fn archive_renewal_appends_evidence_without_changing_the_previous_prefix() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let first = b_lt_signature(b"payload")
+        .add_archive_timestamp(&authority)
+        .expect("the first archive token is issued");
+    let first_jws: Value = serde_json::from_str(first.as_str()).expect("first JWS JSON");
+    let first_components = first_jws["header"]["etsiU"]
+        .as_array()
+        .expect("first etsiU");
+
+    let renewed = first
+        .renew_archive_timestamp(
+            JadesValidationValues {
+                ocsp_responses: vec![vec![0x30, 0x01, 0x06]],
+                ..JadesValidationValues::default()
+            },
+            &authority,
+        )
+        .expect("the later archive token is issued");
+    let renewed_jws: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let renewed_components = renewed_jws["header"]["etsiU"]
+        .as_array()
+        .expect("renewed etsiU");
+    let inputs = authority.inputs.borrow();
+
+    assert_eq!(inputs.len(), 2);
+    assert_eq!(
+        &renewed_components[..first_components.len()],
+        first_components
+    );
+    assert_eq!(
+        renewed_components[4]["anyValData"]["rVals"]["ocspVals"][0]["val"],
+        "MAEG"
+    );
+    assert!(renewed_components[5]["arcTst"].is_object());
+
+    let expected_second_imprint = format!(
+        concat!(
+            "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}",
+            "{{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}",
+            "{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
+            "{{\"arcTst\":{{\"canonAlg\":\"https://www.rfc-editor.org/rfc/rfc8785\",\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}",
+            "{{\"anyValData\":{{\"rVals\":{{\"ocspVals\":[{{\"val\":\"MAEG\"}}]}}}}}}"
+        ),
+        renewed_jws["payload"].as_str().expect("payload segment"),
+        renewed_jws["protected"]
+            .as_str()
+            .expect("protected segment"),
+        renewed_jws["signature"]
+            .as_str()
+            .expect("signature segment"),
+    );
+    assert_eq!(
+        std::str::from_utf8(&inputs[1]).expect("imprint contains JSON and ASCII"),
+        expected_second_imprint
+    );
+}
+
+#[test]
+fn archive_time_stamping_and_renewal_require_the_right_prior_level() {
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let b_t = prepare(&header(), b"payload")
+        .expect("prepares")
+        .assemble_with_timestamp(&[0x42; 64], &SignatureAuthority)
+        .expect("the test TSA returns a signature time-stamp");
+    assert!(matches!(
+        b_t.add_archive_timestamp(&authority),
+        Err(JadesArchiveTimestampError::RequiresLongTermEvidence)
+    ));
+
+    let b_lt = b_lt_signature(b"payload");
+    assert!(matches!(
+        b_lt.renew_archive_timestamp(JadesValidationValues::default(), &authority),
+        Err(JadesArchiveTimestampError::RequiresArchiveTimestamp)
+    ));
+
+    let archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&authority)
+        .expect("archive timestamp");
+    let renewed = archived
+        .renew_archive_timestamp(JadesValidationValues::default(), &authority)
+        .expect("renewal needs no new values when all needed evidence is already present");
+    let jws: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let components = jws["header"]["etsiU"].as_array().expect("renewed etsiU");
+    assert_eq!(components.len(), 5);
+    assert!(components[3]["arcTst"].is_object());
+    assert!(components[4]["arcTst"].is_object());
+    assert!(components[4].get("anyValData").is_none());
+}

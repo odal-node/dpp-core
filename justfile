@@ -324,7 +324,7 @@ install-hooks:
     git config core.hooksPath .githooks
     @echo "Hooks installed. Pre-commit will refuse a commit whose tree has not passed \`just check\`."
 
-# "Archive" means EN 18221 clause 4.2 version archiving, and never a status.
+# Keep the retired passport lifecycle status distinct from EN 18221 version archiving.
 vocabulary-check:
     bash scripts/vocabulary-check.sh
 

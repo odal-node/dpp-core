@@ -154,3 +154,21 @@ fn a_tampered_payload_no_longer_verifies() {
         "a substituted payload must not verify"
     );
 }
+
+#[test]
+fn blank_algorithm_and_content_type_values_are_rejected() {
+    let mut invalid_algorithm = header();
+    invalid_algorithm.alg = "  ".into();
+    assert!(matches!(
+        invalid_algorithm.to_json_bytes(),
+        Err(JadesError::EmptyAlgorithm)
+    ));
+
+    for content_type in ["", " \t\n"] {
+        let invalid_content_type = header().with_content_type(content_type);
+        assert!(matches!(
+            invalid_content_type.to_json_bytes(),
+            Err(JadesError::EmptyContentType)
+        ));
+    }
+}

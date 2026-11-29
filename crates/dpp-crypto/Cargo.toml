@@ -1,7 +1,7 @@
 [package]
 name        = "dpp-crypto"
-description = "Key management in which every key carries its signature algorithm (Ed25519, and ECDSA on P-256, P-384 and P-521 as ES256, ES384 and ES512), JWS signing/verification, JAdES baseline construction, and an encrypted keystore"
-keywords    = ["dpp", "ed25519", "jws", "keystore", "cryptography"]
+description = "Ed25519 and ECDSA key management, JWS and COSE_Sign1 signing/verification, JAdES baseline construction, and an encrypted keystore"
+keywords    = ["dpp", "jws", "cose", "jades", "keystore"]
 categories  = ["cryptography", "authentication"]
 version.workspace     = true
 edition.workspace     = true

@@ -44,7 +44,7 @@ The protected-header schema refers to the other files by relative path, such as
 `jsonschema` without any way to fetch, so the test serves these copies from
 memory, as though they were at the location above. Nothing is fetched from it.
 
-Only the protected-header schema is applied to what this repository builds. The
-unprotected-header schema, which is for the `etsiU` container of the higher
-levels, and the JWS-level files, are vendored because the protected-header schema
-reaches them or because the annex names them as one set.
+The protected-header schema is applied to the protected header this repository
+builds, and the unprotected-header schema is applied to the `etsiU` components
+used by B-T, B-LT and B-LTA signatures. The JWS-level files are vendored because
+the protected-header schema reaches them or because the annex names them as one set.

@@ -1,37 +1,131 @@
-//! JWS compact serialisation verifier, algorithm-bound: the key decides the
-//! algorithm and the header may only confirm it.
+//! JWS compact and flattened JSON serialization verifier, algorithm-bound: the
+//! key decides the algorithm and the protected header may only confirm it.
 
 use base64::Engine;
+use serde::Deserialize;
+use serde::de::{Error as _, MapAccess, Visitor};
+use serde_json::{Map, Value};
+use std::fmt;
 
 use super::algorithm::{JWK_THUMBPRINT_URI_PREFIX, KeyAlgorithm};
 use super::error::SignatureLengthError;
 use super::header_refusal::HeaderRefusal;
 use super::public_key::PublicKey;
 
-/// Verify a compact JWS under `key`.
+const B64: base64::engine::general_purpose::GeneralPurpose =
+    base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlattenedJws {
+    #[serde(default)]
+    protected: OptionalField<String>,
+    #[serde(default)]
+    header: OptionalField<UniqueObject>,
+    payload: String,
+    signature: String,
+}
+
+struct OptionalField<T>(Option<T>);
+
+impl<T> Default for OptionalField<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for OptionalField<T> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        T::deserialize(deserializer).map(|value| Self(Some(value)))
+    }
+}
+
+struct UniqueObject(Map<String, Value>);
+
+impl<'de> Deserialize<'de> for UniqueObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct UniqueObjectVisitor;
+
+        impl<'de> Visitor<'de> for UniqueObjectVisitor {
+            type Value = UniqueObject;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("an object with unique member names")
+            }
+
+            fn visit_map<A>(self, mut access: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut object = Map::new();
+                while let Some((name, value)) = access.next_entry::<String, Value>()? {
+                    if object.contains_key(&name) {
+                        return Err(A::Error::custom(format!(
+                            "duplicate object member {name:?}"
+                        )));
+                    }
+                    object.insert(name, value);
+                }
+                Ok(UniqueObject(object))
+            }
+        }
+
+        deserializer.deserialize_map(UniqueObjectVisitor)
+    }
+}
+
+/// Verify a compact JWS or flattened JWS JSON Serialization under `key`.
 ///
-/// Returns `Ok(true)` when the signature is valid, `Ok(false)` when it is not.
-/// A protected header that names a critical extension (`crit`, RFC 7515 clause
-/// 4.1.11), or whose `alg` is not the key's algorithm, is refused the same way:
-/// `Ok(false)`. Returns `Err` only on malformed input (bad base64, or a
-/// signature of the wrong length).
+/// Returns `Ok(true)` when the signature and serialization are valid, `Ok(false)` when the
+/// signature, header, or serialization is refused. A protected header that names a critical
+/// extension (`crit`, RFC 7515 clause 4.1.11), whose `alg` is not the key's algorithm, or
+/// that conflicts with the unprotected header is refused as `Ok(false)`. Returns `Err` for
+/// malformed base64 signature data, a signature of the wrong length, or malformed payload
+/// base64url after the signature otherwise verifies.
 pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    if jws.trim_start().starts_with('{') {
+        return verify_flattened_jws(jws, key);
+    }
 
     let parts: Vec<&str> = jws.splitn(3, '.').collect();
     if parts.len() != 3 {
         return Ok(false);
     }
 
-    // The key names its algorithm; the header may only confirm it. Rejects
-    // `alg:none` and every substitution downgrade.
-    if !header_admissible(jws, key.algorithm()) {
+    verify_signature(parts[0], parts[1], parts[2], key)
+}
+
+fn verify_flattened_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
+    let Ok(flattened) = serde_json::from_str::<FlattenedJws>(jws) else {
+        return Ok(false);
+    };
+    let Some(protected) = flattened_protected(flattened.protected, flattened.header) else {
+        return Ok(false);
+    };
+
+    verify_signature(&protected, &flattened.payload, &flattened.signature, key)
+}
+
+fn verify_signature(
+    protected: &str,
+    payload: &str,
+    signature: &str,
+    key: &PublicKey,
+) -> anyhow::Result<bool> {
+    // The key names its algorithm; the protected header may only confirm it.
+    // This rejects `alg:none`, substitution downgrades, and unsupported `crit`.
+    if header_refusal_for_segment(protected, key.algorithm()).is_some() {
         return Ok(false);
     }
-
-    let signing_input = format!("{}.{}", parts[0], parts[1]);
-    let sig_bytes = b64
-        .decode(parts[2])
+    let signing_input = format!("{protected}.{payload}");
+    let sig_bytes = B64
+        .decode(signature)
         .map_err(|e| anyhow::anyhow!("base64 signature: {e}"))?;
     let expected = key.algorithm().signature_len();
     if sig_bytes.len() != expected {
@@ -43,7 +137,11 @@ pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
         .into());
     }
 
-    Ok(key.verify(signing_input.as_bytes(), &sig_bytes))
+    if !key.verify(signing_input.as_bytes(), &sig_bytes) {
+        return Ok(false);
+    }
+    B64.decode(payload).map_err(anyhow::Error::new)?;
+    Ok(true)
 }
 
 /// The absolute form of an identifier inside the document `document_id`: a
@@ -72,20 +170,10 @@ fn is_assertion_method(did_document: &serde_json::Value, document_id: &str, vm_i
         })
 }
 
-/// Whether a JWS protected header may be acted on at all: [`header_refusal`] has
-/// nothing to say about it.
-///
-/// Every verification path in this crate calls this one function, or
-/// [`header_refusal`] that it is defined by, so a check added there cannot be
-/// skipped by a path that was written later.
-pub(crate) fn header_admissible(jws: &str, expected: KeyAlgorithm) -> bool {
-    header_refusal(jws, expected).is_none()
-}
-
-/// Why the protected header of the compact JWS `jws` may not be acted on, or
+/// Why the protected header of JWS `jws` may not be acted on, or
 /// `None` when it may: it names no critical extension, and its `alg` is exactly
-/// the algorithm the signing key is recorded as using. Only the first segment
-/// is read.
+/// the algorithm the signing key is recorded as using. Compact JWS and flattened
+/// JWS JSON Serialization are both supported.
 ///
 /// **`crit`.** RFC 7515 clause 4.1.11 says a JWS whose `crit` lists an
 /// extension the recipient does not understand is invalid, and the recipient
@@ -101,22 +189,34 @@ pub(crate) fn header_admissible(jws: &str, expected: KeyAlgorithm) -> bool {
 /// equivalent to pinning; with two it is the difference between a verifier and
 /// an algorithm-confusion oracle, which is why it is written this way now rather
 /// than later. Refused for a missing `alg`, `alg:none`, or anything outside the
-/// allowlist.
+/// allowlist. This verifier also refuses `b64` values other than `true`, since
+/// it supports only the base64url-encoded payload form, and checks that the
+/// payload segment is valid base64url.
 ///
 /// [`verify_jws`] answers `false` for every refusal here without saying which, so
 /// a caller that has to tell its user *why* a token failed asks this first.
 #[must_use]
 pub fn header_refusal(jws: &str, expected: KeyAlgorithm) -> Option<HeaderRefusal> {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    let header_b64 = jws.split('.').next().unwrap_or_default();
-    let Ok(bytes) = b64.decode(header_b64) else {
+    let Some(header_b64) = protected_segment(jws) else {
         return Some(HeaderRefusal::Unreadable);
     };
-    let Ok(serde_json::Value::Object(header)) = serde_json::from_slice(&bytes) else {
+    header_refusal_for_segment(&header_b64, expected)
+}
+
+fn header_refusal_for_segment(header_b64: &str, expected: KeyAlgorithm) -> Option<HeaderRefusal> {
+    let Some(UniqueObject(header)) = decode_protected_header(header_b64) else {
         return Some(HeaderRefusal::Unreadable);
     };
     if header.contains_key("crit") {
         return Some(HeaderRefusal::Critical);
+    }
+    if header
+        .get("b64")
+        .is_some_and(|value| value != &Value::Bool(true))
+    {
+        return Some(HeaderRefusal::UnsupportedParameter {
+            name: "b64".to_owned(),
+        });
     }
     let alg = header.get("alg").and_then(serde_json::Value::as_str);
     if alg.and_then(KeyAlgorithm::from_jose_alg) == Some(expected) {
@@ -128,14 +228,45 @@ pub fn header_refusal(jws: &str, expected: KeyAlgorithm) -> Option<HeaderRefusal
     }
 }
 
+fn decode_protected_header(header_b64: &str) -> Option<UniqueObject> {
+    let bytes = B64.decode(header_b64).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn protected_segment(jws: &str) -> Option<String> {
+    if jws.trim_start().starts_with('{') {
+        let flattened = serde_json::from_str::<FlattenedJws>(jws).ok()?;
+        flattened_protected(flattened.protected, flattened.header)
+    } else {
+        jws.split('.').next().map(str::to_owned)
+    }
+}
+
+fn flattened_protected(
+    protected: OptionalField<String>,
+    header: OptionalField<UniqueObject>,
+) -> Option<String> {
+    let protected = protected.0?;
+    let protected_header = decode_protected_header(&protected)?;
+    if header.0.is_some_and(|unprotected| {
+        unprotected.0.contains_key("crit")
+            || unprotected.0.contains_key("b64")
+            || unprotected
+                .0
+                .keys()
+                .any(|name| protected_header.0.contains_key(name))
+    }) {
+        return None;
+    }
+    Some(protected)
+}
+
 /// Extract the `kid` field from the JWS protected header.
 ///
 /// Returns `None` if the JWS is malformed or the header contains no `kid`.
 pub fn extract_kid_from_jws(jws: &str) -> Option<String> {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    let header_b64 = jws.split('.').next()?;
-    let header_bytes = b64.decode(header_b64).ok()?;
-    let header: serde_json::Value = serde_json::from_slice(&header_bytes).ok()?;
+    let header_b64 = protected_segment(jws)?;
+    let UniqueObject(header) = decode_protected_header(&header_b64)?;
     header.get("kid")?.as_str().map(String::from)
 }
 
@@ -170,9 +301,8 @@ pub fn extract_kid_from_jws(jws: &str) -> Option<String> {
 /// signature made before a rotation resolves to the key that made it. A revoked
 /// key is absent from the document, and so resolves to nothing.
 pub fn resolve_verification_key(did_document: &serde_json::Value, jws: &str) -> Option<PublicKey> {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    let header_bytes = b64.decode(jws.split('.').next()?).ok()?;
-    let header: serde_json::Value = serde_json::from_slice(&header_bytes).ok()?;
+    let header_b64 = protected_segment(jws)?;
+    let UniqueObject(header) = decode_protected_header(&header_b64)?;
     let kid = header.get("kid")?.as_str()?;
     let jws_alg = header.get("alg")?.as_str()?;
 

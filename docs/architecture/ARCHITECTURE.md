@@ -26,8 +26,8 @@ running.
         |            |             | depends on
 +-------------------+ |   +---------------------+
 |    dpp-crypto     | |   |     dpp-registry    |
-|  Ed25519, JWS,    | |   |  EU registry types  |
-|  keystore         | |   |    (wasm32-safe)    |
+| EdDSA/ECDSA, JWS, | |   |  EU registry types  |
+| COSE, JAdES, keys | |   |    (wasm32-safe)    |
 | (no workspace dep)| |   +---------------------+
 +-------------------+ |
         ^             |
@@ -215,11 +215,13 @@ what, and deciding which fields a role may see are three jobs; this crate does t
 
 ### KeyStore
 
-Ed25519, ES256 (P-256), ES384 (P-384) and ES512 (P-521) key storage encrypted with AES-256-GCM, persisted as a JSON file on the local
-filesystem. The path is injected, so tests use temporary directories.
+Ed25519, ES256 (P-256), ES384 (P-384) and ES512 (P-521) key storage encrypted with
+AES-256-GCM, persisted as a JSON file on the local filesystem. `generate_key` makes the
+default Ed25519 key; `generate_key_with` chooses another supported algorithm. The path is
+injected, so tests use temporary directories.
 
 - `open(path, passphrase)`: open or create a key store
-- `generate_key(key_id)`: generate a new Ed25519 key pair
+- `generate_key(key_id)`: generate the default Ed25519 key pair
 - `load_key(key_id)`: load an existing key
 - `archive_key(key_id)` and `rotate_key(key_id)`: archive the current key, or archive it
   and generate a replacement
@@ -227,7 +229,8 @@ filesystem. The path is injected, so tests use temporary directories.
 
 ### Signer
 
-Compact JWS signing (EdDSA with Ed25519, or ES256, ES384 and ES512 with P-256, P-384 and P-521, under the key's own algorithm):
+Compact JWS signing under the key's recorded algorithm (EdDSA with Ed25519, ES256 with
+P-256, ES384 with P-384, or ES512 with P-521):
 
 - `sign(store, key_id, payload, kid)`: a compact JWS whose header names the signing key
   by `kid`
@@ -242,6 +245,11 @@ The single place JWS verification lives:
 - `resolve_verification_key(did_document, jws)`: the `PublicKey` (Ed25519, P-256, P-384 or P-521) of
   the verification method the JWS `kid` names, after the Controlled
   Identifiers v1.0 binding checks. No `kid`, no key
+
+`verify_jws` accepts compact and flattened JWS JSON serialization. `cose` provides
+`COSE_Sign1` signing and verification under the same four key algorithms. `jades` prepares
+and assembles ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA signatures; TSA ports and
+validation evidence are supplied by the caller, and the module does not validate trust.
 
 ---
 
@@ -266,7 +274,8 @@ HTTP client and these types.
 Who may read a passport, and how that is proven: W3C Verifiable Credentials, `did:web`
 documents, Bitstring Status List revocation, `LocalIdentityService` (the `IdentityPort`
 implementation), and the JSON-LD context these are expressed in. Depends on
-`dpp-crypto` for JWS and the keystore.
+`dpp-crypto` for JWS, COSE, SD-JWT and key-backend interfaces; JAdES construction remains
+a separate API in `dpp-crypto`.
 
 A credential establishes *which* `Audience` a caller holds; `dpp_domain::access` maps that
 audience to fields. Two questions, two crates.
@@ -276,7 +285,7 @@ for a platform entropy source.
 
 ### DID builder
 
-Builds `did:web` documents from the KeyStore state:
+Builds `did:web` documents from a `KeyBackend`, commonly the local `KeyStore`:
 
 - `build_did_document(store, base_url, key_id)`: the full DID document, with one
   `JsonWebKey` verification method per key, identified by the DID and the key's RFC 9278
@@ -287,13 +296,15 @@ Builds `did:web` documents from the KeyStore state:
 
 ### LocalIdentityService
 
-An implementation of `dpp_domain::ports::IdentityPort` backed by the local `KeyStore`,
-combining the signer, DID builder and JWS verifier:
+An implementation of `dpp_domain::ports::IdentityPort` backed by a `KeyBackend`, commonly
+the local `KeyStore`, combining the signer, DID builder and JWS verifier:
 
-- `sign_passport(passport_id, payload)`: signs the payload with the issuer's Ed25519 key,
-  builds the DID document and returns a `SignedCredential`
+- `sign_passport(passport_id, payload)`: signs the payload with the issuer's configured
+  key and its recorded algorithm, puts the issuer DID and verification-method `kid` in the
+  result, and returns a `SignedCredential`; it does not build the DID document
 - `verify_signature(jws, payload)`: resolves the issuer's DID document from the
-  `KeyStore` and verifies the JWS
+  backend and verifies the JWS
+- `own_did_document()`: builds the issuer's DID document from the same backend
 
 ---
 
@@ -358,9 +369,9 @@ JSON in Wasm linear memory.
 ## What is signed and kept
 
 The library validates product data against the product group schema and signs it with
-the manufacturer's Ed25519 key. What a host stores and serves is the signed passport: the
-product data the operator chose to publish, bound to its signatures. The source files the
-data came from (spreadsheets, ERP exports) are not part of it.
+the manufacturer's configured key. What a host stores and serves is the signed passport:
+the product data the operator chose to publish, bound to its signatures. The source files
+the data came from (spreadsheets, ERP exports) are not part of it.
 
 Personal data has its own rule. A field a schema marks as able to hold personal data is
 refused unless the operator states what is held, and personal data the passport is not

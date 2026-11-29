@@ -136,14 +136,19 @@ pub(crate) fn open_token(
                 key_alg: key.algorithm(),
             });
         }
+        Some(HeaderRefusal::UnsupportedParameter { name }) if name == "b64" => {
+            return Err(JoseError::UnencodedPayload);
+        }
         Some(_) => return Err(JoseError::UnreadableHeader),
-    }
-    if unencoded_payload(jws) {
-        return Err(JoseError::UnencodedPayload);
     }
     match verify_jws(jws, key) {
         Ok(true) => {}
         Ok(false) => return Err(JoseError::SignatureDoesNotVerify),
+        Err(error) if error.downcast_ref::<base64::DecodeError>().is_some() => {
+            return Err(JoseError::MalformedPayload {
+                reason: format!("not base64url: {error}"),
+            });
+        }
         Err(e) => {
             return Err(JoseError::Unverifiable {
                 reason: e.to_string(),
@@ -204,19 +209,6 @@ pub(crate) fn claims_of(
     }
     check_audience(&payload, options.audience)?;
     Ok(payload)
-}
-
-/// Whether the protected header sets `b64` to the boolean `false` (RFC 7797 §7). The
-/// header has already been read by [`header_refusal`], so an unreadable one answers
-/// `false` here and is refused there.
-fn unencoded_payload(jws: &str) -> bool {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    jws.split('.')
-        .next()
-        .and_then(|segment| b64.decode(segment).ok())
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .and_then(|header| header.get("b64").cloned())
-        == Some(Value::Bool(false))
 }
 
 /// `claim` read as a NumericDate: `None` when it is absent, its value when it is a finite

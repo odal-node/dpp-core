@@ -61,6 +61,16 @@ fn naming(kid: &str) -> String {
     token(&json!({"alg": "EdDSA", "kid": kid}))
 }
 
+fn flattened_naming(kid: &str) -> String {
+    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    serde_json::to_string(&json!({
+        "protected": b64.encode(json!({"alg": "EdDSA", "kid": kid}).to_string()),
+        "payload": "e30",
+        "signature": "c2ln",
+    }))
+    .expect("flattened JWS serializes")
+}
+
 /// The control. A rejection below means something only if this resolves.
 #[test]
 fn a_kid_that_is_a_verification_method_id_resolves_to_its_key() {
@@ -69,6 +79,10 @@ fn a_kid_that_is_a_verification_method_id_resolves_to_its_key() {
 
     assert_eq!(
         resolve_verification_key(&doc, &naming(&vm_id(&key))),
+        Some(pk(&key))
+    );
+    assert_eq!(
+        resolve_verification_key(&doc, &flattened_naming(&vm_id(&key))),
         Some(pk(&key))
     );
 }

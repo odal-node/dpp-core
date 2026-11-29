@@ -9,8 +9,8 @@
 //!
 //! A remote signing provider signs bytes. Everything else about a JAdES
 //! signature — which header parameters are present, how the signing input is
-//! derived, how the compact form is assembled — is format work, and format work
-//! is a primitive.
+//! derived, how JWS serialization is assembled — is format work, and format
+//! work is a primitive.
 //!
 //! Splitting it this way is what makes the sealing provider replaceable. An
 //! adapter that asked its provider to *produce* a JAdES would only work with
@@ -26,25 +26,33 @@
 //! certificate, the creation device and the trust service provider behind them —
 //! Art. 3(27) of Regulation (EU) No 910/2014 makes it a three-part conjunction,
 //! and none of the three is a property of the bytes assembled here. This module
-//! produces a *structurally conformant JAdES-B-B signature*. What that signature
-//! is worth depends entirely on whose key signed it.
+//! produces structurally conformant JAdES baseline signatures. What a signature
+//! is worth depends on the certificates, evidence, and trust service behind it.
 //!
 //! It also does not validate. Validation is ETSI EN 319 102-1 and needs trust
 //! anchors, certificate paths and revocation data — a different and much larger
-//! object. See [`crate::jws::verifier`] for the plain-JWS signature check, which
-//! is a far smaller claim.
+//! object. See [`crate::jws::verifier`] for the compact or flattened plain-JWS
+//! signature check, which is a far smaller claim.
 //!
-//! # Scope: B-B, attached payload
+//! # Scope: B-B, B-T, B-LT and B-LTA, attached payload
 //!
-//! Only the baseline B-B level with an attached payload is implemented, which is
-//! deliberate and is the level that composes best:
+//! Baseline B-B, B-T, B-LT and B-LTA signatures with an attached payload are
+//! supported:
 //!
-//! - **B-B** is the signature alone. Higher levels need a timestamp authority
-//!   (`B-T`), revocation and certificate material (`B-LT`), or archival
-//!   timestamps (`B-LTA`) — each an external service, none of them format work.
-//!   `SealConformanceLevel` in `dpp-domain` models all four so a caller can
-//!   *ask* for more; this module implements the one that needs nothing but a
-//!   signature.
+//! - **B-B** is the signature alone and remains available as compact JWS.
+//! - **B-T** adds an RFC 3161 signature time-stamp through the
+//!   [`TimestampAuthority`] port and uses flattened JWS JSON Serialization for
+//!   ETSI's `etsiU` unprotected header.
+//! - **B-LT** adds caller-supplied certificate and revocation material as
+//!   `xVals`, `rVals` and `tstVD`. [`JadesLongTermEvidence`] assembles the
+//!   values but does not fetch, select, or validate them.
+//! - **B-LTA** adds an RFC 3161 archive time-stamp through the
+//!   [`ArchiveTimestampAuthority`] port. Its imprint uses either RFC 8785 JCS
+//!   over clear-JSON `etsiU` components or Base64url-encoded components, and
+//!   renewal preserves prior components while appending new validation data and
+//!   a later archive time-stamp.
+//! - [`JadesUnprotectedHeader`] remains the ordered lower-level representation
+//!   for other ETSI unsigned components.
 //! - **Attached** means the payload travels inside the JWS. Detached payloads
 //!   use the `sigD` header parameter (TS 119 182-1 clause 5.2.8), which then
 //!   forces `crit` to be present. Keeping the payload attached avoids both, and
@@ -56,12 +64,21 @@
 //! - [`header`] — the protected header, and which parameters the standard
 //!   actually requires.
 //! - [`builder`] — the two-phase construction a remote signer needs.
+//! - [`validation`] — caller-provided validation material for B-LT and B-LTA.
 
 pub mod builder;
+mod error;
 pub mod header;
+pub mod timestamp;
+pub mod validation;
 
 pub use builder::{JadesSignature, PreparedJades, prepare};
-pub use header::{CertificateRef, JadesError, JadesHeader};
+pub use error::JadesValidationError;
+pub use header::{CertificateRef, EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader};
+pub use timestamp::{
+    ArchiveTimestampAuthority, JadesArchiveTimestampError, JadesTimestampError, TimestampAuthority,
+};
+pub use validation::{JadesLongTermEvidence, JadesValidationValues};
 
 #[cfg(test)]
 mod tests;

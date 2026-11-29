@@ -1,20 +1,20 @@
-//! The JAdES protected header this workspace builds, held to ETSI's own JSON
-//! Schemas.
+//! The JAdES headers this workspace builds, held to ETSI's own JSON Schemas.
 //!
 //! # Where the schemas come from
 //!
 //! Annex B of ETSI TS 119 182-1 V1.2.1 is normative, and names a set of JSON
-//! Schema files for checking a JAdES signature's structure. The one used here is
-//! `19182-protected-jsonSchema.json`, which "may be used by implementers to
-//! validate the conformance of the JWS Protected Header of a JAdES signature". It
-//! refers to the other files by relative path, so all of them are vendored and
-//! served to the validator from memory. See `fixtures/jades/NOTICE.md`.
+//! Schema files for checking a JAdES signature's structure. The protected-header
+//! schema checks the protected header; the unprotected-header schema checks the
+//! B-T `etsiU` container. Both refer to other files by relative path, so all are
+//! vendored and served to the validators from memory. See
+//! `fixtures/jades/NOTICE.md`.
 //!
 //! This is evidence of a different kind from the Rust tests of the module, which
 //! check the output against this repository's own reading of the standard, and
 //! from `jades-oracle.yml`, which asks an independent implementation to judge one
-//! signature. Here the standard's own schema judges every header shape the
-//! builder can emit, offline and on every run.
+//! signature. Here the standard's own schemas judge the protected B-B header
+//! and the B-T, B-LT and B-LTA `etsiU` shapes covered by these tests, offline and
+//! on every run.
 //!
 //! # What this cannot prove
 //!
@@ -34,9 +34,9 @@
 //!   and no stricter than the RFCs.
 //!   `the_schema_as_published_rejects_a_correctly_encoded_thumbprint` asserts the
 //!   defect, so the reading is a recorded choice and not a quiet one.
-//! - **It judges the protected header and nothing else.** Not the signature value,
-//!   not the certificate, not trust. A header that passes can still sit on a
-//!   signature that does not verify.
+//! - **It judges the protected and unprotected header structures and nothing else.**
+//!   Not the signature value, time-stamp token, certificate, or trust. Headers
+//!   that pass can still sit on a signature that does not verify.
 //! - **The header's key order and the dummy certificate are not what is under
 //!   test.** The certificate here is a few arbitrary bytes, because the schema
 //!   checks that `x5c` entries are strings and not what is inside them.
@@ -48,7 +48,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use base64::Engine;
-use dpp_crypto::jades::{CertificateRef, JadesHeader, prepare};
+use dpp_crypto::jades::{
+    ArchiveTimestampAuthority, CertificateRef, EtsiUEncoding, JadesHeader, JadesLongTermEvidence,
+    JadesUnprotectedHeader, JadesValidationValues, TimestampAuthority, prepare,
+};
 use jsonschema::{Retrieve, Uri};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -119,16 +122,20 @@ fn no_conversion(_: &str) -> Result<Option<String>, jsonschema::ValidationError<
 /// A validator for ETSI's `19182-protected-jsonSchema.json`, with every file it
 /// refers to resolvable, reading `contentEncoding: base64` as either alphabet.
 fn protected_header_validator() -> jsonschema::Validator {
-    build_protected_header_validator(true)
+    build_header_validator("19182-protected-jsonSchema.json", true)
 }
 
 /// The same, with `contentEncoding: base64` read as this crate reads it by
 /// default: standard base64 only.
 fn protected_header_validator_as_published() -> jsonschema::Validator {
-    build_protected_header_validator(false)
+    build_header_validator("19182-protected-jsonSchema.json", false)
 }
 
-fn build_protected_header_validator(either_alphabet: bool) -> jsonschema::Validator {
+fn unprotected_header_validator() -> jsonschema::Validator {
+    build_header_validator("19182-unprotected-jsonSchema.json", true)
+}
+
+fn build_header_validator(schema_file: &str, either_alphabet: bool) -> jsonschema::Validator {
     let root = Path::new(FIXTURES).join("ts-119-182-1-v1.2.1");
     let mut files = HashMap::new();
     for relative in files_under(&root) {
@@ -141,11 +148,11 @@ fn build_protected_header_validator(either_alphabet: bool) -> jsonschema::Valida
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{relative} is not JSON: {e}"));
         files.insert(format!("{BASE}{relative}"), value);
     }
-    let entry = format!("{BASE}19182-protected-jsonSchema.json");
+    let entry = format!("{BASE}{schema_file}");
     let schema = files
         .get(&entry)
         .cloned()
-        .expect("the protected-header schema is vendored");
+        .unwrap_or_else(|| panic!("the ETSI schema {schema_file} is vendored"));
     let mut options = jsonschema::draft7::options()
         .with_base_uri(entry)
         .with_retriever(Vendored(Arc::new(files)));
@@ -155,7 +162,7 @@ fn build_protected_header_validator(either_alphabet: bool) -> jsonschema::Valida
     }
     options
         .build(&schema)
-        .expect("ETSI's protected-header schema compiles with its references resolved")
+        .expect("ETSI's header schema compiles with its references resolved")
 }
 
 /// The protected header segment of a fully assembled compact signature,
@@ -226,6 +233,158 @@ fn the_header_this_crate_builds_satisfies_etsis_schema() {
         "headers ETSI's schema rejects:\n{}",
         faults.join("\n")
     );
+}
+
+/// B-T unsigned components use the `etsiU` array and its one-property items.
+#[test]
+fn the_b_t_unprotected_header_satisfies_etsis_schema() {
+    let mut unprotected = JadesUnprotectedHeader::new(
+        "sigTst",
+        json!({
+            "tstTokens": [{
+                "val": base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+            }]
+        }),
+    );
+    unprotected.push("arcTst", json!({"tstTokens": [{"val": "AQ=="}]}));
+    unprotected.push("arcTst", json!({"tstTokens": [{"val": "Ag=="}]}));
+    let jws = prepare(
+        &header_with(CertificateRef::thumbprint_of_der(&dummy_der()), None),
+        br#"{"passportId":"p"}"#,
+    )
+    .expect("prepares")
+    .assemble_with_unprotected_header(&[0; 64], unprotected)
+    .expect("serializes");
+    let serialization: Value = serde_json::from_str(jws.as_str()).expect("JWS JSON");
+    let unprotected = &serialization["header"];
+
+    assert_eq!(
+        errors_of(&unprotected_header_validator(), unprotected),
+        Vec::<String>::new(),
+        "ETSI's unprotected-header schema accepts the B-T sigTst component: {unprotected}"
+    );
+}
+
+struct SchemaTimestampAuthority;
+
+impl TimestampAuthority for SchemaTimestampAuthority {
+    type Error = std::io::Error;
+
+    fn timestamp(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+    }
+}
+
+impl ArchiveTimestampAuthority for SchemaTimestampAuthority {
+    type Error = std::io::Error;
+
+    fn timestamp_archive(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+    }
+}
+
+#[test]
+fn b_lt_and_b_lta_unprotected_headers_satisfy_etsis_schema() {
+    let b_t = prepare(
+        &header_with(CertificateRef::thumbprint_of_der(&dummy_der()), None),
+        br#"{"passportId":"p"}"#,
+    )
+    .expect("prepares")
+    .assemble_with_timestamp(&[0; 64], &SchemaTimestampAuthority)
+    .expect("adds sigTst");
+    let evidence = JadesLongTermEvidence {
+        signature: JadesValidationValues {
+            certificates: vec![dummy_der()],
+            ..JadesValidationValues::default()
+        },
+        signature_timestamp: JadesValidationValues {
+            certificates: vec![dummy_der()],
+            ..JadesValidationValues::default()
+        },
+    };
+    let b_lt = b_t
+        .add_long_term_evidence(evidence)
+        .expect("adds B-LT values");
+    let b_lta = b_lt
+        .clone()
+        .add_archive_timestamp_with_validation(
+            JadesValidationValues {
+                certificates: vec![dummy_der()],
+                ..JadesValidationValues::default()
+            },
+            &SchemaTimestampAuthority,
+        )
+        .expect("adds arcTst and its tstVD");
+    let renewed = b_lta
+        .renew_archive_timestamp_with_validation(
+            JadesValidationValues {
+                ocsp_responses: vec![dummy_der()],
+                ..JadesValidationValues::default()
+            },
+            JadesValidationValues {
+                certificates: vec![dummy_der()],
+                ..JadesValidationValues::default()
+            },
+            &SchemaTimestampAuthority,
+        )
+        .expect("adds anyValData, a renewed arcTst and its tstVD");
+
+    for (level, signature) in [("B-LT", b_lt), ("B-LTA", renewed)] {
+        let serialization: Value =
+            serde_json::from_str(signature.as_str()).expect("flattened JWS JSON");
+        let unprotected = &serialization["header"];
+        assert_eq!(
+            errors_of(&unprotected_header_validator(), unprotected),
+            Vec::<String>::new(),
+            "ETSI's unprotected-header schema accepts {level}: {unprotected}"
+        );
+    }
+}
+
+#[test]
+fn base64url_b_t_b_lt_and_b_lta_headers_satisfy_etsis_schema() {
+    let b_t = prepare(
+        &header_with(CertificateRef::thumbprint_of_der(&dummy_der()), None),
+        br#"{"passportId":"p"}"#,
+    )
+    .expect("prepares")
+    .assemble_with_timestamp_with_encoding(
+        &[0; 64],
+        &SchemaTimestampAuthority,
+        EtsiUEncoding::Base64Url,
+    )
+    .expect("adds Base64url sigTst");
+    let b_lt = b_t
+        .clone()
+        .add_long_term_evidence(JadesLongTermEvidence {
+            signature: JadesValidationValues {
+                certificates: vec![dummy_der()],
+                ..JadesValidationValues::default()
+            },
+            signature_timestamp: JadesValidationValues::default(),
+        })
+        .expect("adds Base64url B-LT values");
+    let b_lta = b_lt
+        .clone()
+        .add_archive_timestamp(&SchemaTimestampAuthority)
+        .expect("adds Base64url arcTst");
+
+    for (level, signature) in [("B-T", b_t), ("B-LT", b_lt), ("B-LTA", b_lta)] {
+        let serialization: Value =
+            serde_json::from_str(signature.as_str()).expect("flattened JWS JSON");
+        let unprotected = &serialization["header"];
+        assert_eq!(
+            errors_of(&unprotected_header_validator(), unprotected),
+            Vec::<String>::new(),
+            "ETSI's unprotected-header schema accepts Base64url {level}: {unprotected}"
+        );
+        for component in unprotected["etsiU"].as_array().expect("etsiU array") {
+            let encoded = component.as_str().expect("Base64url etsiU component");
+            let decoded = B64URL.decode(encoded).expect("valid Base64url component");
+            let decoded: Value = serde_json::from_slice(&decoded).expect("component JSON");
+            assert_eq!(decoded.as_object().expect("component object").len(), 1);
+        }
+    }
 }
 
 /// The defect in the published schema, asserted. It declares

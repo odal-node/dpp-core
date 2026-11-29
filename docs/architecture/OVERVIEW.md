@@ -44,7 +44,7 @@ stateDiagram-v2
 
 | Transition | Precondition | Effect |
 |---|---|---|
-| `draft` to `active` | Every mandatory field present and valid | Signed with the issuer's Ed25519 key; JWS produced |
+| `draft` to `active` | Every mandatory field present and valid | Compact JWS signed with the issuer's configured key and algorithm |
 | `active` to `suspended` | A stated reason (recall, investigation and so on) | Signature kept; a resolver answers 410 |
 | `active` to `superseded` | A published successor whose `supersedes_id` points back | The old record stays readable |
 | `active` or `suspended` to `deactivated` | End of life (recycled, destroyed under a derogation, exported, lost) | Terminal; the record is kept |
@@ -72,7 +72,8 @@ WRITE PATH
 2. Data validated against the product group's JSON Schema (VersionedSchemaRegistry)
 3. Compliance checks run through ComplianceRegistry (Wasm plugin or passthrough)
 4. Validated data persisted through PassportRepository
-5. On publish: canonical JSON signed with Ed25519 through IdentityPort (compact JWS)
+5. On publish: canonical JSON signed through `IdentityPort` as a compact JWS, using the
+   issuer key's algorithm
 6. Registration queued for the EU registry through RegistrySyncPort
 
 READ PATH
@@ -90,8 +91,9 @@ READ PATH
 authentic?
 
 **Answer: a JWS checked against a `did:web` document.** Every published passport carries
-a compact JWS made with the signing operator's Ed25519 private key. The matching public
-key is published in that operator's `did:web` DID document at `/.well-known/did.json`.
+a compact JWS made with the signing operator's configured private key. The matching
+public key and its algorithm are published in that operator's `did:web` DID document at
+`/.well-known/did.json`.
 
 To verify:
 
@@ -116,9 +118,9 @@ remains the manufacturer's responsibility.
 
 Key rotation is a normal operation:
 
-1. The current Ed25519 key is archived with a timestamp.
+1. The current key is archived with a timestamp.
 2. A new key pair is generated and listed first in the DID document (primary,
-   authentication).
+   authentication); it may use a different supported algorithm.
 3. Archived keys stay under `assertionMethod`, each keeping its identifier: the DID and
    the key's own thumbprint, which no rotation changes.
 4. Every earlier JWS stays verifiable against its archived key.
@@ -181,9 +183,9 @@ against the version a passport declares, or ask for the latest.
 ## 8. Issuer model
 
 The library is single-issuer and stateless: it has no concept of tenants,
-authentication or API keys. An issuer is identified by a `key_id` that maps to an
-Ed25519 key pair in the `KeyStore`, and by a `did:web` DID derived from the issuer's
-domain.
+authentication or API keys. An issuer is identified by a `key_id` that maps to a
+supported signing key in a `KeyBackend`, and by a `did:web` DID derived from the
+issuer's domain.
 
 Multi-tenancy, authentication and access control belong to your application, not to this
 library.

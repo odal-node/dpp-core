@@ -39,7 +39,7 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 
 | Concern | Where it lives | Why not here |
 |---|---|---|
-| Cryptographic primitives: JWS, keys, keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
+| Cryptographic primitives: JWS, COSE, JAdES construction, keys and keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
 | The disclosure contract: `Audience`, `Disclosure`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
 | Projections: GS1, AAS | `dpp-digital-link`, `dpp-aas` | Rendering a passport for an ecosystem says nothing about trust |
 

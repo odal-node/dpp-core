@@ -1,8 +1,11 @@
-//! `dpp-crypto` — cryptographic primitives: Ed25519 signing, JWS compact
-//! serialisation, `COSE_Sign1`, and the encrypted keystore.
+//! `dpp-crypto` — cryptographic primitives: Ed25519 and ECDSA signing, JWS
+//! compact and flattened verification, `COSE_Sign1`, JAdES construction, and
+//! the encrypted keystore.
 //!
-//! All modules are pure (no I/O, no network). The crate compiles to `std` for
-//! the node and to `wasm32` (where conditional) for plugin guests.
+//! Signing APIs make no network calls. The encrypted [`keystore`] performs local
+//! file I/O, and JAdES timestamp-authority traits are ports for application-owned
+//! implementations. This crate requires OS entropy and does not build for
+//! `wasm32-unknown-unknown`.
 //!
 //! Verifiable Credentials, `did:web` documents and status lists are
 //! [`dpp-vc`]; the per-field disclosure contract is `dpp_domain::access`.
@@ -22,7 +25,7 @@ pub mod sd_jwt;
 #[cfg(test)]
 mod test_support;
 
-/// Infallible OS randomness source, used for Ed25519 key generation and
+/// Infallible OS randomness source, used for signing-key generation and
 /// AES-GCM nonce/salt generation. `SysRng` is fallible (`TryCryptoRng`);
 /// `UnwrapErr` panics on the (practically unreachable) OS-entropy-source
 /// failure instead of threading a `Result` through every call site.
