@@ -74,7 +74,7 @@ jobs:
         with:
           repository: w3c/vc-jose-cose-test-suite
           ref: ${{ env.SUITE_COMMIT }}
-          path: target/vc-jose-cose-test-suite
+          path: vc-jose-cose-test-suite
           persist-credentials: false
 
       # Node 24, not the latest LTS (26): the suite's pinned lockfile has mocha 10.7.3,
@@ -112,7 +112,7 @@ jobs:
       # From the suite's own lockfile, with install scripts off. The suite's one git
       # dependency is named there by commit.
       - name: Diagnose suite install inputs
-        working-directory: target/vc-jose-cose-test-suite
+        working-directory: vc-jose-cose-test-suite
         run: |
           echo "Working directory: $PWD"
           echo "Node: $(node --version)"
@@ -127,7 +127,7 @@ jobs:
           done
 
       - name: Install the suite
-        working-directory: target/vc-jose-cose-test-suite
+        working-directory: vc-jose-cose-test-suite
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The checker's own tests, against the suite's `test-mapping.js` just installed.
@@ -135,7 +135,7 @@ jobs:
       # the checker does not give the exit status and message that case expects.
       - name: The checker passes its own tests
         env:
-          SUITE_ROOT: target/vc-jose-cose-test-suite
+          SUITE_ROOT: vc-jose-cose-test-suite
         run: node --test .github/oracle/vc-jose-cose/check-run.test.mjs
 
       # The two files the suite has no other way to be given. `localConfig.cjs` is the
@@ -146,16 +146,16 @@ jobs:
       # one that lists this implementation alone.
       - name: Register the implementation
         run: |
-          cp .github/oracle/vc-jose-cose/localConfig.cjs target/vc-jose-cose-test-suite/localConfig.cjs
-          cp .github/oracle/vc-jose-cose/compose.yml target/vc-jose-cose-test-suite/implementations/compose.yml
+          cp .github/oracle/vc-jose-cose/localConfig.cjs vc-jose-cose-test-suite/localConfig.cjs
+          cp .github/oracle/vc-jose-cose/compose.yml vc-jose-cose-test-suite/implementations/compose.yml
 
       # The base image the harness runs in, which the compose file names by digest.
       # Pulled here once, so that no row of the suite spends its timeout on a pull.
       - name: Pull the base image
-        run: docker compose --file target/vc-jose-cose-test-suite/implementations/compose.yml pull
+        run: docker compose --file vc-jose-cose-test-suite/implementations/compose.yml pull
 
       - name: Record what is actually being run
-        working-directory: target/vc-jose-cose-test-suite
+        working-directory: vc-jose-cose-test-suite
         run: |
           echo "node $(node --version)"
           git log -1 --format='w3c/vc-jose-cose-test-suite %H (%cs)'
@@ -168,7 +168,7 @@ jobs:
       # bind-mounted `tests/output`, which that user owns.
       - name: Run the suite
         id: suite
-        working-directory: target/vc-jose-cose-test-suite
+        working-directory: vc-jose-cose-test-suite
         run: |
           SUITE_UID="$(id -u)" SUITE_GID="$(id -g)" npx mocha tests/ \
             --reporter json --reporter-option output=report.json \
@@ -176,8 +176,8 @@ jobs:
 
       - name: Every row of every enabled feature ran and got the expected verdict
         if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
-        working-directory: target/vc-jose-cose-test-suite
-        run: node ../../.github/oracle/vc-jose-cose/check-run.mjs report.json
+        working-directory: vc-jose-cose-test-suite
+        run: node ../.github/oracle/vc-jose-cose/check-run.mjs report.json
 
       # What failed, in a form that can be read without rerunning anything.
       - name: Keep the verdicts
@@ -186,6 +186,6 @@ jobs:
         with:
           name: vc-jose-cose-suite
           path: |
-            target/vc-jose-cose-test-suite/report.json
-            target/vc-jose-cose-test-suite/tests/output
+            vc-jose-cose-test-suite/report.json
+            vc-jose-cose-test-suite/tests/output
           retention-days: 7

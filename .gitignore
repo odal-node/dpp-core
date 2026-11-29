@@ -99,6 +99,9 @@ keys.json
 # The independent JOSE oracle's dependencies (CI-only; see .github/workflows/jose-oracle.yml)
 .github/oracle/jose/node_modules/
 
+# The W3C VC-JOSE-COSE suite checkout used by CI and local oracle runs
+/vc-jose-cose-test-suite/
+
 # The second SD-JWT oracle's Maven output: classes and the resolved jar set (CI-only)
 .github/oracle/sdjwt-jvm/target/
 
