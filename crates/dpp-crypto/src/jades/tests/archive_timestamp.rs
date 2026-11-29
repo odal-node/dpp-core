@@ -322,6 +322,162 @@ fn restored_base64url_b_lta_preserves_encoded_components_during_renewal() {
 }
 
 #[test]
+fn restored_b_lta_accepts_any_val_data_as_long_term_evidence() {
+    let initial_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&initial_authority)
+        .expect("the archive authority issues a token");
+    let mut serialization: Value =
+        serde_json::from_str(archived.as_str()).expect("flattened JWS JSON");
+    let components = serialization["header"]["etsiU"]
+        .as_array_mut()
+        .expect("etsiU components");
+    let signature_timestamp = components
+        .iter()
+        .find(|component| component.get("sigTst").is_some())
+        .expect("signature time-stamp component")
+        .clone();
+    let archive_timestamp = components
+        .iter()
+        .find(|component| component.get("arcTst").is_some())
+        .expect("archive time-stamp component")
+        .clone();
+    *components = vec![
+        signature_timestamp,
+        json!({
+            "anyValData": {
+                "rVals": {
+                    "ocspVals": [{"val": "MAEG"}]
+                }
+            }
+        }),
+        archive_timestamp,
+    ];
+    let expected_components = components.clone();
+    let serialized = serde_json::to_string(&serialization).expect("flattened JWS JSON");
+
+    let restored = JadesSignature::restore_archived(&serialized)
+        .expect("restores B-LTA with anyValData evidence");
+    let renewal_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let renewed = restored
+        .renew_archive_timestamp(JadesValidationValues::default(), &renewal_authority)
+        .expect("renews restored B-LTA");
+    let renewed: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let renewed_components = renewed["header"]["etsiU"]
+        .as_array()
+        .expect("renewed etsiU");
+
+    assert_eq!(&renewed_components[..3], expected_components);
+    assert!(renewed_components[3]["arcTst"].is_object());
+}
+
+#[test]
+fn restored_b_lta_accepts_attribute_validation_values() {
+    let initial_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&initial_authority)
+        .expect("the archive authority issues a token");
+    let serialization: Value = serde_json::from_str(archived.as_str()).expect("flattened JWS JSON");
+    let components = serialization["header"]["etsiU"]
+        .as_array()
+        .expect("etsiU components");
+    let signature_timestamp = components
+        .iter()
+        .find(|component| component.get("sigTst").is_some())
+        .expect("signature time-stamp component")
+        .clone();
+    let archive_timestamp = components
+        .iter()
+        .find(|component| component.get("arcTst").is_some())
+        .expect("archive time-stamp component")
+        .clone();
+
+    for evidence in [
+        json!({
+            "axVals": [{"x509Cert": {"val": "MAEE"}}]
+        }),
+        json!({
+            "arVals": {
+                "ocspVals": [{"val": "MAEG"}]
+            }
+        }),
+    ] {
+        let mut serialization = serialization.clone();
+        let components = serialization["header"]["etsiU"]
+            .as_array_mut()
+            .expect("etsiU components");
+        *components = vec![
+            signature_timestamp.clone(),
+            evidence,
+            archive_timestamp.clone(),
+        ];
+        let expected_components = components.clone();
+        let serialized = serde_json::to_string(&serialization).expect("flattened JWS JSON");
+
+        let restored = JadesSignature::restore_archived(&serialized)
+            .expect("restores B-LTA with attribute validation values");
+        let renewal_authority = TestAuthority {
+            inputs: RefCell::new(Vec::new()),
+        };
+        let renewed = restored
+            .renew_archive_timestamp(JadesValidationValues::default(), &renewal_authority)
+            .expect("renews restored B-LTA");
+        let renewed: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+        let renewed_components = renewed["header"]["etsiU"]
+            .as_array()
+            .expect("renewed etsiU");
+
+        assert_eq!(&renewed_components[..3], expected_components);
+        assert!(renewed_components[3]["arcTst"].is_object());
+    }
+}
+
+#[test]
+fn restored_b_lta_accepts_multiple_signature_timestamps() {
+    let initial_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&initial_authority)
+        .expect("the archive authority issues a token");
+    let mut serialization: Value =
+        serde_json::from_str(archived.as_str()).expect("flattened JWS JSON");
+    let components = serialization["header"]["etsiU"]
+        .as_array_mut()
+        .expect("etsiU components");
+    let signature_timestamp = components
+        .iter()
+        .find(|component| component.get("sigTst").is_some())
+        .expect("signature time-stamp component")
+        .clone();
+    components.insert(1, signature_timestamp);
+    let expected_components = components.clone();
+    let serialized = serde_json::to_string(&serialization).expect("flattened JWS JSON");
+
+    let restored = JadesSignature::restore_archived(&serialized)
+        .expect("restores B-LTA with multiple signature time-stamps");
+    let renewal_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let renewed = restored
+        .renew_archive_timestamp(JadesValidationValues::default(), &renewal_authority)
+        .expect("renews restored B-LTA");
+    let renewed: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let renewed_components = renewed["header"]["etsiU"]
+        .as_array()
+        .expect("renewed etsiU");
+
+    assert_eq!(&renewed_components[..5], expected_components);
+    assert!(renewed_components[5]["arcTst"].is_object());
+}
+
+#[test]
 fn restoring_requires_a_complete_b_lta_signature() {
     let b_lt = b_lt_signature_with_encoding(b"payload", EtsiUEncoding::Base64Url);
 

@@ -77,6 +77,8 @@ run_case "removing_the_explicit_passport_refusal_is_refused" reject \
     "sed -i '/\"archived\" => Err/d' crates/dpp-domain/src/status/lifecycle.rs"
 run_case "accepted_archive_alias_is_refused" reject \
     "sed -i '/\"retired\" => Ok/i\\            \"archive\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "accepted_grouped_archive_alias_is_refused" reject \
+    "sed -i '/\"retired\" => Ok/i\\            \"archive\" | \"retired\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
 run_case "commented_refusal_does_not_hide_accepted_archived_arm" reject \
     "sed -i 's/\"archived\" => Err(/\/\/ \"archived\" => Err(/; /\"retired\" => Ok/i\\            \"archived\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
 

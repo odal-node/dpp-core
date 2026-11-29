@@ -130,7 +130,12 @@ if [ -z "$deserializer" ] || ! printf '%s\n' "$deserializer" \
 fi
 
 accepted_archive_values="$(printf '%s\n' "$deserializer" \
-    | perl -0ne 'print "$&\n" while /"[^"\\]*archiv[^"\\]*"\s*=>\s*Ok\s*\(/ig')"
+    | perl -0ne '
+        while (/("(?:[^"\\]|\\.)*"(?:\s*\|\s*"(?:[^"\\]|\\.)*")*)\s*=>\s*Ok\s*\(/g) {
+            my $arm = $1;
+            print "$arm\n" if $arm =~ /"(?:[^"\\]|\\.)*archiv(?:[^"\\]|\\.)*"/i;
+        }
+    ')"
 if [ -n "$accepted_archive_values" ]; then
     printf '%s\n' "$accepted_archive_values"
     echo "ERROR: PassportStatus must not accept an archive vocabulary value as a lifecycle status."

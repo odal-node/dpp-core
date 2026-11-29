@@ -285,16 +285,12 @@ impl JadesSignature {
         let has_long_term_evidence = components[..first_archive].iter().any(|component| {
             component.contains_key("xVals")
                 || component.contains_key("rVals")
+                || component.contains_key("axVals")
+                || component.contains_key("arVals")
                 || component.contains_key("tstVD")
+                || component.contains_key("anyValData")
         });
-        if !has_signature_timestamp
-            || !has_long_term_evidence
-            || components
-                .iter()
-                .filter(|component| component.contains_key("sigTst"))
-                .count()
-                != 1
-        {
+        if !has_signature_timestamp || !has_long_term_evidence {
             return Err(JadesRestoreError::NotArchived);
         }
 
