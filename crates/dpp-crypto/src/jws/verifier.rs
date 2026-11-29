@@ -3,7 +3,7 @@
 
 use base64::Engine;
 use serde::Deserialize;
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::{Error as _, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 use std::fmt;
 
@@ -15,13 +15,24 @@ use super::public_key::PublicKey;
 const B64: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
+#[derive(Debug, thiserror::Error)]
+#[error("invalid JWS payload base64url: {0}")]
+struct PayloadDecodeError(#[source] base64::DecodeError);
+
+/// Whether a JWS verification error came from decoding the authenticated payload.
+#[must_use]
+pub fn is_payload_decode_error(error: &anyhow::Error) -> bool {
+    error.downcast_ref::<PayloadDecodeError>().is_some()
+}
+
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct FlattenedJws {
     #[serde(default)]
     protected: OptionalField<String>,
     #[serde(default)]
     header: OptionalField<UniqueObject>,
+    #[serde(default)]
+    signatures: OptionalField<Value>,
     payload: String,
     signature: String,
 }
@@ -43,7 +54,108 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for OptionalField<T> {
     }
 }
 
+#[derive(Clone)]
 struct UniqueObject(Map<String, Value>);
+
+struct UniqueValue(Value);
+
+impl<'de> Deserialize<'de> for UniqueValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(UniqueValueVisitor)
+    }
+}
+
+struct UniqueValueVisitor;
+
+impl<'de> Visitor<'de> for UniqueValueVisitor {
+    type Value = UniqueValue;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON value with unique object member names")
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Bool(value)))
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Number(value.into())))
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Number(value.into())))
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        serde_json::Number::from_f64(value)
+            .map(Value::Number)
+            .map(UniqueValue)
+            .ok_or_else(|| E::custom("non-finite JSON number"))
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::String(value.to_owned())))
+    }
+
+    fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::String(value)))
+    }
+
+    fn visit_none<E>(self) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Null))
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Null))
+    }
+
+    fn visit_seq<A>(self, mut access: A) -> Result<Self::Value, A::Error>
+    where
+        A: SeqAccess<'de>,
+    {
+        let mut values = Vec::new();
+        while let Some(UniqueValue(value)) = access.next_element()? {
+            values.push(value);
+        }
+        Ok(UniqueValue(Value::Array(values)))
+    }
+
+    fn visit_map<A>(self, mut access: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let mut object = Map::new();
+        while let Some((name, UniqueValue(value))) = access.next_entry()? {
+            if object.contains_key(&name) {
+                return Err(A::Error::custom(format!(
+                    "duplicate object member {name:?}"
+                )));
+            }
+            object.insert(name, value);
+        }
+        Ok(UniqueValue(Value::Object(object)))
+    }
+}
+
+pub(crate) fn parse_unique_json(input: &[u8]) -> Option<Value> {
+    let mut deserializer = serde_json::Deserializer::from_slice(input);
+    let UniqueValue(value) = UniqueValue::deserialize(&mut deserializer).ok()?;
+    deserializer.end().ok()?;
+    Some(value)
+}
+
+pub(crate) struct FlattenedJwsParts {
+    pub(crate) protected: String,
+    pub(crate) header: Option<Map<String, Value>>,
+    pub(crate) payload: String,
+    pub(crate) signature: String,
+}
 
 impl<'de> Deserialize<'de> for UniqueObject {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -64,7 +176,9 @@ impl<'de> Deserialize<'de> for UniqueObject {
                 A: MapAccess<'de>,
             {
                 let mut object = Map::new();
-                while let Some((name, value)) = access.next_entry::<String, Value>()? {
+                while let Some((name, UniqueValue(value))) =
+                    access.next_entry::<String, UniqueValue>()?
+                {
                     if object.contains_key(&name) {
                         return Err(A::Error::custom(format!(
                             "duplicate object member {name:?}"
@@ -87,29 +201,62 @@ impl<'de> Deserialize<'de> for UniqueObject {
 /// extension (`crit`, RFC 7515 clause 4.1.11), whose `alg` is not the key's algorithm, or
 /// that conflicts with the unprotected header is refused as `Ok(false)`. Returns `Err` for
 /// malformed base64 signature data, a signature of the wrong length, or malformed payload
-/// base64url after the signature otherwise verifies.
+/// base64url after a correctly sized signature otherwise verifies.
 pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
+    Ok(verify_jws_with_payload(jws, key)?.is_some())
+}
+
+/// Verify a compact JWS or flattened JWS JSON Serialization and return its
+/// authenticated, decoded payload bytes.
+///
+/// Returns `Ok(None)` when the signature, header, or serialization is refused.
+/// Returns `Err` for malformed base64 signature data, a signature of the wrong
+/// length, or malformed payload base64url after the signature otherwise verifies.
+pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> anyhow::Result<Option<Vec<u8>>> {
     if jws.trim_start().starts_with('{') {
-        return verify_flattened_jws(jws, key);
+        let Some(flattened) = parse_flattened_jws(jws) else {
+            return Ok(None);
+        };
+        return verify_signature(
+            &flattened.protected,
+            &flattened.payload,
+            &flattened.signature,
+            key,
+        );
     }
 
     let parts: Vec<&str> = jws.splitn(3, '.').collect();
     if parts.len() != 3 {
-        return Ok(false);
+        return Ok(None);
     }
 
     verify_signature(parts[0], parts[1], parts[2], key)
 }
 
-fn verify_flattened_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
-    let Ok(flattened) = serde_json::from_str::<FlattenedJws>(jws) else {
-        return Ok(false);
-    };
-    let Some(protected) = flattened_protected(flattened.protected, flattened.header) else {
-        return Ok(false);
-    };
+pub(crate) fn parse_flattened_jws(jws: &str) -> Option<FlattenedJwsParts> {
+    let flattened = serde_json::from_str::<FlattenedJws>(jws).ok()?;
+    if flattened.signatures.0.is_some() {
+        return None;
+    }
+    let protected = flattened.protected.0?;
+    let protected_header = decode_protected_header(&protected)?;
+    let header = flattened.header.0.map(|UniqueObject(header)| header);
+    if header.as_ref().is_some_and(|unprotected| {
+        unprotected.contains_key("crit")
+            || unprotected.contains_key("b64")
+            || unprotected
+                .keys()
+                .any(|name| protected_header.0.contains_key(name))
+    }) {
+        return None;
+    }
 
-    verify_signature(&protected, &flattened.payload, &flattened.signature, key)
+    Some(FlattenedJwsParts {
+        protected,
+        header,
+        payload: flattened.payload,
+        signature: flattened.signature,
+    })
 }
 
 fn verify_signature(
@@ -117,11 +264,11 @@ fn verify_signature(
     payload: &str,
     signature: &str,
     key: &PublicKey,
-) -> anyhow::Result<bool> {
+) -> anyhow::Result<Option<Vec<u8>>> {
     // The key names its algorithm; the protected header may only confirm it.
     // This rejects `alg:none`, substitution downgrades, and unsupported `crit`.
     if header_refusal_for_segment(protected, key.algorithm()).is_some() {
-        return Ok(false);
+        return Ok(None);
     }
     let signing_input = format!("{protected}.{payload}");
     let sig_bytes = B64
@@ -138,10 +285,11 @@ fn verify_signature(
     }
 
     if !key.verify(signing_input.as_bytes(), &sig_bytes) {
-        return Ok(false);
+        return Ok(None);
     }
-    B64.decode(payload).map_err(anyhow::Error::new)?;
-    Ok(true)
+    B64.decode(payload)
+        .map(Some)
+        .map_err(|error| anyhow::Error::new(PayloadDecodeError(error)))
 }
 
 /// The absolute form of an identifier inside the document `document_id`: a
@@ -235,30 +383,10 @@ fn decode_protected_header(header_b64: &str) -> Option<UniqueObject> {
 
 fn protected_segment(jws: &str) -> Option<String> {
     if jws.trim_start().starts_with('{') {
-        let flattened = serde_json::from_str::<FlattenedJws>(jws).ok()?;
-        flattened_protected(flattened.protected, flattened.header)
+        parse_flattened_jws(jws).map(|flattened| flattened.protected)
     } else {
         jws.split('.').next().map(str::to_owned)
     }
-}
-
-fn flattened_protected(
-    protected: OptionalField<String>,
-    header: OptionalField<UniqueObject>,
-) -> Option<String> {
-    let protected = protected.0?;
-    let protected_header = decode_protected_header(&protected)?;
-    if header.0.is_some_and(|unprotected| {
-        unprotected.0.contains_key("crit")
-            || unprotected.0.contains_key("b64")
-            || unprotected
-                .0
-                .keys()
-                .any(|name| protected_header.0.contains_key(name))
-    }) {
-        return None;
-    }
-    Some(protected)
 }
 
 /// Extract the `kid` field from the JWS protected header.

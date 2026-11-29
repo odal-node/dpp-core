@@ -36,49 +36,21 @@ a domain type.
   at higher levels. B-T obtains an RFC 3161 token through the caller's `TimestampAuthority`;
   B-LT adds caller-supplied certificate and revocation material; B-LTA obtains an archive
   token through `ArchiveTimestampAuthority`. Timestamp construction uses Base64url `etsiU`
-  incorporation by default; callers can explicitly select clear-JSON incorporation with an
-  RFC 8785-canonicalized imprint when their relying parties support the indicated
-  canonicalization algorithm. The builder performs no I/O and does not decide whether
-  evidence is complete or trusted.
+  incorporation by default, appending each encoded component unchanged to the archive
+  imprint. Callers can select clear-JSON incorporation, which canonicalizes each component
+  with RFC 8785. The builder performs no I/O and does not decide whether evidence is complete
+  or trusted.
 - You need **selective disclosure** over a JSON payload: claim values replaced with
   salted hashes, so a holder can reveal a subset later. The `sd_jwt` module implements
   the mechanism of IETF RFC 9901. Which claims are sensitive is `dpp-domain`'s question,
   and credentials are `dpp-vc`'s.
 
-## COSE_Sign1
-
-The `cose` module signs and verifies attached-payload `COSE_Sign1` messages (RFC 9052)
-with the same Ed25519 and ECDSA keys used by JWS. Signing takes a `KeyEntry`, payload,
-caller-supplied byte-string `kid`, and optional protected `typ` and content type. The
-verifier takes the expected `PublicKey`; it returns the verified payload and protected
-header values, but does not resolve or trust the key. It accepts both tagged and untagged
-messages and both polymorphic and RFC 9864 fully specified algorithm identifiers for the
-key's algorithm; detached payloads are refused.
-
-```rust
-use dpp_crypto::cose::{CoseError, sign_sign1, verify_sign1};
-use dpp_crypto::keystore::KeyEntry;
-
-fn round_trip(key: &KeyEntry) -> Result<(), CoseError> {
-    let payload = br#"{"product":"battery"}"#;
-    let message = sign_sign1(
-        key,
-        payload,
-        b"issuer-key-1",
-        Some("application/vc"),
-        Some("application/json"),
-    )?;
-    let verified = verify_sign1(&message, &key.public_key())?;
-    assert_eq!(verified.payload, payload.to_vec());
-    Ok(())
-}
-```
-
 ## JAdES construction
 
-The `jades` module builds attached-payload signatures to ETSI TS 119 182-1 V1.2.1. It
-prepares the protected header and JWS signing input, then accepts the raw signature
-value from the signing key or service. It does not choose or invoke that signer.
+The `jades` module assembles attached-payload JAdES structures described by ETSI
+TS 119 182-1 V1.2.1. It prepares the protected header and JWS signing input, then
+accepts the raw signature value from the signing key or service. It does not choose
+or invoke that signer.
 
 | Baseline level | Construction | Serialization |
 |---|---|---|
@@ -88,12 +60,17 @@ value from the signing key or service. It does not choose or invoke that signer.
 | B-LTA | Add an archive time-stamp through `ArchiveTimestampAuthority`; archive renewal appends a later token while preserving prior components | Flattened JWS JSON |
 
 `TimestampAuthority` receives the base64url signature value; `ArchiveTimestampAuthority`
-receives the archive imprint input. Their implementations belong to the application and
-may perform network I/O. They must validate RFC 3161 responses and message imprints before
-returning a token. The crate does not parse or validate certificates, select trust anchors,
-check revocation status, or establish that supplied B-LT evidence is complete. DSS tests
-recognize the expected baseline levels and detect selected corrupted timestamp inputs, but
-self-signed fixtures do not establish trust, qualified status, or complete AdES validation.
+receives the base64url payload, period, protected-header segment, period, signature segment,
+period, and ordered `etsiU` components. Base64url components are appended unchanged; clear
+JSON components are canonicalized individually with RFC 8785. Their implementations belong
+to the application and may perform network I/O. They must validate RFC 3161 responses and
+message imprints before returning a token. `JadesSignature::restore_archived` restores a
+flattened B-LTA structure for renewal but does not verify its signature or timestamp tokens.
+The caller must validate them before relying on the restored value. The crate does not parse
+or validate certificates, select trust anchors, check revocation status, or establish that
+supplied B-LT evidence is complete. DSS tests recognize expected baseline levels, including
+renewed B-LTA, and reject selected corrupted timestamp inputs, but self-signed fixtures do
+not establish trust, qualified status, or complete AdES validation.
 
 ## Example
 
@@ -172,8 +149,8 @@ assert!(entry.public_key().verify(message, &signature));
   `Ed25519`, per RFC 8037. P-256 signs with `alg: "ES256"`, P-384 with `"ES384"` and
   P-521 with `"ES512"`, all with RFC 6979 deterministic nonces and low-S signatures,
   per RFC 7518 section 3.4.
-- The `jades` module produces **structurally conformant** JAdES-B-B, B-T, B-LT and B-LTA
-  signatures. The caller-provided `TimestampAuthority` and `ArchiveTimestampAuthority`
+- The `jades` module assembles JAdES B-B, B-T, B-LT and B-LTA structures. The
+  caller-provided `TimestampAuthority` and `ArchiveTimestampAuthority`
   are responsible for validating their RFC 3161 responses and matching message imprints;
   the caller selects and supplies B-LT validation values. None of these levels makes a
   signature *qualified*:

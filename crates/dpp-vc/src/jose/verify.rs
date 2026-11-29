@@ -1,10 +1,9 @@
 //! Verifying a credential secured as a VC-JOSE-COSE `vc+jwt`, and the checks a
 //! presentation's outer token shares with it.
 
-use base64::Engine as _;
 use serde_json::{Map, Value};
 
-use dpp_crypto::jws::verifier::{header_refusal, verify_jws};
+use dpp_crypto::jws::verifier::{header_refusal, verify_jws_with_payload};
 use dpp_crypto::jws::{HeaderRefusal, PublicKey};
 
 use super::absolute_url::is_absolute_url;
@@ -141,10 +140,10 @@ pub(crate) fn open_token(
         }
         Some(_) => return Err(JoseError::UnreadableHeader),
     }
-    match verify_jws(jws, key) {
-        Ok(true) => {}
-        Ok(false) => return Err(JoseError::SignatureDoesNotVerify),
-        Err(error) if error.downcast_ref::<base64::DecodeError>().is_some() => {
+    let payload_bytes = match verify_jws_with_payload(jws, key) {
+        Ok(Some(payload)) => payload,
+        Ok(None) => return Err(JoseError::SignatureDoesNotVerify),
+        Err(error) if dpp_crypto::jws::verifier::is_payload_decode_error(&error) => {
             return Err(JoseError::MalformedPayload {
                 reason: format!("not base64url: {error}"),
             });
@@ -154,7 +153,7 @@ pub(crate) fn open_token(
                 reason: e.to_string(),
             });
         }
-    }
+    };
     match media_type::header_type_refusal(jws, typ, cty) {
         None => {}
         Some(TypeRefusal::Typ { found }) => {
@@ -174,14 +173,8 @@ pub(crate) fn open_token(
         Some(TypeRefusal::Unreadable) => return Err(JoseError::UnreadableHeader),
     }
 
-    let payload = jws.split('.').nth(1).unwrap_or_default();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(payload)
-        .map_err(|e| JoseError::MalformedPayload {
-            reason: format!("not base64url: {e}"),
-        })?;
     let Value::Object(payload) =
-        serde_json::from_slice(&bytes).map_err(|e| JoseError::MalformedPayload {
+        serde_json::from_slice(&payload_bytes).map_err(|e| JoseError::MalformedPayload {
             reason: format!("not JSON: {e}"),
         })?
     else {

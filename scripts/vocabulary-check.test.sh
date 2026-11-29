@@ -63,6 +63,8 @@ run_case "jades_crypto_and_unrelated_wire_vocabularies_are_accepted" accept \
     'mkdir -p crates/dpp-crypto/src/jades crates/other/src crates/other/schemas && printf "%s\n" "pub enum JadesSignatureLevel { Archived }" > crates/dpp-crypto/src/jades/builder.rs && printf "%s\n" "#[serde(rename = \"archived\")]" "struct OtherProtocol;" > crates/other/src/protocol.rs && printf "%s\n" "{ \"enum\": [\"archived\"] }" > crates/other/schemas/protocol.json'
 run_case "passport_archived_variant_is_refused" reject \
     "sed -i '/^    Retired,/i\\    Archived,' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "comment_brace_does_not_hide_archived_variant" reject \
+    "sed -i '/^    Retired,/i\\    /// This brace must not end the enum: }\\n    #[doc = \"This brace is inside a string: }\"]\\n    Archived,' crates/dpp-domain/src/status/lifecycle.rs"
 run_case "passport_archive_variant_is_refused" reject \
     "sed -i '/^    Retired,/i\\    Archive,' crates/dpp-domain/src/status/lifecycle.rs"
 run_case "passport_serde_rename_is_refused" reject \
@@ -73,6 +75,10 @@ run_case "archived_passport_wire_value_is_refused" reject \
     "sed -i 's/PassportStatus::Retired => \"retired\"/PassportStatus::Retired => \"archived\"/' crates/dpp-domain/src/status/lifecycle.rs"
 run_case "removing_the_explicit_passport_refusal_is_refused" reject \
     "sed -i '/\"archived\" => Err/d' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "accepted_archive_alias_is_refused" reject \
+    "sed -i '/\"retired\" => Ok/i\\            \"archive\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
+run_case "commented_refusal_does_not_hide_accepted_archived_arm" reject \
+    "sed -i 's/\"archived\" => Err(/\/\/ \"archived\" => Err(/; /\"retired\" => Ok/i\\            \"archived\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
 
 echo "vocabulary-check.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -219,19 +219,27 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **JAdES B-LT and B-LTA construction.** `JadesLongTermEvidence` adds typed, caller-supplied
   certificate and revocation material as ETSI `xVals`, `rVals`, and `tstVD` components to a
-  B-T signature. `ArchiveTimestampAuthority` receives the RFC 8785-canonicalized archive
-  imprint input; archive tokens are appended as `arcTst`, and renewal preserves prior
-  components while adding `anyValData` when new validation data is needed. The DSS 6.2 oracle
-  recognizes generated signatures at `JAdES-BASELINE-T`, `JAdES-BASELINE-LT`, and
+  B-T signature. `ArchiveTimestampAuthority` receives the archive-imprint bytes: the base64url
+  payload, period, base64url protected header, period, base64url signature, period, then the
+  `etsiU` components in order. Base64url components are appended unchanged; clear-JSON
+  components are canonicalized individually with RFC 8785. The authority must hash the
+  supplied bytes unchanged. Archive tokens are appended as `arcTst`, and renewal preserves
+  prior components while adding `anyValData` when new validation data is needed. A serialized
+  B-LTA can be restored for renewal; restoration is structural and does not verify its
+  signature or timestamps. The DSS 6.2
+  oracle recognizes generated signatures at `JAdES-BASELINE-T`, `JAdES-BASELINE-LT`, and
   `JAdES-BASELINE-LTA`; local self-signed test certificates establish structure/level only,
   not trust or qualified status. The ports do no I/O, and the caller remains responsible for
-  evidence selection and validation. (#687)
+  evidence selection and validation. (#687, #712)
 
-- **JWS payload errors follow signature verification.** `verify_jws` reports malformed
-  payload base64url as a `base64::DecodeError` only after the signature verifies; an invalid
-  signature remains `Ok(false)`. `dpp-vc` maps authenticated malformed payloads to
-  `JoseError::MalformedPayload` and reports protected `b64: false` as
-  `UnencodedPayload` for VC JWT and status-list tokens.
+- **JWS verification returns authenticated payload bytes.** `verify_jws_with_payload` returns
+  the decoded payload only after signature verification. `verify_jws` reports malformed
+  payload base64url as a typed error, distinguishable with `is_payload_decode_error`;
+  malformed signature base64 and wrong-length signatures return `Err`, while a well-formed
+  signature that fails cryptographic verification returns `Ok(false)`. `dpp-vc` maps
+  authenticated malformed payloads to
+  `JoseError::MalformedPayload` for VC JWTs and `BadClaim("payload")` for status-list tokens,
+  and reports protected `b64: false` as `UnencodedPayload`. (#713)
 
 - **JAdES protected headers refuse blank values.** `JadesHeader::to_json_bytes` rejects
   whitespace-only `alg` values and blank supplied `cty` values with distinct errors.

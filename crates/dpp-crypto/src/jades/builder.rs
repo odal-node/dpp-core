@@ -15,11 +15,13 @@ use base64::Engine;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use super::error::JadesRestoreError;
 use super::header::{EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader};
 use super::timestamp::{
     ArchiveTimestampAuthority, JadesArchiveTimestampError, JadesTimestampError, TimestampAuthority,
 };
 use super::validation::{JadesLongTermEvidence, JadesValidationError, JadesValidationValues};
+use crate::jws::verifier::{parse_flattened_jws, parse_unique_json};
 
 const B64: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -201,6 +203,119 @@ enum JadesSignatureLevel {
 }
 
 impl JadesSignature {
+    /// Restore a flattened B-LTA signature so a later archive time-stamp can
+    /// be added without changing its prior components.
+    ///
+    /// This checks the JWS and `etsiU` structure and preserves the original
+    /// Base64url components. It does not verify the signature or validate any
+    /// timestamp token; callers must do that before relying on the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the serialization is malformed, the `etsiU`
+    /// components are mixed or invalid, or the signature does not contain the
+    /// B-T, B-LT and B-LTA structures required for renewal.
+    pub fn restore_archived(serialized: &str) -> Result<Self, JadesRestoreError> {
+        let flattened =
+            parse_flattened_jws(serialized).ok_or(JadesRestoreError::InvalidSerialization)?;
+        if !is_canonical_base64url(&flattened.protected)
+            || !is_canonical_base64url(&flattened.payload)
+            || flattened.signature.is_empty()
+            || !is_canonical_base64url(&flattened.signature)
+        {
+            return Err(JadesRestoreError::InvalidSegmentEncoding);
+        }
+
+        let Some(mut header) = flattened.header else {
+            return Err(JadesRestoreError::MissingEtsiU);
+        };
+        let Some(etsi_u) = header.remove("etsiU") else {
+            return Err(JadesRestoreError::MissingEtsiU);
+        };
+        if !header.is_empty() {
+            return Err(JadesRestoreError::UnsupportedUnprotectedParameter);
+        }
+        let Value::Array(serialized_components) = etsi_u else {
+            return Err(JadesRestoreError::InvalidEtsiU);
+        };
+        if serialized_components.is_empty() {
+            return Err(JadesRestoreError::InvalidEtsiU);
+        }
+
+        let mut components = Vec::with_capacity(serialized_components.len());
+        let mut encoded_components = Vec::with_capacity(serialized_components.len());
+        let mut encoding = None;
+        for (index, serialized_component) in serialized_components.into_iter().enumerate() {
+            let (component, component_encoding, encoded) = match serialized_component {
+                Value::String(encoded) => {
+                    let decoded = B64
+                        .decode(&encoded)
+                        .map_err(|_| JadesRestoreError::InvalidEtsiUEncoding { index })?;
+                    if B64.encode(&decoded) != encoded {
+                        return Err(JadesRestoreError::InvalidEtsiUEncoding { index });
+                    }
+                    let Value::Object(component) = parse_unique_json(&decoded)
+                        .ok_or(JadesRestoreError::InvalidEtsiUEncoding { index })?
+                    else {
+                        return Err(JadesRestoreError::InvalidEtsiUComponent { index });
+                    };
+                    (component, EtsiUEncoding::Base64Url, Some(encoded))
+                }
+                Value::Object(component) => (component, EtsiUEncoding::ClearJson, None),
+                _ => return Err(JadesRestoreError::InvalidEtsiUComponent { index }),
+            };
+            if component.len() != 1 {
+                return Err(JadesRestoreError::InvalidEtsiUComponent { index });
+            }
+            if encoding.is_some_and(|existing| existing != component_encoding) {
+                return Err(JadesRestoreError::MixedEtsiUEncoding);
+            }
+            encoding = Some(component_encoding);
+            components.push(component);
+            encoded_components.push(encoded);
+        }
+
+        let first_archive = components
+            .iter()
+            .position(|component| component.contains_key("arcTst"))
+            .ok_or(JadesRestoreError::NotArchived)?;
+        let has_signature_timestamp = components[..first_archive]
+            .iter()
+            .any(|component| component.contains_key("sigTst"));
+        let has_long_term_evidence = components[..first_archive].iter().any(|component| {
+            component.contains_key("xVals")
+                || component.contains_key("rVals")
+                || component.contains_key("tstVD")
+        });
+        if !has_signature_timestamp
+            || !has_long_term_evidence
+            || components
+                .iter()
+                .filter(|component| component.contains_key("sigTst"))
+                .count()
+                != 1
+        {
+            return Err(JadesRestoreError::NotArchived);
+        }
+
+        let Some(encoding) = encoding else {
+            return Err(JadesRestoreError::InvalidEtsiU);
+        };
+        let unprotected_header = JadesUnprotectedHeader::from_serialized_components(
+            components,
+            encoded_components,
+            encoding,
+        );
+        Ok(Self {
+            serialized: serialized.to_owned(),
+            protected_b64: flattened.protected,
+            payload_b64: flattened.payload,
+            signature_b64: flattened.signature,
+            unprotected_header: Some(unprotected_header),
+            level: JadesSignatureLevel::Archived,
+        })
+    }
+
     fn from_flattened(
         protected_b64: String,
         payload_b64: String,
@@ -242,7 +357,7 @@ impl JadesSignature {
             "signature".to_owned(),
             Value::String(self.signature_b64.clone()),
         );
-        serialization.insert("header".to_owned(), unprotected_header.to_json_value());
+        serialization.insert("header".to_owned(), unprotected_header.to_json_value()?);
         self.serialized = serde_json::to_string(&Value::Object(serialization))?;
         Ok(())
     }
@@ -309,11 +424,13 @@ impl JadesSignature {
 
     /// Add the first archive time-stamp to a B-LT signature.
     ///
-    /// ETSI TS 119 182-1 clause 5.3.6.2 constructs the imprint input from the
-    /// base64url payload, protected header, and signature segments, followed by
-    /// each existing `etsiU` component canonicalized with RFC 8785 JCS. The
-    /// archive token's `arcTst` component is appended only after the authority
-    /// has received that input. `canonAlg` identifies the canonicalization used.
+    /// ETSI TS 119 182-1 clause 5.3.6.2 constructs the input from the base64url
+    /// payload, protected-header and signature segments, separated by periods,
+    /// followed by the existing `etsiU` components. Base64url incorporation
+    /// appends their encoded strings unchanged; clear-JSON incorporation
+    /// canonicalizes each component with RFC 8785 JCS. The authority must hash
+    /// the supplied bytes unchanged. The archive token's `arcTst` component is
+    /// appended only after the authority has received that input.
     ///
     /// # Errors
     ///
@@ -517,21 +634,32 @@ fn archive_timestamp_input(
     input.extend_from_slice(signature_b64.as_bytes());
     input.push(b'.');
 
-    for component in unprotected_header.components() {
+    for (component, encoded_component) in unprotected_header
+        .components()
+        .iter()
+        .zip(unprotected_header.encoded_components())
+    {
         let component = Value::Object(component.clone());
         match unprotected_header.encoding() {
             EtsiUEncoding::ClearJson => {
                 let canonical = crate::jws::canonical::canonicalize(&component)?;
                 input.extend_from_slice(&canonical);
             }
-            EtsiUEncoding::Base64Url => {
-                let encoded = B64.encode(serde_json::to_vec(&component)?);
-                input.extend_from_slice(encoded.as_bytes());
-            }
+            EtsiUEncoding::Base64Url => match encoded_component {
+                Some(encoded) => input.extend_from_slice(encoded.as_bytes()),
+                None => {
+                    input.extend_from_slice(B64.encode(serde_json::to_vec(&component)?).as_bytes())
+                }
+            },
         }
     }
 
     Ok(input)
+}
+
+fn is_canonical_base64url(value: &str) -> bool {
+    B64.decode(value)
+        .is_ok_and(|decoded| B64.encode(decoded) == value)
 }
 
 /// Prepare a JAdES-B-B signature over `payload` with an attached payload.

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use base64::Engine;
 use serde_json::json;
 
 use sha2::Digest;
@@ -65,6 +66,38 @@ async fn signature_is_bound_to_its_payload() {
             .await
             .expect("verify"),
         "JWS must verify against the payload it was signed over"
+    );
+}
+
+#[tokio::test]
+async fn flattened_unprotected_header_cannot_supply_the_compared_payload() {
+    let svc = test_service();
+    let signed_payload = json!({"product": "widget", "status": "draft"});
+    let credential = svc
+        .sign_passport(PassportId::new(), &signed_payload)
+        .await
+        .expect("sign");
+    let expected_payload = json!({"product": "widget", "status": "published"});
+    let canonical = dpp_crypto::jws::canonical::canonicalize(&expected_payload)
+        .expect("canonicalizes expected payload");
+    let [protected, payload, signature] = credential.jws.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    let forged = json!({
+        "protected": protected,
+        "payload": payload,
+        "signature": signature,
+        "header": {
+            "x": format!(".{}.", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(canonical)),
+        },
+    })
+    .to_string();
+
+    assert!(
+        !svc.verify_signature(&forged, &expected_payload)
+            .await
+            .expect("well-formed flattened serialization"),
+        "unsigned header text must not replace the payload the signature covered"
     );
 }
 

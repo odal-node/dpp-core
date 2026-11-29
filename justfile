@@ -403,11 +403,31 @@ jades-oracle:
     # catchable on any machine, and was not being caught on the machines most
     # likely to edit the file: the ones without Maven, which skipped straight
     # past it.
-    python -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('.github/oracle/jades/pom.xml'); print('pom.xml is well-formed XML')"
+    python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('.github/oracle/jades/pom.xml'); print('pom.xml is well-formed XML')"
     command -v mvn >/dev/null || { echo "Maven is not installed, so the DSS run is skipped. The POM check above still ran. CI runs the full oracle in jades-oracle.yml."; exit 0; }
     EMIT_JADES_ARTIFACT=1 cargo test -p dpp-crypto --test jades_oracle_artifact -- --nocapture
     (cd .github/oracle/jades && mvn -q -B package)
-    java -jar .github/oracle/jades/target/jades-oracle.jar target/jades-oracle/signature.jws
+    oracle=.github/oracle/jades/target/jades-oracle.jar
+    java -jar "$oracle" target/jades-oracle/signature-b-b.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
+    java -jar "$oracle" target/jades-oracle/signature-es256.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
+    java -jar "$oracle" target/jades-oracle/signature-es384.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
+    java -jar "$oracle" target/jades-oracle/signature-es512.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
+    java -jar "$oracle" target/jades-oracle/signature.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es256-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es384-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es512-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-b-lta-renewed.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-b-lta-renewed-invalid-imprint.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,FAILED/HASH_FAILURE
+    java -jar "$oracle" target/jades-oracle/signature-es256-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es384-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es512-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es256-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es384-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-es512-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
+    java -jar "$oracle" target/jades-oracle/signature-invalid-timestamp.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND FAILED/SIG_CRYPTO_FAILURE
+    java -jar "$oracle" target/jades-oracle/signature-es256-invalid-archive-imprint.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,FAILED/HASH_FAILURE
 
 # Run all gate checks (fmt → lint → test → plugin tests → doc → audit)
 #

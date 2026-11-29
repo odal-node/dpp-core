@@ -47,6 +47,8 @@ pub enum JadesError {
     /// same signing certificate. Otherwise the header would reference one
     /// certificate and carry another.
     ThumbprintMismatch,
+    /// The protected-header JSON could not be serialized.
+    Serialization,
 }
 
 impl std::fmt::Display for JadesError {
@@ -79,6 +81,7 @@ impl std::fmt::Display for JadesError {
                 "x5t#S256 is not the SHA-256 digest of the first x5c certificate, so the \
                  signature would reference one certificate and carry another"
             ),
+            Self::Serialization => write!(f, "JAdES protected-header JSON serialization failed"),
         }
     }
 }
@@ -232,16 +235,13 @@ impl CertificateRef {
     pub fn is_eu_recognised_profile(&self) -> bool {
         match self {
             Self::ChainWithThumbprint { chain, thumbprint } => {
-                if chain.is_empty()
-                    || validate_certificate_chain(chain).is_err()
-                    || validate_thumbprint(thumbprint).is_err()
-                {
+                let Ok(decoded_chain) = validate_certificate_chain(chain) else {
+                    return false;
+                };
+                if validate_thumbprint(thumbprint).is_err() {
                     return false;
                 }
-                let signing = base64::engine::general_purpose::STANDARD
-                    .decode(&chain[0])
-                    .expect("the entire chain was validated above");
-                Self::thumbprint_of_der(&signing) == Self::Thumbprint(thumbprint.clone())
+                Self::thumbprint_of_der(&decoded_chain[0]) == Self::Thumbprint(thumbprint.clone())
             }
             _ => false,
         }
@@ -271,9 +271,8 @@ impl CertificateRef {
         if let Some(index) = chain.iter().position(Vec::is_empty) {
             return Err(JadesError::InvalidCertificateEncoding { index });
         }
-        let Self::Thumbprint(thumbprint) = Self::thumbprint_of_der(signing) else {
-            unreachable!("thumbprint_of_der always yields a Thumbprint");
-        };
+        let thumbprint =
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(signing));
         Ok(Self::ChainWithThumbprint {
             chain: chain
                 .iter()
@@ -309,14 +308,13 @@ impl CertificateRef {
                 Ok(())
             }
             Self::ChainWithThumbprint { chain, thumbprint } => {
-                validate_certificate_chain(chain)?;
+                let decoded_chain = validate_certificate_chain(chain)?;
                 validate_thumbprint(thumbprint)?;
                 // The guard above leaves `chain` non-empty, so `chain[0]` is the
                 // signing certificate.
-                let signing = base64::engine::general_purpose::STANDARD
-                    .decode(&chain[0])
-                    .expect("the entire chain was validated above");
-                if Self::thumbprint_of_der(&signing) != Self::Thumbprint(thumbprint.clone()) {
+                if Self::thumbprint_of_der(&decoded_chain[0])
+                    != Self::Thumbprint(thumbprint.clone())
+                {
                     return Err(JadesError::ThumbprintMismatch);
                 }
                 map.insert("x5c".to_owned(), chain_value(chain));
@@ -327,7 +325,8 @@ impl CertificateRef {
     }
 }
 
-fn validate_certificate_chain(chain: &[String]) -> Result<(), JadesError> {
+fn validate_certificate_chain(chain: &[String]) -> Result<Vec<Vec<u8>>, JadesError> {
+    let mut decoded_chain = Vec::with_capacity(chain.len());
     for (index, certificate) in chain.iter().enumerate() {
         let decoded = base64::engine::general_purpose::STANDARD
             .decode(certificate)
@@ -335,8 +334,12 @@ fn validate_certificate_chain(chain: &[String]) -> Result<(), JadesError> {
         if decoded.is_empty() {
             return Err(JadesError::InvalidCertificateEncoding { index });
         }
+        decoded_chain.push(decoded);
     }
-    Ok(())
+    if decoded_chain.is_empty() {
+        return Err(JadesError::EmptyCertificateChain);
+    }
+    Ok(decoded_chain)
 }
 
 fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
@@ -371,6 +374,7 @@ pub enum EtsiUEncoding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JadesUnprotectedHeader {
     components: Vec<Map<String, Value>>,
+    encoded_components: Vec<Option<String>>,
     encoding: EtsiUEncoding,
 }
 
@@ -392,6 +396,19 @@ impl JadesUnprotectedHeader {
         component.insert(parameter.into(), value);
         Self {
             components: vec![component],
+            encoded_components: vec![None],
+            encoding,
+        }
+    }
+
+    pub(crate) fn from_serialized_components(
+        components: Vec<Map<String, Value>>,
+        encoded_components: Vec<Option<String>>,
+        encoding: EtsiUEncoding,
+    ) -> Self {
+        Self {
+            components,
+            encoded_components,
             encoding,
         }
     }
@@ -403,12 +420,14 @@ impl JadesUnprotectedHeader {
         let mut component = Map::new();
         component.insert(parameter.into(), value);
         self.components.push(component);
+        self.encoded_components.push(None);
     }
 
     pub(crate) fn insert(&mut self, index: usize, parameter: impl Into<String>, value: Value) {
         let mut component = Map::new();
         component.insert(parameter.into(), value);
         self.components.insert(index, component);
+        self.encoded_components.insert(index, None);
     }
 
     pub(crate) fn index_of(&self, parameter: &str) -> Option<usize> {
@@ -428,26 +447,37 @@ impl JadesUnprotectedHeader {
         &self.components
     }
 
+    pub(crate) fn encoded_components(&self) -> &[Option<String>] {
+        &self.encoded_components
+    }
+
     pub(crate) const fn encoding(&self) -> EtsiUEncoding {
         self.encoding
     }
 
-    pub(crate) fn to_json_value(&self) -> Value {
+    pub(crate) fn to_json_value(&self) -> Result<Value, serde_json::Error> {
         let mut header = Map::new();
-        let components = self.components.iter().cloned().map(|component| {
-            let component = Value::Object(component);
-            match self.encoding {
-                EtsiUEncoding::ClearJson => component,
-                EtsiUEncoding::Base64Url => Value::String(
-                    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
-                        serde_json::to_vec(&component)
-                            .expect("serializing a JSON value to a byte vector cannot fail"),
-                    ),
-                ),
-            }
-        });
-        header.insert("etsiU".to_owned(), Value::Array(components.collect()));
-        Value::Object(header)
+        let components = self
+            .components
+            .iter()
+            .zip(&self.encoded_components)
+            .map(|(component, encoded)| {
+                let component = Value::Object(component.clone());
+                match self.encoding {
+                    EtsiUEncoding::ClearJson => Ok(component),
+                    EtsiUEncoding::Base64Url => match encoded {
+                        Some(encoded) => Ok(Value::String(encoded.clone())),
+                        None => serde_json::to_vec(&component).map(|bytes| {
+                            Value::String(
+                                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes),
+                            )
+                        }),
+                    },
+                }
+            })
+            .collect::<Result<Vec<_>, serde_json::Error>>()?;
+        header.insert("etsiU".to_owned(), Value::Array(components));
+        Ok(Value::Object(header))
     }
 }
 
@@ -560,8 +590,6 @@ impl JadesHeader {
         self.certificate.insert_into(&mut map)?;
         map.insert("iat".to_owned(), Value::Number(self.iat.into()));
 
-        // Infallible: every value inserted above is a string, an array of
-        // strings, or an integer.
-        Ok(serde_json::to_vec(&Value::Object(map)).expect("header is plain JSON"))
+        serde_json::to_vec(&Value::Object(map)).map_err(|_| JadesError::Serialization)
     }
 }

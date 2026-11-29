@@ -15,12 +15,60 @@ fi
 extract_block() {
     local marker="$1" file="$2"
     awk -v marker="$marker" '
-        !found && index($0, marker) { found = 1 }
+        function without_comments(text, output, i, pair, character) {
+            output = ""
+            for (i = 1; i <= length(text);) {
+                pair = substr(text, i, 2)
+                character = substr(text, i, 1)
+                if (block_depth > 0) {
+                    if (pair == "/*") {
+                        block_depth++
+                        i += 2
+                    } else if (pair == "*/") {
+                        block_depth--
+                        i += 2
+                    } else {
+                        i++
+                    }
+                } else if (in_string) {
+                    output = output character
+                    if (string_escape) {
+                        string_escape = 0
+                    } else if (character == "\\") {
+                        string_escape = 1
+                    } else if (character == "\"") {
+                        in_string = 0
+                    }
+                    i++
+                } else if (character == "\"") {
+                    in_string = 1
+                    output = output character
+                    i++
+                } else if (pair == "//") {
+                    break
+                } else if (pair == "/*") {
+                    block_depth = 1
+                    i += 2
+                } else {
+                    output = output substr(text, i, 1)
+                    i++
+                }
+            }
+            return output
+        }
+        function brace_code(text) {
+            gsub(/"([^"\\]|\\.)*"/, "", text)
+            return text
+        }
+        {
+            code = without_comments($0)
+            if (!found && index(code, marker)) found = 1
+        }
         found {
-            line = $0
+            print code
+            line = brace_code(code)
             opens += gsub(/\{/, "", line)
             closes += gsub(/\}/, "", line)
-            print
             if (opens > 0 && opens == closes) exit
         }
     ' "$file"
@@ -78,5 +126,13 @@ deserializer="$(extract_block "impl<'de> Deserialize<'de> for PassportStatus" "$
 if [ -z "$deserializer" ] || ! printf '%s\n' "$deserializer" \
     | perl -0ne 'exit(/"archived"\s*=>\s*Err\s*\(/ ? 0 : 1)'; then
     echo "ERROR: PassportStatus must continue to explicitly refuse the old \"archived\" lifecycle value."
+    exit 1
+fi
+
+accepted_archive_values="$(printf '%s\n' "$deserializer" \
+    | perl -0ne 'print "$&\n" while /"[^"\\]*archiv[^"\\]*"\s*=>\s*Ok\s*\(/ig')"
+if [ -n "$accepted_archive_values" ]; then
+    printf '%s\n' "$accepted_archive_values"
+    echo "ERROR: PassportStatus must not accept an archive vocabulary value as a lifecycle status."
     exit 1
 fi

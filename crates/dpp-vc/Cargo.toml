@@ -1,6 +1,6 @@
 [package]
 name        = "dpp-vc"
-description = "W3C Verifiable Credentials with JOSE/COSE signing, did:web documents and status lists for Odal Node"
+description = "W3C Verifiable Credentials with JOSE/COSE signing, did:web documents and status lists"
 keywords    = ["credentials", "did", "did-web", "jose", "cose"]
 categories  = ["cryptography", "encoding"]
 version.workspace     = true

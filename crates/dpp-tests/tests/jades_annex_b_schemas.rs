@@ -368,8 +368,23 @@ fn base64url_b_t_b_lt_and_b_lta_headers_satisfy_etsis_schema() {
         .clone()
         .add_archive_timestamp(&SchemaTimestampAuthority)
         .expect("adds Base64url arcTst");
+    let renewed = b_lta
+        .clone()
+        .renew_archive_timestamp(
+            JadesValidationValues {
+                certificates: vec![dummy_der()],
+                ..JadesValidationValues::default()
+            },
+            &SchemaTimestampAuthority,
+        )
+        .expect("adds Base64url anyValData and renewed arcTst");
 
-    for (level, signature) in [("B-T", b_t), ("B-LT", b_lt), ("B-LTA", b_lta)] {
+    for (level, signature) in [
+        ("B-T", b_t),
+        ("B-LT", b_lt),
+        ("B-LTA", b_lta),
+        ("renewed B-LTA", renewed),
+    ] {
         let serialization: Value =
             serde_json::from_str(signature.as_str()).expect("flattened JWS JSON");
         let unprotected = &serialization["header"];
@@ -378,13 +393,27 @@ fn base64url_b_t_b_lt_and_b_lta_headers_satisfy_etsis_schema() {
             Vec::<String>::new(),
             "ETSI's unprotected-header schema accepts Base64url {level}: {unprotected}"
         );
+        let mut clear_components = Vec::new();
         for component in unprotected["etsiU"].as_array().expect("etsiU array") {
             let encoded = component.as_str().expect("Base64url etsiU component");
             let decoded = B64URL.decode(encoded).expect("valid Base64url component");
             let decoded: Value = serde_json::from_slice(&decoded).expect("component JSON");
             assert_eq!(decoded.as_object().expect("component object").len(), 1);
+            clear_components.push(decoded);
         }
+        let clear_header = json!({"etsiU": clear_components});
+        assert_eq!(
+            errors_of(&unprotected_header_validator(), &clear_header),
+            Vec::<String>::new(),
+            "decoded ETSI component schema accepts Base64url {level}: {clear_header}"
+        );
     }
+
+    let malformed = json!({"etsiU": [{"sigTst": {"tstTokens": ["AQ=="]}}]});
+    assert!(
+        !errors_of(&unprotected_header_validator(), &malformed).is_empty(),
+        "clear component schema rejects token strings without the required val object"
+    );
 }
 
 /// The defect in the published schema, asserted. It declares

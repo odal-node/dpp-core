@@ -599,6 +599,59 @@ fn emit_and_self_check_a_jades_artifact() {
     std::fs::write(dir.join("signature-b-lta.jws"), jades_b_lta.as_str())
         .expect("writes the JAdES-B-LTA signature");
 
+    let renewed = jades_b_lta
+        .renew_archive_timestamp_with_validation(
+            JadesValidationValues {
+                certificates: vec![cert_der.clone()],
+                ..JadesValidationValues::default()
+            },
+            JadesValidationValues {
+                certificates: vec![cert_der.clone()],
+                ..JadesValidationValues::default()
+            },
+            &authority,
+        )
+        .expect("adds a renewed archive timestamp with anyValData and tstVD");
+    std::fs::write(dir.join("signature-b-lta-renewed.jws"), renewed.as_str())
+        .expect("writes the renewed JAdES-B-LTA signature");
+
+    let mut mutated: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let components = mutated["header"]["etsiU"]
+        .as_array_mut()
+        .expect("renewed etsiU components");
+    let any_val_index = (0..components.len())
+        .find(|&index| {
+            let Some(encoded) = components[index].as_str() else {
+                return false;
+            };
+            let Ok(decoded) = B64URL.decode(encoded) else {
+                return false;
+            };
+            serde_json::from_slice::<Value>(&decoded)
+                .is_ok_and(|component| component.get("anyValData").is_some())
+        })
+        .expect("renewal emits anyValData");
+    let encoded = components[any_val_index]
+        .as_str()
+        .expect("Base64url anyValData component");
+    let mut component: Value = serde_json::from_slice(
+        &B64URL
+            .decode(encoded)
+            .expect("anyValData component is Base64url"),
+    )
+    .expect("anyValData component JSON");
+    component["anyValData"]["xVals"][0]["x509Cert"]["val"] = Value::String(
+        base64::engine::general_purpose::STANDARD.encode(b"tampered renewal evidence"),
+    );
+    components[any_val_index] = Value::String(
+        B64URL.encode(serde_json::to_vec(&component).expect("serializes mutated anyValData")),
+    );
+    std::fs::write(
+        dir.join("signature-b-lta-renewed-invalid-imprint.jws"),
+        serde_json::to_string(&mutated).expect("mutated renewed JWS JSON"),
+    )
+    .expect("writes the renewal-imprint mutation");
+
     std::fs::write(dir.join("certificate.der"), &cert_der).expect("writes the certificate");
     println!("wrote JAdES artefacts to {}", dir.display());
 }

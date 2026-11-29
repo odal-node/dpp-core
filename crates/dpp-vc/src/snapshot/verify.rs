@@ -1,8 +1,8 @@
 //! Verifying a continuity snapshot's time bound.
 
-use base64::Engine;
 use chrono::{DateTime, Duration, Utc};
-use dpp_crypto::jws::{PublicKey, canonical::canonicalize, verify_jws};
+use dpp_crypto::jws::verifier::verify_jws_with_payload;
+use dpp_crypto::jws::{PublicKey, canonical::canonicalize};
 use serde_json::Value;
 
 use super::bound::SnapshotBound;
@@ -84,24 +84,22 @@ pub fn verify_snapshot_bound(
     // valid signature over other bytes says nothing about this document, and
     // matching bytes with no valid signature say nothing about who produced
     // them.
-    match verify_jws(proof, key) {
-        Ok(true) => {}
-        Ok(false) => {
+    let signed = match verify_jws_with_payload(proof, key) {
+        Ok(Some(payload)) => payload,
+        Ok(None) => {
             return SnapshotBound::Unproven("snapshot proof does not verify".to_owned());
         }
         Err(e) => {
             return SnapshotBound::Unproven(format!("snapshot proof is malformed: {e}"));
         }
-    }
+    };
 
     let mut covered = object.clone();
     covered.remove(PROOF_KEY);
     let Ok(expected) = canonicalize(&Value::Object(covered)) else {
         return SnapshotBound::Unproven("snapshot document cannot be canonicalized".to_owned());
     };
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    let signed = proof.split('.').nth(1).and_then(|p| b64.decode(p).ok());
-    if signed.as_deref() != Some(expected.as_slice()) {
+    if signed != expected {
         return SnapshotBound::Unproven(
             "snapshot proof covers different bytes than this document".to_owned(),
         );

@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use base64::Engine;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::super::*;
 use super::common::header;
@@ -34,13 +34,13 @@ impl TimestampAuthority for SignatureAuthority {
 }
 
 fn b_lt_signature(payload: &[u8]) -> JadesSignature {
+    b_lt_signature_with_encoding(payload, EtsiUEncoding::ClearJson)
+}
+
+fn b_lt_signature_with_encoding(payload: &[u8], encoding: EtsiUEncoding) -> JadesSignature {
     let b_t = prepare(&header(), payload)
         .expect("prepares")
-        .assemble_with_timestamp_with_encoding(
-            &[0x42; 64],
-            &SignatureAuthority,
-            EtsiUEncoding::ClearJson,
-        )
+        .assemble_with_timestamp_with_encoding(&[0x42; 64], &SignatureAuthority, encoding)
         .expect("the test TSA returns a signature time-stamp");
     b_t.add_long_term_evidence(JadesLongTermEvidence {
         signature: JadesValidationValues {
@@ -261,6 +261,102 @@ fn archive_renewal_appends_evidence_without_changing_the_previous_prefix() {
         std::str::from_utf8(&inputs[1]).expect("imprint contains JSON and ASCII"),
         expected_second_imprint
     );
+}
+
+#[test]
+fn restored_base64url_b_lta_preserves_encoded_components_during_renewal() {
+    let initial_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let archived = b_lt_signature_with_encoding(b"payload", EtsiUEncoding::Base64Url)
+        .add_archive_timestamp(&initial_authority)
+        .expect("the archive authority issues a token");
+    let mut serialization: Value =
+        serde_json::from_str(archived.as_str()).expect("flattened JWS JSON");
+    let components = serialization["header"]["etsiU"]
+        .as_array_mut()
+        .expect("etsiU components");
+    let encoded = components[0].as_str().expect("encoded first component");
+    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(encoded)
+        .expect("valid Base64url component");
+    let decoded: Value = serde_json::from_slice(&decoded).expect("component JSON");
+    let with_whitespace = format!(" {} \n", serde_json::to_string(&decoded).expect("JSON"));
+    components[0] = json!(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(with_whitespace));
+    let serialized = serde_json::to_string(&serialization).expect("flattened JWS JSON");
+
+    let restored = JadesSignature::restore_archived(&serialized).expect("restores B-LTA");
+    assert_eq!(restored.as_str(), serialized);
+
+    let renewal_authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let renewed = restored
+        .renew_archive_timestamp(JadesValidationValues::default(), &renewal_authority)
+        .expect("renews restored B-LTA");
+    let original_components = serialization["header"]["etsiU"]
+        .as_array()
+        .expect("original etsiU");
+    let mut expected_input = format!(
+        "{}.{}.{}.",
+        serialization["payload"].as_str().expect("payload"),
+        serialization["protected"].as_str().expect("protected"),
+        serialization["signature"].as_str().expect("signature"),
+    );
+    for component in original_components {
+        expected_input.push_str(component.as_str().expect("encoded component"));
+    }
+    assert_eq!(
+        renewal_authority.inputs.borrow()[0],
+        expected_input.as_bytes(),
+        "renewal uses the exact Base64url component strings that were restored"
+    );
+    let renewed: Value = serde_json::from_str(renewed.as_str()).expect("renewed JWS JSON");
+    let renewed_components = renewed["header"]["etsiU"]
+        .as_array()
+        .expect("renewed etsiU");
+    assert_eq!(
+        &renewed_components[..original_components.len()],
+        original_components
+    );
+}
+
+#[test]
+fn restoring_requires_a_complete_b_lta_signature() {
+    let b_lt = b_lt_signature_with_encoding(b"payload", EtsiUEncoding::Base64Url);
+
+    assert!(matches!(
+        JadesSignature::restore_archived(b_lt.as_str()),
+        Err(JadesRestoreError::NotArchived)
+    ));
+    assert!(matches!(
+        JadesSignature::restore_archived("not-a-jws"),
+        Err(JadesRestoreError::InvalidSerialization)
+    ));
+
+    let authority = TestAuthority {
+        inputs: RefCell::new(Vec::new()),
+    };
+    let base64_archived = b_lt_signature_with_encoding(b"payload", EtsiUEncoding::Base64Url)
+        .add_archive_timestamp(&authority)
+        .expect("archive timestamp");
+    let mut invalid: Value =
+        serde_json::from_str(base64_archived.as_str()).expect("flattened JWS JSON");
+    invalid["header"]["etsiU"][0] = json!(
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(br#"{"sigTst":{"x":1,"x":2}}"#)
+    );
+    let invalid = serde_json::to_string(&invalid).expect("flattened JWS JSON");
+    assert!(matches!(
+        JadesSignature::restore_archived(&invalid),
+        Err(JadesRestoreError::InvalidEtsiUEncoding { index: 0 })
+    ));
+
+    let clear_archived = b_lt_signature(b"payload")
+        .add_archive_timestamp(&authority)
+        .expect("archive timestamp");
+    let restored = JadesSignature::restore_archived(clear_archived.as_str())
+        .expect("restores clear JSON B-LTA");
+    assert_eq!(restored.as_str(), clear_archived.as_str());
 }
 
 #[test]

@@ -65,6 +65,31 @@ fn verifies_flattened_jws_and_extracts_protected_kid() {
 }
 
 #[test]
+fn ignores_unknown_flattened_members_but_rejects_general_serialization() {
+    let store = temp_store("flattened-unknown-member", "flattened");
+    let key = store.load_key("flattened").expect("load signing key");
+    let public = key.public_key();
+    let valid = signed_flattened(&store, &json!({"alg": "EdDSA", "kid": "key-1"}), None);
+    let mut value: Value = serde_json::from_str(&valid).expect("flattened JSON");
+    value["unknown"] = json!(true);
+    let with_unknown = serde_json::to_string(&value).expect("flattened JSON");
+
+    assert!(verify_jws(&with_unknown, &public).expect("unknown member is ignored"));
+    assert_eq!(
+        extract_kid_from_jws(&with_unknown).as_deref(),
+        Some("key-1")
+    );
+    assert_eq!(header_refusal(&with_unknown, key.algorithm()), None);
+
+    value["signatures"] = json!([]);
+    let general = serde_json::to_string(&value).expect("general JWS JSON");
+    assert!(
+        !verify_jws(&general, &public).expect("general serialization is refused"),
+        "the flattened verifier must not treat general JWS serialization as flattened"
+    );
+}
+
+#[test]
 fn flattened_header_refusals_and_parameter_collisions_are_rejected() {
     let store = temp_store("flattened-refusal", "flattened");
     let key = store.load_key("flattened").expect("load signing key");
@@ -104,7 +129,7 @@ fn invalid_base64url_payload_is_rejected_even_with_a_valid_signature() {
         signed_flattened_with_payload(&store, &json!({"alg": "EdDSA"}), None, "not*base64url");
     let error = verify_jws(&flattened, &key.public_key())
         .expect_err("a signed payload with invalid base64url is malformed");
-    assert!(error.downcast_ref::<base64::DecodeError>().is_some());
+    assert!(super::super::verifier::is_payload_decode_error(&error));
 
     let value: Value = serde_json::from_str(&flattened).expect("flattened JSON");
     let compact = format!(
@@ -115,7 +140,20 @@ fn invalid_base64url_payload_is_rejected_even_with_a_valid_signature() {
     );
     let error = verify_jws(&compact, &key.public_key())
         .expect_err("a signed payload with invalid base64url is malformed");
-    assert!(error.downcast_ref::<base64::DecodeError>().is_some());
+    assert!(super::super::verifier::is_payload_decode_error(&error));
+
+    {
+        let mut invalid_signature: Value =
+            serde_json::from_str(&flattened).expect("flattened JSON");
+        invalid_signature["signature"] = Value::String("!".to_owned());
+        let invalid_signature = serde_json::to_string(&invalid_signature).expect("flattened JSON");
+        let error = verify_jws(&invalid_signature, &key.public_key())
+            .expect_err("malformed signature base64 is an error");
+        assert!(
+            !super::super::verifier::is_payload_decode_error(&error),
+            "malformed signature encoding must not be reported as malformed payload encoding"
+        );
+    }
 
     let mut invalid_signature: Value = serde_json::from_str(&flattened).expect("flattened JSON");
     invalid_signature["signature"] = Value::String(B64.encode([0u8; 64]));
@@ -137,7 +175,6 @@ fn malformed_flattened_json_and_duplicate_header_names_are_rejected() {
     for malformed in [
         "{}".to_owned(),
         valid.replace("\"payload\":", "\"payload\": null, \"payload\":"),
-        valid.replace("\"protected\":", "\"unknown\": true, \"protected\":"),
         {
             let protected = B64.encode(br#"{"alg":"EdDSA","alg":"none"}"#);
             let mut value = value.clone();

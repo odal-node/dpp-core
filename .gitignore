@@ -104,3 +104,7 @@ keys.json
 
 # The JVM JSON-LD oracle's Maven output: classes and the resolved jar set (CI-only)
 .github/oracle/jsonld-jvm/target/
+
+# The JAdES oracle's Maven output: classes and the resolved jar set (CI-only)
+.github/oracle/jades/target/
+
