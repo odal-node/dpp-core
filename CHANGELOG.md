@@ -220,10 +220,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **JAdES B-LT and B-LTA construction.** `JadesLongTermEvidence` adds typed, caller-supplied
   certificate and revocation material as ETSI `xVals`, `rVals`, and `tstVD` components to a
   B-T signature. `ArchiveTimestampAuthority` receives the archive-imprint bytes: the base64url
-  payload, period, base64url protected header, period, base64url signature, period, then the
-  `etsiU` components in order. Base64url components are appended unchanged; clear-JSON
-  components are canonicalized individually with RFC 8785. The authority must hash the
-  supplied bytes unchanged. Archive tokens are appended as `arcTst`, and renewal preserves
+  payload, protected-header and signature segments separated by periods, then the ordered
+  `etsiU` components with no additional separators. Base64url components are appended
+  unchanged; clear-JSON components are canonicalized individually with RFC 8785. The authority
+  must hash the supplied bytes unchanged. Archive tokens are appended as `arcTst`, and renewal preserves
   prior components while adding `anyValData` when new validation data is needed. A serialized
   B-LTA can be restored for renewal; restoration is structural and does not verify its
   signature or timestamps. The DSS 6.2

@@ -5,10 +5,11 @@
 /// Implementations live with the application and may perform I/O. They receive
 /// the exact archive message-imprint input assembled by this crate, and return
 /// the DER-encoded token after validating the RFC 3161 response and imprint. The
-/// input is the base64url payload, a period, the protected-header segment, a
-/// period, the signature segment, a period, then the `etsiU` components.
-/// Base64url components are appended unchanged; clear-JSON components are
-/// canonicalized individually with RFC 8785. Hash the supplied bytes unchanged.
+/// input contains the base64url payload, protected-header and signature
+/// segments separated by periods, then the ordered `etsiU` components with no
+/// additional separators. Base64url components are appended unchanged; clear-JSON
+/// components are canonicalized individually with RFC 8785. Hash the supplied
+/// bytes unchanged.
 pub trait ArchiveTimestampAuthority {
     /// The error returned when the time-stamping service cannot issue a token.
     type Error: std::error::Error + Send + Sync + 'static;

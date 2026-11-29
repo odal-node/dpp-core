@@ -60,12 +60,14 @@ or invoke that signer.
 | B-LTA | Add an archive time-stamp through `ArchiveTimestampAuthority`; archive renewal appends a later token while preserving prior components | Flattened JWS JSON |
 
 `TimestampAuthority` receives the base64url signature value; `ArchiveTimestampAuthority`
-receives the base64url payload, period, protected-header segment, period, signature segment,
-period, and ordered `etsiU` components. Base64url components are appended unchanged; clear
-JSON components are canonicalized individually with RFC 8785. Their implementations belong
-to the application and may perform network I/O. They must validate RFC 3161 responses and
-message imprints before returning a token. `JadesSignature::restore_archived` restores a
-flattened B-LTA structure for renewal but does not verify its signature or timestamp tokens.
+receives the base64url payload, protected-header and signature segments separated by
+periods, then the ordered `etsiU` components with no additional separators. Base64url
+components are appended unchanged; clear-JSON components are canonicalized individually
+with RFC 8785.
+Their implementations belong to the application and may perform network I/O. They must
+validate RFC 3161 responses and message imprints before returning a token.
+`JadesSignature::restore_archived` restores a flattened B-LTA structure for renewal but
+does not verify its signature or timestamp tokens.
 The caller must validate them before relying on the restored value. The crate does not parse
 or validate certificates, select trust anchors, check revocation status, or establish that
 supplied B-LT evidence is complete. DSS tests recognize expected baseline levels, including

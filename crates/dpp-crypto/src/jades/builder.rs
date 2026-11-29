@@ -422,7 +422,8 @@ impl JadesSignature {
     ///
     /// ETSI TS 119 182-1 clause 5.3.6.2 constructs the input from the base64url
     /// payload, protected-header and signature segments, separated by periods,
-    /// followed by the existing `etsiU` components. Base64url incorporation
+    /// followed by the existing `etsiU` components without additional
+    /// separators. Base64url incorporation
     /// appends their encoded strings unchanged; clear-JSON incorporation
     /// canonicalizes each component with RFC 8785 JCS. The authority must hash
     /// the supplied bytes unchanged. The archive token's `arcTst` component is

@@ -1,5 +1,6 @@
 //! Tests of the `jades` module.
 
+mod archive_restore;
 mod archive_timestamp;
 mod certificate_ref;
 mod chain;
