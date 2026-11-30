@@ -47,7 +47,12 @@ concurrency:
 
 jobs:
   validate:
-    name: DSS recognises JAdES B-B, B-T, B-LT, and B-LTA
+    # This string is a required status check of the `main` ruleset, matched by name. The job
+    # judges every baseline level now, and the name says only B-B, but a job renamed here
+    # leaves the ruleset waiting for a status that is never reported ("Expected — Waiting
+    # for status to be reported"), and nothing can merge. Rename it in the ruleset first,
+    # adding the new name beside this one, and only then here.
+    name: DSS recognises the signature as JAdES-BASELINE-B
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
