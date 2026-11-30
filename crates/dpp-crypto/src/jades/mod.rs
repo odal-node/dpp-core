@@ -73,6 +73,7 @@
 pub mod builder;
 mod error;
 pub mod header;
+mod restore;
 pub mod timestamp;
 pub mod validation;
 

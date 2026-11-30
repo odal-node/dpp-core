@@ -51,6 +51,10 @@ proptest      = { workspace = true }
 # from ed25519-dalek) used only to cross-verify a golden JWS vector in tests —
 # never used in production signing/verification code.
 ring          = "0.17.12"
+# A second RFC 8785 implementation (separate codebase from `serde_jcs`), used only to
+# cross-check the bytes a clear-JSON JAdES archive time-stamp is computed over, which no
+# external validator can judge — never used in production code.
+serde_json_canonicalizer = "0.4.1"
 rcgen = { version = "0.14.9", default-features = false, features = ["ring", "pem"] }
 x509-parser = "0.18.1"
 

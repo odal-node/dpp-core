@@ -95,6 +95,14 @@ run_case "a_serialized_variant_may_hold_a_type_named_archive" accept \
     'printf "%s\n" "#[derive(Serialize)]" "enum Entry {" "    Version {" "        copy: Archive," "    }," "    Receipt(Archived)," "}" >> "$lib"'
 run_case "the_word_in_a_trailing_comment_of_a_serialized_enum_is_accepted" accept \
     'printf "%s\n" "#[derive(Serialize)]" "enum Entry {" "    Version, // was Archived" "}" >> "$lib"'
+run_case "a_cfg_attr_derived_serializer_is_read_too" reject \
+    'printf "%s\n" "#[cfg_attr(feature = \"serde\", derive(serde::Serialize))]" "pub enum Status { Retired, Archived }" >> "$lib"'
+run_case "a_multi_line_cfg_attr_derive_is_read_too" reject \
+    'printf "%s\n" "#[cfg_attr(" "    feature = \"serde\"," "    derive(Deserialize)" ")]" "enum Status {" "    Archived," "}" >> "$lib"'
+run_case "a_cfg_attr_without_a_serializer_is_accepted" accept \
+    'printf "%s\n" "#[cfg_attr(test, derive(Debug))]" "enum Stage { Archived }" >> "$lib"'
+run_case "a_derive_and_enum_on_one_line_are_read" reject \
+    'printf "%s\n" "#[derive(Serialize)] enum Status { Retired, Archived }" >> "$lib"'
 run_case "a_schema_value_archived_is_refused" reject \
     'printf "%s\n" "{ \"enum\": [\"draft\", \"archived\"] }" > crates/dom/schemas/widget/v1.0.0.json'
 run_case "the_refusal_removed_is_refused" reject \

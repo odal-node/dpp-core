@@ -4,6 +4,7 @@ mod archive_restore;
 mod archive_timestamp;
 mod certificate_ref;
 mod chain;
+mod clear_json_imprint;
 mod common;
 mod eu_profile;
 mod header;

@@ -21,6 +21,20 @@ pub enum JadesError {
     /// `alg` is empty or contains only whitespace.
     #[error("alg is empty or contains only whitespace")]
     EmptyAlgorithm,
+    /// `alg` is `none` or an HMAC algorithm, which no digital signature is made with.
+    ///
+    /// A JAdES signature is a digital signature that a signing certificate backs
+    /// (clauses 5.1.2 and 5.1.7): `none` is an unsecured JWS and carries no signature at
+    /// all, and `HS256`, `HS384` and `HS512` are message authentication codes, which a
+    /// relying party holding only the certificate cannot check.
+    #[error(
+        "alg {alg:?} is not a digital signature algorithm, so it cannot make a JAdES \
+         signature (TS 119 182-1 clause 5.1.2)"
+    )]
+    NotADigitalSignatureAlgorithm {
+        /// The refused `alg` value.
+        alg: String,
+    },
     /// `cty` was supplied without a content type value.
     #[error("cty is empty or contains only whitespace")]
     EmptyContentType,
@@ -67,6 +81,14 @@ pub enum JadesError {
     /// The protected-header JSON could not be serialized.
     #[error("JAdES protected-header JSON serialization failed")]
     Serialization,
+}
+
+/// Whether a JOSE `alg` can name a digital signature. `none` is an unsecured JWS and the
+/// `HS*` algorithms are MACs (RFC 7518 clauses 3.1 and 3.2); every other registered
+/// signature algorithm is a signature, and which of them a signer offers is its own
+/// business, so this refuses the two families that cannot be one and nothing else.
+pub(crate) fn is_digital_signature_algorithm(alg: &str) -> bool {
+    !matches!(alg, "none" | "HS256" | "HS384" | "HS512")
 }
 
 /// How the signing certificate is identified inside the signed header.
@@ -306,7 +328,7 @@ impl CertificateRef {
     }
 }
 
-fn validate_certificate_chain(chain: &[String]) -> Result<Vec<Vec<u8>>, JadesError> {
+pub(crate) fn validate_certificate_chain(chain: &[String]) -> Result<Vec<Vec<u8>>, JadesError> {
     let mut decoded_chain = Vec::with_capacity(chain.len());
     for (index, certificate) in chain.iter().enumerate() {
         let decoded = base64::engine::general_purpose::STANDARD
@@ -323,7 +345,7 @@ fn validate_certificate_chain(chain: &[String]) -> Result<Vec<Vec<u8>>, JadesErr
     Ok(decoded_chain)
 }
 
-fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
+pub(crate) fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
     if thumbprint.is_empty() {
         return Err(JadesError::EmptyThumbprint);
     }
@@ -346,9 +368,10 @@ fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EtsiUEncoding {
     /// Keep each `etsiU` component as a JSON object. An archive time-stamp then covers each
-    /// component's RFC 8785 canonical bytes (clause 5.3.6.2.4), and no independent validator is
+    /// component's RFC 8785 canonical bytes (clause 5.3.6.2.4), and no external validator is
     /// known to check that: DSS 6.2 does not canonicalize, and reads such an `arcTst` as a hash
-    /// failure. Prefer [`Self::Base64Url`] unless a relying party is known to canonicalize.
+    /// failure. Only this crate's tests check it, against a second RFC 8785 implementation.
+    /// Prefer [`Self::Base64Url`] unless a relying party is known to canonicalize.
     ClearJson,
     /// Serialize each component as compact JSON and Base64url-encode its bytes.
     Base64Url,
@@ -372,7 +395,9 @@ pub struct JadesUnprotectedHeader {
 }
 
 impl JadesUnprotectedHeader {
-    /// Start an `etsiU` array with one component.
+    /// Start an `etsiU` array with one component, incorporated as clear JSON. The builders
+    /// default to Base64url instead, the form an independent validator (DSS) is checked
+    /// against; see [`EtsiUEncoding::ClearJson`].
     #[must_use]
     pub fn new(parameter: impl Into<String>, value: Value) -> Self {
         Self::new_with_encoding(parameter, value, EtsiUEncoding::ClearJson)
@@ -578,6 +603,11 @@ impl JadesHeader {
     pub fn to_json_bytes(&self) -> Result<Vec<u8>, JadesError> {
         if self.alg.trim().is_empty() {
             return Err(JadesError::EmptyAlgorithm);
+        }
+        if !is_digital_signature_algorithm(&self.alg) {
+            return Err(JadesError::NotADigitalSignatureAlgorithm {
+                alg: self.alg.clone(),
+            });
         }
         let mut map = Map::new();
         map.insert("alg".to_owned(), Value::String(self.alg.clone()));

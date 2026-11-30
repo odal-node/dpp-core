@@ -269,3 +269,195 @@ fn restoration_refuses_what_is_not_a_signature_it_could_have_built_on() {
         JadesRestoreError::InvalidSerialization
     ));
 }
+
+/// The protected header of `jws`, as the signature was built with it.
+fn protected_header(jws: &str) -> Value {
+    let value: Value = serde_json::from_str(jws).expect("flattened JWS JSON");
+    serde_json::from_slice(
+        &B64.decode(value["protected"].as_str().expect("protected segment"))
+            .expect("base64url"),
+    )
+    .expect("protected header JSON")
+}
+
+/// A signature of this crate's own, its protected header changed by `change`.
+fn restored_with(change: impl FnOnce(&mut Value)) -> Result<JadesSignature, JadesRestoreError> {
+    let archived = clear_b_lta();
+    let mut header = protected_header(&archived);
+    change(&mut header);
+    JadesSignature::restore(&with_protected_header(&archived, &header))
+}
+
+#[test]
+fn restoration_needs_an_algorithm_that_names_a_digital_signature() {
+    for (case, alg) in [
+        ("none", Some(json!("none"))),
+        ("HS256", Some(json!("HS256"))),
+        ("HS384", Some(json!("HS384"))),
+        ("HS512", Some(json!("HS512"))),
+        ("blank", Some(json!("  "))),
+        ("a number", Some(json!(256))),
+        ("absent", None),
+    ] {
+        let result = restored_with(|header| match &alg {
+            Some(alg) => header["alg"] = alg.clone(),
+            None => {
+                header.as_object_mut().expect("object").remove("alg");
+            }
+        });
+        assert!(
+            matches!(result, Err(JadesRestoreError::InvalidAlgorithm)),
+            "{case} must be refused"
+        );
+    }
+
+    for alg in ["EdDSA", "ES256", "ES384", "ES512", "RS256", "PS384"] {
+        restored_with(|header| header["alg"] = json!(alg))
+            .unwrap_or_else(|error| panic!("{alg} names a digital signature: {error}"));
+    }
+}
+
+#[test]
+fn restoration_needs_one_reference_to_the_signing_certificate() {
+    let without = |header: &mut Value| {
+        let object = header.as_object_mut().expect("object");
+        for name in ["x5t#S256", "x5c", "sigX5ts", "x5t#o"] {
+            object.remove(name);
+        }
+    };
+    assert!(matches!(
+        restored_with(without),
+        Err(JadesRestoreError::MissingCertificateReference)
+    ));
+
+    // Any one of the four is enough (clause 5.1.7), and the rest are not required.
+    for (name, value) in [
+        ("x5t#S256", json!("A".repeat(43))),
+        ("x5c", json!(["MAEB"])),
+        (
+            "sigX5ts",
+            json!([{"digAlg": "x", "digVal": "AA"}, {"digAlg": "x", "digVal": "AA"}]),
+        ),
+        ("x5t#o", json!({"digAlg": "sha-512", "digVal": "AA"})),
+    ] {
+        restored_with(|header| {
+            without(header);
+            header[name] = value;
+        })
+        .unwrap_or_else(|error| panic!("{name} references the certificate: {error}"));
+    }
+}
+
+#[test]
+fn restoration_needs_a_claimed_signing_time_in_the_form_the_standard_gives() {
+    let without_iat = |header: &mut Value| {
+        header.as_object_mut().expect("object").remove("iat");
+    };
+    assert!(matches!(
+        restored_with(without_iat),
+        Err(JadesRestoreError::MissingSigningTime)
+    ));
+
+    for (case, change) in [
+        ("a fractional iat", ("iat", json!(1_770_000_000.5))),
+        ("an iat spelled 1.0", ("iat", json!(1.0))),
+        ("a string iat", ("iat", json!("1770000000"))),
+        (
+            "a fractional sigT",
+            ("sigT", json!("2019-11-19T17:28:15.500Z")),
+        ),
+        (
+            "a sigT with an offset",
+            ("sigT", json!("2019-11-19T18:28:15+01:00")),
+        ),
+        ("a sigT that is not a time", ("sigT", json!("yesterday"))),
+        ("a numeric sigT", ("sigT", json!(1_770_000_000))),
+    ] {
+        let result = restored_with(|header| {
+            if change.0 == "sigT" {
+                without_iat(header);
+            }
+            header[change.0] = change.1.clone();
+        });
+        assert!(
+            matches!(result, Err(JadesRestoreError::InvalidSigningTime)),
+            "{case} must be refused"
+        );
+    }
+
+    // The legacy `sigT` of a signature made before iat was required is a signing time.
+    restored_with(|header| {
+        without_iat(header);
+        header["sigT"] = json!("2019-11-19T17:28:15Z");
+    })
+    .expect("a whole-second UTC sigT is a claimed signing time");
+}
+
+#[test]
+fn restoration_refuses_the_header_parameters_the_standard_or_the_next_stage_rules_out() {
+    // `x5t` is what clause 5.1.6 says a JAdES signature shall not contain; `adoTst` puts
+    // validation data where `JadesLongTermEvidence` cannot.
+    for name in ["x5t", "adoTst"] {
+        let result = restored_with(|header| header[name] = json!({"tstTokens": []}));
+        assert!(
+            matches!(
+                result,
+                Err(JadesRestoreError::UnsupportedProtectedParameter { name: found }) if found == name
+            ),
+            "{name} must be refused"
+        );
+    }
+}
+
+#[test]
+fn a_certificate_reference_that_is_present_must_also_hold_something() {
+    let only = |header: &mut Value, name: &str, value: Value| {
+        let object = header.as_object_mut().expect("object");
+        for other in ["x5t#S256", "x5c", "sigX5ts", "x5t#o"] {
+            object.remove(other);
+        }
+        object.insert(name.to_owned(), value);
+    };
+    let digest = json!({"digAlg": "sha-512", "digVal": "AA"});
+    for (case, name, value) in [
+        ("an empty x5c", "x5c", json!([])),
+        ("an x5c that is not an array", "x5c", json!("MAEB")),
+        ("an x5c entry that is not base64", "x5c", json!(["***"])),
+        ("an x5c entry that is empty", "x5c", json!([""])),
+        ("an empty x5t#S256", "x5t#S256", json!("")),
+        ("an x5t#S256 of the wrong length", "x5t#S256", json!("AAAA")),
+        ("an x5t#S256 that is not a string", "x5t#S256", json!(7)),
+        (
+            "an x5t#o with no digest",
+            "x5t#o",
+            json!({"digAlg": "sha-512"}),
+        ),
+        (
+            "an x5t#o with an extra member",
+            "x5t#o",
+            json!({"digAlg": "a", "digVal": "AA", "x": 1}),
+        ),
+        (
+            "a single sigX5ts reference",
+            "sigX5ts",
+            json!([digest.clone()]),
+        ),
+        ("a sigX5ts that is not an array", "sigX5ts", digest.clone()),
+    ] {
+        let result = restored_with(|header| only(header, name, value));
+        assert!(
+            matches!(result, Err(JadesRestoreError::InvalidCertificateReference)),
+            "{case} must be refused"
+        );
+    }
+
+    // The two halves of the form this crate builds must name the same certificate.
+    let result = restored_with(|header| {
+        header["x5c"] = json!(["MAEB"]);
+        header["x5t#S256"] = json!("A".repeat(43));
+    });
+    assert!(matches!(
+        result,
+        Err(JadesRestoreError::InvalidCertificateReference)
+    ));
+}

@@ -228,7 +228,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   unchanged; clear-JSON components are each canonicalized with RFC 8785, which is not a
   canonicalization of the whole input; DSS 6.2 does not canonicalize and no independent
   validator is known to judge a clear-JSON archive time-stamp, so Base64url is the default and
-  the one the oracle checks. The authority must hash the supplied bytes unchanged.
+  the one the oracle checks. The clear-JSON input is recomputed in tests with a second
+  RFC 8785 implementation (`serde_json_canonicalizer`, a dev-dependency), which also agrees
+  with the crate's canonicalizer over arbitrary JSON. The authority must hash the supplied bytes unchanged.
   Archive tokens are appended as `arcTst`, and renewal preserves prior components while
   adding `anyValData` when new validation data is needed. Every step that reaches a
   time-stamping authority borrows the signature it extends, so a failed request loses
@@ -245,12 +247,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   restart ended the lifecycle. `JadesSignature::restore` reads a serialized B-T, B-LT or
   B-LTA back, with its components preserved as written, and `restore_archived` does so for
   B-LTA alone. Restoration is structural: it does not verify the signature or the
-  time-stamp tokens. It refuses a protected header with `sigD`, `crit` or `b64` other than
-  `true`, whose archive-imprint input is not built; the reference components Table 1
-  forbids at B-LT and B-LTA (`xRefs`, `axRefs`, `rRefs`, `arRefs`, `sigRTst`, `rfsTst`);
-  a second `xVals`, `rVals`, `axVals` or `arVals`; a `sigTst` or `arcTst` that is not a
-  well-formed RFC 3161 container; a `canonAlg` that contradicts the incorporation; and
-  mixed incorporation. (#712)
+  time-stamp tokens. It refuses a protected header that is not a baseline signature's (no
+  `alg` naming a digital signature, none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`, no
+  claimed signing time, or an `iat` or `sigT` in the wrong form); a protected header with
+  `x5t`, which clause 5.1.6 forbids, with `adoTst`, whose validation data cannot be placed
+  where clause 5.3.6.1 puts it, or with `sigD`, `crit` or `b64` other than `true`, whose
+  archive-imprint input is not built; the reference components Table 1 forbids at B-LT and
+  B-LTA (`xRefs`, `axRefs`, `rRefs`, `arRefs`, `sigRTst`, `rfsTst`); a second `xVals`,
+  `rVals`, `axVals` or `arVals`; a `sigTst` or `arcTst` that is not a well-formed RFC 3161
+  container; a `canonAlg` that contradicts the incorporation; and mixed incorporation. (#712)
 
 - **JWS verification returns authenticated payload bytes.** `verify_jws_with_payload`
   verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
@@ -269,8 +274,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   tokens, and reports protected `b64: false` as `UnencodedPayload`. `HeaderRefusal` gains
   `UnsupportedParameter` (the enum is `#[non_exhaustive]`). (#713)
 
-- **JAdES protected headers refuse blank values.** `JadesHeader::to_json_bytes` rejects
-  whitespace-only `alg` values and blank supplied `cty` values with distinct errors.
+- **JAdES protected headers refuse blank values and non-signature algorithms.**
+  `JadesHeader::to_json_bytes` rejects whitespace-only `alg` values and blank supplied `cty`
+  values with distinct errors, and refuses an `alg` of `none` or `HS256`, `HS384` or `HS512`
+  as `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
+  certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS nor a MAC is one.
 
 - **`TransferChain::from_value`: a stored chain read with its refusal as a value.** It applies
   the check `Deserialize` applies, and returns `ChainReadError`. `Refused` holds

@@ -123,7 +123,10 @@ pub(crate) fn open_token(
     typ: &'static str,
     cty: &'static str,
 ) -> Result<Map<String, Value>, JoseError> {
-    if jws.split('.').count() != 3 {
+    // A JSON serialization with two dots in it would pass the segment count, and its
+    // signature would verify through `verify_jws_with_payload` before the `typ` check
+    // reported an unreadable header. VC-JOSE-COSE secures with the compact form only.
+    if jws.trim_start().starts_with('{') || jws.split('.').count() != 3 {
         return Err(JoseError::NotCompactJws);
     }
     match header_refusal(jws, key.algorithm()) {

@@ -99,11 +99,13 @@ wire_variants() (
                 gsub(/[[:space:]]/, "", text)
                 return text
             }
-            /^[[:space:]]*#\[derive\(/ { in_derive = 1 }
+            /^[[:space:]]*#\[(derive|cfg_attr)\(/ { in_derive = 1 }
             in_derive {
                 if ($0 ~ /Serialize|Deserialize/) wire = 1
                 if ($0 ~ /\)\]/) in_derive = 0
-                next
+                # an enum that starts on the line the attribute ends on is still read
+                if (in_derive || $0 !~ /\)\][[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?enum[[:space:]]/) next
+                sub(/^.*\)\][[:space:]]*/, "")
             }
             !in_enum {
                 if ($0 ~ /^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?enum[[:space:]]+[A-Za-z_]/) {

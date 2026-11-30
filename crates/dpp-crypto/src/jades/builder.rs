@@ -24,6 +24,9 @@ use sha2::{Digest, Sha256};
 
 use super::error::JadesRestoreError;
 use super::header::{EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader};
+use super::restore::{
+    is_canonical_base64url, restored_level, validate_components, validate_protected_header,
+};
 use super::timestamp::{
     ArchiveTimestampAuthority, JadesArchiveTimestampError, JadesTimestampError, TimestampAuthority,
     is_time_stamp_token,
@@ -31,24 +34,12 @@ use super::timestamp::{
 use super::validation::{JadesLongTermEvidence, JadesValidationError, JadesValidationValues};
 use crate::jws::verifier::{parse_flattened_jws, parse_unique_json};
 
-const B64: base64::engine::general_purpose::GeneralPurpose =
+pub(super) const B64: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::URL_SAFE_NO_PAD;
 /// ETSI's `pkiOb.val` and `tstToken.val` are base64 (RFC 4648 clause 4), not base64url.
-const B64_STANDARD: base64::engine::general_purpose::GeneralPurpose =
+pub(super) const B64_STANDARD: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::STANDARD;
 const RFC_8785_CANONICALIZATION_URI: &str = "https://www.rfc-editor.org/rfc/rfc8785";
-
-/// Components ETSI TS 119 182-1 Table 1 forbids at B-LT and B-LTA, and discourages at B-T
-/// because a signature carrying them cannot reach a higher level without losing them.
-/// They hold references to validation material, where B-LT holds the material.
-const REFERENCE_COMPONENTS: [&str; 6] = ["xRefs", "axRefs", "rRefs", "arRefs", "sigRTst", "rfsTst"];
-
-/// Components Table 1 gives cardinality "0 or 1" at B-LT and B-LTA.
-const AT_MOST_ONCE_COMPONENTS: [&str; 4] = ["xVals", "rVals", "axVals", "arVals"];
-
-/// Components that carry validation material for the signature or its time-stamps.
-const EVIDENCE_COMPONENTS: [&str; 6] =
-    ["xVals", "rVals", "axVals", "arVals", "anyValData", "tstVD"];
 
 /// A JAdES signature awaiting its signature value.
 ///
@@ -241,7 +232,7 @@ pub struct JadesSignature {
 /// because the stage is a fact about the components, and [`JadesSignature::restore`]
 /// reads it off them rather than trusting a caller's say-so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum JadesSignatureLevel {
+pub(super) enum JadesSignatureLevel {
     Basic,
     Timestamped,
     LongTerm,
@@ -285,6 +276,13 @@ impl JadesSignature {
     /// callers must do that before relying on the result. What it refuses is what the next
     /// stage cannot be built on:
     ///
+    /// - a protected header that is not a baseline signature's: no `alg`, or one that is
+    ///   `none` or an HMAC; none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`; no claimed
+    ///   signing time, or an `iat` that is not an integer or a `sigT` that is not a
+    ///   whole-second UTC time (clauses 5.1.2, 5.1.7, 5.1.11, 5.2.1 and Table 1);
+    /// - a protected header with `x5t`, which a JAdES signature shall not contain (clause
+    ///   5.1.6), or `adoTst`, whose validation data belongs at the beginning of `etsiU`
+    ///   (clause 5.3.6.1), where `JadesLongTermEvidence` cannot put it;
     /// - a protected header with `sigD`, `crit`, or `b64` other than `true`, which change
     ///   the input of an archive time-stamp (clause 5.3.6.2.3, steps 1 and 2) in ways this
     ///   crate does not build;
@@ -310,7 +308,7 @@ impl JadesSignature {
         {
             return Err(JadesRestoreError::InvalidSegmentEncoding);
         }
-        reject_unsupported_protected_parameters(&flattened.protected)?;
+        validate_protected_header(&flattened.protected)?;
 
         let Some(mut header) = flattened.header else {
             return Err(JadesRestoreError::MissingEtsiU);
@@ -718,164 +716,6 @@ fn archive_timestamp_input(
     }
 
     Ok(input)
-}
-
-fn is_canonical_base64url(value: &str) -> bool {
-    B64.decode(value)
-        .is_ok_and(|decoded| B64.encode(decoded) == value)
-}
-
-/// Refuse a protected header whose parameters change what an archive time-stamp covers.
-///
-/// Clause 5.3.6.2.3 starts the input with the payload, and says which payload: the
-/// base64url-encoded one, unless `b64` is `false` (the raw payload) or `sigD` is present
-/// (the bytes the `sigD` parameters select). `crit` is what `sigD` and `b64: false` require
-/// alongside them. This crate builds the first form only, and a signature in either of the
-/// others would be renewed over bytes no validator reconstructs.
-fn reject_unsupported_protected_parameters(protected_b64: &str) -> Result<(), JadesRestoreError> {
-    let header = B64
-        .decode(protected_b64)
-        .ok()
-        .and_then(|bytes| parse_unique_json(&bytes))
-        .and_then(|value| match value {
-            Value::Object(header) => Some(header),
-            _ => None,
-        })
-        .ok_or(JadesRestoreError::InvalidSerialization)?;
-    for name in ["sigD", "crit"] {
-        if header.contains_key(name) {
-            return Err(JadesRestoreError::UnsupportedProtectedParameter {
-                name: name.to_owned(),
-            });
-        }
-    }
-    if header
-        .get("b64")
-        .is_some_and(|value| value != &Value::Bool(true))
-    {
-        return Err(JadesRestoreError::UnsupportedProtectedParameter {
-            name: "b64".to_owned(),
-        });
-    }
-    Ok(())
-}
-
-/// The structural rules of ETSI TS 119 182-1 Table 1 that a later stage is built on.
-fn validate_components(
-    components: &[Map<String, Value>],
-    encoding: EtsiUEncoding,
-) -> Result<(), JadesRestoreError> {
-    for (index, component) in components.iter().enumerate() {
-        let Some((name, value)) = component.iter().next() else {
-            return Err(JadesRestoreError::InvalidEtsiUComponent { index });
-        };
-        if let Some(name) = REFERENCE_COMPONENTS
-            .iter()
-            .copied()
-            .find(|forbidden| *forbidden == name.as_str())
-        {
-            return Err(JadesRestoreError::ForbiddenComponent { index, name });
-        }
-        match name.as_str() {
-            "sigTst" => validate_timestamp_container(index, "sigTst", value, encoding)?,
-            "arcTst" => validate_timestamp_container(index, "arcTst", value, encoding)?,
-            _ => {}
-        }
-    }
-    for name in AT_MOST_ONCE_COMPONENTS {
-        if components
-            .iter()
-            .filter(|component| component.contains_key(name))
-            .count()
-            > 1
-        {
-            return Err(JadesRestoreError::DuplicateComponent { name });
-        }
-    }
-    Ok(())
-}
-
-/// A `sigTst` or `arcTst`: a `tstContainer` of RFC 3161 tokens, clause 5.4.3.3.
-fn validate_timestamp_container(
-    index: usize,
-    name: &'static str,
-    value: &Value,
-    encoding: EtsiUEncoding,
-) -> Result<(), JadesRestoreError> {
-    let invalid = JadesRestoreError::InvalidTimestampContainer { index, name };
-    let inconsistent = JadesRestoreError::InconsistentCanonicalization { index, name };
-
-    let Some(container) = value.as_object() else {
-        return Err(invalid);
-    };
-    if container
-        .keys()
-        .any(|member| member != "canonAlg" && member != "tstTokens")
-    {
-        return Err(invalid);
-    }
-    let Some(tokens) = container
-        .get("tstTokens")
-        .and_then(Value::as_array)
-        .filter(|tokens| !tokens.is_empty())
-    else {
-        return Err(invalid);
-    };
-    if name == "sigTst" && tokens.len() != 1 {
-        return Err(invalid);
-    }
-    for token in tokens {
-        // For an RFC 3161 token `type`, `encoding` and `specRef` shall not be present, and
-        // baseline signatures carry nothing else (clauses 5.4.3.3 and 6.3).
-        let Some(token) = token.as_object().filter(|token| token.len() == 1) else {
-            return Err(invalid);
-        };
-        let is_token = token
-            .get("val")
-            .and_then(Value::as_str)
-            .and_then(|val| B64_STANDARD.decode(val).ok())
-            .is_some_and(|der| is_time_stamp_token(&der));
-        if !is_token {
-            return Err(invalid);
-        }
-    }
-
-    match (container.get("canonAlg"), name, encoding) {
-        (None, "arcTst", EtsiUEncoding::ClearJson) => Err(inconsistent),
-        (Some(_), "sigTst", _) | (Some(_), _, EtsiUEncoding::Base64Url) => Err(inconsistent),
-        (Some(algorithm), _, EtsiUEncoding::ClearJson) if !algorithm.is_string() => Err(invalid),
-        _ => Ok(()),
-    }
-}
-
-/// Which stage the components say the signature has reached.
-fn restored_level(
-    components: &[Map<String, Value>],
-) -> Result<JadesSignatureLevel, JadesRestoreError> {
-    let first_archive = components
-        .iter()
-        .position(|component| component.contains_key("arcTst"));
-    let before_archive = &components[..first_archive.unwrap_or(components.len())];
-
-    if !before_archive
-        .iter()
-        .any(|component| component.contains_key("sigTst"))
-    {
-        return Err(JadesRestoreError::MissingSignatureTimestamp);
-    }
-    let has_long_term_evidence = before_archive.iter().any(|component| {
-        EVIDENCE_COMPONENTS
-            .iter()
-            .any(|name| component.contains_key(*name))
-    });
-    match (first_archive, has_long_term_evidence) {
-        (Some(_), true) => Ok(JadesSignatureLevel::ArchiveTimestamped),
-        // An archive time-stamp over a signature with no evidence is not B-LTA: Table 1
-        // asks for the material before the time-stamp that preserves it.
-        (Some(_), false) => Err(JadesRestoreError::NotArchived),
-        (None, true) => Ok(JadesSignatureLevel::LongTerm),
-        (None, false) => Ok(JadesSignatureLevel::Timestamped),
-    }
 }
 
 /// Prepare a JAdES-B-B signature over `payload` with an attached payload.

@@ -65,8 +65,9 @@ or invoke that signer.
 receives the base64url payload, protected-header and signature segments separated by
 periods, then the ordered `etsiU` components with no additional separators. Base64url
 components are appended unchanged; clear-JSON components are canonicalized individually
-with RFC 8785. No independent validator is known to check that input: DSS 6.2 does not
+with RFC 8785. No external validator is known to check that input: DSS 6.2 does not
 canonicalize, so Base64url incorporation is the default and the one DSS is checked against.
+The tests recompute the clear-JSON input with a second RFC 8785 implementation.
 Their implementations belong to the application and may perform network I/O. They must
 validate RFC 3161 responses and message imprints before returning a token. The builders
 refuse only bytes that cannot be a `TimeStampToken` at all (the whole `TimeStampResp`,
@@ -79,11 +80,21 @@ reached lives in memory. `JadesSignature::restore` reads a serialized B-T, B-LT 
 back into a value that accepts the next stage, and `restore_archived` does so for B-LTA
 alone. Restoration checks structure and nothing else: it does not verify the signature or
 the timestamp tokens, and the caller must do that before relying on the restored value.
-It refuses what the next stage cannot be built on: a protected header with `sigD`, `crit`
-or `b64` other than `true`, whose archive-imprint input this crate does not build; the
-reference components Table 1 forbids at B-LT and B-LTA; a second `xVals`, `rVals`,
+It refuses what the next stage cannot be built on. A protected header that is not a
+baseline signature's: no `alg` naming a digital signature (not `none`, not an HMAC), none
+of the four certificate references of clause 5.1.7, or no claimed signing time. A protected
+header with `x5t`, which clause 5.1.6 forbids; with `adoTst`, whose validation data belongs
+at the beginning of `etsiU` where `JadesLongTermEvidence` cannot put it; or with `sigD`,
+`crit` or `b64` other than `true`, whose archive-imprint input this crate does not build.
+The reference components Table 1 forbids at B-LT and B-LTA; a second `xVals`, `rVals`,
 `axVals` or `arVals`; a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container;
 a `canonAlg` that contradicts the incorporation; and mixed incorporation.
+
+What Table 1 leaves to whoever supplies the material stays with them, and nothing here
+checks it: that a `sigTst` was issued before the signing certificate expired or was revoked
+(requirement d), that validation data for the time-stamps is present (j), and that every
+certificate and status value needed to validate the signature, its counter-signatures and
+earlier time-stamps is in the signature before an `arcTst` is added (m).
 
 The crate does not parse or validate certificates, select trust anchors, check revocation
 status, or establish that supplied B-LT evidence is complete. DSS tests recognize expected

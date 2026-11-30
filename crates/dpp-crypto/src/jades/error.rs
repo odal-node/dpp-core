@@ -32,17 +32,42 @@ pub enum JadesRestoreError {
     /// The payload or signature segment is not canonical Base64url.
     #[error("the JWS payload or signature segment is not canonical Base64url")]
     InvalidSegmentEncoding,
-    /// The protected header carries a parameter that changes how the archive time-stamp
-    /// input is built, and this crate builds it for an attached, base64url payload only.
+    /// The protected header carries a parameter that a later stage cannot be built on.
     ///
     /// `sigD` (a detached or indirectly signed payload), `b64` other than `true`, and
-    /// `crit` each alter the first steps of ETSI TS 119 182-1 clause 5.3.6.2.3. Renewing
-    /// such a signature here would time-stamp bytes a validator does not reconstruct.
+    /// `crit` each alter the first steps of ETSI TS 119 182-1 clause 5.3.6.2.3, which this
+    /// crate builds for an attached, base64url payload only: renewing such a signature
+    /// would time-stamp bytes a validator does not reconstruct. `adoTst` puts the
+    /// validation data of its time-stamps at the beginning of `etsiU` (clause 5.3.6.1),
+    /// which `JadesLongTermEvidence` has no way to supply. And `x5t` is a parameter a
+    /// JAdES signature shall not contain (clause 5.1.6).
     #[error("the protected header parameter {name:?} is not supported when augmenting a signature")]
     UnsupportedProtectedParameter {
         /// The protected header parameter.
         name: String,
     },
+    /// The protected header has no `alg`, or its `alg` is `none` or an HMAC algorithm.
+    #[error("the protected header names no digital signature algorithm in alg")]
+    InvalidAlgorithm,
+    /// The protected header carries none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`.
+    ///
+    /// A JAdES signature shall have at least one of them (clause 5.1.7).
+    #[error("the protected header carries no reference to the signing certificate")]
+    MissingCertificateReference,
+    /// A certificate reference in the protected header is empty or malformed, or its
+    /// `x5t#S256` is not the digest of the first `x5c` certificate (clauses 5.1.7, 5.2.2.2
+    /// and 5.2.2.3).
+    #[error("a certificate reference in the protected header is empty or malformed")]
+    InvalidCertificateReference,
+    /// The protected header carries neither `iat` nor `sigT`.
+    ///
+    /// Table 1 has every baseline level provide a claimed signing time.
+    #[error("the protected header carries no claimed signing time (iat or sigT)")]
+    MissingSigningTime,
+    /// `iat` is not an integer number of seconds, or `sigT` is not an RFC 3339 UTC
+    /// date-time without a fraction of a second (clauses 5.1.11 and 5.2.1).
+    #[error("the claimed signing time in the protected header is malformed")]
+    InvalidSigningTime,
     /// The unprotected JWS header has no `etsiU` component array.
     #[error("the flattened JWS has no etsiU component array")]
     MissingEtsiU,

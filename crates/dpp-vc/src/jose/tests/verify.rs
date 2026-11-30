@@ -42,7 +42,15 @@ fn a_forged_credential_with_nothing_wrong_verifies() {
 #[test]
 fn something_that_is_not_three_segments_is_not_a_compact_jws() {
     let key = key();
-    for text in ["", "abc", "a.b", "a.b.c.d", "{\"a\": 1}"] {
+    // The last is a JSON serialization that happens to hold two dots.
+    for text in [
+        "",
+        "abc",
+        "a.b",
+        "a.b.c.d",
+        "{\"a\": 1}",
+        "{\"payload\":\"a.b.c\"}",
+    ] {
         assert_eq!(
             verify(text, &key),
             Err(JoseError::NotCompactJws),
