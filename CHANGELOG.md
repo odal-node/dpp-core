@@ -235,7 +235,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   adding `anyValData` when new validation data is needed. Every step that reaches a
   time-stamping authority borrows the signature it extends, so a failed request loses
   nothing, and a returned token that is not a `ContentInfo` of type `id-signedData` (the whole
-  `TimeStampResp`, base64 text, a truncated buffer) is refused as `NotATimeStampToken`.
+  `TimeStampResp`, base64 text, a buffer cut off before its `SignedData`) is refused as
+  `NotATimeStampToken`. The validation values an archive step takes go in by value; a caller
+  that retries a failed step keeps a copy.
   The DSS 6.2 oracle recognizes generated signatures at `JAdES-BASELINE-T`,
   `JAdES-BASELINE-LT` and `JAdES-BASELINE-LTA` and detects a corrupted imprint; local
   self-signed test certificates establish structure and level only, not trust or qualified
@@ -248,14 +250,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   B-LTA back, with its components preserved as written, and `restore_archived` does so for
   B-LTA alone. Restoration is structural: it does not verify the signature or the
   time-stamp tokens. It refuses a protected header that is not a baseline signature's (no
-  `alg` naming a digital signature, none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`, no
-  claimed signing time, or an `iat` or `sigT` in the wrong form); a protected header with
+  `alg` naming a digital signature, none of the digest references `x5t#S256`, `sigX5ts` and
+  `x5t#o` that Table 1 asks for, no claimed signing time, or an `iat` or `sigT` in the wrong
+  form; a `sigT` may be `Z` or `+00:00`); a protected header with
   `x5t`, which clause 5.1.6 forbids, with `adoTst`, whose validation data cannot be placed
   where clause 5.3.6.1 puts it, or with `sigD`, `crit` or `b64` other than `true`, whose
   archive-imprint input is not built; the reference components Table 1 forbids at B-LT and
   B-LTA (`xRefs`, `axRefs`, `rRefs`, `arRefs`, `sigRTst`, `rfsTst`); a second `xVals`,
-  `rVals`, `axVals` or `arVals`; a `sigTst` or `arcTst` that is not a well-formed RFC 3161
-  container; a `canonAlg` that contradicts the incorporation; and mixed incorporation. (#712)
+  `rVals`, `axVals` or `arVals`; an evidence component (`xVals`, `rVals`, `axVals`, `arVals`,
+  `anyValData`, `tstVD`) whose value is not the shape Annex B gives it, such as
+  `{"xVals": null}`; a `tstVD` that does not immediately follow its `sigTst` or `arcTst`
+  (clause 5.3.6.1); a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container; a
+  `canonAlg` that contradicts the incorporation; and mixed incorporation. Assembling a B-T
+  signature refuses a header that names the signing certificate only through `x5c`
+  (`NoCertificateDigest`), which Table 1 does not accept as a reference at any level. (#712)
 
 - **JWS verification returns authenticated payload bytes.** `verify_jws_with_payload`
   verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
@@ -276,9 +284,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **JAdES protected headers refuse blank values and non-signature algorithms.**
   `JadesHeader::to_json_bytes` rejects whitespace-only `alg` values and blank supplied `cty`
-  values with distinct errors, and refuses an `alg` of `none` or `HS256`, `HS384` or `HS512`
-  as `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
-  certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS nor a MAC is one.
+  values with distinct errors, and refuses an `alg` that is not a registered JOSE digital
+  signature algorithm (`none`, `HS256`, `RSA-OAEP` and the like) as
+  `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
+  certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS, a MAC nor an
+  encryption algorithm is one.
 
 - **`TransferChain::from_value`: a stored chain read with its refusal as a value.** It applies
   the check `Deserialize` applies, and returns `ChainReadError`. `Refused` holds

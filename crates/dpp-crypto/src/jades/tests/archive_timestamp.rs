@@ -71,7 +71,7 @@ fn archive_imprint_is_payload_protected_signature_then_jcs_components() {
     let imprint = authority.inputs.borrow();
     let imprint = std::str::from_utf8(&imprint[0]).expect("imprint contains JSON and ASCII");
     let expected = format!(
-        "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}\
+        "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MA8GCSqGSIb3DQEHAqACMAA=\"}}]}}}}\
          {{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}\
          {{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
         jws["payload"].as_str().expect("payload segment"),
@@ -247,10 +247,10 @@ fn archive_renewal_appends_evidence_without_changing_the_previous_prefix() {
     let expected_second_imprint = format!(
         concat!(
             "{}.{}.{}.",
-            "{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}",
+            "{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MA8GCSqGSIb3DQEHAqACMAA=\"}}]}}}}",
             "{{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}",
             "{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
-            "{{\"arcTst\":{{\"canonAlg\":\"https://www.rfc-editor.org/rfc/rfc8785\",\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}",
+            "{{\"arcTst\":{{\"canonAlg\":\"https://www.rfc-editor.org/rfc/rfc8785\",\"tstTokens\":[{{\"val\":\"MA8GCSqGSIb3DQEHAqACMAA=\"}}]}}}}",
             "{{\"anyValData\":{{\"rVals\":{{\"ocspVals\":[{{\"val\":\"MAEG\"}}]}}}}}}"
         ),
         renewed_jws["payload"].as_str().expect("payload segment"),

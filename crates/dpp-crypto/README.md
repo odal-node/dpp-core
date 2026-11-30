@@ -81,14 +81,20 @@ back into a value that accepts the next stage, and `restore_archived` does so fo
 alone. Restoration checks structure and nothing else: it does not verify the signature or
 the timestamp tokens, and the caller must do that before relying on the restored value.
 It refuses what the next stage cannot be built on. A protected header that is not a
-baseline signature's: no `alg` naming a digital signature (not `none`, not an HMAC), none
-of the four certificate references of clause 5.1.7, or no claimed signing time. A protected
-header with `x5t`, which clause 5.1.6 forbids; with `adoTst`, whose validation data belongs
-at the beginning of `etsiU` where `JadesLongTermEvidence` cannot put it; or with `sigD`,
-`crit` or `b64` other than `true`, whose archive-imprint input this crate does not build.
-The reference components Table 1 forbids at B-LT and B-LTA; a second `xVals`, `rVals`,
-`axVals` or `arVals`; a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container;
-a `canonAlg` that contradicts the incorporation; and mixed incorporation.
+baseline signature's: no `alg` naming a digital signature (not `none`, an HMAC or an
+encryption algorithm), none of the digest references to the signing certificate that Table 1
+asks for (`x5t#S256`, `x5t#o`, `sigX5ts`; `x5c` alone is not one), or no claimed signing
+time (`iat` as an integer, or a `sigT` at a zero UTC offset). A protected header with `x5t`,
+which clause 5.1.6 forbids; with `adoTst`, whose validation data belongs at the beginning
+of `etsiU` where `JadesLongTermEvidence` cannot put it; or with `sigD`, `crit` or `b64`
+other than `true`, whose archive-imprint input this crate does not build. The reference
+components Table 1 forbids at B-LT and B-LTA; a second `xVals`, `rVals`, `axVals` or
+`arVals`; an evidence component (`xVals`, `rVals`, `axVals`, `arVals`, `anyValData`,
+`tstVD`) that is not the non-empty array or object of base64 values Annex B gives it; a
+`tstVD` that does not immediately follow its `sigTst` or `arcTst` (clause 5.3.6.1); a
+`sigTst` or `arcTst` that is not a well-formed RFC 3161 container; a `canonAlg` that
+contradicts the incorporation; and mixed incorporation. Building a B-T signature likewise
+refuses a header that names the signing certificate only through `x5c`.
 
 What Table 1 leaves to whoever supplies the material stays with them, and nothing here
 checks it: that a `sigTst` was issued before the signing certificate expired or was revoked

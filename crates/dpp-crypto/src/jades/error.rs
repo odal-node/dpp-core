@@ -46,13 +46,16 @@ pub enum JadesRestoreError {
         /// The protected header parameter.
         name: String,
     },
-    /// The protected header has no `alg`, or its `alg` is `none` or an HMAC algorithm.
+    /// The protected header has no `alg`, or its `alg` is not a registered digital signature
+    /// algorithm: `none`, an HMAC or an encryption algorithm.
     #[error("the protected header names no digital signature algorithm in alg")]
     InvalidAlgorithm,
-    /// The protected header carries none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`.
+    /// The protected header carries none of `x5t#S256`, `sigX5ts` and `x5t#o`.
     ///
-    /// A JAdES signature shall have at least one of them (clause 5.1.7).
-    #[error("the protected header carries no reference to the signing certificate")]
+    /// Table 1 gives every baseline level the service "signing a reference of the signing
+    /// certificate", which these three provide. `x5c` alone does not (clause 5.1.7 would
+    /// accept it, Table 1 does not), so a header with only that is refused too.
+    #[error("the protected header carries no digest reference to the signing certificate")]
     MissingCertificateReference,
     /// A certificate reference in the protected header is empty or malformed, or its
     /// `x5t#S256` is not the digest of the first `x5c` certificate (clauses 5.1.7, 5.2.2.2
@@ -64,8 +67,9 @@ pub enum JadesRestoreError {
     /// Table 1 has every baseline level provide a claimed signing time.
     #[error("the protected header carries no claimed signing time (iat or sigT)")]
     MissingSigningTime,
-    /// `iat` is not an integer number of seconds, or `sigT` is not an RFC 3339 UTC
-    /// date-time without a fraction of a second (clauses 5.1.11 and 5.2.1).
+    /// `iat` is not an integer number of seconds, or `sigT` is not an RFC 3339 date-time
+    /// at a zero UTC offset (`Z` or `+00:00`) without a fraction of a second (clauses 5.1.11
+    /// and 5.2.1).
     #[error("the claimed signing time in the protected header is malformed")]
     InvalidSigningTime,
     /// The unprotected JWS header has no `etsiU` component array.
@@ -111,6 +115,27 @@ pub enum JadesRestoreError {
     DuplicateComponent {
         /// The component name.
         name: &'static str,
+    },
+    /// An `xVals`, `rVals`, `axVals`, `arVals`, `anyValData` or `tstVD` does not have the
+    /// structure Annex B gives it: an array of certificates or an object of revocation
+    /// values, never empty, with each value a base64 `val`.
+    ///
+    /// Without this a component such as `{"xVals": null}` would still count as validation
+    /// evidence, and the signature could be sealed under an archive time-stamp that
+    /// preserves nothing.
+    #[error("etsiU {name:?} component at index {index} is not well-formed validation data")]
+    InvalidEvidenceComponent {
+        /// Zero-based index of the component.
+        index: usize,
+        /// The component name.
+        name: &'static str,
+    },
+    /// A `tstVD` does not immediately follow the `sigTst` or `arcTst` whose time-stamp it
+    /// holds validation data for (clause 5.3.6.1).
+    #[error("etsiU tstVD component at index {index} does not follow a sigTst or arcTst")]
+    MisplacedTimestampValidationData {
+        /// Zero-based index of the component.
+        index: usize,
     },
     /// A `sigTst` or `arcTst` is not a well-formed RFC 3161 time-stamp container.
     ///

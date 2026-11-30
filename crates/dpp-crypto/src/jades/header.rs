@@ -21,12 +21,14 @@ pub enum JadesError {
     /// `alg` is empty or contains only whitespace.
     #[error("alg is empty or contains only whitespace")]
     EmptyAlgorithm,
-    /// `alg` is `none` or an HMAC algorithm, which no digital signature is made with.
+    /// `alg` is not a registered JOSE digital signature algorithm.
     ///
     /// A JAdES signature is a digital signature that a signing certificate backs
     /// (clauses 5.1.2 and 5.1.7): `none` is an unsecured JWS and carries no signature at
-    /// all, and `HS256`, `HS384` and `HS512` are message authentication codes, which a
-    /// relying party holding only the certificate cannot check.
+    /// all, `HS256`, `HS384` and `HS512` are message authentication codes, which a relying
+    /// party holding only the certificate cannot check, and the key-management and
+    /// content-encryption algorithms (`RSA-OAEP`, `A128KW`, `ECDH-ES` and the rest) name no
+    /// signature at all.
     #[error(
         "alg {alg:?} is not a digital signature algorithm, so it cannot make a JAdES \
          signature (TS 119 182-1 clause 5.1.2)"
@@ -83,12 +85,20 @@ pub enum JadesError {
     Serialization,
 }
 
-/// Whether a JOSE `alg` can name a digital signature. `none` is an unsecured JWS and the
-/// `HS*` algorithms are MACs (RFC 7518 clauses 3.1 and 3.2); every other registered
-/// signature algorithm is a signature, and which of them a signer offers is its own
-/// business, so this refuses the two families that cannot be one and nothing else.
+/// The JOSE `alg` values that name a digital signature, from the IANA registry of JSON Web
+/// Signature and Encryption Algorithms: RFC 7518 clause 3 (`RS*`, `PS*`, `ES*`), RFC 8037
+/// (`EdDSA`) and RFC 9864 (`Ed25519`, `Ed448`). The MACs (`HS*`), `none` and every
+/// key-management or content-encryption identifier are not here. Which of these a signer
+/// offers is its own business; a signature algorithm this list lacks is added to it.
+const SIGNATURE_ALGORITHMS: [&str; 12] = [
+    "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA",
+    "Ed25519", "Ed448",
+];
+
+/// Whether a JOSE `alg` names a digital signature, as opposed to `none`, a MAC or an
+/// encryption algorithm.
 pub(crate) fn is_digital_signature_algorithm(alg: &str) -> bool {
-    !matches!(alg, "none" | "HS256" | "HS384" | "HS512")
+    SIGNATURE_ALGORITHMS.contains(&alg)
 }
 
 /// How the signing certificate is identified inside the signed header.

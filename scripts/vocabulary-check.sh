@@ -85,19 +85,42 @@ fi
 # and line comments are set aside first, so a message such as "Archived keys are
 # kept" is not read as a name. A derive marks the next `enum` and is dropped at
 # the next item that is not an attribute, so a serialized struct does not carry
-# it over to an enum that follows. A variant name is the first identifier on a
-# line one brace deep, which leaves the types of its fields alone; an enum written
-# on one line is read between its braces.
+# it over to an enum that follows; an attribute that runs over several lines, such
+# as a `#[serde(` with its arguments below, is still an attribute until its closing
+# bracket. A variant name is the first identifier of each comma-separated entry on a
+# line one brace deep, which leaves the types of its fields alone (a comma inside a
+# field list does not start a new entry); an enum written on one line is read
+# between its braces.
 wire_variants() (
     cd "$VIEW" || exit 1
     find crates -name '*.rs' -type f | sort | while IFS= read -r file; do
         sed -E 's/"([^"\\]|\\.)*"/""/g; s://.*$::' "$file" | awk -v file="$file" '
             function bad(name) { return name == "Archive" || name == "Archived" }
             function first_name(text) {
+                # a variant may carry its own attributes on the same line
+                while (match(text, /^[[:space:]]*#\[[^]]*\]/)) text = substr(text, RLENGTH + 1)
                 if (!match(text, /^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*/)) return ""
                 text = substr(text, RSTART, RLENGTH)
                 gsub(/[[:space:]]/, "", text)
                 return text
+            }
+            function report(entry) {
+                if (bad(first_name(entry))) printf "%s:%d: %s\n", file, NR, first_name(entry)
+            }
+            # every variant named on one line: entries end at a comma outside any field list
+            function report_variants(text,    i, c, nest, start) {
+                nest = 0
+                start = 1
+                for (i = 1; i <= length(text); i++) {
+                    c = substr(text, i, 1)
+                    if (c == "(" || c == "{" || c == "[" || c == "<") nest++
+                    else if (c == ")" || c == "}" || c == "]" || c == ">") nest--
+                    else if (c == "," && nest == 0) {
+                        report(substr(text, start, i - start))
+                        start = i + 1
+                    }
+                }
+                report(substr(text, start))
             }
             /^[[:space:]]*#\[(derive|cfg_attr)\(/ { in_derive = 1 }
             in_derive {
@@ -116,21 +139,32 @@ wire_variants() (
                         body = $0
                         sub(/^[^{]*\{/, "", body)
                         sub(/\}[^}]*$/, "", body)
-                        count = split(body, parts, ",")
-                        for (i = 1; i <= count; i++)
-                            if (bad(first_name(parts[i]))) printf "%s:%d: %s\n", file, NR, first_name(parts[i])
+                        report_variants(body)
                         in_enum = 0
                         wire = 0
                         next
                     }
                 } else {
-                    if ($0 !~ /^[[:space:]]*#\[/ && $0 !~ /^[[:space:]]*$/) wire = 0
+                    line = $0
+                    aopen = gsub(/\[/, "[", line)
+                    line = $0
+                    ashut = gsub(/\]/, "]", line)
+                    if (in_attr) {
+                        attr_depth += aopen - ashut
+                        if (attr_depth <= 0) in_attr = 0
+                    } else if ($0 ~ /^[[:space:]]*#\[/) {
+                        if (aopen > ashut) {
+                            in_attr = 1
+                            attr_depth = aopen - ashut
+                        }
+                    } else if ($0 !~ /^[[:space:]]*$/) {
+                        wire = 0
+                    }
                     next
                 }
             }
             in_enum {
-                if (depth == 1 && bad(first_name($0)))
-                    printf "%s:%d: %s\n", file, NR, first_name($0)
+                if (depth == 1) report_variants($0)
                 line = $0
                 opens = gsub(/\{/, "{", line)
                 closes = gsub(/\}/, "}", line)

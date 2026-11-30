@@ -120,5 +120,17 @@ run_case "an_alias_split_across_lines_is_refused" reject \
 run_case "a_value_above_an_inline_test_module_is_still_refused" reject \
     'printf "%s\n" "const SENT: &str = \"archived\";" "#[cfg(test)]" "mod tests {}" >> "$lib"'
 
+run_case "a_multi_line_attribute_between_the_derive_and_the_enum_is_read_through" reject \
+    'printf "%s\n" "#[derive(Serialize)]" "#[serde(" "    tag = \"state\"" ")]" "enum Status {" "    Archived," "}" >> "$lib"'
+run_case "a_multi_line_attribute_does_not_carry_the_derive_over_a_struct" accept \
+    'printf "%s\n" "#[derive(Serialize)]" "#[serde(" "    rename_all = \"camelCase\"" ")]" "struct Receipt;" "enum Stage { Archived }" >> "$lib"'
+run_case "two_variants_on_one_line_are_both_read" reject \
+    'printf "%s\n" "#[derive(Serialize)]" "enum Status {" "    Retired, Archived," "}" >> "$lib"'
+run_case "a_variant_with_its_own_attribute_on_the_same_line_is_read" reject \
+    'printf "%s\n" "#[derive(Serialize)]" "enum Status {" "    #[serde(skip)] Archived," "}" >> "$lib"'
+run_case "a_later_field_type_named_archived_is_not_a_variant" accept \
+    'printf "%s\n" "#[derive(Serialize)]" "enum Entry {" "    Receipt(Retired, Archived)," "    Version { kept: Retired, copy: Archive }," "}" >> "$lib"'
+run_case "a_one_line_enum_with_a_field_type_named_archived_is_accepted" accept \
+    'printf "%s\n" "#[derive(Serialize)] enum Entry { Receipt(Retired, Archived), Other }" >> "$lib"'
 echo "vocabulary-check.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -5,8 +5,9 @@
 //! and the next stage (B-LT evidence, an archive time-stamp) is built on what it finds. So
 //! it holds the signature to the rules of ETSI TS 119 182-1 that stage depends on: the
 //! protected header of a baseline signature (clauses 5.1 and 6.3, Table 1), the
-//! components of the `etsiU` array (clauses 5.3.1 to 5.3.6 and Table 1), and the shape of
-//! the time-stamp containers (clause 5.4.3.3).
+//! components of the `etsiU` array (clauses 5.3.1 to 5.3.6 and Table 1), the shape of the
+//! validation data they hold (clause 5.3.5) and where a `tstVD` sits (clause 5.3.6.1), and
+//! the shape of the time-stamp containers (clause 5.4.3.3).
 //!
 //! It checks structure, and only structure. No signature, time-stamp token, certificate or
 //! revocation value is verified here.
@@ -35,9 +36,12 @@ const AT_MOST_ONCE_COMPONENTS: [&str; 4] = ["xVals", "rVals", "axVals", "arVals"
 const EVIDENCE_COMPONENTS: [&str; 6] =
     ["xVals", "rVals", "axVals", "arVals", "anyValData", "tstVD"];
 
-/// The header parameters that name the signing certificate. A JAdES signature "shall have
-/// at least one of" them in its protected header (clause 5.1.7).
-const CERTIFICATE_REFERENCES: [&str; 4] = ["x5t#S256", "x5c", "sigX5ts", "x5t#o"];
+/// The header parameters that reference the signing certificate by a digest. Clause 5.1.7
+/// asks a JAdES signature for at least one of these or `x5c`, but Table 1 gives every
+/// baseline level the service "signing a reference of the signing certificate", with
+/// cardinality 1 and these three as its options: `x5c` alone is not a reference in that
+/// sense, and a signature with only that is not baseline at any level.
+const CERTIFICATE_REFERENCES: [&str; 3] = ["x5t#S256", "sigX5ts", "x5t#o"];
 
 pub(super) fn is_canonical_base64url(value: &str) -> bool {
     B64.decode(value)
@@ -48,7 +52,7 @@ pub(super) fn is_canonical_base64url(value: &str) -> bool {
 /// stage cannot be built on.
 ///
 /// **What it must have** (clauses 5.1.2, 5.1.7 and 5.1.11, Table 1): an `alg` naming a digital
-/// signature algorithm, one of the four certificate references, and a claimed signing time,
+/// signature algorithm, a digest reference to the signing certificate, and a claimed signing time,
 /// `iat` as an integer number of seconds or the legacy `sigT`. A signature without them is
 /// not JAdES-B-B, and a B-T, B-LT or B-LTA built on it would not be baseline either.
 ///
@@ -171,12 +175,14 @@ fn validate_certificate_references(header: &Map<String, Value>) -> Result<(), Ja
     Ok(())
 }
 
-/// `sigT` (clause 5.2.1): an RFC 3339 date-time, in UTC, with no fraction of a second.
+/// `sigT` (clause 5.2.1): an RFC 3339 date-time, in UTC, with no fraction of a second. The
+/// clause's example ends in `Z`, but it asks for the UTC time and not for that spelling,
+/// and RFC 3339 writes the same time as `+00:00`.
 fn is_whole_second_utc(value: &Value) -> bool {
     value.as_str().is_some_and(|text| {
-        text.ends_with('Z')
-            && !text.contains('.')
-            && chrono::DateTime::parse_from_rfc3339(text).is_ok()
+        !text.contains('.')
+            && chrono::DateTime::parse_from_rfc3339(text)
+                .is_ok_and(|time| time.offset().local_minus_utc() == 0)
     })
 }
 
@@ -199,6 +205,26 @@ pub(super) fn validate_components(
         match name.as_str() {
             "sigTst" => validate_timestamp_container(index, "sigTst", value, encoding)?,
             "arcTst" => validate_timestamp_container(index, "arcTst", value, encoding)?,
+            "xVals" => require_evidence(index, "xVals", is_certificate_values(value))?,
+            "axVals" => require_evidence(index, "axVals", is_certificate_values(value))?,
+            "rVals" => require_evidence(index, "rVals", is_revocation_values(value))?,
+            "arVals" => require_evidence(index, "arVals", is_revocation_values(value))?,
+            "anyValData" => require_evidence(index, "anyValData", is_validation_values(value))?,
+            "tstVD" => {
+                require_evidence(index, "tstVD", is_validation_values(value))?;
+                // Clause 5.3.6.1: the validation data of a time-stamp goes immediately
+                // after the component that holds it. One at the start of the array would
+                // be an `adoTst`'s, which is refused with the header that carries it.
+                let after_timestamp = index
+                    .checked_sub(1)
+                    .and_then(|previous| components.get(previous))
+                    .is_some_and(|previous| {
+                        previous.contains_key("sigTst") || previous.contains_key("arcTst")
+                    });
+                if !after_timestamp {
+                    return Err(JadesRestoreError::MisplacedTimestampValidationData { index });
+                }
+            }
             _ => {}
         }
     }
@@ -213,6 +239,80 @@ pub(super) fn validate_components(
         }
     }
     Ok(())
+}
+
+fn require_evidence(
+    index: usize,
+    name: &'static str,
+    well_formed: bool,
+) -> Result<(), JadesRestoreError> {
+    if well_formed {
+        Ok(())
+    } else {
+        Err(JadesRestoreError::InvalidEvidenceComponent { index, name })
+    }
+}
+
+/// A `pkiOb` of Annex B: an object with a base64 `val`, and optionally the `encoding` and
+/// `specRef` of a format other than DER.
+fn is_pki_object(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        object
+            .keys()
+            .all(|member| matches!(member.as_str(), "val" | "encoding" | "specRef"))
+            && object
+                .get("val")
+                .and_then(Value::as_str)
+                .is_some_and(|val| !val.is_empty() && B64_STANDARD.decode(val).is_ok())
+    })
+}
+
+/// `xVals` and `axVals` (clauses 5.3.5.2 and 5.3.5.4): a non-empty array of objects that
+/// each hold one `x509Cert` or `otherCert`.
+fn is_certificate_values(value: &Value) -> bool {
+    value.as_array().is_some_and(|items| {
+        !items.is_empty()
+            && items.iter().all(|item| {
+                item.as_object().is_some_and(|object| {
+                    object.len() == 1
+                        && object.iter().all(|(member, certificate)| {
+                            matches!(member.as_str(), "x509Cert" | "otherCert")
+                                && is_pki_object(certificate)
+                        })
+                })
+            })
+    })
+}
+
+/// `rVals` and `arVals` (clauses 5.3.5.3 and 5.3.5.5): a non-empty object of non-empty
+/// arrays of CRLs, OCSP responses or other values.
+fn is_revocation_values(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        !object.is_empty()
+            && object.iter().all(|(member, values)| {
+                let Some(items) = values.as_array().filter(|items| !items.is_empty()) else {
+                    return false;
+                };
+                match member.as_str() {
+                    "crlVals" | "ocspVals" => items.iter().all(is_pki_object),
+                    "otherVals" => items.iter().all(Value::is_object),
+                    _ => false,
+                }
+            })
+    })
+}
+
+/// `anyValData` and `tstVD` (clauses 5.3.5.6 and 5.3.6.1): a non-empty object holding
+/// `xVals`, `rVals` or both.
+fn is_validation_values(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        !object.is_empty()
+            && object.iter().all(|(member, values)| match member.as_str() {
+                "xVals" => is_certificate_values(values),
+                "rVals" => is_revocation_values(values),
+                _ => false,
+            })
+    })
 }
 
 /// A `sigTst` or `arcTst`: a `tstContainer` of RFC 3161 tokens, clause 5.4.3.3.

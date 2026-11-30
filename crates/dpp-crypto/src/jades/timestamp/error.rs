@@ -9,6 +9,17 @@ pub enum JadesTimestampError<E> {
     /// The signature value is empty, so there is nothing to time-stamp.
     #[error("the signature value is empty, so there is nothing to time-stamp")]
     EmptySignature,
+    /// The protected header names the signing certificate only through `x5c`.
+    ///
+    /// Table 1 asks of every baseline level the service "signing a reference of the signing
+    /// certificate", which `x5t#S256`, `x5t#o` and `sigX5ts` provide and `x5c` does not. A
+    /// B-T signature built on this header would fail as baseline, and could not be repaired
+    /// without signing again, so it is refused before the port is asked for a token. Use
+    /// `CertificateRef::ChainWithThumbprint`, which carries both.
+    #[error(
+        "the protected header has no signing-certificate digest, which a baseline signature needs"
+    )]
+    NoCertificateDigest,
     /// The time-stamping port failed.
     #[error("time-stamping authority failed: {0}")]
     Authority(#[source] E),

@@ -80,10 +80,11 @@ fn restoration_refuses_a_second_certificate_or_revocation_container() {
         ("axVals", json!([{"x509Cert": {"val": "MAEB"}}])),
         ("arVals", json!({"crlVals": [{"val": "MAEC"}]})),
     ] {
-        // Two of each, ahead of the archive time-stamp.
+        // Two of each, ahead of the archive time-stamp and after the `tstVD` that has to
+        // follow the `sigTst`.
         let serialized = rewrite_components(&clear_b_lta(), |components| {
-            components.insert(1, json!({ name: value.clone() }));
-            components.insert(1, json!({ name: value }));
+            components.insert(2, json!({ name: value.clone() }));
+            components.insert(2, json!({ name: value }));
         });
         assert!(
             matches!(
@@ -201,8 +202,12 @@ fn restoration_refuses_a_canonicalization_that_contradicts_the_encoding() {
 
 #[test]
 fn restoration_needs_a_signature_time_stamp_and_evidence_before_an_archive_time_stamp() {
+    // Its `tstVD` goes with it: one left at the start would be misplaced, and this is about
+    // the signature time-stamp that is missing.
     let without_signature_time_stamp = rewrite_components(&clear_b_lta(), |components| {
-        components.remove(0);
+        components.retain(|component| {
+            component.get("sigTst").is_none() && component.get("tstVD").is_none()
+        });
     });
     assert!(matches!(
         restore_error(&without_signature_time_stamp),
@@ -281,7 +286,9 @@ fn protected_header(jws: &str) -> Value {
 }
 
 /// A signature of this crate's own, its protected header changed by `change`.
-fn restored_with(change: impl FnOnce(&mut Value)) -> Result<JadesSignature, JadesRestoreError> {
+pub(super) fn restored_with(
+    change: impl FnOnce(&mut Value),
+) -> Result<JadesSignature, JadesRestoreError> {
     let archived = clear_b_lta();
     let mut header = protected_header(&archived);
     change(&mut header);
@@ -295,6 +302,9 @@ fn restoration_needs_an_algorithm_that_names_a_digital_signature() {
         ("HS256", Some(json!("HS256"))),
         ("HS384", Some(json!("HS384"))),
         ("HS512", Some(json!("HS512"))),
+        ("a key-encryption algorithm", Some(json!("RSA-OAEP"))),
+        ("a key-wrapping algorithm", Some(json!("A128KW"))),
+        ("a key-agreement algorithm", Some(json!("ECDH-ES"))),
         ("blank", Some(json!("  "))),
         ("a number", Some(json!(256))),
         ("absent", None),
@@ -311,7 +321,9 @@ fn restoration_needs_an_algorithm_that_names_a_digital_signature() {
         );
     }
 
-    for alg in ["EdDSA", "ES256", "ES384", "ES512", "RS256", "PS384"] {
+    for alg in [
+        "EdDSA", "ES256", "ES384", "ES512", "RS256", "PS384", "Ed25519", "Ed448",
+    ] {
         restored_with(|header| header["alg"] = json!(alg))
             .unwrap_or_else(|error| panic!("{alg} names a digital signature: {error}"));
     }
@@ -330,10 +342,9 @@ fn restoration_needs_one_reference_to_the_signing_certificate() {
         Err(JadesRestoreError::MissingCertificateReference)
     ));
 
-    // Any one of the four is enough (clause 5.1.7), and the rest are not required.
+    // Any one of the three digest references is enough, and the rest are not required.
     for (name, value) in [
         ("x5t#S256", json!("A".repeat(43))),
-        ("x5c", json!(["MAEB"])),
         (
             "sigX5ts",
             json!([{"digAlg": "x", "digVal": "AA"}, {"digAlg": "x", "digVal": "AA"}]),
@@ -346,6 +357,17 @@ fn restoration_needs_one_reference_to_the_signing_certificate() {
         })
         .unwrap_or_else(|error| panic!("{name} references the certificate: {error}"));
     }
+
+    // `x5c` carries the certificate and references nothing: clause 5.1.7 accepts it, and
+    // Table 1's certificate-reference service does not.
+    let result = restored_with(|header| {
+        without(header);
+        header["x5c"] = json!(["MAEB"]);
+    });
+    assert!(matches!(
+        result,
+        Err(JadesRestoreError::MissingCertificateReference)
+    ));
 }
 
 #[test]
@@ -415,6 +437,13 @@ fn a_certificate_reference_that_is_present_must_also_hold_something() {
         let object = header.as_object_mut().expect("object");
         for other in ["x5t#S256", "x5c", "sigX5ts", "x5t#o"] {
             object.remove(other);
+        }
+        // An `x5c` is not a reference by itself, so one under test sits beside a digest.
+        if name == "x5c" {
+            object.insert(
+                "x5t#o".to_owned(),
+                json!({"digAlg": "sha-512", "digVal": "AA"}),
+            );
         }
         object.insert(name.to_owned(), value);
     };

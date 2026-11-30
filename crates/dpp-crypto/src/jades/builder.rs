@@ -13,17 +13,21 @@
 //!
 //! # Nothing that can fail is consumed
 //!
-//! Every step that reaches a time-stamping authority borrows its inputs. A
-//! signature value bought from a remote seal service, or a signature that has taken
-//! days to bring to B-LT, must not be lost because a time-stamping service timed out:
-//! the caller keeps what it passed in and tries again.
+//! Every step that reaches a time-stamping authority borrows the signature it extends,
+//! and the signature value it is given. A signature value bought from a remote seal
+//! service, or a signature that has taken days to bring to B-LT, must not be lost because
+//! a time-stamping service timed out: the caller keeps it and tries again. The validation
+//! values an archive step takes (`JadesValidationValues`) go in by value, and a failed
+//! step has consumed them; the type is `Clone`, so a caller that retries keeps a copy.
 
 use base64::Engine;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::error::JadesRestoreError;
-use super::header::{EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader};
+use super::header::{
+    CertificateRef, EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader,
+};
 use super::restore::{
     is_canonical_base64url, restored_level, validate_components, validate_protected_header,
 };
@@ -52,6 +56,9 @@ pub struct PreparedJades {
     header_b64: String,
     payload_b64: String,
     signing_input: Vec<u8>,
+    /// Whether the protected header names the signing certificate by a digest
+    /// (`x5t#S256`), which Table 1 requires of a baseline signature at every level.
+    certificate_digest: bool,
 }
 
 impl PreparedJades {
@@ -148,7 +155,8 @@ impl PreparedJades {
     /// # Errors
     ///
     /// Returns [`JadesTimestampError::EmptySignature`] for an empty signature,
-    /// [`JadesTimestampError::Authority`] if the port fails,
+    /// [`JadesTimestampError::NoCertificateDigest`] if the protected header names the signing
+    /// certificate only through `x5c`, [`JadesTimestampError::Authority`] if the port fails,
     /// [`JadesTimestampError::EmptyToken`] if it returns no token,
     /// [`JadesTimestampError::NotATimeStampToken`] if the bytes are not an RFC 3161
     /// `TimeStampToken`, or [`JadesTimestampError::Serialization`] if the flattened
@@ -180,6 +188,9 @@ impl PreparedJades {
     ) -> Result<JadesSignature, JadesTimestampError<T::Error>> {
         if signature.is_empty() {
             return Err(JadesTimestampError::EmptySignature);
+        }
+        if !self.certificate_digest {
+            return Err(JadesTimestampError::NoCertificateDigest);
         }
         let signature_value = B64.encode(signature);
         let token = authority
@@ -277,7 +288,8 @@ impl JadesSignature {
     /// stage cannot be built on:
     ///
     /// - a protected header that is not a baseline signature's: no `alg`, or one that is
-    ///   `none` or an HMAC; none of `x5t#S256`, `x5c`, `sigX5ts` and `x5t#o`; no claimed
+    ///   not a digital signature algorithm; none of `x5t#S256`, `sigX5ts` and `x5t#o`
+    ///   (`x5c` alone is not the reference Table 1 asks for); no claimed
     ///   signing time, or an `iat` that is not an integer or a `sigT` that is not a
     ///   whole-second UTC time (clauses 5.1.2, 5.1.7, 5.1.11, 5.2.1 and Table 1);
     /// - a protected header with `x5t`, which a JAdES signature shall not contain (clause
@@ -737,5 +749,6 @@ pub fn prepare(header: &JadesHeader, payload: &[u8]) -> Result<PreparedJades, Ja
         header_b64,
         payload_b64,
         signing_input,
+        certificate_digest: !matches!(header.certificate, CertificateRef::Chain(_)),
     })
 }
