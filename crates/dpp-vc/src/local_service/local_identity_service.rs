@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use dpp_domain::ports::identity::IdentityPort;
 use dpp_domain::{DppError, PassportId, SignedCredential};
 
+use dpp_crypto::jws::JwsError;
 use dpp_crypto::jws::signer;
 use dpp_crypto::jws::verifier::{resolve_verification_key, verify_jws_with_payload};
 use dpp_crypto::keystore::KeyBackend;
@@ -89,10 +90,15 @@ impl IdentityPort for LocalIdentityService {
         let key = resolve_verification_key(&did_doc, jws)
             .ok_or_else(|| DppError::Signing("no matching public key in DID document".into()))?;
 
-        let Some(signed_payload) =
-            verify_jws_with_payload(jws, &key).map_err(|e| DppError::Signing(e.to_string()))?
-        else {
-            return Ok(false);
+        let signed_payload = match verify_jws_with_payload(jws, &key) {
+            Ok(payload) => payload,
+            Err(
+                JwsError::MalformedCompact
+                | JwsError::MalformedFlattened
+                | JwsError::HeaderRefused(_)
+                | JwsError::SignatureDoesNotVerify,
+            ) => return Ok(false),
+            Err(error) => return Err(DppError::Signing(error.to_string())),
         };
         let expected = dpp_crypto::jws::canonical::canonicalize(payload)
             .map_err(|e| DppError::Signing(e.to_string()))?;

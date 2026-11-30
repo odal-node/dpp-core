@@ -4,6 +4,7 @@
 use base64::Engine;
 use serde_json::Value;
 
+use super::error::JwsError;
 use crate::keystore::{KeyBackend, KeyEntry, KeyRevoked, SignError};
 
 /// Produces a compact JWS, signed under the key's own algorithm (`EdDSA` for Ed25519,
@@ -159,5 +160,14 @@ pub fn verify(store: &dyn KeyBackend, key_id: &str, jws: &str) -> anyhow::Result
         .into());
     }
 
-    super::verifier::verify_jws(jws, &key.public_key())
+    match super::verifier::verify_jws(jws, &key.public_key()) {
+        Ok(()) => Ok(true),
+        Err(
+            JwsError::MalformedCompact
+            | JwsError::JsonSerialization
+            | JwsError::HeaderRefused(_)
+            | JwsError::SignatureDoesNotVerify,
+        ) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
 }

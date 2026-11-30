@@ -15,6 +15,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`sd_jwt_vc::verify` takes `VerifyOptions`.** The final argument is required to set the
+  clock-skew leeway and verifier audience. A present `aud` must name that audience, or the
+  token is refused; a token with `aud` is refused when no audience is configured. **Migration:**
+  append `VerifyOptions::new()` to an existing call to retain default verification for
+  credentials without `aud`, and use `.for_audience(...)` for credentials that carry it. (#693)
+
 - **Signing and publishing take a `KeyBackend`, not a `KeyStore`.** `jws::sign`,
   `jws::sign_typed`, `jws::verify`, `build_did_document`, `build_issuer_metadata`,
   `sd_jwt_vc::issue` and `sign_access_credential` take `&dyn KeyBackend`, and
@@ -31,6 +37,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `#archived-`, which is how an archived key is named: a current key by that name was left
   out of the listing and read as an archive of another key. (#646)
 
+- **`build_did_document` no longer creates a missing signing key.** It now returns an
+  error when `key_id` is absent. During application startup, before constructing the
+  identity service or serving the DID document, create the issuer's key only when the
+  store holds none: `if !store.has_key(key_id) { store.generate_key(key_id)?; }`.
+  `generate_key` replaces an existing key without archiving it, so calling it on every
+  start discards the issuer key, and every signature made with it stops verifying. (#689)
+
 - **Verification takes a `PublicKey`, not base64 text.**
   `jws::verifier::verify_jws` takes `&PublicKey`, a validated key that carries the
   algorithm it is used under. Build the key once with
@@ -38,6 +51,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and pass `&key` where a base64url string was passed. A key that is not a point on
   the curve is refused when it is built, not when a signature is checked against it.
   (#586)
+
+- **`jws::verifier::verify_jws` returns `Result<(), JwsError>`, not
+  `anyhow::Result<bool>`, and `verify_jws_with_payload` returns
+  `Result<Vec<u8>, JwsError>`, not `anyhow::Result<Option<Vec<u8>>>`.** A valid signature
+  returns `Ok`; a refusal returns a distinct error for a malformed compact form, a JSON
+  serialization given to `verify_jws`, a JSON serialization that is not a flattened JWS the
+  verifier reads, bad signature base64, signature length, a refused header (carrying its
+  `HeaderRefusal`), a signature that does not verify, or a signed payload that is not
+  base64url. **Migration:** handle `JwsError::SignatureDoesNotVerify` as the ordinary
+  invalid-signature outcome, and handle the other `JwsError` variants as verification
+  failures. `is_payload_decode_error` is removed; match `JwsError::BadPayload` instead.
+  `header_refusal` remains available for callers that inspect a header without verifying
+  its signature. (#688)
 
 - **`resolve_verification_key` returns `Option<PublicKey>`.** It returned the base64url
   `x` of the verification method's JWK. Pass the returned key to `verify_jws` as it
@@ -269,13 +295,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
   payload only after the signature verifies. It refuses general serialization, ignores
   unknown top-level members, and refuses an unprotected `header` that repeats a protected
-  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and answers `false`
-  for the JSON form: it returns a verdict and not the bytes it covers, and a caller that
+  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and refuses the JSON
+  form with `JwsError::JsonSerialization`: it returns a verdict and not the bytes it covers, and a caller that
   then splits the same string on `.` would read a payload out of text, such as the
-  unprotected `header`, that the signature does not cover. Both report malformed payload
-  base64url as a typed error, distinguishable with `is_payload_decode_error`; malformed
-  signature base64 and wrong-length signatures return `Err`, while a well-formed signature
-  that fails cryptographic verification returns `Ok(false)`. `dpp-vc` reads the claims of a
+  unprotected `header`, that the signature does not cover. Both report each refusal as a
+  `JwsError`, with malformed payload base64url as `JwsError::BadPayload`. `dpp-vc` reads the claims of a
   token, the signed document of a snapshot and the payload of an identity signature from
   the returned bytes, and maps authenticated malformed payloads to
   `JoseError::MalformedPayload` for VC JWTs and `BadClaim("payload")` for status-list
@@ -289,6 +313,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
   certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS, a MAC nor an
   encryption algorithm is one.
+
+- **Configurable clock-skew leeway for JWT, COSE, and SD-JWT temporal verification.**
+  `VerifyOptions::with_leeway(seconds)` defaults to zero, is capped at five minutes, and
+  applies equally to `exp` and `nbf`. (#693)
 
 - **`TransferChain::from_value`: a stored chain read with its refusal as a value.** It applies
   the check `Deserialize` applies, and returns `ChainReadError`. `Refused` holds

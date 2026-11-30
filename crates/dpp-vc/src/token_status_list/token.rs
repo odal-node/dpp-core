@@ -64,8 +64,8 @@ impl StatusListToken {
             return Err(TokenStatusListError::UnencodedPayload);
         }
         match dpp_crypto::jws::verifier::verify_jws(token, key) {
-            Ok(true) => {}
-            Err(error) if dpp_crypto::jws::verifier::is_payload_decode_error(&error) => {
+            Ok(()) => {}
+            Err(dpp_crypto::jws::JwsError::BadPayload) => {
                 return Err(TokenStatusListError::BadClaim("payload"));
             }
             _ => return Err(TokenStatusListError::BadSignature),

@@ -8,22 +8,12 @@ use serde_json::{Map, Value};
 use std::fmt;
 
 use super::algorithm::{JWK_THUMBPRINT_URI_PREFIX, KeyAlgorithm};
-use super::error::SignatureLengthError;
+use super::error::{JwsError, SignatureLengthError};
 use super::header_refusal::HeaderRefusal;
 use super::public_key::PublicKey;
 
 const B64: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
-#[derive(Debug, thiserror::Error)]
-#[error("invalid JWS payload base64url: {0}")]
-struct PayloadDecodeError(#[source] base64::DecodeError);
-
-/// Whether a JWS verification error came from decoding the authenticated payload.
-#[must_use]
-pub fn is_payload_decode_error(error: &anyhow::Error) -> bool {
-    error.downcast_ref::<PayloadDecodeError>().is_some()
-}
 
 #[derive(Deserialize)]
 struct FlattenedJws {
@@ -196,28 +186,30 @@ impl<'de> Deserialize<'de> for UniqueObject {
 
 /// Verify a **compact** JWS under `key`.
 ///
-/// Returns `Ok(true)` when the signature and serialization are valid, `Ok(false)` when the
-/// signature, header, or serialization is refused. A protected header that names a critical
-/// extension (`crit`, RFC 7515 clause 4.1.11), or whose `alg` is not the key's algorithm, is
-/// refused as `Ok(false)`. Returns `Err` for malformed base64 signature data, a signature of
-/// the wrong length, or malformed payload base64url after a correctly sized signature
-/// otherwise verifies.
+/// Returns `Ok(())` when the signature and serialization are valid, or a [`JwsError`]
+/// naming why it was refused. A protected header that names a critical extension (`crit`,
+/// RFC 7515 clause 4.1.11), or whose `alg` is not the key's algorithm, is refused as
+/// [`JwsError::HeaderRefused`].
 ///
 /// # Flattened JWS JSON Serialization is refused here
 ///
-/// A flattened JWS answers `Ok(false)` even when its signature is genuine, and that is
-/// deliberate. This function returns a verdict and nothing the verdict covers, so every
-/// caller goes on to read the payload out of the same string, usually by splitting it on
-/// `.`. In the JSON form the signed members are not the only text in the string: an
-/// unprotected `header`, or a member this verifier ignores, can hold `.<base64url>.` and
-/// be read as the payload of a token whose signature covers something else. A caller
-/// cannot be told from here to stop doing that, so the verdict for that form is withheld.
-/// Use [`verify_jws_with_payload`], which returns the bytes the signature covers.
-pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
+/// A flattened JWS answers [`JwsError::JsonSerialization`] even when its signature is
+/// genuine, and that is deliberate. This function returns a verdict and nothing the
+/// verdict covers, so every caller goes on to read the payload out of the same string,
+/// usually by splitting it on `.`. In the JSON form the signed members are not the only
+/// text in the string: an unprotected `header`, or a member this verifier ignores, can
+/// hold `.<base64url>.` and be read as the payload of a token whose signature covers
+/// something else. A caller cannot be told from here to stop doing that, so the verdict
+/// for that form is withheld. Use [`verify_jws_with_payload`], which returns the bytes
+/// the signature covers.
+///
+/// # Errors
+/// [`JwsError`], one variant per refusal.
+pub fn verify_jws(jws: &str, key: &PublicKey) -> Result<(), JwsError> {
     if is_json_serialization(jws) {
-        return Ok(false);
+        return Err(JwsError::JsonSerialization);
     }
-    Ok(verify_jws_with_payload(jws, key)?.is_some())
+    verify_jws_with_payload(jws, key).map(drop)
 }
 
 /// Verify a compact JWS or flattened JWS JSON Serialization and return its
@@ -227,16 +219,16 @@ pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
 /// signature covers, whereas the text of a flattened JWS carries members (the unprotected
 /// `header`, unknown top-level members) that the signature does not.
 ///
-/// Returns `Ok(None)` when the signature, header, or serialization is refused. A protected
-/// header that names a critical extension, whose `alg` is not the key's algorithm, or that
-/// conflicts with the unprotected header is refused. Returns `Err` for malformed base64
-/// signature data, a signature of the wrong length, or malformed payload base64url after
-/// the signature otherwise verifies.
-pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> anyhow::Result<Option<Vec<u8>>> {
+/// A protected header that names a critical extension, whose `alg` is not the key's
+/// algorithm, or that conflicts with the unprotected header is refused. The payload is
+/// decoded only after the signature verifies, so [`JwsError::BadPayload`] means a signed
+/// payload that is not base64url.
+///
+/// # Errors
+/// [`JwsError`], one variant per refusal.
+pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> Result<Vec<u8>, JwsError> {
     if is_json_serialization(jws) {
-        let Some(flattened) = parse_flattened_jws(jws) else {
-            return Ok(None);
-        };
+        let flattened = parse_flattened_jws(jws).ok_or(JwsError::MalformedFlattened)?;
         return verify_signature(
             &flattened.protected,
             &flattened.payload,
@@ -245,12 +237,14 @@ pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> anyhow::Result<Opt
         );
     }
 
-    let parts: Vec<&str> = jws.splitn(3, '.').collect();
-    if parts.len() != 3 {
-        return Ok(None);
-    }
+    let mut parts = jws.split('.');
+    let (Some(protected), Some(payload), Some(signature), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(JwsError::MalformedCompact);
+    };
 
-    verify_signature(parts[0], parts[1], parts[2], key)
+    verify_signature(protected, payload, signature, key)
 }
 
 /// Whether `jws` is JSON text rather than a compact serialization. A compact JWS is
@@ -290,32 +284,27 @@ fn verify_signature(
     payload: &str,
     signature: &str,
     key: &PublicKey,
-) -> anyhow::Result<Option<Vec<u8>>> {
+) -> Result<Vec<u8>, JwsError> {
     // The key names its algorithm; the protected header may only confirm it.
     // This rejects `alg:none`, substitution downgrades, and unsupported `crit`.
-    if header_refusal_for_segment(protected, key.algorithm()).is_some() {
-        return Ok(None);
+    if let Some(refusal) = header_refusal_for_segment(protected, key.algorithm()) {
+        return Err(JwsError::HeaderRefused(refusal));
     }
     let signing_input = format!("{protected}.{payload}");
-    let sig_bytes = B64
-        .decode(signature)
-        .map_err(|e| anyhow::anyhow!("base64 signature: {e}"))?;
+    let sig_bytes = B64.decode(signature).map_err(|_| JwsError::BadBase64)?;
     let expected = key.algorithm().signature_len();
     if sig_bytes.len() != expected {
-        return Err(SignatureLengthError {
+        return Err(JwsError::SignatureLength(SignatureLengthError {
             algorithm: key.algorithm(),
             expected,
             actual: sig_bytes.len(),
-        }
-        .into());
+        }));
     }
 
     if !key.verify(signing_input.as_bytes(), &sig_bytes) {
-        return Ok(None);
+        return Err(JwsError::SignatureDoesNotVerify);
     }
-    B64.decode(payload)
-        .map(Some)
-        .map_err(|error| anyhow::Error::new(PayloadDecodeError(error)))
+    B64.decode(payload).map_err(|_| JwsError::BadPayload)
 }
 
 /// The absolute form of an identifier inside the document `document_id`: a
@@ -367,8 +356,9 @@ fn is_assertion_method(did_document: &serde_json::Value, document_id: &str, vm_i
 /// it supports only the base64url-encoded payload form, and checks that the
 /// payload segment is valid base64url.
 ///
-/// [`verify_jws`] answers `false` for every refusal here without saying which, so
-/// a caller that has to tell its user *why* a token failed asks this first.
+/// [`verify_jws`] returns the refusal as [`JwsError::HeaderRefused`]. This helper
+/// remains useful when a caller needs to inspect a protected header without
+/// verifying its signature.
 #[must_use]
 pub fn header_refusal(jws: &str, expected: KeyAlgorithm) -> Option<HeaderRefusal> {
     let Some(header_b64) = protected_segment(jws) else {
