@@ -3,8 +3,8 @@
 
 use serde_json::{Map, Value};
 
-use dpp_crypto::jws::verifier::{header_refusal, verify_jws_with_payload};
-use dpp_crypto::jws::{HeaderRefusal, PublicKey};
+use dpp_crypto::jws::verifier::verify_jws_with_payload;
+use dpp_crypto::jws::{HeaderRefusal, JwsError, PublicKey};
 
 use super::absolute_url::is_absolute_url;
 use super::error::JoseError;
@@ -129,31 +129,37 @@ pub(crate) fn open_token(
     if jws.trim_start().starts_with('{') || jws.split('.').count() != 3 {
         return Err(JoseError::NotCompactJws);
     }
-    match header_refusal(jws, key.algorithm()) {
-        None => {}
-        Some(HeaderRefusal::Critical) => return Err(JoseError::UnsupportedCritical),
-        Some(HeaderRefusal::Algorithm { found }) => {
+    let payload_bytes = match verify_jws_with_payload(jws, key) {
+        Ok(payload) => payload,
+        Err(JwsError::MalformedCompact | JwsError::JsonSerialization) => {
+            return Err(JoseError::NotCompactJws);
+        }
+        Err(JwsError::HeaderRefused(HeaderRefusal::Critical)) => {
+            return Err(JoseError::UnsupportedCritical);
+        }
+        Err(JwsError::HeaderRefused(HeaderRefusal::Algorithm { found })) => {
             return Err(JoseError::AlgorithmMismatch {
                 header_alg: found,
                 key_alg: key.algorithm(),
             });
         }
-        Some(HeaderRefusal::UnsupportedParameter { name }) if name == "b64" => {
+        Err(JwsError::HeaderRefused(HeaderRefusal::UnsupportedParameter { name }))
+            if name == "b64" =>
+        {
             return Err(JoseError::UnencodedPayload);
         }
-        Some(_) => return Err(JoseError::UnreadableHeader),
-    }
-    let payload_bytes = match verify_jws_with_payload(jws, key) {
-        Ok(Some(payload)) => payload,
-        Ok(None) => return Err(JoseError::SignatureDoesNotVerify),
-        Err(error) if dpp_crypto::jws::verifier::is_payload_decode_error(&error) => {
+        Err(JwsError::HeaderRefused(_)) => return Err(JoseError::UnreadableHeader),
+        Err(JwsError::SignatureDoesNotVerify) => {
+            return Err(JoseError::SignatureDoesNotVerify);
+        }
+        Err(error @ JwsError::BadPayload) => {
             return Err(JoseError::MalformedPayload {
                 reason: format!("not base64url: {error}"),
             });
         }
-        Err(e) => {
+        Err(error) => {
             return Err(JoseError::Unverifiable {
-                reason: e.to_string(),
+                reason: error.to_string(),
             });
         }
     };

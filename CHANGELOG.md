@@ -39,6 +39,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   the curve is refused when it is built, not when a signature is checked against it.
   (#586)
 
+- **`jws::verifier::verify_jws` returns `Result<(), JwsError>`, not
+  `anyhow::Result<bool>`, and `verify_jws_with_payload` returns
+  `Result<Vec<u8>, JwsError>`, not `anyhow::Result<Option<Vec<u8>>>`.** A valid signature
+  returns `Ok`; a refusal returns a distinct error for a malformed compact form, a JSON
+  serialization given to `verify_jws`, a JSON serialization that is not a flattened JWS the
+  verifier reads, bad signature base64, signature length, a refused header (carrying its
+  `HeaderRefusal`), a signature that does not verify, or a signed payload that is not
+  base64url. **Migration:** handle `JwsError::SignatureDoesNotVerify` as the ordinary
+  invalid-signature outcome, and handle the other `JwsError` variants as verification
+  failures. `is_payload_decode_error` is removed; match `JwsError::BadPayload` instead.
+  `header_refusal` remains available for callers that inspect a header without verifying
+  its signature. (#688)
+
 - **`resolve_verification_key` returns `Option<PublicKey>`.** It returned the base64url
   `x` of the verification method's JWK. Pass the returned key to `verify_jws` as it
   is, or call `as_bytes()` or `jwk()` where the text was used. It also returns `None`
@@ -269,13 +282,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
   payload only after the signature verifies. It refuses general serialization, ignores
   unknown top-level members, and refuses an unprotected `header` that repeats a protected
-  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and answers `false`
-  for the JSON form: it returns a verdict and not the bytes it covers, and a caller that
+  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and refuses the JSON
+  form with `JwsError::JsonSerialization`: it returns a verdict and not the bytes it covers, and a caller that
   then splits the same string on `.` would read a payload out of text, such as the
-  unprotected `header`, that the signature does not cover. Both report malformed payload
-  base64url as a typed error, distinguishable with `is_payload_decode_error`; malformed
-  signature base64 and wrong-length signatures return `Err`, while a well-formed signature
-  that fails cryptographic verification returns `Ok(false)`. `dpp-vc` reads the claims of a
+  unprotected `header`, that the signature does not cover. Both report each refusal as a
+  `JwsError`, with malformed payload base64url as `JwsError::BadPayload`. `dpp-vc` reads the claims of a
   token, the signed document of a snapshot and the payload of an identity signature from
   the returned bytes, and maps authenticated malformed payloads to
   `JoseError::MalformedPayload` for VC JWTs and `BadClaim("payload")` for status-list
