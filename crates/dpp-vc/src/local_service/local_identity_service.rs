@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use base64::Engine;
 use sha2::{Digest, Sha256};
 
 use dpp_domain::ports::identity::IdentityPort;
 use dpp_domain::{DppError, PassportId, SignedCredential};
 
 use dpp_crypto::jws::signer;
-use dpp_crypto::jws::verifier::{resolve_verification_key, verify_jws};
+use dpp_crypto::jws::verifier::{resolve_verification_key, verify_jws_with_payload};
 use dpp_crypto::keystore::KeyBackend;
 
 use crate::did_builder::{build_did_document, did_for};
@@ -90,14 +89,10 @@ impl IdentityPort for LocalIdentityService {
         let key = resolve_verification_key(&did_doc, jws)
             .ok_or_else(|| DppError::Signing("no matching public key in DID document".into()))?;
 
-        if !verify_jws(jws, &key).map_err(|e| DppError::Signing(e.to_string()))? {
+        let Some(signed_payload) =
+            verify_jws_with_payload(jws, &key).map_err(|e| DppError::Signing(e.to_string()))?
+        else {
             return Ok(false);
-        }
-
-        let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-        let signed_payload = match jws.split('.').nth(1).and_then(|p| b64.decode(p).ok()) {
-            Some(bytes) => bytes,
-            None => return Ok(false),
         };
         let expected = dpp_crypto::jws::canonical::canonicalize(payload)
             .map_err(|e| DppError::Signing(e.to_string()))?;

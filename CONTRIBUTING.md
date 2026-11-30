@@ -69,7 +69,7 @@ dpp-core/
       instruments/      one manifest per EU act
       schemas/          versioned JSON Schemas, embedded with include_str!
     dpp-rules/          no_std, zero-dependency cross-field regulatory rules
-    dpp-crypto/         Ed25519, AES-GCM, JWS, JAdES, SD-JWT, encrypted keystore
+    dpp-crypto/         Ed25519/ECDSA, AES-GCM, JWS, COSE, JAdES, SD-JWT, encrypted keystore
     dpp-vc/             W3C VCs, did:web, status lists, LocalIdentityService, JSON-LD
     dpp-digital-link/   GS1 Digital Link parser, link-type negotiation
     dpp-aas/            Asset Administration Shell shells and submodels

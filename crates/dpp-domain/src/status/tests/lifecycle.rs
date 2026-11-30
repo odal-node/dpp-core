@@ -142,10 +142,22 @@ fn no_status_serialises_to_the_vacated_word() {
     // A property rather than a case: whatever variants exist, none may take the
     // word back. This keeps meaning something if a variant is added later.
     for status in PassportStatus::ALL {
-        assert_ne!(
-            serde_json::to_value(status).unwrap().as_str().unwrap(),
-            "archived",
-            "{status:?} re-uses the word EN 18221 clause 4.2 needs"
+        let wire = serde_json::to_value(status).unwrap();
+        assert!(
+            !wire
+                .as_str()
+                .unwrap()
+                .to_ascii_lowercase()
+                .contains("archiv"),
+            "{status:?} re-uses the word EN 18221 clause 4.2 needs on the wire"
+        );
+        // The name in code too, for the variants `ALL` lists. What `ALL` does not list
+        // is what `scripts/vocabulary-check.sh` reads the source for: that script holds
+        // the word to being a wire value anywhere in the workspace, and this holds the
+        // one type the word was taken from to being free of it entirely.
+        assert!(
+            !format!("{status:?}").starts_with("Archiv"),
+            "{status:?} is named for the word EN 18221 clause 4.2 needs"
         );
     }
 }

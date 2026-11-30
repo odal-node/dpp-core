@@ -1,10 +1,9 @@
 //! Verifying a credential secured as a VC-JOSE-COSE `vc+jwt`, and the checks a
 //! presentation's outer token shares with it.
 
-use base64::Engine as _;
 use serde_json::{Map, Value};
 
-use dpp_crypto::jws::verifier::{header_refusal, verify_jws};
+use dpp_crypto::jws::verifier::{header_refusal, verify_jws_with_payload};
 use dpp_crypto::jws::{HeaderRefusal, PublicKey};
 
 use super::absolute_url::is_absolute_url;
@@ -124,7 +123,10 @@ pub(crate) fn open_token(
     typ: &'static str,
     cty: &'static str,
 ) -> Result<Map<String, Value>, JoseError> {
-    if jws.split('.').count() != 3 {
+    // A JSON serialization with two dots in it would pass the segment count, and its
+    // signature would verify through `verify_jws_with_payload` before the `typ` check
+    // reported an unreadable header. VC-JOSE-COSE secures with the compact form only.
+    if jws.trim_start().starts_with('{') || jws.split('.').count() != 3 {
         return Err(JoseError::NotCompactJws);
     }
     match header_refusal(jws, key.algorithm()) {
@@ -136,20 +138,25 @@ pub(crate) fn open_token(
                 key_alg: key.algorithm(),
             });
         }
+        Some(HeaderRefusal::UnsupportedParameter { name }) if name == "b64" => {
+            return Err(JoseError::UnencodedPayload);
+        }
         Some(_) => return Err(JoseError::UnreadableHeader),
     }
-    if unencoded_payload(jws) {
-        return Err(JoseError::UnencodedPayload);
-    }
-    match verify_jws(jws, key) {
-        Ok(true) => {}
-        Ok(false) => return Err(JoseError::SignatureDoesNotVerify),
+    let payload_bytes = match verify_jws_with_payload(jws, key) {
+        Ok(Some(payload)) => payload,
+        Ok(None) => return Err(JoseError::SignatureDoesNotVerify),
+        Err(error) if dpp_crypto::jws::verifier::is_payload_decode_error(&error) => {
+            return Err(JoseError::MalformedPayload {
+                reason: format!("not base64url: {error}"),
+            });
+        }
         Err(e) => {
             return Err(JoseError::Unverifiable {
                 reason: e.to_string(),
             });
         }
-    }
+    };
     match media_type::header_type_refusal(jws, typ, cty) {
         None => {}
         Some(TypeRefusal::Typ { found }) => {
@@ -169,14 +176,8 @@ pub(crate) fn open_token(
         Some(TypeRefusal::Unreadable) => return Err(JoseError::UnreadableHeader),
     }
 
-    let payload = jws.split('.').nth(1).unwrap_or_default();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(payload)
-        .map_err(|e| JoseError::MalformedPayload {
-            reason: format!("not base64url: {e}"),
-        })?;
     let Value::Object(payload) =
-        serde_json::from_slice(&bytes).map_err(|e| JoseError::MalformedPayload {
+        serde_json::from_slice(&payload_bytes).map_err(|e| JoseError::MalformedPayload {
             reason: format!("not JSON: {e}"),
         })?
     else {
@@ -204,19 +205,6 @@ pub(crate) fn claims_of(
     }
     check_audience(&payload, options.audience)?;
     Ok(payload)
-}
-
-/// Whether the protected header sets `b64` to the boolean `false` (RFC 7797 §7). The
-/// header has already been read by [`header_refusal`], so an unreadable one answers
-/// `false` here and is refused there.
-fn unencoded_payload(jws: &str) -> bool {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    jws.split('.')
-        .next()
-        .and_then(|segment| b64.decode(segment).ok())
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .and_then(|header| header.get("b64").cloned())
-        == Some(Value::Bool(false))
 }
 
 /// `claim` read as a NumericDate: `None` when it is absent, its value when it is a finite

@@ -103,6 +103,40 @@ fn a_payload_swapped_under_a_genuine_signature_is_refused() {
 }
 
 #[test]
+fn authenticated_invalid_payload_encoding_is_a_bad_claim() {
+    let key = key();
+    let protected = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::to_vec(&header(&key)).expect("protected header JSON"));
+    let payload = "not*base64url";
+    let signing_input = format!("{protected}.{payload}");
+    let signature = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        key.sign(signing_input.as_bytes())
+            .expect("signs malformed payload segment"),
+    );
+    let token = format!("{signing_input}.{signature}");
+
+    assert_eq!(
+        StatusListToken::verify(&token, &key.public_key(), now()),
+        Err(TokenStatusListError::BadClaim("payload"))
+    );
+}
+
+#[test]
+fn malformed_signature_encoding_remains_a_bad_signature() {
+    let key = key();
+    let genuine = token(&key, &claims(&list()));
+    let [header, payload, _] = genuine.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    let malformed = format!("{header}.{payload}.!");
+
+    assert_eq!(
+        StatusListToken::verify(&malformed, &key.public_key(), now()),
+        Err(TokenStatusListError::BadSignature)
+    );
+}
+
+#[test]
 fn an_unsigned_token_is_refused() {
     let key = key();
     let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -424,4 +458,29 @@ fn a_token_with_an_unencoded_payload_is_refused() {
         Some(TokenStatusListError::UnencodedPayload)
     );
     assert!(with_b64(json!(true)).is_ok(), "b64 true is the default");
+}
+
+/// A flattened JWS JSON Serialization holds members the signature does not cover, and this
+/// check reads the claims out of the string it verified. The form is refused outright, so
+/// an unsigned member that reads as a payload when the string is split on `.` is never
+/// reached.
+#[test]
+fn a_flattened_jws_is_refused_even_with_a_genuine_signature() {
+    let key = key();
+    let genuine = token(&key, &claims(&list()));
+    let [header, payload, signature] = genuine.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    let flattened = json!({
+        "protected": header,
+        "payload": payload,
+        "signature": signature,
+        "header": { "x": format!(".{payload}.") },
+    })
+    .to_string();
+
+    assert_eq!(
+        StatusListToken::verify(&flattened, &key.public_key(), now()),
+        Err(TokenStatusListError::BadSignature)
+    );
 }

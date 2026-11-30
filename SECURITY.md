@@ -30,7 +30,7 @@ This policy covers every crate published from this repository.
 
 | Crate | Security-relevant surface |
 |---|---|
-| `dpp-crypto` | Ed25519 keys, JWS signing and verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure |
+| `dpp-crypto` | Ed25519 and ECDSA keys, JWS and COSE signing/verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure |
 | `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, status lists |
 | `dpp-domain` | Disclosure classes and redaction, schema validation, transfer-chain integrity |
 | `dpp-digital-link` | GS1 Digital Link parsing (untrusted input) |
@@ -80,14 +80,15 @@ On every push and pull request:
 - `cargo audit` against the [RustSec Advisory Database](https://rustsec.org/), and again
   daily on a schedule.
 - `cargo clippy` with warnings as errors.
-- The full test suite, including RFC test vectors for Ed25519 (RFC 8032), JOSE (RFC 8037),
-  JCS (RFC 8785) and Argon2 (RFC 9106).
+- The full test suite, including RFC vectors for Ed25519 (RFC 8032), JOSE/JWA and ECDSA
+  (RFC 7515/7518 and Wycheproof), COSE (RFC 9052), JCS (RFC 8785) and Argon2 (RFC 9106).
 
 ## Cryptographic primitives
 
 | Purpose | Algorithm | Crate |
 |---|---|---|
-| Passport and credential signatures | Ed25519 (`alg: EdDSA`) | `ed25519-dalek` |
+| JWS and COSE signatures | Ed25519 (`EdDSA`), P-256 (`ES256`), P-384 (`ES384`), P-521 (`ES512`) | `ed25519-dalek`, `p256`, `p384`, `p521` |
+| JAdES baseline construction | ETSI B-B, B-T, B-LT and B-LTA assembly; signing, TSA access and evidence are caller supplied | `dpp-crypto` |
 | Keystore encryption of private keys at rest | AES-256-GCM | `aes-gcm` |
 | Keystore key derivation from the passphrase | Argon2id | `argon2` |
 | Keystore record integrity | HMAC-SHA256 | `hmac`, `sha2` |

@@ -98,13 +98,12 @@ fn an_empty_chain_or_thumbprint_is_not_the_eu_recognised_profile() {
         );
     }
 
-    // And the populated form still is, so the fix is not "always false".
+    // And a populated, internally consistent form still is, so the fix is not
+    // "always false".
     assert!(
-        CertificateRef::ChainWithThumbprint {
-            chain: vec!["Y2VydA==".into()],
-            thumbprint: "abc".into(),
-        }
-        .is_eu_recognised_profile()
+        CertificateRef::chain_of_der(&[b"cert".to_vec()])
+            .expect("one certificate")
+            .is_eu_recognised_profile()
     );
 }
 
@@ -126,10 +125,8 @@ fn a_header_with_an_empty_thumbprint_is_refused_like_an_empty_chain() {
     );
 }
 
-/// A thumbprint that is not the digest of `chain[0]` still answers the
-/// predicate, which checks presence only. Serialising the header is where the
-/// two halves are compared, and it refuses the pair, so a header whose digest
-/// names another certificate is never written.
+/// A thumbprint that is not the digest of `chain[0]` is not a recognised
+/// profile and is refused when serialising the header.
 #[test]
 fn a_thumbprint_of_another_certificate_is_refused_on_serialise() {
     let CertificateRef::Thumbprint(other) =
@@ -142,8 +139,8 @@ fn a_thumbprint_of_another_certificate_is_refused_on_serialise() {
         thumbprint: other,
     };
     assert!(
-        mismatched.is_eu_recognised_profile(),
-        "the predicate checks presence, so a digest of another certificate still answers true"
+        !mismatched.is_eu_recognised_profile(),
+        "the digest must identify the first certificate"
     );
     let h = JadesHeader {
         certificate: mismatched,

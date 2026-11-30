@@ -99,8 +99,17 @@ keys.json
 # The independent JOSE oracle's dependencies (CI-only; see .github/workflows/jose-oracle.yml)
 .github/oracle/jose/node_modules/
 
+# The W3C VC-JOSE-COSE suite checkout used by CI and local oracle runs
+/vc-jose-cose-test-suite/
+
 # The second SD-JWT oracle's Maven output: classes and the resolved jar set (CI-only)
 .github/oracle/sdjwt-jvm/target/
 
 # The JVM JSON-LD oracle's Maven output: classes and the resolved jar set (CI-only)
 .github/oracle/jsonld-jvm/target/
+
+# The JAdES oracle's Maven output: classes, the resolved jar set, and the POM the
+# shade plugin writes beside pom.xml (CI-only)
+.github/oracle/jades/target/
+.github/oracle/jades/dependency-reduced-pom.xml
+

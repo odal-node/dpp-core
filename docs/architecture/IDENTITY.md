@@ -1,9 +1,9 @@
-# Identity: `did:web`, JWS and key management
+# Identity: `did:web`, signing and key management
 
 Identity spans two crates: the cryptographic primitives in `dpp-crypto` (key
-management, JWS signing) and the trust layer in `dpp-vc` (`did:web` documents,
-Verifiable Credentials, status lists). This document also covers the trust model that
-binds a physical product to its passport.
+management, JWS and COSE signing, and JAdES construction) and the trust layer in
+`dpp-vc` (`did:web` documents, Verifiable Credentials, status lists). This document
+also covers the trust model that binds a physical product to its passport.
 
 The split is deliberate: signing bytes is a different job from deciding whose signature
 means what. `dpp-vc` depends on `dpp-crypto`, never the reverse.
@@ -46,7 +46,8 @@ document.
 ## 3. DID document structure
 
 Every issuer has one DID document. `dpp_vc::did_builder` builds it from the
-`dpp-crypto` KeyStore state.
+`dpp-crypto` key-backend state. This example uses Ed25519; the builder also publishes
+P-256, P-384 and P-521 keys with their corresponding JWK and JOSE algorithm values.
 
 ```json
 {
@@ -88,8 +89,10 @@ Every issuer has one DID document. `dpp_vc::did_builder` builds it from the
 
 ### KeyStore
 
-Ed25519 key storage encrypted with AES-256-GCM, persisted as a JSON file on the local
-filesystem. The path is injected, so tests use temporary directories.
+Ed25519 and ECDSA P-256, P-384 and P-521 key storage encrypted with AES-256-GCM,
+persisted as a JSON file on the local filesystem. `generate_key` makes the default
+Ed25519 key; use `generate_key_with` to choose another supported algorithm. The path is
+injected, so tests use temporary directories.
 
 ```rust
 let store = KeyStore::open(&path, passphrase)?;
@@ -140,7 +143,8 @@ token's `kid` is fixed for as long as the token exists.
 Rotation does not invalidate existing signatures:
 
 1. The current key is archived with a timestamp.
-2. A new Ed25519 key pair is generated and listed first as the current key.
+2. A new key pair is generated and listed first as the current key; it may use a
+   different supported algorithm from the archived key.
 3. Archived keys keep their identifiers and stay under `assertionMethod`.
 4. Everything signed from now on uses the new key.
 5. A token names the key that signed it in its `kid`, so verifiers use that key, not the
@@ -152,16 +156,18 @@ Rotation does not invalidate existing signatures:
 
 ### Signing
 
-`dpp_crypto::jws::signer::sign()` produces a compact JWS (EdDSA with Ed25519):
+`dpp_crypto::jws::signer::sign()` produces a compact JWS using the algorithm recorded
+with the signing key: EdDSA with Ed25519, ES256 with P-256, ES384 with P-384, or ES512
+with P-521.
 
 1. Serialise the payload as RFC 8785 (JCS) canonical JSON.
-2. Build the protected header: `{"alg": "EdDSA", "kid": "{kid}"}`, plus `typ` where the
-   token type defines one. For anything verified through the DID document, the `kid` is
-   the absolute DID URL of the signing key's verification method,
+2. Build the protected header: `{"alg": "<key algorithm>", "kid": "{kid}"}`, plus `typ`
+   where the token type defines one. For anything verified through the DID document, the
+   `kid` is the absolute DID URL of the signing key's verification method,
    `{did}#urn:ietf:params:oauth:jwk-thumbprint:sha-256:{thumbprint}`. An SD-JWT VC
    carries the thumbprint URI alone, which is what its issuer metadata's key set names.
 3. Signing input: `base64url(header) || "." || base64url(payload)`.
-4. Sign with Ed25519.
+4. Sign with the algorithm bound to the key.
 5. Compact serialisation: `{header_b64}.{payload_b64}.{signature_b64}`.
 
 A revoked key signs nothing. `KeyEntry::sign`, which every signature passes through, a
@@ -200,7 +206,31 @@ The verifier:
    belongs to that document, and `assertionMethod` references it. A `kid` that is a
    thumbprint URI must be the key's own, and a JWK that declares an `alg` must match the
    header. A token without a `kid` is refused.
-3. Rebuilds the signing input and verifies the Ed25519 signature.
+3. Rebuilds the signing input and verifies the signature with the resolved key's
+   algorithm. `verify_jws` verifies a compact JWS and answers `false` to a flattened JWS JSON
+   Serialization, whose text carries members the signature does not cover;
+   `verify_jws_with_payload` accepts both and returns the payload bytes the signature covers,
+   which is what a caller must read the claims from.
+
+### JAdES baseline construction (`dpp-crypto`)
+
+JAdES is a separate signature-format API, not a change to `IdentityPort` or the compact
+passport JWS described above. `dpp_crypto::jades` prepares the protected header and
+signing input for an external signer, then assembles attached-payload signatures:
+
+- **B-B** assembles the signature as compact JWS.
+- **B-T** adds an RFC 3161 signature time-stamp through `TimestampAuthority` and uses
+  flattened JWS JSON Serialization.
+- **B-LT** adds caller-supplied certificate and revocation material, including timestamp
+  validation data where supplied.
+- **B-LTA** adds an archive time-stamp through `ArchiveTimestampAuthority`; archive
+  renewal appends a later timestamp without rewriting earlier protected components.
+
+The timestamp-authority traits are I/O-free ports; an application provides their
+implementations and validates the RFC 3161 responses and imprints. The builder assembles
+the supplied validation values but does not establish evidence completeness, certificate
+trust, or qualified-signature status. See the [`dpp-crypto` guide](../../crates/dpp-crypto/README.md)
+for the construction boundaries and DSS test scope.
 
 ---
 

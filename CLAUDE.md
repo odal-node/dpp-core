@@ -191,7 +191,7 @@ document added under `docs/` is added to that list too.
 
 ```
 dpp-domain        — domain types, port traits, per-field disclosure policy (access/), VersionedSchemaRegistry, JSON Schema validation
-dpp-crypto        — Ed25519 key management, AES-GCM, JWS sign/verify, encrypted keystore; no workspace dependencies
+dpp-crypto        — Ed25519 and ECDSA key management, AES-GCM, JWS/COSE sign/verify, JAdES construction, SD-JWT, encrypted keystore; no workspace dependencies
 dpp-vc            — W3C Verifiable Credentials, did:web documents, status lists, JSON-LD context
 dpp-digital-link  — GS1 Digital Link parser and link-type negotiation (pure, no I/O)
 dpp-aas           — Asset Administration Shell projection: shells + per-product-group submodels

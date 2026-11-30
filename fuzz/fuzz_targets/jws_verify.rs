@@ -1,13 +1,14 @@
 #![no_main]
-//! Fuzz compact JWS verification — the signature on a passport fetched from
+//! Fuzz compact and flattened JWS verification — the signature on a passport fetched from
 //! another operator, or carried in a proof file, arrives as untrusted text.
-//! Property: `verify_jws` and `extract_kid_from_jws` return `Ok`/`Err` for any
+//! Property: `verify_jws`, `verify_jws_with_payload` and `extract_kid_from_jws` return `Ok`/`Err` for any
 //! token, never panic, and never report a token as verified that the key did
 //! not sign — under a key of each algorithm, so the fuzzer can also try to move
 //! a signature from one format to another.
 
 use std::sync::LazyLock;
 
+use dpp_crypto::jws::verifier::verify_jws_with_payload;
 use dpp_crypto::jws::{PublicKey, extract_kid_from_jws, verify_jws};
 use libfuzzer_sys::fuzz_target;
 
@@ -55,6 +56,12 @@ fuzz_target!(|data: &[u8]| {
                 assert!(
                     !verified,
                     "verified a token the key never signed: {token:?}"
+                );
+            }
+            if let Ok(payload) = verify_jws_with_payload(token, key) {
+                assert!(
+                    payload.is_none(),
+                    "returned the payload of a token the key never signed: {token:?}"
                 );
             }
         }

@@ -217,6 +217,79 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **JAdES B-T, B-LT and B-LTA construction.** `PreparedJades::assemble_with_timestamp` adds
+  an RFC 3161 signature time-stamp as an ETSI `sigTst` through the `TimestampAuthority` port,
+  and the result is a flattened JWS JSON Serialization. `JadesLongTermEvidence` adds typed,
+  caller-supplied certificate and revocation material as `xVals`, `rVals` and `tstVD`
+  components to a B-T signature. `ArchiveTimestampAuthority` receives the archive-imprint
+  bytes ETSI TS 119 182-1 clause 5.3.6.2.3 defines: the base64url payload, protected-header
+  and signature segments, each followed by a period, then the `etsiU` components in order
+  with no separator between them. Base64url components are appended as their encoded strings,
+  unchanged; clear-JSON components are each canonicalized with RFC 8785, which is not a
+  canonicalization of the whole input; DSS 6.2 does not canonicalize and no independent
+  validator is known to judge a clear-JSON archive time-stamp, so Base64url is the default and
+  the one the oracle checks. The clear-JSON input is recomputed in tests with a second
+  RFC 8785 implementation (`serde_json_canonicalizer`, a dev-dependency), which also agrees
+  with the crate's canonicalizer over arbitrary JSON. The authority must hash the supplied bytes unchanged.
+  Archive tokens are appended as `arcTst`, and renewal preserves prior components while
+  adding `anyValData` when new validation data is needed. Every step that reaches a
+  time-stamping authority borrows the signature it extends, so a failed request loses
+  nothing, and a returned token that is not a `ContentInfo` of type `id-signedData` (the whole
+  `TimeStampResp`, base64 text, a buffer cut off before its `SignedData`) is refused as
+  `NotATimeStampToken`. The validation values an archive step takes go in by value; a caller
+  that retries a failed step keeps a copy.
+  The DSS 6.2 oracle recognizes generated signatures at `JAdES-BASELINE-T`,
+  `JAdES-BASELINE-LT` and `JAdES-BASELINE-LTA` and detects a corrupted imprint; local
+  self-signed test certificates establish structure and level only, not trust or qualified
+  status. The ports do no I/O, and the caller remains responsible for evidence selection and
+  validation. (#687, #712)
+
+- **A JAdES signature restored at each stage.** The stage a signature has reached lives in
+  memory, and B-LT evidence and archive time-stamps are added days after signing, so a
+  restart ended the lifecycle. `JadesSignature::restore` reads a serialized B-T, B-LT or
+  B-LTA back, with its components preserved as written, and `restore_archived` does so for
+  B-LTA alone. Restoration is structural: it does not verify the signature or the
+  time-stamp tokens. It refuses a protected header that is not a baseline signature's (no
+  `alg` naming a digital signature, none of the digest references `x5t#S256`, `sigX5ts` and
+  `x5t#o` that Table 1 asks for, no claimed signing time, or an `iat` or `sigT` in the wrong
+  form; a `sigT` may be `Z` or `+00:00`); a protected header with
+  `x5t`, which clause 5.1.6 forbids, with `adoTst`, whose validation data cannot be placed
+  where clause 5.3.6.1 puts it, or with `sigD`, `crit` or `b64` other than `true`, whose
+  archive-imprint input is not built; the reference components Table 1 forbids at B-LT and
+  B-LTA (`xRefs`, `axRefs`, `rRefs`, `arRefs`, `sigRTst`, `rfsTst`); a second `xVals`,
+  `rVals`, `axVals` or `arVals`; an evidence component (`xVals`, `rVals`, `axVals`, `arVals`,
+  `anyValData`, `tstVD`) whose value is not the shape Annex B gives it, such as
+  `{"xVals": null}`; a `tstVD` that does not immediately follow its `sigTst` or `arcTst`
+  (clause 5.3.6.1); a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container; a
+  `canonAlg` that contradicts the incorporation; and mixed incorporation. Assembling a B-T
+  signature refuses a header that names the signing certificate only through `x5c`
+  (`NoCertificateDigest`), which Table 1 does not accept as a reference at any level. (#712)
+
+- **JWS verification returns authenticated payload bytes.** `verify_jws_with_payload`
+  verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
+  payload only after the signature verifies. It refuses general serialization, ignores
+  unknown top-level members, and refuses an unprotected `header` that repeats a protected
+  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and answers `false`
+  for the JSON form: it returns a verdict and not the bytes it covers, and a caller that
+  then splits the same string on `.` would read a payload out of text, such as the
+  unprotected `header`, that the signature does not cover. Both report malformed payload
+  base64url as a typed error, distinguishable with `is_payload_decode_error`; malformed
+  signature base64 and wrong-length signatures return `Err`, while a well-formed signature
+  that fails cryptographic verification returns `Ok(false)`. `dpp-vc` reads the claims of a
+  token, the signed document of a snapshot and the payload of an identity signature from
+  the returned bytes, and maps authenticated malformed payloads to
+  `JoseError::MalformedPayload` for VC JWTs and `BadClaim("payload")` for status-list
+  tokens, and reports protected `b64: false` as `UnencodedPayload`. `HeaderRefusal` gains
+  `UnsupportedParameter` (the enum is `#[non_exhaustive]`). (#713)
+
+- **JAdES protected headers refuse blank values and non-signature algorithms.**
+  `JadesHeader::to_json_bytes` rejects whitespace-only `alg` values and blank supplied `cty`
+  values with distinct errors, and refuses an `alg` that is not a registered JOSE digital
+  signature algorithm (`none`, `HS256`, `RSA-OAEP` and the like) as
+  `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
+  certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS, a MAC nor an
+  encryption algorithm is one.
+
 - **`TransferChain::from_value`: a stored chain read with its refusal as a value.** It applies
   the check `Deserialize` applies, and returns `ChainReadError`. `Refused` holds
   `TransferError::InvalidChain`, which names the passport and the record that breaks the

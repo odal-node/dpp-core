@@ -50,10 +50,23 @@ fn a_header_naming_the_keys_algorithm_is_not_refused() {
 
 #[test]
 fn an_unknown_member_is_not_a_refusal() {
-    let header = json!({"alg": "ES256", "kid": "k", "typ": "vc+jwt", "x": 1, "b64": false});
+    let header = json!({"alg": "ES256", "kid": "k", "typ": "vc+jwt", "x": 1, "b64": true});
     assert_eq!(
         header_refusal(&token(&header), KeyAlgorithm::EcdsaP256),
         None
+    );
+}
+
+#[test]
+fn unsupported_unencoded_payload_option_is_a_refusal() {
+    assert_eq!(
+        header_refusal(
+            &token(&json!({"alg": "ES256", "b64": false})),
+            KeyAlgorithm::EcdsaP256
+        ),
+        Some(HeaderRefusal::UnsupportedParameter {
+            name: "b64".to_owned()
+        })
     );
 }
 

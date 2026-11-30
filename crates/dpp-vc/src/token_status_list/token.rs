@@ -6,7 +6,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value};
 
-use dpp_crypto::jws::PublicKey;
+use dpp_crypto::jws::{HeaderRefusal, PublicKey};
 
 use crate::common::jwt::jwt_part;
 
@@ -39,8 +39,8 @@ impl StatusListToken {
     /// list signed by a key nobody trusted to speak for the credential proves
     /// nothing about it. Fetching the token is I/O and not this crate's job.
     ///
-    /// Checks, in order: the signature, so nothing after it reasons about claims
-    /// from an unauthenticated token; that `b64` is not false; `typ`; the claims
+    /// Checks, in order: that `b64` is not false; the signature, so nothing after it
+    /// reasons about claims from an unauthenticated token; `typ`; the claims
     /// section 5.1 requires, `sub`, `iat` and `status_list`; `nbf` and `exp` against
     /// `now`; `ttl` where present; and the
     /// list, which must declare 1, 2, 4 or 8 `bits` and decompress within
@@ -57,20 +57,21 @@ impl StatusListToken {
         key: &PublicKey,
         now: DateTime<Utc>,
     ) -> Result<Self, TokenStatusListError> {
+        if matches!(
+            dpp_crypto::jws::verifier::header_refusal(token, key.algorithm()),
+            Some(HeaderRefusal::UnsupportedParameter { name }) if name == "b64"
+        ) {
+            return Err(TokenStatusListError::UnencodedPayload);
+        }
         match dpp_crypto::jws::verifier::verify_jws(token, key) {
             Ok(true) => {}
+            Err(error) if dpp_crypto::jws::verifier::is_payload_decode_error(&error) => {
+                return Err(TokenStatusListError::BadClaim("payload"));
+            }
             _ => return Err(TokenStatusListError::BadSignature),
         }
 
         let header = jwt_part(token, 0).ok_or(TokenStatusListError::BadSignature)?;
-        // RFC 7797 clause 3: with `b64` false the payload is the segment as it
-        // stands, and not the base64url of the claims. `verify_jws` does not read the
-        // member, and `jwt_part` always decodes, so a token signed that way would mean
-        // one thing to the signer and another here. Refused, as the JOSE verifier in
-        // this crate refuses it.
-        if header.get("b64") == Some(&Value::Bool(false)) {
-            return Err(TokenStatusListError::UnencodedPayload);
-        }
         let typ = header
             .get("typ")
             .and_then(Value::as_str)

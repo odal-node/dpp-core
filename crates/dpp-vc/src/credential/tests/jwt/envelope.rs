@@ -363,3 +363,28 @@ fn signing_is_stable_across_serialisations_of_the_same_credential() {
         "the same credential must sign to the same bytes"
     );
 }
+
+/// A flattened JWS JSON Serialization holds members the signature does not cover, and this
+/// path reads the credential out of the string it verified. The form is refused outright, so
+/// an unsigned member that reads as a payload when the string is split on `.` is never
+/// reached.
+#[test]
+fn a_flattened_jws_is_refused_even_with_a_genuine_signature() {
+    let (jws, doc) = issued(ISSUER_DID);
+    let [protected, payload, signature] = jws.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    let flattened = json!({
+        "protected": protected,
+        "payload": payload,
+        "signature": signature,
+        "header": { "x": format!(".{payload}.") },
+    })
+    .to_string();
+
+    let err = authenticate_access_credential(&flattened, &doc).expect_err("must refuse");
+    assert!(
+        matches!(err, VerificationResult::InvalidSignature(_)),
+        "expected InvalidSignature, got {err:?}"
+    );
+}

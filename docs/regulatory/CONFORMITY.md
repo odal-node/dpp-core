@@ -264,12 +264,19 @@ every served view are your application's job, through the port.
 
 ## Cryptographic foundations
 
-- **Ed25519:** all signing uses Ed25519 (EdDSA). The curve is this library's choice; no
-  provision of ESPR or its implementing acts is recorded as requiring it.
+- **JWS and COSE signing:** `dpp-crypto` supports Ed25519 (`EdDSA`) and ECDSA on P-256,
+  P-384 and P-521 (`ES256`, `ES384`, `ES512`). The algorithm is bound to the key. These
+  are implementation choices; no provision of ESPR or its implementing acts is recorded
+  as requiring one of these algorithms.
+- **JAdES construction:** the crate assembles ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA
+  signatures. TSA access and validation evidence are caller supplied; DSS recognition of
+  a baseline level does not establish trust, qualification or complete validation.
 - **AES-256-GCM:** encryption of private keys at rest, with an Argon2id-derived key.
 - **did:web:** the DID method for operator identification, with a DID document builder
   following W3C DID Core v1.0.
-- **JWS (RFC 7515):** compact serialisation for passport and transfer signatures.
+- **JWS (RFC 7515):** compact serialisation for passport and transfer signatures. Flattened
+  JWS JSON Serialization is verified through `verify_jws_with_payload`, which returns the
+  authenticated payload; `verify_jws` accepts compact serialisation only.
 
 ## Wasm plugin architecture
 
@@ -304,9 +311,10 @@ oracle suites in their own workflows.
 
 ## Known gaps
 
-1. **DID resolution.** `dpp_crypto::jws` verifies an EdDSA signature against a public key
-   the caller supplies. Fetching a `did:web` document to obtain that key needs an HTTP
-   client, which the library does not have, so your application does it.
+1. **DID resolution.** `dpp_crypto::jws` verifies a JWS signature under its supported
+   algorithm against a public key the caller supplies. Fetching a `did:web` document to
+   obtain that key needs an HTTP client, which the library does not have, so your
+   application does it.
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,
    failing closed on an index the list cannot answer. Fetching the status list credential

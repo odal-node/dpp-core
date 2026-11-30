@@ -189,6 +189,42 @@ fn a_tampered_passport_field_leaves_the_bound_unproven() {
 }
 
 #[test]
+fn flattened_unprotected_header_cannot_supply_the_snapshot_payload() {
+    let store = temp_store("snapshot-flattened-payload", KEY);
+    let mut document = snapshot(&store, Utc::now(), Duration::days(7));
+    let proof = document["snapshotJwsSignature"]
+        .as_str()
+        .expect("snapshot proof")
+        .to_owned();
+    document["productName"] = json!("tampered snapshot");
+    let mut expected = document.as_object().expect("snapshot object").clone();
+    expected.remove("snapshotJwsSignature");
+    let canonical = dpp_crypto::jws::canonical::canonicalize(&Value::Object(expected))
+        .expect("canonicalizes tampered snapshot");
+    let [protected, payload, signature] = proof.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    document["snapshotJwsSignature"] = json!(
+        json!({
+            "protected": protected,
+            "payload": payload,
+            "signature": signature,
+            "header": {
+                "x": format!(
+                    ".{}.",
+                    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(canonical)
+                ),
+            },
+        })
+        .to_string()
+    );
+
+    let bound = verify_snapshot_bound(&document, &public_key(&store), Utc::now());
+
+    assert!(matches!(bound, SnapshotBound::Unproven(_)), "{bound:?}");
+}
+
+#[test]
 fn a_proof_from_another_key_is_unproven() {
     let signer = temp_store("snapshot-wrong-key-signer", KEY);
     let other = temp_store("snapshot-wrong-key-other", KEY);

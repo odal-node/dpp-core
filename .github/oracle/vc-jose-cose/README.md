@@ -168,7 +168,7 @@ another system the container cannot execute the binary. From the repository root
 cargo build --locked -p dpp-tests --bin vc-jose-cose-suite
 export SUITE_HARNESS="$PWD/target/debug/vc-jose-cose-suite"
 
-suite=target/vc-jose-cose-test-suite
+suite=vc-jose-cose-test-suite
 commit=$(sed -n 's/^  SUITE_COMMIT: //p' .github/workflows/vc-jose-cose-suite.yml)
 git init "$suite"
 git -C "$suite" fetch --depth 1 https://github.com/w3c/vc-jose-cose-test-suite.git "$commit"
@@ -181,11 +181,12 @@ rm -f "$suite"/tests/output/*.json
 
 (cd "$suite" && SUITE_UID="$(id -u)" SUITE_GID="$(id -g)" npx mocha tests/ \
   --reporter json --reporter-option output=report.json --timeout 150000 --preserve-symlinks)
-(cd "$suite" && node ../../.github/oracle/vc-jose-cose/check-run.mjs report.json)
+(cd "$suite" && node ../.github/oracle/vc-jose-cose/check-run.mjs report.json)
 ```
 
 The last command prints each row's verdict beside the one the suite
-expects, with a refusal's reason, and the rows skipped. `target/` is ignored by git.
+expects, with a refusal's reason, and the rows skipped. The suite checkout directory is
+ignored by git.
 
 To run the harness by hand:
 

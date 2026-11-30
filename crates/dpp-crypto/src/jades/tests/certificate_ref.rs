@@ -44,8 +44,8 @@ fn two_certificate_chain() -> (Vec<String>, String) {
     (chain, thumbprint)
 }
 
-/// A chain entry that is not base64 has no digest a header can be checked
-/// against, so it is refused as a mismatch rather than written.
+/// A malformed signing-certificate entry is rejected before either header form
+/// can serialize it.
 #[test]
 fn a_chain_entry_that_is_not_base64_is_a_mismatch() {
     let reference = CertificateRef::ChainWithThumbprint {
@@ -56,7 +56,86 @@ fn a_chain_entry_that_is_not_base64_is_a_mismatch() {
         header_with(reference)
             .to_json_bytes()
             .expect_err("a chain entry that is not base64 is refused"),
-        JadesError::ThumbprintMismatch
+        JadesError::InvalidCertificateEncoding { index: 0 }
+    );
+}
+
+#[test]
+fn a_plain_chain_rejects_an_invalid_signing_certificate_encoding() {
+    assert_eq!(
+        header_with(CertificateRef::Chain(vec!["!!not-base64!!".into()]))
+            .to_json_bytes()
+            .expect_err("x5c entries must be standard base64"),
+        JadesError::InvalidCertificateEncoding { index: 0 }
+    );
+}
+
+#[test]
+fn x5c_entries_must_decode_to_nonempty_certificate_bytes() {
+    assert_eq!(
+        header_with(CertificateRef::Chain(vec![String::new()]))
+            .to_json_bytes()
+            .expect_err("an empty base64 value is not a certificate"),
+        JadesError::InvalidCertificateEncoding { index: 0 }
+    );
+}
+
+#[test]
+fn chain_of_der_rejects_empty_certificate_bytes_at_their_chain_index() {
+    for (chain, index) in [
+        (vec![Vec::new()], 0),
+        (vec![FAKE_DER.to_vec(), Vec::new()], 1),
+    ] {
+        assert_eq!(
+            CertificateRef::chain_of_der(&chain).expect_err("empty DER is not a certificate"),
+            JadesError::InvalidCertificateEncoding { index }
+        );
+    }
+}
+
+#[test]
+fn standalone_thumbprints_must_be_base64url_sha256_digests() {
+    assert_eq!(
+        header_with(CertificateRef::Thumbprint(String::new()))
+            .to_json_bytes()
+            .expect_err("empty thumbprints are rejected"),
+        JadesError::EmptyThumbprint
+    );
+    for thumbprint in ["not-a-thumbprint", "AQ"] {
+        assert_eq!(
+            header_with(CertificateRef::Thumbprint(thumbprint.into()))
+                .to_json_bytes()
+                .expect_err("a thumbprint must encode exactly 32 digest bytes"),
+            JadesError::InvalidThumbprintEncoding,
+            "{thumbprint:?} must not serialize as a SHA-256 thumbprint"
+        );
+    }
+
+    header_with(CertificateRef::Thumbprint(thumbprint_of(FAKE_DER)))
+        .to_json_bytes()
+        .expect("a valid base64url SHA-256 digest serializes");
+}
+
+#[test]
+fn both_chain_forms_reject_invalid_intermediate_certificate_encodings() {
+    let valid_first = base64::engine::general_purpose::STANDARD.encode(FAKE_DER);
+    let chain = vec![valid_first.clone(), "!!not-base64!!".into()];
+
+    assert_eq!(
+        header_with(CertificateRef::Chain(chain.clone()))
+            .to_json_bytes()
+            .expect_err("plain x5c intermediates must be standard base64"),
+        JadesError::InvalidCertificateEncoding { index: 1 }
+    );
+
+    assert_eq!(
+        header_with(CertificateRef::ChainWithThumbprint {
+            chain,
+            thumbprint: thumbprint_of(FAKE_DER),
+        })
+        .to_json_bytes()
+        .expect_err("thumbprint-backed x5c intermediates must be standard base64"),
+        JadesError::InvalidCertificateEncoding { index: 1 }
     );
 }
 

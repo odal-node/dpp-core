@@ -59,9 +59,17 @@ fn a_forged_jws_without_crit_verifies_on_both_paths() {
 #[test]
 fn an_unlisted_unknown_header_parameter_is_still_accepted() {
     let store = temp_store("crit-unlisted", KEY_ID);
-    let jws = forge(&store, &json!({"alg": "EdDSA", "x": 1, "b64": false}));
+    let jws = forge(&store, &json!({"alg": "EdDSA", "x": 1, "b64": true}));
 
     assert_eq!(accepted(&store, &jws), [true, true]);
+}
+
+#[test]
+fn unencoded_payload_option_is_refused_without_critical_support() {
+    let store = temp_store("crit-unencoded", KEY_ID);
+    let jws = forge(&store, &json!({"alg": "EdDSA", "b64": false}));
+
+    assert_eq!(accepted(&store, &jws), [false, false]);
 }
 
 /// The case the clause exists for: the producer marked an extension as one the
