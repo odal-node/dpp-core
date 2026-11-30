@@ -207,7 +207,10 @@ The verifier:
    thumbprint URI must be the key's own, and a JWK that declares an `alg` must match the
    header. A token without a `kid` is refused.
 3. Rebuilds the signing input and verifies the signature with the resolved key's
-   algorithm. `verify_jws` accepts compact and flattened JWS JSON serialization.
+   algorithm. `verify_jws` verifies a compact JWS and answers `false` to a flattened JWS JSON
+   Serialization, whose text carries members the signature does not cover;
+   `verify_jws_with_payload` accepts both and returns the payload bytes the signature covers,
+   which is what a caller must read the claims from.
 
 ### JAdES baseline construction (`dpp-crypto`)
 

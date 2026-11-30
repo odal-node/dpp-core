@@ -31,7 +31,7 @@
 //!
 //! It also does not validate. Validation is ETSI EN 319 102-1 and needs trust
 //! anchors, certificate paths and revocation data — a different and much larger
-//! object. See [`crate::jws::verifier`] for the compact or flattened plain-JWS
+//! object. See [`crate::jws::verifier`] for the compact and flattened plain-JWS
 //! signature check, which is a far smaller claim.
 //!
 //! # Scope: B-B, B-T, B-LT and B-LTA, attached payload
@@ -51,6 +51,10 @@
 //!   over clear-JSON `etsiU` components or Base64url-encoded components, and
 //!   renewal preserves prior components while appending new validation data and
 //!   a later archive time-stamp.
+//! - A signature is taken from B-T to B-LTA over days, and the stage it has
+//!   reached lives in memory. [`JadesSignature::restore`] reads a serialized B-T,
+//!   B-LT or B-LTA back so the next stage can be added after a restart, checking
+//!   the structure Table 1 sets out and nothing else.
 //! - [`JadesUnprotectedHeader`] remains the ordered lower-level representation
 //!   for other ETSI unsigned components.
 //! - **Attached** means the payload travels inside the JWS. Detached payloads

@@ -56,6 +56,12 @@ use jsonschema::{Retrieve, Uri};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+/// The outer shape of an RFC 3161 `TimeStampToken` (`ContentInfo` of type `id-signedData`),
+/// which the builders require of a port and no more. The schemas check structure, not tokens.
+const SCHEMA_TOKEN: [u8; 13] = [
+    0x30, 0x0b, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02,
+];
+
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/jades");
 
 /// Where the schemas' relative references resolve. It is the location ETSI
@@ -242,7 +248,7 @@ fn the_b_t_unprotected_header_satisfies_etsis_schema() {
         "sigTst",
         json!({
             "tstTokens": [{
-                "val": base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+                "val": base64::engine::general_purpose::STANDARD.encode(SCHEMA_TOKEN)
             }]
         }),
     );
@@ -271,7 +277,7 @@ impl TimestampAuthority for SchemaTimestampAuthority {
     type Error = std::io::Error;
 
     fn timestamp(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+        Ok(SCHEMA_TOKEN.to_vec())
     }
 }
 
@@ -279,7 +285,7 @@ impl ArchiveTimestampAuthority for SchemaTimestampAuthority {
     type Error = std::io::Error;
 
     fn timestamp_archive(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+        Ok(SCHEMA_TOKEN.to_vec())
     }
 }
 

@@ -246,7 +246,8 @@ The single place JWS verification lives:
   the verification method the JWS `kid` names, after the Controlled
   Identifiers v1.0 binding checks. No `kid`, no key
 
-`verify_jws` accepts compact and flattened JWS JSON serialization. `cose` provides
+`verify_jws` verifies compact JWS and refuses flattened JWS JSON Serialization;
+`verify_jws_with_payload` accepts both and returns the authenticated payload bytes. `cose` provides
 `COSE_Sign1` signing and verification under the same four key algorithms. `jades` prepares
 and assembles ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA signatures; TSA ports and
 validation evidence are supplied by the caller, and the module does not validate trust.

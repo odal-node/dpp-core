@@ -194,26 +194,46 @@ impl<'de> Deserialize<'de> for UniqueObject {
     }
 }
 
-/// Verify a compact JWS or flattened JWS JSON Serialization under `key`.
+/// Verify a **compact** JWS under `key`.
 ///
 /// Returns `Ok(true)` when the signature and serialization are valid, `Ok(false)` when the
 /// signature, header, or serialization is refused. A protected header that names a critical
-/// extension (`crit`, RFC 7515 clause 4.1.11), whose `alg` is not the key's algorithm, or
-/// that conflicts with the unprotected header is refused as `Ok(false)`. Returns `Err` for
-/// malformed base64 signature data, a signature of the wrong length, or malformed payload
-/// base64url after a correctly sized signature otherwise verifies.
+/// extension (`crit`, RFC 7515 clause 4.1.11), or whose `alg` is not the key's algorithm, is
+/// refused as `Ok(false)`. Returns `Err` for malformed base64 signature data, a signature of
+/// the wrong length, or malformed payload base64url after a correctly sized signature
+/// otherwise verifies.
+///
+/// # Flattened JWS JSON Serialization is refused here
+///
+/// A flattened JWS answers `Ok(false)` even when its signature is genuine, and that is
+/// deliberate. This function returns a verdict and nothing the verdict covers, so every
+/// caller goes on to read the payload out of the same string, usually by splitting it on
+/// `.`. In the JSON form the signed members are not the only text in the string: an
+/// unprotected `header`, or a member this verifier ignores, can hold `.<base64url>.` and
+/// be read as the payload of a token whose signature covers something else. A caller
+/// cannot be told from here to stop doing that, so the verdict for that form is withheld.
+/// Use [`verify_jws_with_payload`], which returns the bytes the signature covers.
 pub fn verify_jws(jws: &str, key: &PublicKey) -> anyhow::Result<bool> {
+    if is_json_serialization(jws) {
+        return Ok(false);
+    }
     Ok(verify_jws_with_payload(jws, key)?.is_some())
 }
 
 /// Verify a compact JWS or flattened JWS JSON Serialization and return its
 /// authenticated, decoded payload bytes.
 ///
-/// Returns `Ok(None)` when the signature, header, or serialization is refused.
-/// Returns `Err` for malformed base64 signature data, a signature of the wrong
-/// length, or malformed payload base64url after the signature otherwise verifies.
+/// The returned bytes are the only payload a caller may act on: they are what the
+/// signature covers, whereas the text of a flattened JWS carries members (the unprotected
+/// `header`, unknown top-level members) that the signature does not.
+///
+/// Returns `Ok(None)` when the signature, header, or serialization is refused. A protected
+/// header that names a critical extension, whose `alg` is not the key's algorithm, or that
+/// conflicts with the unprotected header is refused. Returns `Err` for malformed base64
+/// signature data, a signature of the wrong length, or malformed payload base64url after
+/// the signature otherwise verifies.
 pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> anyhow::Result<Option<Vec<u8>>> {
-    if jws.trim_start().starts_with('{') {
+    if is_json_serialization(jws) {
         let Some(flattened) = parse_flattened_jws(jws) else {
             return Ok(None);
         };
@@ -231,6 +251,12 @@ pub fn verify_jws_with_payload(jws: &str, key: &PublicKey) -> anyhow::Result<Opt
     }
 
     verify_signature(parts[0], parts[1], parts[2], key)
+}
+
+/// Whether `jws` is JSON text rather than a compact serialization. A compact JWS is
+/// three base64url segments, so it cannot begin with `{`.
+fn is_json_serialization(jws: &str) -> bool {
+    jws.trim_start().starts_with('{')
 }
 
 pub(crate) fn parse_flattened_jws(jws: &str) -> Option<FlattenedJwsParts> {
@@ -382,7 +408,7 @@ fn decode_protected_header(header_b64: &str) -> Option<UniqueObject> {
 }
 
 fn protected_segment(jws: &str) -> Option<String> {
-    if jws.trim_start().starts_with('{') {
+    if is_json_serialization(jws) {
         parse_flattened_jws(jws).map(|flattened| flattened.protected)
     } else {
         jws.split('.').next().map(str::to_owned)

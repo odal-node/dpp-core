@@ -111,21 +111,6 @@ jobs:
 
       # From the suite's own lockfile, with install scripts off. The suite's one git
       # dependency is named there by commit.
-      - name: Diagnose suite install inputs
-        working-directory: vc-jose-cose-test-suite
-        run: |
-          echo "Working directory: $PWD"
-          echo "Node: $(node --version)"
-          echo "npm: $(npm --version)"
-          echo "npm package-lock setting: $(npm config get package-lock)"
-          for file in package.json package-lock.json npm-shrinkwrap.json; do
-            if [ -f "$file" ]; then
-              echo "Found $file"
-            else
-              echo "Missing $file"
-            fi
-          done
-
       - name: Install the suite
         working-directory: vc-jose-cose-test-suite
         run: npm ci --ignore-scripts --no-audit --no-fund

@@ -15,78 +15,59 @@ use sha2::{Digest, Sha256};
 /// [`JadesHeader`] takes a [`CertificateRef`] rather than an
 /// `Option<CertificateRef>` — but the variants' fields are public, so invalid
 /// encodings still need to be checked when serialising.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum JadesError {
     /// `alg` is empty or contains only whitespace.
+    #[error("alg is empty or contains only whitespace")]
     EmptyAlgorithm,
     /// `cty` was supplied without a content type value.
+    #[error("cty is empty or contains only whitespace")]
     EmptyContentType,
     /// `x5c` was supplied with no certificates in it.
     ///
     /// A chain is the certificate reference, so an empty one leaves the
     /// signature with none — the case clause 5.1.7 forbids, reached through the
     /// one door the type cannot close.
+    #[error(
+        "x5c was supplied with no certificates, leaving the signature without \
+         the certificate reference TS 119 182-1 clause 5.1.7 requires"
+    )]
     EmptyCertificateChain,
     /// `x5t#S256` was supplied as an empty string.
     ///
     /// Table 1 gives the digest reference cardinality 1, and a parameter
     /// serialised as `""` references no certificate — so the signature would
     /// carry the header without carrying the reference.
+    #[error(
+        "x5t#S256 was supplied as an empty string, so the signature carries \
+         the parameter without the signing-certificate reference TS 119 182-1 \
+         Table 1 gives cardinality 1"
+    )]
     EmptyThumbprint,
     /// An `x5c` chain entry is invalid or decodes to an empty value.
+    #[error("x5c certificate at index {index} is not valid non-empty standard base64")]
     InvalidCertificateEncoding {
         /// Zero-based index of the invalid certificate in `x5c`.
         index: usize,
     },
     /// `x5t#S256` is not base64url encoding of exactly 32 bytes.
+    #[error("x5t#S256 is not base64url encoding of exactly 32 bytes")]
     InvalidThumbprintEncoding,
     /// `x5t#S256` is not the SHA-256 digest of the first `x5c` certificate.
     ///
     /// The two halves of [`CertificateRef::ChainWithThumbprint`] must name the
     /// same signing certificate. Otherwise the header would reference one
     /// certificate and carry another.
+    #[error(
+        "x5t#S256 is not the SHA-256 digest of the first x5c certificate, so the \
+         signature would reference one certificate and carry another"
+    )]
     ThumbprintMismatch,
     /// The protected-header JSON could not be serialized.
+    #[error("JAdES protected-header JSON serialization failed")]
     Serialization,
 }
-
-impl std::fmt::Display for JadesError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::EmptyAlgorithm => write!(f, "alg is empty or contains only whitespace"),
-            Self::EmptyContentType => write!(f, "cty is empty or contains only whitespace"),
-            Self::EmptyCertificateChain => write!(
-                f,
-                "x5c was supplied with no certificates, leaving the signature without \
-                 the certificate reference TS 119 182-1 clause 5.1.7 requires"
-            ),
-            Self::EmptyThumbprint => write!(
-                f,
-                "x5t#S256 was supplied as an empty string, so the signature carries \
-                 the parameter without the signing-certificate reference TS 119 182-1 \
-                 Table 1 gives cardinality 1"
-            ),
-            Self::InvalidCertificateEncoding { index } => {
-                write!(
-                    f,
-                    "x5c certificate at index {index} is not valid non-empty standard base64"
-                )
-            }
-            Self::InvalidThumbprintEncoding => {
-                write!(f, "x5t#S256 is not base64url encoding of exactly 32 bytes")
-            }
-            Self::ThumbprintMismatch => write!(
-                f,
-                "x5t#S256 is not the SHA-256 digest of the first x5c certificate, so the \
-                 signature would reference one certificate and carry another"
-            ),
-            Self::Serialization => write!(f, "JAdES protected-header JSON serialization failed"),
-        }
-    }
-}
-
-impl std::error::Error for JadesError {}
 
 /// How the signing certificate is identified inside the signed header.
 ///
@@ -357,20 +338,32 @@ fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
     Ok(())
 }
 
+/// How the components of the `etsiU` array are incorporated, ETSI TS 119 182-1 clause 5.3.1.
+///
+/// All of them are incorporated one way: the array "shall not contain JSON values in
+/// clear in some positions, and base64url encoded unsigned JSON values in others". The
+/// choice decides what an archive time-stamp hashes (clauses 5.3.6.2.3 and 5.3.6.2.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EtsiUEncoding {
+    /// Keep each `etsiU` component as a JSON object. An archive time-stamp then covers each
+    /// component's RFC 8785 canonical bytes (clause 5.3.6.2.4), and no independent validator is
+    /// known to check that: DSS 6.2 does not canonicalize, and reads such an `arcTst` as a hash
+    /// failure. Prefer [`Self::Base64Url`] unless a relying party is known to canonicalize.
+    ClearJson,
+    /// Serialize each component as compact JSON and Base64url-encode its bytes.
+    Base64Url,
+}
+
 /// Ordered ETSI unsigned components carried in the JWS unprotected header.
 ///
 /// ETSI TS 119 182-1 represents these as one-property objects in the `etsiU`
 /// array, or as Base64url-encoded one-property objects. Keeping the collection
 /// open lets callers add later-level components such as validation material and
 /// archive time-stamps without changing the protected [`JadesHeader`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EtsiUEncoding {
-    /// Keep each `etsiU` component as a JSON object.
-    ClearJson,
-    /// Serialize each component as compact JSON and Base64url-encode its bytes.
-    Base64Url,
-}
-
+///
+/// This is the lower-level model: it checks no rule of Table 1. A signature built from
+/// one with `PreparedJades::assemble_with_unprotected_header` is not at a stage this
+/// crate can augment until it is read back with `JadesSignature::restore`, which does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JadesUnprotectedHeader {
     components: Vec<Map<String, Value>>,
@@ -447,35 +440,42 @@ impl JadesUnprotectedHeader {
         &self.components
     }
 
-    pub(crate) fn encoded_components(&self) -> &[Option<String>] {
-        &self.encoded_components
-    }
-
     pub(crate) const fn encoding(&self) -> EtsiUEncoding {
         self.encoding
     }
 
+    /// The Base64url form of component `index`: the string it was restored from, as it
+    /// was written, or else the unpadded base64url of its compact JSON.
+    ///
+    /// The one place a component becomes a string. The serialization carries what this
+    /// returns and the archive time-stamp hashes what this returns, so the two cannot
+    /// differ.
+    pub(crate) fn base64url_component(&self, index: usize) -> Result<String, serde_json::Error> {
+        if let Some(Some(encoded)) = self.encoded_components.get(index) {
+            return Ok(encoded.clone());
+        }
+        let Some(component) = self.components.get(index) else {
+            return Err(serde::ser::Error::custom(
+                "no etsiU component at that index",
+            ));
+        };
+        serde_json::to_vec(component)
+            .map(|bytes| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
+    }
+
     pub(crate) fn to_json_value(&self) -> Result<Value, serde_json::Error> {
         let mut header = Map::new();
-        let components = self
-            .components
-            .iter()
-            .zip(&self.encoded_components)
-            .map(|(component, encoded)| {
-                let component = Value::Object(component.clone());
-                match self.encoding {
-                    EtsiUEncoding::ClearJson => Ok(component),
-                    EtsiUEncoding::Base64Url => match encoded {
-                        Some(encoded) => Ok(Value::String(encoded.clone())),
-                        None => serde_json::to_vec(&component).map(|bytes| {
-                            Value::String(
-                                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes),
-                            )
-                        }),
-                    },
-                }
-            })
-            .collect::<Result<Vec<_>, serde_json::Error>>()?;
+        let components = match self.encoding {
+            EtsiUEncoding::ClearJson => self
+                .components
+                .iter()
+                .cloned()
+                .map(Value::Object)
+                .collect::<Vec<_>>(),
+            EtsiUEncoding::Base64Url => (0..self.components.len())
+                .map(|index| self.base64url_component(index).map(Value::String))
+                .collect::<Result<Vec<_>, _>>()?,
+        };
         header.insert("etsiU".to_owned(), Value::Array(components));
         Ok(Value::Object(header))
     }

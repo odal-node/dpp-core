@@ -30,7 +30,7 @@ fn b_t_timestamps_the_base64url_signature_and_uses_etsi_unsigned_components() {
     let signature = key.sign(prepared.signing_input());
     let signature_bytes = signature.to_bytes();
     let authority = TestAuthority {
-        token: vec![0x30, 0x03, 0x01, 0x01, 0xff],
+        token: FAKE_TOKEN.to_vec(),
         received: RefCell::new(None),
     };
 

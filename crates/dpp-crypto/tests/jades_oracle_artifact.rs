@@ -652,6 +652,37 @@ fn emit_and_self_check_a_jades_artifact() {
     )
     .expect("writes the renewal-imprint mutation");
 
+    // The same chain under clear-JSON incorporation (clause 5.3.1): the components stay JSON
+    // objects. DSS judges B-T and B-LT here, because a signature time-stamp covers the
+    // signature value and not the components. It cannot judge a clear-JSON *archive*
+    // time-stamp: DSS 6.2's imprint builder logs "Canonicalization is not supported in the
+    // current version" and serializes each component with its own JSON writer, so such an
+    // `arcTst` reads as HASH_FAILURE whatever this crate hashed. That input (clause
+    // 5.3.6.2.4, RFC 8785) is covered by unit tests alone, and is not claimed.
+    let clear_b_t = prepared
+        .assemble_with_timestamp_with_encoding(
+            &signature_bytes,
+            &authority,
+            EtsiUEncoding::ClearJson,
+        )
+        .expect("the local test TSA timestamps the clear-JSON signature");
+    std::fs::write(dir.join("signature-clear-json-b-t.jws"), clear_b_t.as_str())
+        .expect("writes the clear-JSON B-T signature");
+    let clear_b_lt = clear_b_t
+        .add_long_term_evidence(JadesLongTermEvidence {
+            signature: JadesValidationValues {
+                certificates: vec![cert_der.clone()],
+                ..JadesValidationValues::default()
+            },
+            signature_timestamp: JadesValidationValues::default(),
+        })
+        .expect("adds the signer certificate as clear-JSON B-LT validation data");
+    std::fs::write(
+        dir.join("signature-clear-json-b-lt.jws"),
+        clear_b_lt.as_str(),
+    )
+    .expect("writes the clear-JSON B-LT signature");
+
     std::fs::write(dir.join("certificate.der"), &cert_der).expect("writes the certificate");
     println!("wrote JAdES artefacts to {}", dir.display());
 }

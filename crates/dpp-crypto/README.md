@@ -23,7 +23,9 @@ a domain type.
 
 - You need to sign or verify passport data as a compact JWS or `COSE_Sign1`. Every key
   records its algorithm: Ed25519 (`EdDSA`), P-256 (`ES256`), P-384 (`ES384`) or P-521
-  (`ES512`). JWS verification accepts compact and flattened JSON serialization.
+  (`ES512`). `verify_jws` verifies compact JWS only; `verify_jws_with_payload` also accepts
+  flattened JSON serialization and returns the payload bytes the signature covers, which
+  is the only payload a caller may act on.
 - You need JCS canonicalisation, so two nodes produce byte-identical payloads before
   signing.
 - You manage signing keys at rest (generation, rotation, revocation, archival) with
@@ -63,16 +65,30 @@ or invoke that signer.
 receives the base64url payload, protected-header and signature segments separated by
 periods, then the ordered `etsiU` components with no additional separators. Base64url
 components are appended unchanged; clear-JSON components are canonicalized individually
-with RFC 8785.
+with RFC 8785. No independent validator is known to check that input: DSS 6.2 does not
+canonicalize, so Base64url incorporation is the default and the one DSS is checked against.
 Their implementations belong to the application and may perform network I/O. They must
-validate RFC 3161 responses and message imprints before returning a token.
-`JadesSignature::restore_archived` restores a flattened B-LTA structure for renewal but
-does not verify its signature or timestamp tokens.
-The caller must validate them before relying on the restored value. The crate does not parse
-or validate certificates, select trust anchors, check revocation status, or establish that
-supplied B-LT evidence is complete. DSS tests recognize expected baseline levels, including
-renewed B-LTA, and reject selected corrupted timestamp inputs, but self-signed fixtures do
-not establish trust, qualified status, or complete AdES validation.
+validate RFC 3161 responses and message imprints before returning a token. The builders
+refuse only bytes that cannot be a `TimeStampToken` at all (the whole `TimeStampResp`,
+base64 text, a truncated or padded buffer); they do not parse the token.
+Every step that reaches a time-stamping authority borrows the signature it extends, so a
+failed request loses nothing and can be repeated.
+
+A signature is usually taken from B-T to B-LT and B-LTA over days, and the stage it has
+reached lives in memory. `JadesSignature::restore` reads a serialized B-T, B-LT or B-LTA
+back into a value that accepts the next stage, and `restore_archived` does so for B-LTA
+alone. Restoration checks structure and nothing else: it does not verify the signature or
+the timestamp tokens, and the caller must do that before relying on the restored value.
+It refuses what the next stage cannot be built on: a protected header with `sigD`, `crit`
+or `b64` other than `true`, whose archive-imprint input this crate does not build; the
+reference components Table 1 forbids at B-LT and B-LTA; a second `xVals`, `rVals`,
+`axVals` or `arVals`; a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container;
+a `canonAlg` that contradicts the incorporation; and mixed incorporation.
+
+The crate does not parse or validate certificates, select trust anchors, check revocation
+status, or establish that supplied B-LT evidence is complete. DSS tests recognize expected
+baseline levels, including renewed B-LTA, and reject selected corrupted timestamp inputs, but
+self-signed fixtures do not establish trust, qualified status, or complete AdES validation.
 
 ## Example
 

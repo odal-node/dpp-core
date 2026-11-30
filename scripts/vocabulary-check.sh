@@ -1,143 +1,162 @@
 #!/usr/bin/env bash
-# Keep the retired passport lifecycle status distinct from EN 18221 archiving.
-# This check is deliberately scoped to PassportStatus: archive terminology in
-# JAdES, crypto, other protocols, and their schemas belongs to those domains.
+# Keep "archive" meaning one thing on the wire.
+#
+# EN 18221 clause 4.2 uses "archiving" for the retention of historical versions
+# of a passport that is still live, which `ArchivedVersionPort` serves. This
+# workspace once spent the word on a terminal lifecycle status too, now
+# `PassportStatus::Retired`, and the ESPR Art. 10(4) back-up copy is
+# `BackupCopyPort`. While two things wore the word, anyone mapping a passport
+# onto the standard by name read a status as clause 4.2 archiving. The rename
+# holds only while nothing brings the word back as a value: nothing fails if the
+# next status, or a schema enum, is called `archived`. This is what fails.
+#
+# The rule, over production source (`crates/*/src`, tests aside) and the
+# published schemas:
+#
+#   1. no `"archive"` or `"archived"` string literal, except as the pattern of a
+#      match arm that answers it with `Err(`: refusing the old status on input is
+#      the one use the word has here, and `PassportStatus`'s deserializer does it;
+#   2. no serde `rename` or `alias` containing "archiv";
+#   3. no variant named the bare word `Archive` or `Archived` in an enum that
+#      derives `Serialize` or `Deserialize`: a derived serializer writes the
+#      variant's name to the wire, so this is the one way the word becomes a value
+#      with no literal anywhere for rule 1 to find;
+#   4. no `"archive"` or `"archived"` value in a schema file.
+#
+# The word is held to being a *value*, as the paragraph above says, and not to being
+# unusable as a name. A variant of an enum that never reaches a serializer names
+# nothing on a wire, whatever it is called: a JAdES signature's private
+# `Archived` level is the signature at the archive time-stamp stage, in ETSI's own
+# term, and no reader takes it for a passport status. A rule that banned the
+# identifier everywhere would make every protocol that has an archive of its own
+# rename it to satisfy a rule that was never about it.
+#
+# Not checked, because each is qualified by its own object: `ArchivedVersionPort`
+# and its archived versions (clause 4.2 itself), the keystore's archived keys,
+# "archiving" in a trusted list's service names (ETSI's own term), and a name of
+# any type or variant that is never serialized.
 set -euo pipefail
 
 ROOT="${VOCABULARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
-STATUS_SOURCE="$ROOT/crates/dpp-domain/src/status/lifecycle.rs"
+cd "$ROOT"
 
-if [ ! -f "$STATUS_SOURCE" ]; then
-    echo "ERROR: PassportStatus source not found at crates/dpp-domain/src/status/lifecycle.rs."
-    exit 1
-fi
+status=0
 
-extract_block() {
-    local marker="$1" file="$2"
-    awk -v marker="$marker" '
-        function without_comments(text, output, i, pair, character) {
-            output = ""
-            for (i = 1; i <= length(text);) {
-                pair = substr(text, i, 2)
-                character = substr(text, i, 1)
-                if (block_depth > 0) {
-                    if (pair == "/*") {
-                        block_depth++
-                        i += 2
-                    } else if (pair == "*/") {
-                        block_depth--
-                        i += 2
-                    } else {
-                        i++
-                    }
-                } else if (in_string) {
-                    output = output character
-                    if (string_escape) {
-                        string_escape = 0
-                    } else if (character == "\\") {
-                        string_escape = 1
-                    } else if (character == "\"") {
-                        in_string = 0
-                    }
-                    i++
-                } else if (character == "\"") {
-                    in_string = 1
-                    output = output character
-                    i++
-                } else if (pair == "//") {
-                    break
-                } else if (pair == "/*") {
-                    block_depth = 1
-                    i += 2
-                } else {
-                    output = output substr(text, i, 1)
-                    i++
-                }
-            }
-            return output
-        }
-        function brace_code(text) {
-            gsub(/"([^"\\]|\\.)*"/, "", text)
-            return text
-        }
-        {
-            code = without_comments($0)
-            if (!found && index(code, marker)) found = 1
-        }
-        found {
-            print code
-            line = brace_code(code)
-            opens += gsub(/\{/, "", line)
-            closes += gsub(/\}/, "", line)
-            if (opens > 0 && opens == closes) exit
-        }
-    ' "$file"
-}
+# Production Rust: crates/*/src without test files, and each file only up to its
+# first `#[cfg(test)]`, since a test module sits at the bottom of the file it
+# tests. Comment lines are blanked rather than dropped, so line numbers hold: a
+# comment is prose, which may name the word to explain it. The view is written to
+# a scratch tree with the same paths, and every rule below reads that.
+VIEW="$(mktemp -d)"
+trap 'rm -rf "$VIEW"' EXIT
+while IFS= read -r file; do
+    mkdir -p "$VIEW/$(dirname "$file")"
+    awk '/^[[:space:]]*#\[cfg\(test\)\]/ { exit }
+         { if ($0 ~ /^[[:space:]]*\/\//) print ""; else print }' "$file" > "$VIEW/$file"
+done < <(find crates/*/src -name '*.rs' -type f 2> /dev/null \
+    | grep -v -E '/tests/' | sort)
 
-enum_count="$(grep -cF 'pub enum PassportStatus {' "$STATUS_SOURCE" || true)"
-if [ "$enum_count" -ne 1 ]; then
-    echo "ERROR: expected exactly one PassportStatus enum in crates/dpp-domain/src/status/lifecycle.rs."
-    exit 1
-fi
+production() (
+    cd "$VIEW" || exit 1
+    grep -rn --include='*.rs' -E "$1" crates 2> /dev/null || true
+)
 
-status_enum="$(extract_block 'pub enum PassportStatus {' "$STATUS_SOURCE")"
-if [ -z "$status_enum" ]; then
-    echo "ERROR: could not read the PassportStatus enum."
-    exit 1
-fi
-
-# Only enum identifiers are checked here; comments and string values are not
-# identifiers. Serde names are checked separately within this enum alone.
-enum_code="$(printf '%s\n' "$status_enum" \
-    | sed -E '/^[[:space:]]*\/\//d; s/"([^"\\]|\\.)*"/""/g')"
-hits="$(printf '%s\n' "$enum_code" \
-    | grep -nE '(^|[^A-Za-z0-9_])Archived?([^A-Za-z0-9_]|$)' || true)"
+hits="$(production '"archived?"' | grep -v -E '"archived?"[[:space:]]*=>[[:space:]]*Err\(' || true)"
 if [ -n "$hits" ]; then
     printf '%s\n' "$hits"
-    echo "ERROR: PassportStatus must not define a lifecycle variant named Archive or Archived; use the lifecycle term Retired."
-    exit 1
+    echo "ERROR: \"archive\" or \"archived\" is used as a value. The lifecycle status is \`retired\`; \"archive\" means EN 18221 clause 4.2 version archiving. A literal may appear only where it is refused (\`\"archived\" => Err(\`)."
+    status=1
 fi
 
-serde_names="$(printf '%s\n' "$status_enum" | perl -0ne '
-    while (/#\s*\[\s*serde\s*\((.*?)\)\s*\]/sg) {
-        my $attribute = $1;
-        print "$&\n" if $attribute =~ /\b(?:rename|alias)\s*=\s*"[^"]*archiv[^"]*"/i;
-    }
-')"
-if [ -n "$serde_names" ]; then
-    printf '%s\n' "$serde_names"
-    echo "ERROR: a PassportStatus serde rename or alias must not use archive vocabulary."
-    exit 1
+# Across line breaks: an attribute may put `rename =` and its value on two lines.
+split_names() (
+    cd "$VIEW" || exit 1
+    find crates -name '*.rs' -type f -exec perl -0ne \
+        'print "$ARGV: $&\n" while /\b(?:rename|alias)\s*=\s*"[^"]*[Aa]rchiv[^"]*"/g' {} + || true
+)
+hits="$(split_names)"
+if [ -n "$hits" ]; then
+    printf '%s\n' "$hits"
+    echo "ERROR: a serde name containing \"archiv\" puts the word on the wire. See the rule at the top of scripts/vocabulary-check.sh."
+    status=1
 fi
 
-wire_mapping="$(extract_block 'const fn wire_str(&self)' "$STATUS_SOURCE")"
-if [ -z "$wire_mapping" ]; then
-    echo "ERROR: could not find PassportStatus::wire_str, the lifecycle status wire mapping."
-    exit 1
-fi
-wire_values="$(printf '%s\n' "$wire_mapping" | grep -niE '"[^\"]*archiv[^\"]*"' || true)"
-if [ -n "$wire_values" ]; then
-    printf '%s\n' "$wire_values"
-    echo "ERROR: PassportStatus wire values must not use archive vocabulary."
-    exit 1
+# Variants only, and only of an enum that derives a serializer. String contents
+# and line comments are set aside first, so a message such as "Archived keys are
+# kept" is not read as a name. A derive marks the next `enum` and is dropped at
+# the next item that is not an attribute, so a serialized struct does not carry
+# it over to an enum that follows. A variant name is the first identifier on a
+# line one brace deep, which leaves the types of its fields alone; an enum written
+# on one line is read between its braces.
+wire_variants() (
+    cd "$VIEW" || exit 1
+    find crates -name '*.rs' -type f | sort | while IFS= read -r file; do
+        sed -E 's/"([^"\\]|\\.)*"/""/g; s://.*$::' "$file" | awk -v file="$file" '
+            function bad(name) { return name == "Archive" || name == "Archived" }
+            function first_name(text) {
+                if (!match(text, /^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*/)) return ""
+                text = substr(text, RSTART, RLENGTH)
+                gsub(/[[:space:]]/, "", text)
+                return text
+            }
+            /^[[:space:]]*#\[derive\(/ { in_derive = 1 }
+            in_derive {
+                if ($0 ~ /Serialize|Deserialize/) wire = 1
+                if ($0 ~ /\)\]/) in_derive = 0
+                next
+            }
+            !in_enum {
+                if ($0 ~ /^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?enum[[:space:]]+[A-Za-z_]/) {
+                    if (!wire) next
+                    in_enum = 1
+                    depth = 0
+                    if ($0 ~ /\{.*\}/) {
+                        body = $0
+                        sub(/^[^{]*\{/, "", body)
+                        sub(/\}[^}]*$/, "", body)
+                        count = split(body, parts, ",")
+                        for (i = 1; i <= count; i++)
+                            if (bad(first_name(parts[i]))) printf "%s:%d: %s\n", file, NR, first_name(parts[i])
+                        in_enum = 0
+                        wire = 0
+                        next
+                    }
+                } else {
+                    if ($0 !~ /^[[:space:]]*#\[/ && $0 !~ /^[[:space:]]*$/) wire = 0
+                    next
+                }
+            }
+            in_enum {
+                if (depth == 1 && bad(first_name($0)))
+                    printf "%s:%d: %s\n", file, NR, first_name($0)
+                line = $0
+                opens = gsub(/\{/, "{", line)
+                closes = gsub(/\}/, "}", line)
+                depth += opens - closes
+                if (depth <= 0 && (opens > 0 || closes > 0)) { in_enum = 0; wire = 0; depth = 0 }
+            }
+        '
+    done
+)
+hits="$(wire_variants)"
+if [ -n "$hits" ]; then
+    printf '%s\n' "$hits"
+    echo "ERROR: a variant named bare \`Archive\` or \`Archived\` in an enum that derives a serializer, which writes the name to the wire. The lifecycle status is \`Retired\`; a clause 4.2 type names what is archived (\`ArchivedVersionPort\`). An enum that is never serialized may use the word."
+    status=1
 fi
 
-deserializer="$(extract_block "impl<'de> Deserialize<'de> for PassportStatus" "$STATUS_SOURCE")"
-if [ -z "$deserializer" ] || ! printf '%s\n' "$deserializer" \
-    | perl -0ne 'exit(/"archived"\s*=>\s*Err\s*\(/ ? 0 : 1)'; then
-    echo "ERROR: PassportStatus must continue to explicitly refuse the old \"archived\" lifecycle value."
-    exit 1
+hits="$(grep -rn -E '"archived?"' crates/*/schemas crates/*/document-schemas 2> /dev/null || true)"
+if [ -n "$hits" ]; then
+    printf '%s\n' "$hits"
+    echo "ERROR: a schema carries \"archive\" or \"archived\" as a value. See the rule at the top of scripts/vocabulary-check.sh."
+    status=1
 fi
 
-accepted_archive_values="$(printf '%s\n' "$deserializer" \
-    | perl -0ne '
-        while (/("(?:[^"\\]|\\.)*"(?:\s*\|\s*"(?:[^"\\]|\\.)*")*)\s*=>\s*Ok\s*\(/g) {
-            my $arm = $1;
-            print "$arm\n" if $arm =~ /"(?:[^"\\]|\\.)*archiv(?:[^"\\]|\\.)*"/i;
-        }
-    ')"
-if [ -n "$accepted_archive_values" ]; then
-    printf '%s\n' "$accepted_archive_values"
-    echo "ERROR: PassportStatus must not accept an archive vocabulary value as a lifecycle status."
-    exit 1
+# The refusal must still be there: without it, a stored `archived` would read as
+# an unknown variant and nothing here would notice the rule had lost its anchor.
+if ! production '"archived"[[:space:]]*=>[[:space:]]*Err\(' | grep -q .; then
+    echo "ERROR: no match arm refuses \"archived\" any more. PassportStatus's deserializer answers the old status with the reason it was renamed; restore it, or rewrite this check."
+    status=1
 fi
+
+exit "$status"

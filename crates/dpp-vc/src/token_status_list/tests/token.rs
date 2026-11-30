@@ -459,3 +459,28 @@ fn a_token_with_an_unencoded_payload_is_refused() {
     );
     assert!(with_b64(json!(true)).is_ok(), "b64 true is the default");
 }
+
+/// A flattened JWS JSON Serialization holds members the signature does not cover, and this
+/// check reads the claims out of the string it verified. The form is refused outright, so
+/// an unsigned member that reads as a payload when the string is split on `.` is never
+/// reached.
+#[test]
+fn a_flattened_jws_is_refused_even_with_a_genuine_signature() {
+    let key = key();
+    let genuine = token(&key, &claims(&list()));
+    let [header, payload, signature] = genuine.split('.').collect::<Vec<_>>()[..] else {
+        panic!("a compact JWS");
+    };
+    let flattened = json!({
+        "protected": header,
+        "payload": payload,
+        "signature": signature,
+        "header": { "x": format!(".{payload}.") },
+    })
+    .to_string();
+
+    assert_eq!(
+        StatusListToken::verify(&flattened, &key.public_key(), now()),
+        Err(TokenStatusListError::BadSignature)
+    );
+}

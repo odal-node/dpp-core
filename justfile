@@ -324,7 +324,7 @@ install-hooks:
     git config core.hooksPath .githooks
     @echo "Hooks installed. Pre-commit will refuse a commit whose tree has not passed \`just check\`."
 
-# Keep the retired passport lifecycle status distinct from EN 18221 version archiving.
+# "Archive" means EN 18221 clause 4.2 version archiving, and never a status.
 vocabulary-check:
     bash scripts/vocabulary-check.sh
 
@@ -407,27 +407,7 @@ jades-oracle:
     command -v mvn >/dev/null || { echo "Maven is not installed, so the DSS run is skipped. The POM check above still ran. CI runs the full oracle in jades-oracle.yml."; exit 0; }
     EMIT_JADES_ARTIFACT=1 cargo test -p dpp-crypto --test jades_oracle_artifact -- --nocapture
     (cd .github/oracle/jades && mvn -q -B package)
-    oracle=.github/oracle/jades/target/jades-oracle.jar
-    java -jar "$oracle" target/jades-oracle/signature-b-b.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
-    java -jar "$oracle" target/jades-oracle/signature-es256.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
-    java -jar "$oracle" target/jades-oracle/signature-es384.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
-    java -jar "$oracle" target/jades-oracle/signature-es512.jws JAdES_BASELINE_B INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND -
-    java -jar "$oracle" target/jades-oracle/signature.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es256-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es384-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es512-b-lt.jws JAdES_BASELINE_LT INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-b-lta-renewed.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-b-lta-renewed-invalid-imprint.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,FAILED/HASH_FAILURE
-    java -jar "$oracle" target/jades-oracle/signature-es256-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es384-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es512-b-t.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es256-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es384-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-es512-b-lta.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND
-    java -jar "$oracle" target/jades-oracle/signature-invalid-timestamp.jws JAdES_BASELINE_T INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND FAILED/SIG_CRYPTO_FAILURE
-    java -jar "$oracle" target/jades-oracle/signature-es256-invalid-archive-imprint.jws JAdES_BASELINE_LTA INDETERMINATE NO_CERTIFICATE_CHAIN_FOUND INDETERMINATE/NO_CERTIFICATE_CHAIN_FOUND,FAILED/HASH_FAILURE
+    bash .github/oracle/jades/check-artefacts.sh
 
 # Run all gate checks (fmt → lint → test → plugin tests → doc → audit)
 #

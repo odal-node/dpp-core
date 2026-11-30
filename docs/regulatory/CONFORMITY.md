@@ -274,8 +274,9 @@ every served view are your application's job, through the port.
 - **AES-256-GCM:** encryption of private keys at rest, with an Argon2id-derived key.
 - **did:web:** the DID method for operator identification, with a DID document builder
   following W3C DID Core v1.0.
-- **JWS (RFC 7515):** compact serialisation for passport and transfer signatures; JWS
-  supports compact and flattened verification.
+- **JWS (RFC 7515):** compact serialisation for passport and transfer signatures. Flattened
+  JWS JSON Serialization is verified through `verify_jws_with_payload`, which returns the
+  authenticated payload; `verify_jws` accepts compact serialisation only.
 
 ## Wasm plugin architecture
 

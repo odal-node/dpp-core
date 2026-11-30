@@ -4,7 +4,7 @@ use base64::Engine;
 use serde_json::{Value, json};
 
 use super::super::*;
-use super::common::header;
+use super::common::{FAKE_TOKEN, header};
 
 struct TestAuthority;
 
@@ -12,7 +12,7 @@ impl TimestampAuthority for TestAuthority {
     type Error = std::io::Error;
 
     fn timestamp(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+        Ok(FAKE_TOKEN.to_vec())
     }
 }
 

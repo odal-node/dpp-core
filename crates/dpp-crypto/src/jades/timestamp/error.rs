@@ -6,12 +6,21 @@ use super::super::validation::JadesValidationError;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum JadesTimestampError<E> {
+    /// The signature value is empty, so there is nothing to time-stamp.
+    #[error("the signature value is empty, so there is nothing to time-stamp")]
+    EmptySignature,
     /// The time-stamping port failed.
     #[error("time-stamping authority failed: {0}")]
     Authority(#[source] E),
     /// The port returned no DER-encoded token.
     #[error("time-stamping authority returned an empty token")]
     EmptyToken,
+    /// The port returned bytes that are not an RFC 3161 `TimeStampToken`.
+    ///
+    /// The usual cause is returning the whole `TimeStampResp`, or base64 or PEM text,
+    /// where the DER `TimeStampToken` inside the response was meant.
+    #[error("time-stamping authority returned bytes that are not a DER RFC 3161 TimeStampToken")]
+    NotATimeStampToken,
     /// The flattened JWS JSON Serialization could not be encoded.
     #[error("JWS JSON Serialization failed: {0}")]
     Serialization(#[source] serde_json::Error),
@@ -36,6 +45,14 @@ pub enum JadesArchiveTimestampError<E> {
     /// The port returned no DER-encoded token.
     #[error("archive time-stamping authority returned an empty token")]
     EmptyToken,
+    /// The port returned bytes that are not an RFC 3161 `TimeStampToken`.
+    ///
+    /// The usual cause is returning the whole `TimeStampResp`, or base64 or PEM text,
+    /// where the DER `TimeStampToken` inside the response was meant.
+    #[error(
+        "archive time-stamping authority returned bytes that are not a DER RFC 3161 TimeStampToken"
+    )]
+    NotATimeStampToken,
     /// ETSI archive message-imprint canonicalization failed.
     #[error("archive message-imprint canonicalization failed: {0}")]
     Canonicalization(#[source] anyhow::Error),

@@ -100,3 +100,11 @@ pub(super) fn table_1_b_b_violations(compact: &str) -> Vec<String> {
     }
     bad
 }
+
+/// A stand-in for a DER RFC 3161 `TimeStampToken`: `ContentInfo` with the `id-signedData`
+/// content type, which is the outer shape the builders check and no more. The tests do not
+/// parse tokens, so what a token contains does not matter; that it is not obviously a
+/// different object does.
+pub(super) const FAKE_TOKEN: [u8; 13] = [
+    0x30, 0x0b, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02,
+];

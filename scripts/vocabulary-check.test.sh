@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Self-test for scripts/vocabulary-check.sh. The fixtures prove the guard's
-# scope is PassportStatus, not archive vocabulary in unrelated protocols.
+# Self-test for scripts/vocabulary-check.sh.
+#
+# Builds a tree that uses the word in every way that is allowed, then adds each
+# use the rule refuses. The gate reads crates/*/src and the schema directories
+# relative to VOCABULARY_ROOT.
+#
+# shellcheck disable=SC2016 # each case is a string run inside its own tree, where `$lib` expands.
 set -euo pipefail
 
 GATE="$(cd "$(dirname "$0")" && pwd)/vocabulary-check.sh"
@@ -10,32 +15,31 @@ trap 'rm -rf "$TMP"' EXIT
 pass=0
 fail=0
 
+# Every allowed use: the refusal of the old status, a comment that names the
+# word, the keystore's archived keys, a clause 4.2 type, and a test that sends
+# the old status to watch it refused.
 scaffold() {
     local root="$1"
-    mkdir -p "$root/crates/dpp-domain/src/status"
-    cat > "$root/crates/dpp-domain/src/status/lifecycle.rs" <<'EOF'
-pub enum PassportStatus {
-    Retired,
-}
-
-impl PassportStatus {
-    const fn wire_str(&self) -> &'static str {
-        match self {
-            PassportStatus::Retired => "retired",
-        }
+    mkdir -p "$root/crates/dom/src/status" "$root/crates/dom/schemas/widget" "$root/crates/key/src"
+    cat > "$root/crates/dom/src/status/lifecycle.rs" <<'EOF'
+// "archived" was the old name of `retired`.
+fn parse(s: &str) -> Result<Status, Error> {
+    match s {
+        "retired" => Ok(Status::Retired),
+        "archived" => Err(Error::custom("this status is now `retired`")),
+        other => Err(Error::unknown(other)),
     }
 }
-
-impl<'de> Deserialize<'de> for PassportStatus {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match String::deserialize(deserializer)?.as_str() {
-            "archived" => Err(serde::de::Error::custom("use retired")),
-            "retired" => Ok(PassportStatus::Retired),
-            other => Err(serde::de::Error::unknown_variant(other, &[])),
-        }
-    }
-}
+pub trait ArchivedVersionPort {}
 EOF
+    mkdir -p "$root/crates/dom/src/status/tests"
+    cat > "$root/crates/dom/src/status/tests/status.rs" <<'EOF'
+fn old_status_is_refused() { parse("archived").unwrap_err(); }
+EOF
+    cat > "$root/crates/key/src/rotation.rs" <<'EOF'
+fn archived_id(key_id: &str) -> String { format!("{key_id}#archived-1") }
+EOF
+    printf '%s\n' '{ "enum": ["draft", "retired"] }' > "$root/crates/dom/schemas/widget/v1.0.0.json"
 }
 
 run_case() {
@@ -58,29 +62,55 @@ run_case() {
     fi
 }
 
-run_case "valid_passport_status_is_accepted" accept "true"
-run_case "jades_crypto_and_unrelated_wire_vocabularies_are_accepted" accept \
-    'mkdir -p crates/dpp-crypto/src/jades crates/other/src crates/other/schemas && printf "%s\n" "pub enum JadesSignatureLevel { Archived }" > crates/dpp-crypto/src/jades/builder.rs && printf "%s\n" "#[serde(rename = \"archived\")]" "struct OtherProtocol;" > crates/other/src/protocol.rs && printf "%s\n" "{ \"enum\": [\"archived\"] }" > crates/other/schemas/protocol.json'
-run_case "passport_archived_variant_is_refused" reject \
-    "sed -i '/^    Retired,/i\\    Archived,' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "comment_brace_does_not_hide_archived_variant" reject \
-    "sed -i '/^    Retired,/i\\    /// This brace must not end the enum: }\\n    #[doc = \"This brace is inside a string: }\"]\\n    Archived,' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "passport_archive_variant_is_refused" reject \
-    "sed -i '/^    Retired,/i\\    Archive,' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "passport_serde_rename_is_refused" reject \
-    "sed -i '/^    Retired,/i\\    #[serde(rename = \"archived\")]' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "passport_serde_alias_split_across_lines_is_refused" reject \
-    "sed -i '/^    Retired,/i\\    #[serde(\\n        alias = \\\"archived\\\"\\n    )]' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "archived_passport_wire_value_is_refused" reject \
-    "sed -i 's/PassportStatus::Retired => \"retired\"/PassportStatus::Retired => \"archived\"/' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "removing_the_explicit_passport_refusal_is_refused" reject \
-    "sed -i '/\"archived\" => Err/d' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "accepted_archive_alias_is_refused" reject \
-    "sed -i '/\"retired\" => Ok/i\\            \"archive\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "accepted_grouped_archive_alias_is_refused" reject \
-    "sed -i '/\"retired\" => Ok/i\\            \"archive\" | \"retired\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
-run_case "commented_refusal_does_not_hide_accepted_archived_arm" reject \
-    "sed -i 's/\"archived\" => Err(/\/\/ \"archived\" => Err(/; /\"retired\" => Ok/i\\            \"archived\" => Ok(PassportStatus::Retired),' crates/dpp-domain/src/status/lifecycle.rs"
+lib=crates/dom/src/status/lifecycle.rs
+export lib
+
+run_case "every_allowed_use_is_accepted" accept "true"
+run_case "a_status_sent_as_archived_is_refused" reject \
+    'printf "%s\n" "fn wire() -> &'"'"'static str { \"archived\" }" >> "$lib"'
+run_case "a_path_segment_archive_is_refused" reject \
+    'printf "%s\n" "const SEGMENT: &str = \"archive\";" >> "$lib"'
+run_case "a_serde_rename_is_refused" reject \
+    'printf "%s\n" "#[serde(rename = \"archivedAt\")]" >> "$lib"'
+run_case "a_serde_alias_is_refused" reject \
+    'printf "%s\n" "#[serde(alias = \"archived\")]" >> "$lib"'
+run_case "a_serialized_variant_named_archived_is_refused" reject \
+    'printf "%s\n" "#[derive(Debug, Serialize)]" "pub enum Status { Retired, Archived }" >> "$lib"'
+run_case "a_deserialized_variant_named_archive_is_refused" reject \
+    'printf "%s\n" "#[derive(Deserialize)]" "enum Status { Draft, Archive(String) }" >> "$lib"'
+run_case "a_variant_over_several_lines_with_a_path_derive_is_refused" reject \
+    'printf "%s\n" "#[derive(" "    Debug," "    serde::Serialize," ")]" "#[non_exhaustive]" "pub enum Status {" "    Draft," "    /// The old name." "    Archived { reason: String }," "}" >> "$lib"'
+run_case "a_discriminant_variant_named_archived_is_refused" reject \
+    'printf "%s\n" "#[derive(Serialize_repr)]" "enum Status {" "    Archived = 3," "}" >> "$lib"'
+# The case the rule is not about: an enum that never reaches a serializer. A JAdES
+# signature's private stage is named for ETSI'"'"'s own "archive time-stamp", and nothing about
+# it is a passport status.
+run_case "a_variant_named_archived_in_an_enum_that_never_serializes_is_accepted" accept \
+    'printf "%s\n" "#[derive(Debug, Clone, Copy, PartialEq, Eq)]" "enum Level { Basic, LongTerm, Archived }" >> "$lib"'
+run_case "a_bare_enum_with_no_derive_may_use_the_word" accept \
+    'printf "%s\n" "enum Stage {" "    Archived," "}" >> "$lib"'
+run_case "a_derive_on_a_struct_does_not_reach_the_enum_after_it" accept \
+    'printf "%s\n" "#[derive(Serialize)]" "struct Receipt;" "enum Stage { Archived }" >> "$lib"'
+run_case "a_serialized_variant_may_hold_a_type_named_archive" accept \
+    'printf "%s\n" "#[derive(Serialize)]" "enum Entry {" "    Version {" "        copy: Archive," "    }," "    Receipt(Archived)," "}" >> "$lib"'
+run_case "the_word_in_a_trailing_comment_of_a_serialized_enum_is_accepted" accept \
+    'printf "%s\n" "#[derive(Serialize)]" "enum Entry {" "    Version, // was Archived" "}" >> "$lib"'
+run_case "a_schema_value_archived_is_refused" reject \
+    'printf "%s\n" "{ \"enum\": [\"draft\", \"archived\"] }" > crates/dom/schemas/widget/v1.0.0.json'
+run_case "the_refusal_removed_is_refused" reject \
+    'grep -v "=> Err(Error::custom" "$lib" > t && mv t "$lib"'
+run_case "the_word_in_a_test_file_is_accepted" accept \
+    'printf "%s\n" "fn t() { let _ = \"archive\"; }" >> crates/dom/src/status/tests/status.rs'
+run_case "the_word_in_an_inline_test_module_is_accepted" accept \
+    'printf "%s\n" "#[cfg(test)]" "mod tests { fn t() { let _ = parse(\"archived\"); } }" >> "$lib"'
+run_case "the_word_in_a_message_is_accepted" accept \
+    'printf "%s\n" "const KEPT: &str = \"Archived keys must be retained\";" >> "$lib"'
+run_case "a_rename_split_across_lines_is_refused" reject \
+    'printf "%s\n" "#[serde(" "    rename =" "        \"archivedAt\"" ")]" "struct S;" >> "$lib"'
+run_case "an_alias_split_across_lines_is_refused" reject \
+    'printf "%s\n" "#[serde(" "    alias" "        = \"archivedOn\"" ")]" "struct T;" >> "$lib"'
+run_case "a_value_above_an_inline_test_module_is_still_refused" reject \
+    'printf "%s\n" "const SENT: &str = \"archived\";" "#[cfg(test)]" "mod tests {}" >> "$lib"'
 
 echo "vocabulary-check.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

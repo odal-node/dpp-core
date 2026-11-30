@@ -1,5 +1,5 @@
 //! JWS compact serialisation signer, under the key's own algorithm (EdDSA, ES256, ES384
-//! or ES512), over RFC 8785 (JCS) canonical bytes, with compact and flattened verification.
+//! or ES512), over RFC 8785 (JCS) canonical bytes.
 
 use base64::Engine;
 use serde_json::Value;
@@ -136,14 +136,18 @@ pub(crate) fn sign_with_header(
     Ok(format!("{signing_input}.{sig_b64}"))
 }
 
-/// Verify a compact or flattened JWS using the key store.
+/// Verify a compact JWS produced by [`sign`] using the key store.
+///
+/// A flattened JWS JSON Serialization answers `false`, as it does for
+/// [`verify_jws`](super::verifier::verify_jws): this returns a verdict and not the
+/// payload it covers.
 ///
 /// # Errors
 /// If `key_id` names no key, if the key is revoked ([`KeyRevoked`]), or if the
 /// signature is not base64url of the algorithm's length. A revoked key is refused
 /// rather than used, because every key set built from the store leaves it out.
 pub fn verify(store: &dyn KeyBackend, key_id: &str, jws: &str) -> anyhow::Result<bool> {
-    if !jws.trim_start().starts_with('{') && jws.splitn(3, '.').count() != 3 {
+    if jws.splitn(3, '.').count() != 3 {
         return Ok(false);
     }
 

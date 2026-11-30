@@ -6,7 +6,7 @@ use base64::Engine;
 use serde_json::Value;
 
 use super::super::*;
-use super::common::header;
+use super::common::{FAKE_TOKEN, header};
 
 pub(super) struct TestAuthority {
     pub(super) inputs: RefCell<Vec<Vec<u8>>>,
@@ -19,7 +19,7 @@ impl ArchiveTimestampAuthority for TestAuthority {
         self.inputs
             .borrow_mut()
             .push(archive_imprint_input.to_vec());
-        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+        Ok(FAKE_TOKEN.to_vec())
     }
 }
 
@@ -29,7 +29,7 @@ impl TimestampAuthority for SignatureAuthority {
     type Error = std::io::Error;
 
     fn timestamp(&self, _: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        Ok(vec![0x30, 0x03, 0x01, 0x01, 0xff])
+        Ok(FAKE_TOKEN.to_vec())
     }
 }
 
@@ -71,7 +71,7 @@ fn archive_imprint_is_payload_protected_signature_then_jcs_components() {
     let imprint = authority.inputs.borrow();
     let imprint = std::str::from_utf8(&imprint[0]).expect("imprint contains JSON and ASCII");
     let expected = format!(
-        "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}\
+        "{}.{}.{}.{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}\
          {{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}\
          {{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
         jws["payload"].as_str().expect("payload segment"),
@@ -87,7 +87,7 @@ fn archive_imprint_is_payload_protected_signature_then_jcs_components() {
     );
     assert_eq!(
         components[3]["arcTst"]["tstTokens"][0]["val"],
-        base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+        base64::engine::general_purpose::STANDARD.encode(FAKE_TOKEN)
     );
 }
 
@@ -145,7 +145,7 @@ fn base64url_archive_imprint_covers_the_encoded_etsi_u_components() {
     assert!(decoded_archive["arcTst"].get("canonAlg").is_none());
     assert_eq!(
         decoded_archive["arcTst"]["tstTokens"][0]["val"],
-        base64::engine::general_purpose::STANDARD.encode([0x30, 0x03, 0x01, 0x01, 0xff])
+        base64::engine::general_purpose::STANDARD.encode(FAKE_TOKEN)
     );
 }
 
@@ -247,10 +247,10 @@ fn archive_renewal_appends_evidence_without_changing_the_previous_prefix() {
     let expected_second_imprint = format!(
         concat!(
             "{}.{}.{}.",
-            "{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}",
+            "{{\"sigTst\":{{\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}",
             "{{\"tstVD\":{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEE\"}}}}]}}}}",
             "{{\"xVals\":[{{\"x509Cert\":{{\"val\":\"MAEB\"}}}}]}}",
-            "{{\"arcTst\":{{\"canonAlg\":\"https://www.rfc-editor.org/rfc/rfc8785\",\"tstTokens\":[{{\"val\":\"MAMBAf8=\"}}]}}}}",
+            "{{\"arcTst\":{{\"canonAlg\":\"https://www.rfc-editor.org/rfc/rfc8785\",\"tstTokens\":[{{\"val\":\"MAsGCSqGSIb3DQEHAg==\"}}]}}}}",
             "{{\"anyValData\":{{\"rVals\":{{\"ocspVals\":[{{\"val\":\"MAEG\"}}]}}}}}}"
         ),
         renewed_jws["payload"].as_str().expect("payload segment"),

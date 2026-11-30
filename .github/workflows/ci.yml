@@ -313,7 +313,7 @@ jobs:
         run: |
           bash scripts/ci-guard-check.sh
           bash scripts/ci-guard-check.test.sh
-      - name: Passport lifecycle status vocabulary
+      - name: Archive means one thing
         run: |
           bash scripts/vocabulary-check.sh
           bash scripts/vocabulary-check.test.sh
