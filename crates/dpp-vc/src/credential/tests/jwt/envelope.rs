@@ -9,8 +9,9 @@ use base64::Engine as _;
 use serde_json::json;
 
 use crate::credential::{
-    CredentialBuilder, CredentialRole, DppCredentialSubject, VerificationResult,
-    authenticate_access_credential, sign_access_credential,
+    AuthenticationFailure, CredentialBuilder, CredentialRole, DppCredentialSubject,
+    MalformedCredentialReason, VerificationResult, authenticate_access_credential,
+    sign_access_credential,
 };
 use crate::did_builder::build_did_document;
 use crate::test_support::temp_store;
@@ -109,9 +110,9 @@ fn a_tampered_payload_is_refused() {
     let tampered = parts.join(".");
 
     let err = authenticate_access_credential(&tampered, &doc).expect_err("must refuse");
-    assert!(
-        matches!(err, VerificationResult::InvalidSignature(_)),
-        "expected InvalidSignature, got {err:?}"
+    assert_eq!(
+        err,
+        VerificationResult::InvalidSignature(AuthenticationFailure::SignatureDoesNotVerify)
     );
 }
 
@@ -128,8 +129,11 @@ fn a_credential_checked_against_another_issuers_document_is_refused() {
 
     let err = authenticate_access_credential(&jws, &other_doc).expect_err("must refuse");
     assert!(
-        matches!(err, VerificationResult::InvalidSignature(_)),
-        "expected InvalidSignature, got {err:?}"
+        matches!(
+            err,
+            VerificationResult::InvalidSignature(AuthenticationFailure::NoMatchingKey { .. })
+        ),
+        "expected InvalidSignature(NoMatchingKey), got {err:?}"
     );
 }
 
@@ -151,13 +155,17 @@ fn a_document_for_a_different_did_is_refused_even_with_the_right_key() {
 
     let err = authenticate_access_credential(&jws, &doc).expect_err("must refuse");
     match err {
-        VerificationResult::InvalidSignature(reason) => {
-            assert!(
-                reason.contains("impostor.example"),
-                "the refusal should name the mismatched document: {reason}"
+        VerificationResult::InvalidSignature(AuthenticationFailure::NoMatchingKey {
+            document,
+            ..
+        }) => {
+            assert_eq!(
+                document.as_deref(),
+                Some("did:web:impostor.example"),
+                "the refusal should name the mismatched document"
             );
         }
-        other => panic!("expected InvalidSignature, got {other:?}"),
+        other => panic!("expected InvalidSignature(NoMatchingKey), got {other:?}"),
     }
 }
 
@@ -181,13 +189,20 @@ fn a_credential_claiming_another_issuer_than_its_signers_document_is_refused() {
 
     let err = authenticate_access_credential(&jws, &signers_doc).expect_err("must refuse");
     match err {
-        VerificationResult::InvalidSignature(reason) => {
-            assert!(
-                reason.contains(ISSUER_DID) && reason.contains("impostor.example"),
-                "the refusal should name both issuers: {reason}"
+        VerificationResult::InvalidSignature(AuthenticationFailure::IssuerMismatch {
+            claimed,
+            document,
+        }) => {
+            assert_eq!(
+                claimed, ISSUER_DID,
+                "the refusal should name the claimed issuer"
+            );
+            assert_eq!(
+                document, "did:web:impostor.example",
+                "the refusal should name the document that was checked"
             );
         }
-        other => panic!("expected InvalidSignature, got {other:?}"),
+        other => panic!("expected InvalidSignature(IssuerMismatch), got {other:?}"),
     }
 }
 
@@ -217,8 +232,11 @@ fn a_document_without_the_signing_key_is_refused() {
 
     let err = authenticate_access_credential(&jws, &empty).expect_err("must refuse");
     assert!(
-        matches!(err, VerificationResult::InvalidSignature(_)),
-        "expected InvalidSignature, got {err:?}"
+        matches!(
+            err,
+            VerificationResult::InvalidSignature(AuthenticationFailure::NoMatchingKey { .. })
+        ),
+        "expected InvalidSignature(NoMatchingKey), got {err:?}"
     );
 }
 
@@ -244,8 +262,13 @@ fn a_payload_that_is_not_a_credential_is_refused() {
 
     let err = authenticate_access_credential(&jws, &doc).expect_err("must refuse");
     assert!(
-        matches!(err, VerificationResult::MalformedCredential(_)),
-        "expected MalformedCredential, got {err:?}"
+        matches!(
+            err,
+            VerificationResult::MalformedCredential(
+                MalformedCredentialReason::UnreadablePayload { .. }
+            )
+        ),
+        "expected MalformedCredential(UnreadablePayload), got {err:?}"
     );
 }
 
@@ -300,7 +323,9 @@ fn a_token_not_typed_as_a_vc_jwt_is_refused() {
     ] {
         let jws = signed(&store, &credential, kid, typ, cty);
         match authenticate_access_credential(&jws, &doc) {
-            Err(VerificationResult::InvalidSignature(reason)) => assert!(
+            Err(VerificationResult::InvalidSignature(
+                AuthenticationFailure::NotTypedAsCredential { reason },
+            )) => assert!(
                 reason.contains("typ") || reason.contains("cty"),
                 "typ {typ:?}, cty {cty:?}: the refusal should name the header: {reason}"
             ),
@@ -384,7 +409,10 @@ fn a_flattened_jws_is_refused_even_with_a_genuine_signature() {
 
     let err = authenticate_access_credential(&flattened, &doc).expect_err("must refuse");
     assert!(
-        matches!(err, VerificationResult::InvalidSignature(_)),
-        "expected InvalidSignature, got {err:?}"
+        matches!(
+            err,
+            VerificationResult::InvalidSignature(AuthenticationFailure::Unverifiable { .. })
+        ),
+        "expected InvalidSignature(Unverifiable), got {err:?}"
     );
 }

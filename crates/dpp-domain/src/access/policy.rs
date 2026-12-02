@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::{Disclosure, PASSPORT_FIELD_DISCLOSURE, ProductGroupCatalog};
+use crate::{Disclosure, PASSPORT_FIELD_DISCLOSURE};
 
 /// Maps JSON field names to their disclosure class.
 ///
@@ -520,37 +520,6 @@ impl ProductGroupAccessPolicy {
         policy.field_disclosure = product_group.field_disclosure;
         policy.public_envelope_fields = product_group.public_envelope_fields;
         Some(policy)
-    }
-
-    /// Build the policy from the catalog's single, unversioned disclosure map.
-    ///
-    /// **Deprecated in favour of [`Self::for_schema_version`].** The catalog
-    /// carries one map against many schema versions, so a passport served
-    /// through this constructor is filtered by whatever the map says *today* —
-    /// not by what it said when the passport's signatures were frozen. A
-    /// reclassification therefore breaks verification for every already-published
-    /// passport at once.
-    ///
-    /// Retained rather than removed: it is the only constructor that answers
-    /// "what does the current build consider public", which is a legitimate
-    /// question for tooling that is not serving a specific passport.
-    #[deprecated(
-        since = "0.17.0",
-        note = "use `for_schema_version` — the catalog map is unversioned, so it \
-                filters published passports by rules that may postdate their signatures"
-    )]
-    pub fn from_catalog(catalog: &ProductGroupCatalog, product_group_key: &str) -> Option<Self> {
-        let descriptor = catalog.get(product_group_key)?;
-        let field_disclosure: HashMap<String, Disclosure> = descriptor.disclosure.clone();
-        Some(Self {
-            name: format!("{product_group_key}-{}", descriptor.current_schema_version),
-            product_group: product_group_key.to_owned(),
-            field_disclosure,
-            envelope_disclosure: common_conformity(),
-            default_disclosure: Disclosure::Public,
-            // The catalog map carries no openings; only a versioned schema can.
-            public_envelope_fields: std::collections::BTreeSet::new(),
-        })
     }
 
     /// Build the policy from a **specific schema version's** own `x-disclosure`

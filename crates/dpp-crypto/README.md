@@ -128,12 +128,18 @@ fn sign_a_payload(store: &KeyStore) {
 }
 ```
 
-`KeyStore::open` **accepts a path where no file exists yet and creates the file there
-on the first save**, so choose the path deliberately and keep it outside the source tree.
-The directory has to exist. Opening also takes an exclusive lock on `<path>.lock`, beside
-the store, and holds it until the `KeyStore` is dropped: a second `open` of the same file,
-in this process or another, fails with `KeyStoreLocked` instead of risking a lost key, so
-share one handle (an `Arc<KeyStore>`) and do not open the file twice.
+`KeyStore::create` **makes a store and writes it at once**; it refuses a path where
+anything already is, so it never replaces a store and the keys in it. `KeyStore::open`
+and `KeyStore::open_and_migrate` **read a store that exists, and refuse a path with no
+file** with `KeyStoreMissing`, so a mistyped path or a volume that is not mounted fails
+at the open, and does not become a new, empty store the next `generate_key` fills. Choose
+the path deliberately and keep it outside the source tree. The directory has to exist.
+On Unix the file is written readable by its owner alone (`0600`).
+
+Each of these takes an exclusive lock on `<path>.lock`, beside the store, and holds it
+until the `KeyStore` is dropped: a second `open` of the same file, in this process or
+another, fails with `KeyStoreLocked` instead of risking a lost key, so share one handle
+(an `Arc<KeyStore>`) and do not open the file twice.
 
 Signing and publishing take a `&dyn KeyBackend`, so `KeyStore`, an encrypted file, is one
 place keys can live and not the only one. A backend hands out a `KeyEntry`, which is one

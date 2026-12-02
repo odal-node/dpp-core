@@ -15,6 +15,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`KeyStore::open` and `KeyStore::open_and_migrate` no longer make a store.** A path with
+  no file was opened as a new, empty store, so a mistyped path or a volume that was not
+  mounted came up empty, and a caller that generates a key when none is found signed from
+  then on under a new identity. Both now refuse such a path with the new `KeyStoreMissing`,
+  recovered with `error.downcast_ref::<KeyStoreMissing>()`, which names the path. The new
+  `KeyStore::create` makes a store and writes it at once, empty, and refuses a path where
+  anything already is, a symlink included, so it never replaces a store and its keys.
+  **Migration:** call `KeyStore::create` where a store is first made, and keep `open` or
+  `open_and_migrate` for a store that exists. (#719)
+
 - **`sd_jwt_vc::verify` takes `VerifyOptions`.** The final argument is required to set the
   clock-skew leeway and verifier audience. A present `aud` must name that audience, or the
   token is refused; a token with `aud` is refused when no audience is configured. **Migration:**
@@ -81,6 +91,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   as a bad signature before. Keys a store generates are always points, so no stored
   key is affected unless the store was edited by hand. Migration: none. (#586)
 
+- **`DigitalLink::parse` returns `MissingPrimaryKey` for a path with no primary key.**
+  A URI whose path names no GS1 primary key returned `MissingGtin`, with the message "URI is
+  missing the '/01/' GTIN segment", which is wrong for a link meant to carry, say, an SSCC.
+  `MissingGtin` is still returned by `ElementString::to_digital_link` when no AI 01 is present,
+  and its message now says that.
+  **Migration:** a caller that matches `DigitalLinkError::MissingGtin` from `DigitalLink::parse`
+  must match `DigitalLinkError::MissingPrimaryKey` instead. (#722)
+
 - **`sd_jwt::holder_key_confirmation` takes a `PublicKey`.** It took the raw key bytes.
   Migration: `holder_key_confirmation(&PublicKey::from_bytes(KeyAlgorithm::Ed25519,
   &raw)?)`, or `holder_key_confirmation(&entry.public_key())` for a key the store holds.
@@ -146,6 +164,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `VerifyOptions::new().at(now)` for `Some(now)`, and `&KeyBindingRequirement::NotRequired`
   where a token carries no Key Binding JWT. A caller whose tokens carry `aud` passes the
   audience it identifies as. (#637)
+
+- **`ProductGroupAccessPolicy::from_catalog` is removed.** It was deprecated since 0.17.0 and
+  has no caller outside tests. It filtered a passport by the catalog's single, unversioned
+  disclosure map, so the classes applied could postdate the signatures the passport carries.
+  **Migration:** use `ProductGroupAccessPolicy::for_schema_version`, which reads the classes
+  from the schema version the passport declares. (#721)
 
 - **`sign_credential_sd_jwt` and `sign_presentation_sd_jwt` take an optional holder key.**
   A new last argument, `Option<&PublicKey>`: when given, the payload carries `cnf` naming it
@@ -240,6 +264,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Revoked` to catch an unavailable status list also tests for `RevocationIndeterminate`,
   and a caller that matched `MalformedCredential` for a future `validFrom` matches
   `NotYetValid` instead. (#699)
+
+- **`VerificationResult::InvalidSignature` and `MalformedCredential` carry a reason, not
+  prose.** `InvalidSignature` carries the `AuthenticationFailure` that
+  `authenticate_access_credential_with_reason` already returns, and `MalformedCredential`
+  carries the new `#[non_exhaustive]` `MalformedCredentialReason`, whose variants are
+  `MissingCredentialType` and `UnreadablePayload { reason }`. Both reasons implement
+  `Display` with the sentence the variants carried before, so a caller that printed it
+  prints the same text. **Migration:** a pattern that bound the `String`, such as
+  `InvalidSignature(message)`, binds the reason instead, and a caller that matched on the
+  text matches on the variant; `message.to_string()` gives the old text. (#724)
 
 - **A `KeyEntry` signs only while its store still publishes its key, and `KeyEntry::revoked`
   is now `KeyEntry::is_revoked()`.** A store shares each key's state with every entry it hands
@@ -670,6 +704,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   README states. The W3C `vc-jose-cose` harness is a binary of the unpublished
   `dpp-tests` crate, so it builds with the same toolchain as the workspace.
 
+- **dpp-registry no longer enables uuid's `v4` feature.** It never generated a version 4
+  UUID, so a dependent that called `Uuid::new_v4` while relying on dpp-registry to switch the
+  feature on must enable it itself. The crate now takes uuid from the workspace, which has
+  `v7` and `serde`; the `js` feature it also named still arrives through `dpp-domain`. (#723)
+
 - **A verifier no longer holds the `kid` to an absolute URL when there is no `iss`.**
   VC-JOSE-COSE §4.2 opens "When using controlled identifier documents with this
   specification", and §5 assumes key discovery "has succeeded prior to beginning the
@@ -703,6 +742,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   read the same way. (#633)
 
 ### Fixed
+
+- **The key store file is written readable by its owner alone on Unix.** Each save wrote a
+  temp file with the process's default mode, often `0644`, and renamed it over the store,
+  so other local users could copy the encrypted records and try passphrases against them
+  offline. The temp file is now made new with mode `0600`, after removing one a crashed
+  save left, and is never opened through a symlink. A store written before keeps its mode
+  until its next save. (#719)
+
+- **A key store save that returns survives a crash, on Unix.** Each save synced the temp
+  file and renamed it over the store, but never synced the directory the rename changed,
+  so after a power loss the store could come back as it was before the save, without a
+  key the save had added. The directory is now synced after the rename, and after
+  `KeyStore::create` links a new store into place. (#719)
 
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is

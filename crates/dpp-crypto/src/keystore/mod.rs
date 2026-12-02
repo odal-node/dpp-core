@@ -12,6 +12,7 @@
 //! - `entry`: [`KeyEntry`], the key handed back to callers, which signs.
 //! - `error`: [`PrivateJwkError`], why a JWK was refused as a private key,
 //!   [`KeyStoreLocked`], why a store was refused because it is open elsewhere,
+//!   [`KeyStoreMissing`], why an open found no store,
 //!   [`KeyRemoved`], why an entry refused to sign because its key was replaced, and
 //!   [`KeyStoreClosed`], why one refused because its store was dropped.
 //! - `revocation`: the cells through which a revocation, a replacement and the drop of a file
@@ -24,7 +25,14 @@
 //! - `crypto`, `rotation`, `migration` — key derivation, rotation, and
 //!   legacy-format migration, each already a focused file.
 //!
-//! ## Opening a store
+//! ## Making and opening a store
+//!
+//! [`KeyStore::create`] makes a store, and writes it at once, empty. It refuses a path
+//! where a file already is, so it cannot replace a store and the keys in it.
+//!
+//! The two doors that open a store read one that exists. A path with no file is
+//! refused with [`KeyStoreMissing`], so a mistyped path, or a volume that is not
+//! mounted, fails at the open and does not turn into a new, empty store.
 //!
 //! [`KeyStore::open`] refuses a store that predates any current security
 //! property and names which one — see [`UpgradeNeeded`].
@@ -34,7 +42,7 @@
 //!
 //! ## One handle per file
 //!
-//! Either door takes an exclusive lock on `<store file>.lock` and holds it for the
+//! `create` and either door take an exclusive lock on `<store file>.lock` and hold it for the
 //! life of the handle, so a second open of the same file, from this process or
 //! another, is refused at once with [`KeyStoreLocked`]. A handle's in-memory records
 //! are then the file's, and no write can discard another handle's key. See
@@ -61,7 +69,8 @@ pub use entry::KeyEntry;
 #[cfg(test)]
 pub(crate) use entry::SigningMaterial;
 pub use error::{
-    KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, PrivateJwkError, SignError,
+    KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, KeyStoreMissing, PrivateJwkError,
+    SignError,
 };
 #[cfg(any(test, feature = "test-utils"))]
 pub use memory::MemoryKeyStore;

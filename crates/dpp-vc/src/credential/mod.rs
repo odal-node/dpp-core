@@ -47,6 +47,7 @@ pub use types::{
     Audience, CredentialRole, CredentialStatus, DppAccessCredential, DppCredentialSubject,
 };
 pub use verify::{
-    VerificationResult, verify_credential_claims, verify_credential_claims_with_trust,
-    verify_credential_with_revocation, verify_credential_with_revocation_and_trust,
+    MalformedCredentialReason, VerificationResult, verify_credential_claims,
+    verify_credential_claims_with_trust, verify_credential_with_revocation,
+    verify_credential_with_revocation_and_trust,
 };

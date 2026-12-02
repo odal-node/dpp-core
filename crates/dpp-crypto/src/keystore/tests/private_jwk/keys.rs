@@ -13,7 +13,7 @@ use super::super::super::KeyEntry;
 use super::super::super::entry::SigningMaterial;
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
-use crate::test_support::{open_empty_store, temp_path};
+use crate::test_support::{create_empty_store, temp_path};
 
 use super::common::{SUITE, public, secret};
 
@@ -66,7 +66,8 @@ fn the_fingerprint_is_the_store_fingerprint() {
     }
 
     let path = temp_path("private-jwk-fingerprint");
-    let store = open_empty_store(&path);
+    let store = create_empty_store(&path);
+    let empty = std::fs::read(&path).expect("create wrote the empty store");
     let (record, material) = store
         .seal_new_record(SigningMaterial::generate(KeyAlgorithm::EcdsaP384))
         .expect("seal");
@@ -79,7 +80,11 @@ fn the_fingerprint_is_the_store_fingerprint() {
         "the store's own key"
     );
     assert_eq!(record.fingerprint, expected, "the record sealed for it");
-    assert!(!path.exists(), "sealing writes nothing to disk");
+    assert_eq!(
+        std::fs::read(&path).expect("the store"),
+        empty,
+        "sealing writes nothing to disk"
+    );
 }
 
 /// `ed25519` declared as `Ed25519` (RFC 9864's name for the same operation) builds.

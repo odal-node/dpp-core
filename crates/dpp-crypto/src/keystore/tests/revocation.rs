@@ -195,7 +195,7 @@ fn a_revocation_whose_save_fails_leaves_an_entry_loaded_before_it_signing() {
 
     let dir = crate::test_support::temp_dir("keystore-revoke-readonly");
     std::fs::create_dir_all(&dir).expect("create the store's directory");
-    let store = crate::test_support::open_empty_store(&dir.join("keys.json"));
+    let store = crate::test_support::create_empty_store(&dir.join("keys.json"));
     store.generate_key("iss").expect("generate");
     let loaded = store.load_key("iss").expect("load");
 

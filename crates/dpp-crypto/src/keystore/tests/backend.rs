@@ -36,7 +36,7 @@ impl Drop for TempDir {
 fn file_store() -> (TempDir, KeyStore) {
     let dir = crate::test_support::temp_dir("backend-contract");
     std::fs::create_dir_all(&dir).expect("make the directory");
-    let store = crate::test_support::open_empty_store(&dir.join("keys.json"));
+    let store = crate::test_support::create_empty_store(&dir.join("keys.json"));
     (TempDir(dir), store)
 }
 

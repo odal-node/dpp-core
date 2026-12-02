@@ -95,10 +95,18 @@ Ed25519 key; use `generate_key_with` to choose another supported algorithm. The 
 injected, so tests use temporary directories.
 
 ```rust
-let store = KeyStore::open(&path, passphrase)?;
+let store = KeyStore::create(&path, passphrase)?; // a new store, written at once
 store.generate_key(&key_id)?;             // new Ed25519 key pair
+drop(store);
+let store = KeyStore::open(&path, passphrase)?;   // a store that exists
 let key = store.load_key(&key_id)?;       // load an existing key
 ```
+
+`create` refuses a path where anything already is, so it cannot replace a store and its
+keys. `open` and `open_and_migrate` refuse a path with no file as `KeyStoreMissing`: a
+mistyped path, or a volume that is not mounted, fails at the open instead of becoming an
+empty store that the next `generate_key` fills with a new identity. On Unix every save
+writes the file readable by its owner alone (`0600`).
 
 A store has one handle at a time. `open` takes an exclusive lock on `<store file>.lock`
 and holds it until the handle is dropped, or the process ends; a second `open` of the file,

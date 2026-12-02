@@ -98,7 +98,7 @@ fn a_compressed_p384_or_p521_key_is_the_same_key() {
 fn p384_and_p521_keys_round_trip_through_the_encrypted_store() {
     let path = crate::test_support::temp_path("es384-store");
     let (p384, p521) = {
-        let store = crate::keystore::KeyStore::open(&path, "pass").expect("open");
+        let store = crate::keystore::KeyStore::create(&path, "pass").expect("open");
         let p384 = store
             .generate_key_with("p384", KeyAlgorithm::EcdsaP384)
             .expect("generate")

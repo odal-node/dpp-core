@@ -35,7 +35,7 @@ pub(crate) fn temp_store(label: &str, key_id: &str) -> KeyStore {
 /// [`temp_store`], with a key of `algorithm` in place of an Ed25519 one.
 pub(crate) fn temp_store_with(label: &str, key_id: &str, algorithm: KeyAlgorithm) -> KeyStore {
     let path = std::env::temp_dir().join(format!("test-{label}-{}.json", uuid::Uuid::now_v7()));
-    let store = KeyStore::open(path, "test-pass").expect("open store");
+    let store = KeyStore::create(path, "test-pass").expect("open store");
     store
         .generate_key_with(key_id, algorithm)
         .expect("generate key");
