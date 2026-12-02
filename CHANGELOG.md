@@ -87,7 +87,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `MissingGtin` is still returned by `ElementString::to_digital_link` when no AI 01 is present,
   and its message now says that.
   **Migration:** a caller that matches `DigitalLinkError::MissingGtin` from `DigitalLink::parse`
-  must match `DigitalLinkError::MissingPrimaryKey` instead.
+  must match `DigitalLinkError::MissingPrimaryKey` instead. (#722)
 
 - **`sd_jwt::holder_key_confirmation` takes a `PublicKey`.** It took the raw key bytes.
   Migration: `holder_key_confirmation(&PublicKey::from_bytes(KeyAlgorithm::Ed25519,
