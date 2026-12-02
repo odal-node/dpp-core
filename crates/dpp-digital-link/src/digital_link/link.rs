@@ -50,7 +50,7 @@ impl DigitalLink {
     /// GTIN-8 / GTIN-12 / GTIN-13 are normalised to 14 digits by left-padding.
     /// Unknown AI codes produce `UnknownApplicationIdentifier`; qualifiers out
     /// of canonical order produce `QualifiersOutOfOrder`; a path with no
-    /// primary key at all produces `MissingGtin`.
+    /// primary key at all produces `MissingPrimaryKey`.
     pub fn parse(uri: &str) -> Result<Self, DigitalLinkError> {
         // Strip query string so `?linkType=…` never corrupts the last value.
         let path_end = uri.find('?').unwrap_or(uri.len());
@@ -86,7 +86,7 @@ impl DigitalLink {
         let key_pos = all_segments
             .iter()
             .position(|s| ai_spec(s).is_some_and(|spec| spec.dl_primary_key))
-            .ok_or(DigitalLinkError::MissingGtin)?;
+            .ok_or(DigitalLinkError::MissingPrimaryKey)?;
 
         // The stem's segments are the grammar's `segment`, which may be empty.
         // From the primary key on, each segment is an AI or a value: never empty,
@@ -196,7 +196,7 @@ impl DigitalLink {
             ));
         }
 
-        let primary_key = primary_key.ok_or(DigitalLinkError::MissingGtin)?;
+        let primary_key = primary_key.ok_or(DigitalLinkError::MissingPrimaryKey)?;
 
         // A key that GS1's dictionary makes dependent on one of its qualifiers
         // is not a link without it: AI 415 is a payer, and is named only

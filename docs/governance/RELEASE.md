@@ -26,8 +26,8 @@ accumulated and every check passes. A security fix is released as soon as it is 
 Before running `cargo release`:
 
 1. **CI is green:** the hosted CI run on the release commit passed. `just check` is the
-   local preflight and does not replace it: it skips the Wasm cross-compiles, the plugin
-   builds and the oracle suites.
+   local preflight and does not replace it: it skips the Wasm cross-compiles, the packaging
+   check, the plugin builds and the oracle suites.
 2. **CHANGELOG.md is updated:** move the items from `[Unreleased]` to a new version heading
    with today's date, following Keep a Changelog.
 
