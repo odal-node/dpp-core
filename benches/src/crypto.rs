@@ -90,7 +90,7 @@ fn crypto_benchmarks(c: &mut Criterion) {
 fn keystore_benchmarks(c: &mut Criterion) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = dir.path().join("keystore.json");
-    KeyStore::open(&path, "bench-pass")
+    KeyStore::create(&path, "bench-pass")
         .expect("create store")
         .generate_key("bench")
         .expect("generate key");

@@ -80,10 +80,8 @@ fn main() -> anyhow::Result<()> {
     //    file each run, under the passphrase you typed.
     let passphrase = std::env::var("KEYSTORE_PASSPHRASE")?;
     let path = std::env::temp_dir().join(format!("hello-keys-{}.json", std::process::id()));
-    let store = KeyStore::open(path, &passphrase)?;
-    if store.public_key("issuer").is_none() {
-        store.generate_key("issuer")?;
-    }
+    let store = KeyStore::create(path, &passphrase)?;
+    store.generate_key("issuer")?;
     let kid = store.public_key("issuer").expect("generated above").thumbprint_uri()?;
     let jws = signer::sign(&store, "issuer", &data, &kid)?;
 

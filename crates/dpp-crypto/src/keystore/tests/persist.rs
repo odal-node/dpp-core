@@ -15,7 +15,7 @@ fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
     let dir = crate::test_support::temp_dir("keystore-readonly");
     std::fs::create_dir_all(&dir).expect("create the store's directory");
     let path = dir.join("keys.json");
-    let store = KeyStore::open(&path, "test-passphrase").expect("open");
+    let store = KeyStore::create(&path, "test-passphrase").expect("open");
     let before = store.generate_key("issuer").expect("generate");
 
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).expect("read-only");

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 fn service() -> LocalIdentityService {
     let path = std::env::temp_dir().join(format!("ls-test-{}.json", uuid::Uuid::new_v4()));
-    let store = KeyStore::open(&path, "test-pass").expect("open store");
+    let store = KeyStore::create(&path, "test-pass").expect("open store");
     store.generate_key("root").expect("generate key");
     LocalIdentityService::new(
         Arc::new(store),

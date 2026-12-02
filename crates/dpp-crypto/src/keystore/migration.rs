@@ -26,8 +26,9 @@ impl KeyStore {
     /// # Errors
     ///
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
-    /// in this process or another; otherwise as `open`, except that a store that
-    /// predates a current security property is upgraded and not refused.
+    /// in this process or another, and [`KeyStoreMissing`](super::KeyStoreMissing) if no
+    /// file is at `path`; otherwise as `open`, except that a store that predates a current
+    /// security property is upgraded and not refused.
     pub fn open_and_migrate(path: impl AsRef<std::path::Path>, passphrase: &str) -> Result<Self> {
         // The permissive door: this is the one function allowed to open a store
         // that predates a current security property, because it is the one that

@@ -120,7 +120,7 @@ fn store() -> (KeyStore, std::path::PathBuf) {
         uuid::Uuid::now_v7()
     ));
     let store =
-        KeyStore::open(&path, &uuid::Uuid::now_v7().to_string()).expect("open the keystore");
+        KeyStore::create(&path, &uuid::Uuid::now_v7().to_string()).expect("open the keystore");
     store.generate_key(KEY_ID).expect("generate the key");
     (store, path)
 }
