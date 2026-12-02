@@ -542,6 +542,13 @@ impl KeyStore {
         Ok((record, KeyEntry::new(material, fingerprint, false)))
     }
 
+    /// Loads the current key under `key_id`.
+    ///
+    /// The entry is a snapshot of the key's state when it was loaded. A revocation made after
+    /// that does not reach it: the entry keeps signing with its key, and [`KeyEntry::sign`]
+    /// refuses only when the snapshot says the key is revoked. After revoking the key with
+    /// [`KeyStore::revoke_and_rotate`], a process that holds an entry loads the key again and
+    /// stops using the old entry.
     pub fn load_key(&self, key_id: &str) -> Result<KeyEntry> {
         let map = self.records.read().expect("key store read lock poisoned");
         let record = map

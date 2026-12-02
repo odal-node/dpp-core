@@ -21,6 +21,12 @@ use super::signer::KeySigner;
 /// A [`KeyBackend`](super::KeyBackend) returns one from [`load_key`](super::KeyBackend::load_key),
 /// and it is one key for as long as it lives: a caller that takes the `kid` from it and
 /// then signs with it has a token whose header names the key that signed.
+///
+/// The entry is a snapshot of the key's state when it was loaded. A revocation made after
+/// that does not reach it: the entry keeps signing with its key, and [`Self::sign`] refuses
+/// with [`KeyRevoked`] only when the snapshot says the key is revoked. After revoking the key
+/// with [`KeyStore::revoke_and_rotate`](super::KeyStore::revoke_and_rotate), a process that
+/// holds an entry loads the key again and stops using the old entry.
 #[non_exhaustive]
 pub struct KeyEntry {
     signer: Signer,
