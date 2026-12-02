@@ -18,6 +18,7 @@ publish = false
 [package.metadata.release]
 pre-release-replacements = [
     { file = "../../plugins/Cargo.toml", search = '(?m)^version = "[^"]*"', replace = 'version = "{{version}}"', exactly = 1 },
+    { file = "../../plugins/README.md", search = '(?m)^dpp-plugin-sdk = "[^"]*"', replace = 'dpp-plugin-sdk = "{{version}}"', exactly = 1 },
 ]
 pre-release-hook = ["just", "pre-release"]
 
