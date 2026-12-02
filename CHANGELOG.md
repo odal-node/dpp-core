@@ -655,7 +655,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **dpp-registry no longer enables uuid's `v4` feature.** It never generated a version 4
   UUID, so a dependent that called `Uuid::new_v4` while relying on dpp-registry to switch the
   feature on must enable it itself. The crate now takes uuid from the workspace, which has
-  `v7` and `serde`; the `js` feature it also named still arrives through `dpp-domain`.
+  `v7` and `serde`; the `js` feature it also named still arrives through `dpp-domain`. (#723)
 
 - **A verifier no longer holds the `kid` to an absolute URL when there is no `iss`.**
   VC-JOSE-COSE §4.2 opens "When using controlled identifier documents with this
