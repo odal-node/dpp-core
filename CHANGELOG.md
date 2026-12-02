@@ -155,6 +155,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   where a token carries no Key Binding JWT. A caller whose tokens carry `aud` passes the
   audience it identifies as. (#637)
 
+- **`ProductGroupAccessPolicy::from_catalog` is removed.** It was deprecated since 0.17.0 and
+  has no caller outside tests. It filtered a passport by the catalog's single, unversioned
+  disclosure map, so the classes applied could postdate the signatures the passport carries.
+  **Migration:** use `ProductGroupAccessPolicy::for_schema_version`, which reads the classes
+  from the schema version the passport declares. (#721)
+
 - **`sign_credential_sd_jwt` and `sign_presentation_sd_jwt` take an optional holder key.**
   A new last argument, `Option<&PublicKey>`: when given, the payload carries `cnf` naming it
   as `dpp_crypto::sd_jwt::holder_key_confirmation` writes it (VC-JOSE-COSE §4.1.3, RFC 7800
