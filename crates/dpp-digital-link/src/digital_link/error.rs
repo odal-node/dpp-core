@@ -6,8 +6,15 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum DigitalLinkError {
-    #[error("URI is missing the '/01/' GTIN segment")]
+    /// The element string has no AI 01 (GTIN). Returned by
+    /// `ElementString::to_digital_link`. `DigitalLink::parse` does not return
+    /// it: a URI path with no primary key is `MissingPrimaryKey`.
+    #[error("element string has no GTIN (AI 01) to build a Digital Link on")]
     MissingGtin,
+    /// The URI's path names no GS1 primary key. Returned by
+    /// `DigitalLink::parse`, where `MissingGtin` was returned before.
+    #[error("URI path names no GS1 primary key, such as '/01/' for a GTIN or '/00/' for an SSCC")]
+    MissingPrimaryKey,
     #[error("GTIN must be 8, 12, 13, or 14 digits, got '{0}'")]
     InvalidGtin(String),
     #[error("GTIN check digit invalid for '{gtin}': expected {expected}, got {actual}")]
