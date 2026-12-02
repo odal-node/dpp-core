@@ -255,6 +255,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and a caller that matched `MalformedCredential` for a future `validFrom` matches
   `NotYetValid` instead. (#699)
 
+- **`VerificationResult::InvalidSignature` and `MalformedCredential` carry a reason, not
+  prose.** `InvalidSignature` carries the `AuthenticationFailure` that
+  `authenticate_access_credential_with_reason` already returns, and `MalformedCredential`
+  carries the new `#[non_exhaustive]` `MalformedCredentialReason`, whose variants are
+  `MissingCredentialType` and `UnreadablePayload { reason }`. Both reasons implement
+  `Display` with the sentence the variants carried before, so a caller that printed it
+  prints the same text. **Migration:** a pattern that bound the `String`, such as
+  `InvalidSignature(message)`, binds the reason instead, and a caller that matched on the
+  text matches on the variant; `message.to_string()` gives the old text. (#724)
+
 ### Added
 
 - **JAdES B-T, B-LT and B-LTA construction.** `PreparedJades::assemble_with_timestamp` adds

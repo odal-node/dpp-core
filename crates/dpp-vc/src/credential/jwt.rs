@@ -63,7 +63,7 @@ use dpp_crypto::jws::verifier::{extract_kid_from_jws, resolve_verification_key, 
 use dpp_crypto::keystore::KeyBackend;
 
 use super::types::DppAccessCredential;
-use super::verify::VerificationResult;
+use super::verify::{MalformedCredentialReason, VerificationResult};
 use crate::common::media_type::{self, TypeRefusal};
 
 /// The `typ` of a VC-JWT, and the `cty` naming what it carries (VC-JOSE-COSE).
@@ -135,9 +135,9 @@ fn header_type_refusal(jws: &str) -> Option<String> {
 /// Why a VC-JWT was not authenticated: one variant per thing an issuer would go
 /// and fix.
 ///
-/// [`authenticate_access_credential`] reports every one of these as
-/// [`VerificationResult::InvalidSignature`] carrying prose, which leaves a caller
-/// that wants to tell a presenter *what is wrong* with matching on text, and the
+/// [`authenticate_access_credential`] reports these as a
+/// [`VerificationResult`] that carries this type, so a caller that wants to tell
+/// a presenter *what is wrong* matches on the variant rather than on text. The
 /// text of two of them names the `kid` and the document, both of which the
 /// presenter chose. A caller that shows its own sentence per variant needs
 /// neither: the specifics are in fields it can leave out of what it says.
@@ -219,10 +219,11 @@ impl AuthenticationFailure {
     /// [`InvalidSignature`](VerificationResult::InvalidSignature).
     #[must_use]
     pub fn into_verification_result(self) -> VerificationResult {
-        let text = self.to_string();
         match self {
-            Self::MalformedPayload { .. } => VerificationResult::MalformedCredential(text),
-            _ => VerificationResult::InvalidSignature(text),
+            Self::MalformedPayload { reason } => VerificationResult::MalformedCredential(
+                MalformedCredentialReason::UnreadablePayload { reason },
+            ),
+            other => VerificationResult::InvalidSignature(other),
         }
     }
 }
