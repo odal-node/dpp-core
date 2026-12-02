@@ -23,7 +23,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `KeyStore::create` makes a store and writes it at once, empty, and refuses a path where
   anything already is, a symlink included, so it never replaces a store and its keys.
   **Migration:** call `KeyStore::create` where a store is first made, and keep `open` or
-  `open_and_migrate` for a store that exists.
+  `open_and_migrate` for a store that exists. (#719)
 
 - **`sd_jwt_vc::verify` takes `VerifyOptions`.** The final argument is required to set the
   clock-skew leeway and verifier audience. A present `aud` must name that audience, or the
@@ -701,7 +701,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   so other local users could copy the encrypted records and try passphrases against them
   offline. The temp file is now made new with mode `0600`, after removing one a crashed
   save left, and is never opened through a symlink. A store written before keeps its mode
-  until its next save.
+  until its next save. (#719)
 
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is
