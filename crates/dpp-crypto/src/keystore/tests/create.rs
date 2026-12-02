@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::super::store::write_new;
 use super::common::temp_path;
 use crate::keystore::{KeyBackend, KeyStore, KeyStoreMissing};
 
@@ -105,6 +106,35 @@ fn create_refuses_a_path_where_a_file_is() {
         "a file that is no store"
     );
     assert_eq!(std::fs::read(&other).expect("the file"), b"not a store");
+}
+
+/// The commit claims the path again. A file written there after `create` looked, by a
+/// process that takes no lock, as a restore can, is left as it is, and no temp file stays.
+#[test]
+fn the_creating_commit_never_replaces_a_file_that_appeared() {
+    let dir = crate::test_support::temp_dir("create-commit");
+    std::fs::create_dir_all(&dir).expect("make the directory");
+    let path = dir.join("keys.json");
+    std::fs::write(&path, b"restored").expect("write");
+
+    let Err(refused) = write_new(&path, b"empty store") else {
+        panic!("the commit replaced a file that appeared");
+    };
+    assert!(
+        refused.to_string().contains("already exists"),
+        "{refused:#}"
+    );
+    assert_eq!(std::fs::read(&path).expect("the file"), b"restored");
+    assert_eq!(
+        std::fs::read_dir(&dir).expect("the directory").count(),
+        1,
+        "no temp file is left beside it"
+    );
+
+    let free = dir.join("free.json");
+    write_new(&free, b"empty store").expect("a free path is written");
+    assert_eq!(std::fs::read(&free).expect("the file"), b"empty store");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A symlink whose target is missing, as one into a volume that is not mounted is, is

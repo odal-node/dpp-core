@@ -322,8 +322,9 @@ impl KeyStore {
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
     /// in this process or another. A path where anything already is, a store, another
     /// file or a symlink whose target is missing, is refused: making a store there would
-    /// replace what is there, and every key a store held. Otherwise the file could not
-    /// be written.
+    /// replace what is there, and every key a store held. That is asked when `create`
+    /// starts and again when it commits, since the lock does not stop a process that writes
+    /// the file directly. Otherwise the file could not be written.
     pub fn create(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
         let lock = StoreLock::acquire(path.as_ref())?;
         let path = lock.store_path().to_owned();
@@ -344,7 +345,10 @@ impl KeyStore {
             }
         }
         let store = Self::fresh(path, passphrase, lock)?;
-        store.persist_envelope(&KeyRecordMap::new())?;
+        // Not `persist_envelope`, whose rename replaces whatever is at the path: the lock
+        // stops other handles, not a process that writes the file directly, so the path
+        // is claimed again at the commit, which fails if anything got there first.
+        write_new(&store.path, &store.envelope_bytes(&KeyRecordMap::new())?)?;
         Ok(store)
     }
 
@@ -729,6 +733,12 @@ impl KeyStore {
     }
 
     pub(crate) fn persist_envelope(&self, map: &KeyRecordMap) -> Result<()> {
+        let bytes = self.envelope_bytes(map)?;
+        atomic_write(&self.path, &bytes).context("Failed to write key store file")
+    }
+
+    /// The store file's bytes for `map`: the envelope, with its integrity tag.
+    fn envelope_bytes(&self, map: &KeyRecordMap) -> Result<Vec<u8>> {
         let keys_clone: KeyRecordMap = map.clone();
 
         let salt_b64 =
@@ -743,8 +753,7 @@ impl KeyStore {
             hmac: Some(hmac_hex),
             keys: keys_clone,
         };
-        let bytes = serde_json::to_vec(&envelope).context("Failed to serialise key store")?;
-        atomic_write(&self.path, &bytes).context("Failed to write key store file")
+        serde_json::to_vec(&envelope).context("Failed to serialise key store")
     }
 }
 
@@ -758,6 +767,45 @@ impl KeyStore {
 /// written before keeps its mode until its next save. On other platforms the file takes
 /// the permissions its directory gives.
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = write_temp(path, bytes)?;
+    // `std::fs::rename` replaces an existing destination on both Unix and Windows.
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        anyhow::anyhow!("atomically replace key store: {e}")
+    })
+}
+
+/// Write `bytes` to `path`, which must still be free: the creation-only counterpart of
+/// [`atomic_write`], and what [`KeyStore::create`] commits with.
+///
+/// The temp file is written and synced as `atomic_write` writes it, then linked to `path`
+/// with `std::fs::hard_link`, which fails when anything is at `path` by then. So a file
+/// written there after `create` looked, by a process that takes no lock, is never
+/// replaced, and a crash leaves either no store or a whole one. The temp name is removed
+/// either way. It needs a file system with hard links; on one without, it fails and names
+/// the error.
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = write_temp(path, bytes)?;
+    let linked = std::fs::hard_link(&tmp, path);
+    let _ = std::fs::remove_file(&tmp);
+    linked.map_err(|e| {
+        if e.kind() == ErrorKind::AlreadyExists {
+            anyhow::anyhow!(
+                "{} already exists: `create` makes a new store and never replaces what is \
+                 there; open a store with `KeyStore::open`",
+                path.display()
+            )
+        } else {
+            anyhow::Error::new(e).context(format!(
+                "link the new key store into place at {}",
+                path.display()
+            ))
+        }
+    })
+}
+
+/// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.
+fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     use std::io::Write;
 
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty());
@@ -781,12 +829,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-
-    // `std::fs::rename` replaces an existing destination on both Unix and Windows.
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        anyhow::anyhow!("atomically replace key store: {e}")
-    })
+    Ok(tmp)
 }
 
 /// Make `path` a new file, open for writing, with mode `0600` on Unix.
