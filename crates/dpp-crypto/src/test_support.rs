@@ -30,3 +30,14 @@ pub(crate) fn temp_store(label: &str, key_id: &str) -> KeyStore {
     store.generate_key(key_id).expect("generate key");
     store
 }
+
+/// A fresh Ed25519 key named `key_id`, for a helper that returns the key alone.
+///
+/// An in-memory store makes it. A file store's entries refuse once their store is dropped;
+/// an in-memory store's keep signing, so the key outlives the store that made it.
+pub(crate) fn memory_key(key_id: &str) -> crate::keystore::KeyEntry {
+    use crate::keystore::{KeyBackend, MemoryKeyStore};
+    MemoryKeyStore::new()
+        .generate_key(key_id)
+        .expect("generate key")
+}

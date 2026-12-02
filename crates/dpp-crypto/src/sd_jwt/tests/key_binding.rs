@@ -12,6 +12,7 @@ use super::common::{
     A3_PRESENTATION, A4_PRESENTATION, NOW, S52_PRESENTATION, binding, decoded, every_digest,
     good_claims, holder, issued, issued_to, policy, rebound,
 };
+use crate::test_support::temp_store;
 
 fn kb_header() -> Value {
     json!({ "alg": "EdDSA", "typ": "kb+jwt" })
@@ -51,14 +52,16 @@ fn a_bound_presentation_verifies_and_reads_to_what_was_chosen() {
 /// unrevoked binds, so the refusal is the flag and nothing else.
 #[test]
 fn a_revoked_holder_key_binds_nothing() {
-    let mut key = holder("kb-revoked-holder");
+    let store = temp_store("kb-revoked-holder", "holder");
+    let key = store.load_key("holder").expect("the key was just made");
     let sd_jwt = issued(&key);
 
     sd_jwt
         .present_with_key_binding(&[], &binding(), &key)
         .expect("the unrevoked key binds");
 
-    key.revoked = true;
+    // The key is revoked after the entry was loaded, and the entry follows.
+    store.revoke_and_rotate("holder").expect("revoke");
     let refused = sd_jwt
         .present_with_key_binding(&[], &binding(), &key)
         .expect_err("a revoked Holder key refuses");

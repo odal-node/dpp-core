@@ -77,7 +77,7 @@ mod scenarios {
         let loaded = backend.load_key("k").expect("load");
         let published = backend.public_key("k").expect("recorded");
         assert_eq!(published.public_key().expect("a key"), loaded.public_key());
-        assert!(!published.revoked && !loaded.revoked);
+        assert!(!published.revoked && !loaded.is_revoked());
         assert!(backend.has_key("k"));
     }
 
@@ -178,7 +178,7 @@ mod scenarios {
 
         let current = backend.load_key("k").expect("load");
         assert_eq!(current.public_key(), c.public_key());
-        assert!(!current.revoked);
+        assert!(!current.is_revoked());
         assert!(current.sign(b"message").is_ok());
     }
 

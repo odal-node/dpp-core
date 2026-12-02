@@ -174,10 +174,33 @@ A revoked key signs nothing. `KeyEntry::sign`, which every signature passes thro
 JWS, a `COSE_Sign1` and an SD-JWT Key Binding JWT alike, refuses it with `KeyRevoked`,
 which names `KeyStore::revoke_and_rotate` as the way to a key that signs.
 
-The refusal reads the `revoked` flag a `KeyEntry` carries, and `KeyStore::load_key` copies
-the flag into an owned entry when it loads. An entry loaded before `revoke_and_rotate`
-runs keeps its copy and still signs, so a process that holds one must load the key
-again after a revocation.
+A `KeyEntry` a `KeyStore` hands out signs only while the store still publishes its key. The
+store shares each key's state with every entry it has handed out for that key, `load_key`,
+`load_archived_keys`, `generate_key` and the rotations alike, whether the entry was made
+before a change or after. `sign` reads one atomic flag: it does no I/O and asks no backend.
+There are four outcomes:
+
+| The store's state for the key | `sign` |
+|---|---|
+| The key is current, or archived and not revoked | Signs. |
+| The key is revoked, once `revoke_and_rotate` has returned | `KeyRevoked`, at the entry's next `sign`. |
+| `generate_key` replaced the key, and no archive of it is left | `KeyRemoved`. |
+| The store has been dropped | `KeyStoreClosed`. |
+
+A hygiene `rotate_key` or an `archive_key` keeps the key published as an archived key that is
+not revoked, so an entry loaded before it keeps signing: its tokens still verify, and a
+rotation that lands between a caller's load and its sign does not fail the signature. A
+signature already under way when a change commits may finish. A revocation whose save fails
+changes nothing, because the file still has the key unrevoked, and so does every entry.
+`KeyEntry::is_revoked` reports the revoked state.
+
+The store's lock is what keeps every other handle from revoking its keys. An entry whose store
+has been dropped has lost that, so a process that needs the key opens the store and loads it
+again. An entry of a key that was revoked before the store was dropped still refuses as
+revoked. An entry from `KeyEntry::from_private_jwk` belongs to no store and is not affected by
+any store. A backend that keeps its keys behind a `KeySigner` builds its entries with
+`KeyEntry::from_signer`, which carries the backend's flag as given, and refuses a revoked or
+replaced key where the key is kept.
 
 `EdDSA` is the identifier RFC 9864 deprecates in favour of `Ed25519`. It is still the one
 written, because the European Commission's DSS validator maps only `EdDSA` for JOSE and

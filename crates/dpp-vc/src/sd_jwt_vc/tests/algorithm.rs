@@ -14,7 +14,7 @@ use super::super::{
     Issuance, PASSPORT_CLAIM, SdJwtVcError, build_issuer_metadata, issue, vct_for, verify,
 };
 use super::common::*;
-use crate::test_support::{EVERY_ALGORITHM, temp_store, temp_store_with};
+use crate::test_support::{EVERY_ALGORITHM, memory_key, temp_store, temp_store_with};
 
 const AUDIENCE: &str = "https://verifier.example";
 const NONCE: &str = "n-SdJwtVcAlg";
@@ -32,9 +32,7 @@ fn vct() -> String {
 
 /// A Holder key on `algorithm`, as the Holder keeps it.
 fn holder_key(algorithm: KeyAlgorithm) -> KeyEntry {
-    temp_store_with("sd-jwt-vc-alg-holder", "holder", algorithm)
-        .load_key("holder")
-        .expect("the key was just generated")
+    memory_key("holder", algorithm)
 }
 
 fn binding() -> KeyBinding {

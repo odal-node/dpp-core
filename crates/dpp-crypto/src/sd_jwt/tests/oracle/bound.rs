@@ -89,11 +89,11 @@ fn add(out: &mut Vec<Bound>, id: &str, clause: &'static str, token: String) {
     });
 }
 
-/// A P-256 key a Holder signs with, generated in a store of its own.
+/// A P-256 key a Holder signs with, generated in an in-memory store of its own.
 fn p256_holder(label: &str) -> KeyEntry {
-    crate::keystore::KeyStore::open(crate::test_support::temp_path(label), "test-passphrase")
-        .expect("a store to hold the key")
-        .generate_key_with("holder", crate::jws::KeyAlgorithm::EcdsaP256)
+    use crate::keystore::{KeyBackend, MemoryKeyStore};
+    MemoryKeyStore::new()
+        .generate_key_with(label, crate::jws::KeyAlgorithm::EcdsaP256)
         .expect("generate")
 }
 

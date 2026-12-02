@@ -42,6 +42,16 @@ pub(crate) fn temp_store_with(label: &str, key_id: &str, algorithm: KeyAlgorithm
     store
 }
 
+/// A fresh key of `algorithm` named `key_id`, for a helper that returns the key alone.
+///
+/// An in-memory store makes it. A file store's entries refuse once their store is dropped;
+/// an in-memory store's keep signing, so the key outlives the store that made it.
+pub(crate) fn memory_key(key_id: &str, algorithm: KeyAlgorithm) -> KeyEntry {
+    dpp_crypto::keystore::MemoryKeyStore::new()
+        .generate_key_with(key_id, algorithm)
+        .expect("generate key")
+}
+
 // ── Signing while the key rotates ─────────────────────────────────────────────
 
 /// How many rotations [`sign_while_rotating`] waits for while it signs.
@@ -346,9 +356,7 @@ pub(crate) const KID: &str = "https://issuer.example/keys#1";
 
 /// A key this test generated, of `algorithm`.
 pub(crate) fn generated(algorithm: KeyAlgorithm) -> KeyEntry {
-    temp_store_with("jose", "k", algorithm)
-        .load_key("k")
-        .expect("the key was just generated")
+    memory_key("k", algorithm)
 }
 
 /// A credential that uses only base-vocabulary terms.

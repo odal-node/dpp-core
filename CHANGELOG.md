@@ -241,6 +241,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and a caller that matched `MalformedCredential` for a future `validFrom` matches
   `NotYetValid` instead. (#699)
 
+- **A `KeyEntry` signs only while its store still publishes its key, and `KeyEntry::revoked`
+  is now `KeyEntry::is_revoked()`.** A store shares each key's state with every entry it hands
+  out for it, so an entry loaded before a change follows it. Once `revoke_and_rotate`
+  returns, an entry of the revoked key refuses with `SignError::Revoked` at its next `sign`;
+  before, it kept the flag it was loaded with and went on signing under a key verifiers no
+  longer accept. An entry of a key that `generate_key` replaced with no archive left refuses
+  with the new `KeyRemoved` (`SignError::Removed`). An entry whose `KeyStore` has been dropped
+  refuses with the new `KeyStoreClosed` (`SignError::StoreClosed`), because the store's lock
+  no longer stops another handle from revoking the key; a `MemoryKeyStore`'s entries keep
+  their state when it is dropped. A hygiene `rotate_key` or `archive_key` keeps the key
+  published, so its entries keep signing. `CoseError` and `SdJwtError` gain `KeyRemoved` and
+  `KeyStoreClosed` variants. The public `revoked` field, which any holder could set back to
+  `false`, is gone. **Migration:** replace `entry.revoked` with `entry.is_revoked()`; handle
+  the new variants where you match `SignError`, `CoseError` or `SdJwtError`; and keep a
+  `KeyStore` open for as long as its entries sign. A `KeyBackend` that builds its entries with
+  `KeyEntry::from_signer` refuses a revoked or replaced key where the key is kept, since such
+  an entry carries the flag it was given. (#720)
+
 ### Added
 
 - **JAdES B-T, B-LT and B-LTA construction.** `PreparedJades::assemble_with_timestamp` adds

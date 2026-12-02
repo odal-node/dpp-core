@@ -18,6 +18,7 @@ use super::crypto::{
 };
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
 use super::lock::StoreLock;
+use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
@@ -255,6 +256,9 @@ pub struct KeyStore {
     pub(crate) integrity_key: [u8; 32],
     pub(crate) salt: [u8; ARGON2_SALT_LEN],
     pub(crate) records: RwLock<KeyRecordMap>,
+    /// The revocation cells of the entries this store hands out. Taken after `records`
+    /// and never before it. Dropped with the store, which closes the cells.
+    pub(crate) revocations: RevocationRegistry,
     /// True if the store was opened with a legacy SHA-256 derived key and
     /// needs re-encryption with Argon2id. Writes are refused until
     /// `migrate_if_needed` clears it.
@@ -411,6 +415,7 @@ impl KeyStore {
                     integrity_key,
                     salt,
                     records: RwLock::new(envelope.keys),
+                    revocations: RevocationRegistry::closing(),
                     needs_migration: RwLock::new(false),
                     upgrade_needed,
                     records_bound,
@@ -450,6 +455,7 @@ impl KeyStore {
                     integrity_key,
                     salt,
                     records: RwLock::new(records),
+                    revocations: RevocationRegistry::closing(),
                     needs_migration: RwLock::new(true),
                     upgrade_needed: Some(UpgradeNeeded::LegacyKdf),
                     // A legacy store predates binding by definition; migration
@@ -472,6 +478,7 @@ impl KeyStore {
                 integrity_key,
                 salt,
                 records: RwLock::new(HashMap::new()),
+                revocations: RevocationRegistry::closing(),
                 needs_migration: RwLock::new(false),
                 upgrade_needed: None,
                 // Nothing to migrate: every record this store will ever hold is
@@ -488,6 +495,11 @@ impl KeyStore {
 
     /// Generate a key of `algorithm` under `key_id`, replacing any key there.
     ///
+    /// The key it replaces is not archived, so the store no longer holds it, unless an
+    /// earlier [`archive_key`](Self::archive_key) kept a copy. Every entry of a replaced key
+    /// refuses to sign with [`KeyRemoved`](super::KeyRemoved), since no key set publishes
+    /// it. To retire a key and keep it published, use [`rotate_key`](Self::rotate_key).
+    ///
     /// # Errors
     /// When `key_id` contains `#archived-`, which is how a rotation names an archived
     /// key, when the store still needs migration, or when it cannot be written.
@@ -500,23 +512,48 @@ impl KeyStore {
             );
         }
         let material = SigningMaterial::generate(algorithm);
-        let (record, entry) = self.seal_new_record(material)?;
-        {
-            let mut map = self.records.write().expect("key store write lock poisoned");
-            let mut proposed = map.clone();
-            proposed.insert(key_id.to_owned(), record);
-            self.persist_envelope(&proposed)?;
-            *map = proposed;
-        }
-        Ok(entry)
+        let (record, material) = self.seal_new_record(material)?;
+        let fingerprint = record.fingerprint.clone();
+        let mut map = self.records.write().expect("key store write lock poisoned");
+        let mut proposed = map.clone();
+        proposed.insert(key_id.to_owned(), record);
+        self.persist_envelope(&proposed)?;
+        self.install(&mut map, proposed);
+        Ok(self.new_entry(material, fingerprint))
     }
 
-    /// Encrypt fresh key material into a record bound to its own fingerprint,
-    /// and hand back the in-memory entry beside it. Writes nothing.
+    /// Make `proposed`, which has been saved, the map the store holds, and bring the
+    /// revocation cells in line with it. `map` is the records write guard, and it stays
+    /// held across both steps, so a `load_key` never sees a map that a cell has not caught
+    /// up with. Every committed write goes through here.
+    pub(crate) fn install(&self, map: &mut KeyRecordMap, proposed: KeyRecordMap) {
+        *map = proposed;
+        self.reconcile_revocations(map);
+    }
+
+    /// Reconcile the revocation cells with `map`: a key no record holds any more is
+    /// removed, and one that every record holding it marks revoked is revoked.
+    pub(crate) fn reconcile_revocations(&self, map: &KeyRecordMap) {
+        self.revocations.reconcile(
+            map.values()
+                .map(|record| (record.fingerprint.as_str(), record.revoked)),
+        );
+    }
+
+    /// The entry for key material this store has just installed under `fingerprint`. Made
+    /// only after the record is in the map, so that a reconcile has seen it.
+    pub(crate) fn new_entry(&self, material: SigningMaterial, fingerprint: String) -> KeyEntry {
+        let revocation = self.revocations.cell(&fingerprint, false);
+        KeyEntry::new(material, fingerprint, revocation)
+    }
+
+    /// Encrypt fresh key material into a record bound to its own fingerprint, and hand
+    /// the material back beside it. Writes nothing, and makes no entry: an entry is made
+    /// with [`Self::new_entry`] once the record is installed.
     pub(crate) fn seal_new_record(
         &self,
         material: SigningMaterial,
-    ) -> Result<(KeyRecord, KeyEntry)> {
+    ) -> Result<(KeyRecord, SigningMaterial)> {
         let public = material.public_key();
         let fingerprint = fingerprint_of(&public);
         let verifying_key_hex = hex::encode(public.as_bytes());
@@ -539,16 +576,20 @@ impl KeyStore {
             verifying_key_hex,
             material.algorithm(),
         );
-        Ok((record, KeyEntry::new(material, fingerprint, false)))
+        Ok((record, material))
     }
 
     /// Loads the current key under `key_id`.
     ///
-    /// The entry is a snapshot of the key's state when it was loaded. A revocation made after
-    /// that does not reach it: the entry keeps signing with its key, and [`KeyEntry::sign`]
-    /// refuses only when the snapshot says the key is revoked. After revoking the key with
-    /// [`KeyStore::revoke_and_rotate`], a process that holds an entry loads the key again and
-    /// stops using the old entry.
+    /// The entry signs only while this store still publishes its key. Once
+    /// [`Self::revoke_and_rotate`] returns, every entry the store has handed out for the
+    /// revoked key, this one included, refuses to sign at its next [`KeyEntry::sign`] with
+    /// [`KeyRevoked`](super::KeyRevoked). If [`Self::generate_key_with`] replaces the key
+    /// and no archive keeps it, the entry refuses with [`KeyRemoved`](super::KeyRemoved). A
+    /// signature already under way when a change commits may finish. If the store is
+    /// dropped, the entry refuses with [`KeyStoreClosed`](super::KeyStoreClosed), since the
+    /// store's lock no longer stops another handle from revoking the key: open the store and
+    /// load the key again.
     pub fn load_key(&self, key_id: &str) -> Result<KeyEntry> {
         let map = self.records.read().expect("key store read lock poisoned");
         let record = map
@@ -669,10 +710,11 @@ impl KeyStore {
         // The record's algorithm decides how the secret is read. It is covered by
         // the envelope HMAC, so it cannot be flipped without failing open.
         let material = SigningMaterial::from_secret(record.algorithm, raw.as_slice())?;
+        let revocation = self.revocations.cell(&record.fingerprint, record.revoked);
         Ok(KeyEntry::new(
             material,
             record.fingerprint.clone(),
-            record.revoked,
+            revocation,
         ))
     }
 

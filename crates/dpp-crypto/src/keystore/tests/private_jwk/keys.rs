@@ -62,16 +62,22 @@ fn the_fingerprint_is_the_store_fingerprint() {
         let entry = KeyEntry::from_private_jwk(&secret(name)).expect(name);
         let expected = hex::encode(Sha256::digest(entry.public_key().as_bytes()));
         assert_eq!(entry.fingerprint, expected, "{name}");
-        assert!(!entry.revoked, "{name}");
+        assert!(!entry.is_revoked(), "{name}");
     }
 
     let path = temp_path("private-jwk-fingerprint");
     let store = open_empty_store(&path);
-    let (record, entry) = store
+    let (record, material) = store
         .seal_new_record(SigningMaterial::generate(KeyAlgorithm::EcdsaP384))
         .expect("seal");
-    let expected = hex::encode(Sha256::digest(entry.public_key().as_bytes()));
-    assert_eq!(entry.fingerprint, expected, "the store's own key");
+    let expected = hex::encode(Sha256::digest(material.public_key().as_bytes()));
+    assert_eq!(
+        store
+            .new_entry(material, record.fingerprint.clone())
+            .fingerprint,
+        expected,
+        "the store's own key"
+    );
     assert_eq!(record.fingerprint, expected, "the record sealed for it");
     assert!(!path.exists(), "sealing writes nothing to disk");
 }

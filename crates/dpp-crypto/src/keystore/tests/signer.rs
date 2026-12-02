@@ -4,6 +4,7 @@
 use serde_json::json;
 
 use super::super::entry::{SigningMaterial, fingerprint_of};
+use super::super::revocation::RevocationCell;
 use super::super::{KeyEntry, KeyRevoked, KeySigner, SignError};
 use crate::cose::{CoseError, sign_sign1};
 use crate::jws::algorithm::KeyAlgorithm;
@@ -57,7 +58,11 @@ fn local_and_behind_a_signer(algorithm: KeyAlgorithm) -> (KeyEntry, KeyEntry) {
     let material = SigningMaterial::generate(algorithm);
     let secret = material.secret();
     let public = material.public_key();
-    let local = KeyEntry::new(material, fingerprint_of(&public), false);
+    let local = KeyEntry::new(
+        material,
+        fingerprint_of(&public),
+        RevocationCell::standalone(false),
+    );
     let again = SigningMaterial::from_secret(algorithm, &secret).expect("the same key");
     (
         local,
