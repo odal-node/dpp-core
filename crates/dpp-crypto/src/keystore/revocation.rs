@@ -122,6 +122,11 @@ impl RevocationRegistry {
     /// fingerprint and whether it is revoked. A cell whose fingerprint no record holds
     /// becomes removed, and one whose every record is revoked becomes revoked. A store
     /// calls this after each committed write, with its records lock still held.
+    ///
+    /// A cell that is no longer live is then let go. Its state never changes again, and
+    /// every entry that holds it keeps its own reference, so it goes on refusing. A later
+    /// load of a revoked record makes a new cell from the record, revoked. So a store
+    /// whose keys are replaced again and again keeps a cell only for each live key.
     pub(crate) fn reconcile<'a>(&self, records: impl IntoIterator<Item = (&'a str, bool)>) {
         // Per fingerprint: whether every record that holds it is revoked.
         let mut held: HashMap<&str, bool> = HashMap::new();
@@ -130,13 +135,20 @@ impl RevocationRegistry {
                 .and_modify(|all_revoked| *all_revoked &= revoked)
                 .or_insert(revoked);
         }
-        for (fingerprint, cell) in self.lock().iter() {
+        self.lock().retain(|fingerprint, cell| {
             match held.get(fingerprint.as_str()) {
                 None => cell.leave_live(REMOVED),
                 Some(true) => cell.leave_live(REVOKED),
                 Some(false) => {}
             }
-        }
+            cell.state() == KeyState::Live
+        });
+    }
+
+    /// How many cells the registry holds.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.lock().len()
     }
 }
 

@@ -134,6 +134,32 @@ fn a_generation_over_a_key_with_no_archive_removes_it_for_the_entries_loaded_bef
     }
 }
 
+/// A store lets go of a key's cell once the key is no longer live, so a key replaced
+/// again and again leaves no trail of cells behind. An entry that holds a cell let go of
+/// still refuses, and a revoked key loaded again is revoked.
+#[test]
+fn a_store_keeps_a_cell_only_for_each_live_key() {
+    let store = temp_store();
+    let first = store.generate_key("iss").expect("generate");
+    for _ in 0..10 {
+        store.generate_key("iss").expect("replace");
+    }
+    assert_eq!(store.revocations.len(), 1, "the current key's cell alone");
+    assert_eq!(first.sign(b"message"), removed(&first));
+
+    let compromised = store.load_key("iss").expect("load");
+    store.revoke_and_rotate("iss").expect("revoke and rotate");
+    assert_eq!(store.revocations.len(), 1, "the successor's cell alone");
+    assert_eq!(compromised.sign(b"message"), revoked(&compromised));
+
+    let archived = store
+        .load_archived_keys("iss")
+        .pop()
+        .expect("the revoked key is archived");
+    assert_eq!(archived.fingerprint, compromised.fingerprint);
+    assert_eq!(archived.sign(b"message"), revoked(&archived));
+}
+
 #[test]
 fn an_archived_copy_keeps_a_replaced_key_published_and_its_entries_signing() {
     for (name, store) in every_store() {

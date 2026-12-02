@@ -248,6 +248,13 @@ impl UpgradeNeeded {
 /// know. Never run an older build against a file a newer one has open.
 pub struct KeyStore {
     pub(crate) path: std::path::PathBuf,
+    /// The revocation cells of the entries this store hands out. Taken after `records`
+    /// and never before it. Dropped with the store, which closes the cells.
+    ///
+    /// Declared before `lock`, because fields drop in declaration order: the cells close
+    /// before the lock is released, so no other handle can open the file and revoke a
+    /// key while an entry of this store still signs.
+    pub(crate) revocations: RevocationRegistry,
     /// The lock that makes this the only handle on the file. Held for as long as the
     /// handle is, and moved, not released, when `open_and_migrate` re-opens the file.
     pub(crate) lock: StoreLock,
@@ -256,9 +263,6 @@ pub struct KeyStore {
     pub(crate) integrity_key: [u8; 32],
     pub(crate) salt: [u8; ARGON2_SALT_LEN],
     pub(crate) records: RwLock<KeyRecordMap>,
-    /// The revocation cells of the entries this store hands out. Taken after `records`
-    /// and never before it. Dropped with the store, which closes the cells.
-    pub(crate) revocations: RevocationRegistry,
     /// True if the store was opened with a legacy SHA-256 derived key and
     /// needs re-encryption with Argon2id. Writes are refused until
     /// `migrate_if_needed` clears it.
