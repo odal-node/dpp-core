@@ -360,7 +360,18 @@ fn missing_verifiable_credential_type_is_malformed() {
     let mut cred = sample_credential();
     cred.credential_type = vec!["DppAccessCredential".into()]; // no "VerifiableCredential"
     let result = verify_credential_claims(&cred, None, Utc::now());
-    assert!(matches!(result, VerificationResult::MalformedCredential(_)));
+    assert_eq!(
+        result,
+        VerificationResult::MalformedCredential(MalformedCredentialReason::MissingCredentialType)
+    );
+}
+
+#[test]
+fn a_missing_credential_type_reads_as_the_sentence_it_replaced() {
+    assert_eq!(
+        MalformedCredentialReason::MissingCredentialType.to_string(),
+        "Missing 'VerifiableCredential' type"
+    );
 }
 
 #[test]
