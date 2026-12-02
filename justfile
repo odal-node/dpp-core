@@ -119,8 +119,10 @@ lock-regen:
 
 # The `pre-release-hook` in `crates/dpp-tests/Cargo.toml`, run by cargo-release
 # before it commits or publishes anything: refuse a checkout that is not
-# origin's main, then relock the two workspaces beside this one.
-pre-release: release-head-check relock
+# origin's main, relock the two workspaces beside this one, then package every
+# publishable crate. Packaging is last, and it is the step that stops a crate that
+# cannot be packaged before the first crate is published.
+pre-release: release-head-check relock package-check
 
 # Refuse a release from anything but main as origin has it. Runs in a dry run
 # too, so the dry run shows the refusal. The reasons are in the script.
@@ -143,6 +145,25 @@ relock:
     for ws in plugins fuzz; do
         (cd "$ws" && cargo update --workspace)
     done
+
+# Package every publishable crate and verify each one builds from its packaged
+# form, the way crates.io receives it.
+#
+# Nothing else runs `cargo package`. A crate that cannot be packaged, such as one
+# whose `include_str!` reaches outside its directory, fails only inside
+# cargo-release, which publishes crates one at a time: the crates before it would
+# already be on crates.io, and that cannot be undone. `pre-release` runs this
+# before the first publish. `dpp-tests` and `dpp-benches` are `publish = false`
+# and are left out.
+#
+# `--allow-dirty` is load-bearing in the hook. cargo-release writes its version bump
+# and replacements before `pre-release` runs and commits them afterwards, so without
+# the flag cargo package refuses the very tree the release is about to publish. It
+# is safe because cargo-release refuses to start on a dirty tree: the only changes
+# present at that point are its own. CI checks out a clean tree, so the flag changes
+# nothing there.
+package-check:
+    cargo package --allow-dirty --workspace --exclude dpp-tests --exclude dpp-benches
 
 # Check the public API against the last published release.
 #
@@ -436,18 +457,18 @@ check: fmt-check lint fmt-check-plugins lint-plugins test test-doc test-plugins 
 # branch being merged into, and never fails, for the same reason.
 
 # Everything CI runs, plus docs. Run before pushing; `check` is the inner loop.
-ci: check wasm-build build-plugins test-count
+ci: check wasm-build build-plugins test-count package-check
 
-# `dpp-registry` and `dpp-domain` are consumed from WebAssembly, so neither may
-# reach for a host-only facility (platform entropy, filesystem, threads). Built
-# per-crate, not workspace-wide, because most of the workspace is *not*
-# wasm32-safe by design and never needs to be.
+# `dpp-registry`, `dpp-domain`, `dpp-digital-link` and `dpp-aas` are consumed from
+# WebAssembly, so none of them may reach for a host-only facility (platform
+# entropy, filesystem, threads). Built per-crate, not workspace-wide, because most
+# of the workspace is *not* wasm32-safe by design and never needs to be.
 
 # Cross-compile the crates that must stay wasm32-safe.
 wasm-build:
     #!/usr/bin/env bash
     set -euo pipefail
-    for crate in dpp-registry dpp-domain; do
+    for crate in dpp-registry dpp-domain dpp-digital-link dpp-aas; do
         echo "Building $crate (wasm32-unknown-unknown)..."
         (cd "crates/$crate" && cargo build --target wasm32-unknown-unknown --release)
     done
