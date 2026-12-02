@@ -81,6 +81,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   as a bad signature before. Keys a store generates are always points, so no stored
   key is affected unless the store was edited by hand. Migration: none. (#586)
 
+- **`DigitalLink::parse` returns `MissingPrimaryKey` for a path with no primary key.**
+  A URI whose path names no GS1 primary key returned `MissingGtin`, with the message "URI is
+  missing the '/01/' GTIN segment", which is wrong for a link meant to carry, say, an SSCC.
+  `MissingGtin` is still returned by `ElementString::to_digital_link` when no AI 01 is present,
+  and its message now says that.
+  **Migration:** a caller that matches `DigitalLinkError::MissingGtin` from `DigitalLink::parse`
+  must match `DigitalLinkError::MissingPrimaryKey` instead. (#722)
+
 - **`sd_jwt::holder_key_confirmation` takes a `PublicKey`.** It took the raw key bytes.
   Migration: `holder_key_confirmation(&PublicKey::from_bytes(KeyAlgorithm::Ed25519,
   &raw)?)`, or `holder_key_confirmation(&entry.public_key())` for a key the store holds.
