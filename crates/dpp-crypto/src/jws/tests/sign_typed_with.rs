@@ -12,7 +12,7 @@ use serde_json::json;
 use super::super::algorithm::KeyAlgorithm;
 use super::super::signer;
 use super::super::verifier::verify_jws;
-use crate::test_support::open_empty_store;
+use crate::test_support::create_empty_store;
 use crate::test_support::temp_path;
 
 const ALGORITHMS: [KeyAlgorithm; 4] = [
@@ -26,7 +26,7 @@ const ALGORITHMS: [KeyAlgorithm; 4] = [
 fn both_routes_give_the_same_bytes_for_every_algorithm() {
     let payload = json!({"b": 2, "a": [1, {"z": null}], "m": "text"});
     for algorithm in ALGORITHMS {
-        let store = open_empty_store(&temp_path("sign-typed-with"));
+        let store = create_empty_store(&temp_path("sign-typed-with"));
         store
             .generate_key_with("k", algorithm)
             .expect("generate key");
@@ -51,7 +51,7 @@ fn both_routes_give_the_same_bytes_for_every_algorithm() {
 fn the_token_from_the_key_verifies_under_the_public_key() {
     let payload = json!({"claim": "value"});
     for algorithm in ALGORITHMS {
-        let store = open_empty_store(&temp_path("sign-typed-with-verify"));
+        let store = create_empty_store(&temp_path("sign-typed-with-verify"));
         let entry = store
             .generate_key_with("k", algorithm)
             .expect("generate key");

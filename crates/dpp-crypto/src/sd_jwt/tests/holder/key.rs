@@ -37,7 +37,7 @@ fn the_issuer_names_the_holder_key_with_the_jwk_confirmation_method() {
 /// same `alg`, and the Verifier reads the payload back as it does for an Ed25519
 /// Holder.
 fn an_ec_holder_round_trips_through_key_binding(algorithm: crate::jws::KeyAlgorithm) {
-    let store = KeyStore::open(temp_path("kb-ec-holder"), "test-pass").expect("open");
+    let store = KeyStore::create(temp_path("kb-ec-holder"), "test-pass").expect("open");
     let key = store
         .generate_key_with("holder", algorithm)
         .expect("generate");
@@ -91,7 +91,7 @@ fn p384_and_p521_holders_round_trip_through_key_binding() {
 /// the same `cnf` in a token that carries a Key Binding JWT.
 #[test]
 fn a_p256_holder_key_that_declares_eddsa_is_refused() {
-    let store = KeyStore::open(temp_path("kb-p256-eddsa"), "test-pass").expect("open");
+    let store = KeyStore::create(temp_path("kb-p256-eddsa"), "test-pass").expect("open");
     let key = store
         .generate_key_with("holder", crate::jws::KeyAlgorithm::EcdsaP256)
         .expect("generate");
@@ -121,7 +121,7 @@ fn a_p256_holder_key_that_declares_eddsa_is_refused() {
 /// refuses the same `cnf` in a token that carries a Key Binding JWT.
 #[test]
 fn an_ec_holder_key_that_declares_another_curves_alg_is_refused() {
-    let store = KeyStore::open(temp_path("kb-ec-other-alg"), "test-pass").expect("open");
+    let store = KeyStore::create(temp_path("kb-ec-other-alg"), "test-pass").expect("open");
     for (name, algorithm, own_alg, declared) in [
         (
             "p384",

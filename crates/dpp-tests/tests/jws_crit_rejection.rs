@@ -55,7 +55,7 @@ fn crit() -> Value {
 
 fn temp_store(label: &str) -> KeyStore {
     let path = std::env::temp_dir().join(format!("test-{label}-{}.json", uuid::Uuid::now_v7()));
-    let store = KeyStore::open(path, "test-pass").expect("open store");
+    let store = KeyStore::create(path, "test-pass").expect("open store");
     store.generate_key(KEY_ID).expect("generate key");
     store
 }

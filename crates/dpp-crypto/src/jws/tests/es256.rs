@@ -181,7 +181,7 @@ fn a_compressed_p256_key_is_the_same_key() {
 fn a_p256_key_round_trips_through_the_encrypted_store() {
     let path = temp_path("es256-store");
     let generated = {
-        let store = crate::keystore::KeyStore::open(&path, "pass").expect("open");
+        let store = crate::keystore::KeyStore::create(&path, "pass").expect("open");
         store
             .generate_key_with("issuer", KeyAlgorithm::EcdsaP256)
             .expect("generate")

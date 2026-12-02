@@ -1,7 +1,8 @@
 //! [`KeyStore`] — the encrypted on-disk record map, and its persistence envelope.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 use aes_gcm::{
@@ -17,6 +18,7 @@ use super::crypto::{
     verify_envelope_hmac,
 };
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
+use super::error::KeyStoreMissing;
 use super::lock::StoreLock;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
 use crate::jws::algorithm::KeyAlgorithm;
@@ -217,11 +219,12 @@ impl UpgradeNeeded {
 /// an HMAC-SHA256 over the serialised key map, protecting against file
 /// tampering. A store in an older format, including the bare SHA-256 one, is
 /// refused by [`Self::open`] and upgraded in place by
-/// [`Self::open_and_migrate`]; see [`UpgradeNeeded`].
+/// [`Self::open_and_migrate`]; see [`UpgradeNeeded`]. Both open a store that exists and
+/// refuse a path with no file as [`KeyStoreMissing`]; [`Self::create`] makes one.
 ///
 /// # One handle per file
 ///
-/// [`Self::open`] and [`Self::open_and_migrate`] take an exclusive lock on
+/// [`Self::create`], [`Self::open`] and [`Self::open_and_migrate`] take an exclusive lock on
 /// `<store file>.lock`, beside the store, and hold it until the handle is dropped or
 /// the process ends. A second open of the same file, from this process or another,
 /// is refused at once with [`KeyStoreLocked`](super::KeyStoreLocked), which names the
@@ -297,11 +300,56 @@ impl KeyStore {
     /// # Errors
     ///
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
-    /// in this process or another. Names the specific property the store predates, and
-    /// points at `open_and_migrate`.
+    /// in this process or another. [`KeyStoreMissing`] if no file is at `path`: an open
+    /// never makes a store, [`Self::create`] does. Names the specific property the store
+    /// predates, and points at `open_and_migrate`.
     pub fn open(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
         let lock = StoreLock::acquire(path.as_ref())?;
         Self::open_strictly(passphrase, lock)
+    }
+
+    /// Make a new, empty store at `path`, encrypted under `passphrase`, and write it.
+    ///
+    /// The file is written before this returns, so a store that was made exists from
+    /// then on: [`Self::open`] reads it after a restart, even one that comes before any
+    /// key was generated in it. The directory has to exist.
+    ///
+    /// Takes the exclusive lock [`Self::open`] takes, and holds it until the handle is
+    /// dropped.
+    ///
+    /// # Errors
+    ///
+    /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
+    /// in this process or another. A path where anything already is, a store, another
+    /// file or a symlink whose target is missing, is refused: making a store there would
+    /// replace what is there, and every key a store held. That is asked when `create`
+    /// starts and again when it commits, since the lock does not stop a process that writes
+    /// the file directly. Otherwise the file could not be written.
+    pub fn create(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
+        let lock = StoreLock::acquire(path.as_ref())?;
+        let path = lock.store_path().to_owned();
+        // `symlink_metadata`, so a symlink is refused whether or not its target exists:
+        // a store saved over one replaces the link, and the store it pointed at, on a
+        // volume not mounted yet, would no longer be the one this path names.
+        match std::fs::symlink_metadata(&path) {
+            Ok(_) => anyhow::bail!(
+                "{} already exists: `create` makes a new store and never replaces what is \
+                 there; open a store with `KeyStore::open`",
+                path.display()
+            ),
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(
+                    anyhow::Error::new(e).context(format!("look for a file at {}", path.display()))
+                );
+            }
+        }
+        let store = Self::fresh(path, passphrase, lock)?;
+        // Not `persist_envelope`, whose rename replaces whatever is at the path: the lock
+        // stops other handles, not a process that writes the file directly, so the path
+        // is claimed again at the commit, which fails if anything got there first.
+        write_new(&store.path, &store.envelope_bytes(&KeyRecordMap::new())?)?;
+        Ok(store)
     }
 
     /// [`Self::open`], under a lock that is already held, on the file the lock is for.
@@ -328,10 +376,17 @@ impl KeyStore {
         Self::read_store(path, passphrase, lock)
     }
 
-    /// Read the store at `path`, or make a new one, holding `lock` on it. `path` is the
-    /// one the lock settled on, and is what the handle reads and saves through.
+    /// Read the store at `path`, holding `lock` on it. `path` is the one the lock settled
+    /// on, and is what the handle reads and saves through. A path with no file is
+    /// refused with [`KeyStoreMissing`]: reading never makes a store.
     fn read_store(path: impl AsRef<Path>, passphrase: &str, lock: StoreLock) -> Result<Self> {
-        if path.as_ref().exists() {
+        // `try_exists`, not `exists`: a file that cannot be looked at, for want of a
+        // permission, is that error, and not a store that is missing.
+        let exists = path
+            .as_ref()
+            .try_exists()
+            .with_context(|| format!("look for the key store file {}", path.as_ref().display()))?;
+        if exists {
             let bytes = std::fs::read(&path).context("Failed to read key store file")?;
 
             // Try to deserialize as the V2/V3 envelope first. A legacy V0/V1
@@ -458,27 +513,35 @@ impl KeyStore {
                 })
             }
         } else {
-            // Brand new store — generate a fresh salt.
-            let mut salt = [0u8; ARGON2_SALT_LEN];
-            crate::os_rng().fill_bytes(&mut salt);
-            let cipher_key = derive_aes_key_argon2(passphrase, &salt)?;
-            let cipher = Aes256Gcm::new(&cipher_key);
-            let integrity_key = derive_integrity_key(passphrase, &salt)?;
-
-            Ok(Self {
+            Err(KeyStoreMissing {
                 path: path.as_ref().to_owned(),
-                lock,
-                cipher,
-                integrity_key,
-                salt,
-                records: RwLock::new(HashMap::new()),
-                needs_migration: RwLock::new(false),
-                upgrade_needed: None,
-                // Nothing to migrate: every record this store will ever hold is
-                // written by this build, bound.
-                records_bound: true,
-            })
+            }
+            .into())
         }
+    }
+
+    /// A new, empty store for `path` under a fresh salt, holding `lock` on it. Writes
+    /// nothing: [`Self::create`] saves it.
+    fn fresh(path: PathBuf, passphrase: &str, lock: StoreLock) -> Result<Self> {
+        let mut salt = [0u8; ARGON2_SALT_LEN];
+        crate::os_rng().fill_bytes(&mut salt);
+        let cipher_key = derive_aes_key_argon2(passphrase, &salt)?;
+        let cipher = Aes256Gcm::new(&cipher_key);
+        let integrity_key = derive_integrity_key(passphrase, &salt)?;
+
+        Ok(Self {
+            path,
+            lock,
+            cipher,
+            integrity_key,
+            salt,
+            records: RwLock::new(HashMap::new()),
+            needs_migration: RwLock::new(false),
+            upgrade_needed: None,
+            // Nothing to migrate: every record this store will ever hold is
+            // written by this build, bound.
+            records_bound: true,
+        })
     }
 
     /// Generate an Ed25519 key under `key_id`. See [`Self::generate_key_with`].
@@ -670,6 +733,12 @@ impl KeyStore {
     }
 
     pub(crate) fn persist_envelope(&self, map: &KeyRecordMap) -> Result<()> {
+        let bytes = self.envelope_bytes(map)?;
+        atomic_write(&self.path, &bytes).context("Failed to write key store file")
+    }
+
+    /// The store file's bytes for `map`: the envelope, with its integrity tag.
+    fn envelope_bytes(&self, map: &KeyRecordMap) -> Result<Vec<u8>> {
         let keys_clone: KeyRecordMap = map.clone();
 
         let salt_b64 =
@@ -684,15 +753,99 @@ impl KeyStore {
             hmac: Some(hmac_hex),
             keys: keys_clone,
         };
-        let bytes = serde_json::to_vec(&envelope).context("Failed to serialise key store")?;
-        atomic_write(&self.path, &bytes).context("Failed to write key store file")
+        serde_json::to_vec(&envelope).context("Failed to serialise key store")
     }
 }
 
 /// Write `bytes` to `path` atomically: write to a sibling temp file, fsync it,
 /// then rename over the target. A crash mid-write therefore leaves the previous
 /// key store intact rather than a half-written, integrity-failing file.
+///
+/// On Unix the temp file, and so the store it becomes, can be read and written by its
+/// owner alone (`0600`). The records are encrypted, but a file other users can read is
+/// one they can copy and attack the passphrase of offline, at their own pace. A store
+/// written before keeps its mode until its next save. On other platforms the file takes
+/// the permissions its directory gives.
+///
+/// On Unix the store's directory is synced after the rename, so a save that returns
+/// survives a crash: the rename changes the directory, and syncing the file does not
+/// make that change durable. Without it, a power loss could bring back the store as it
+/// was before the save, without a key the save added. See [`sync_dir_of`].
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = write_temp(path, bytes)?;
+    // `std::fs::rename` replaces an existing destination on both Unix and Windows.
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        anyhow::anyhow!("atomically replace key store: {e}")
+    })?;
+    sync_dir_of(path).with_context(|| {
+        format!(
+            "the key store at {} was replaced, but its directory could not be synced, so \
+             a crash may bring back the store it replaced",
+            path.display()
+        )
+    })
+}
+
+/// Write `bytes` to `path`, which must still be free: the creation-only counterpart of
+/// [`atomic_write`], and what [`KeyStore::create`] commits with.
+///
+/// The temp file is written and synced as `atomic_write` writes it, then linked to `path`
+/// with `std::fs::hard_link`, which fails when anything is at `path` by then. So a file
+/// written there after `create` looked, by a process that takes no lock, is never
+/// replaced, and a crash leaves either no store or a whole one. The temp name is removed
+/// either way. It needs a file system with hard links; on one without, it fails and names
+/// the error. On Unix the directory is then synced, as [`atomic_write`] syncs it, so a
+/// store that `create` returns survives a crash.
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = write_temp(path, bytes)?;
+    let linked = std::fs::hard_link(&tmp, path);
+    let _ = std::fs::remove_file(&tmp);
+    linked.map_err(|e| {
+        if e.kind() == ErrorKind::AlreadyExists {
+            anyhow::anyhow!(
+                "{} already exists: `create` makes a new store and never replaces what is \
+                 there; open a store with `KeyStore::open`",
+                path.display()
+            )
+        } else {
+            anyhow::Error::new(e).context(format!(
+                "link the new key store into place at {}",
+                path.display()
+            ))
+        }
+    })?;
+    sync_dir_of(path).with_context(|| {
+        format!(
+            "the new key store at {} is written, but its directory could not be synced, so \
+             a crash may lose it; open it with `KeyStore::open`",
+            path.display()
+        )
+    })
+}
+
+/// Sync the directory `path` is in, so a name that a rename or link just wrote there
+/// survives a crash. Syncing a file makes its contents durable, not the directory entry
+/// that names it.
+///
+/// Unix only, where a directory opens as a file; on other platforms it does nothing. A
+/// bare file name is in the current directory.
+pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let dir = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        std::fs::File::open(dir)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.
+fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     use std::io::Write;
 
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty());
@@ -707,7 +860,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     };
 
     let write_result = (|| -> Result<()> {
-        let mut f = std::fs::File::create(&tmp).context("create temp key store")?;
+        let mut f = create_owner_only(&tmp).context("create temp key store")?;
         f.write_all(bytes).context("write temp key store")?;
         f.sync_all().context("fsync temp key store")?;
         Ok(())
@@ -716,10 +869,25 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
+    Ok(tmp)
+}
 
-    // `std::fs::rename` replaces an existing destination on both Unix and Windows.
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        anyhow::anyhow!("atomically replace key store: {e}")
-    })
+/// Make `path` a new file, open for writing, with mode `0600` on Unix.
+///
+/// A temp file that a crashed save left is removed first. It is this handle's to remove,
+/// since the store's lock makes it the one writer, and opening it in place would keep
+/// whatever mode it was made with. `create_new` then refuses anything that appears at the
+/// path in between, a symlink included, so a save never writes through a link into
+/// another file.
+fn create_owner_only(path: &Path) -> std::io::Result<std::fs::File> {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
 }

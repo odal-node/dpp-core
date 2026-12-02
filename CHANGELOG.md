@@ -15,6 +15,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`KeyStore::open` and `KeyStore::open_and_migrate` no longer make a store.** A path with
+  no file was opened as a new, empty store, so a mistyped path or a volume that was not
+  mounted came up empty, and a caller that generates a key when none is found signed from
+  then on under a new identity. Both now refuse such a path with the new `KeyStoreMissing`,
+  recovered with `error.downcast_ref::<KeyStoreMissing>()`, which names the path. The new
+  `KeyStore::create` makes a store and writes it at once, empty, and refuses a path where
+  anything already is, a symlink included, so it never replaces a store and its keys.
+  **Migration:** call `KeyStore::create` where a store is first made, and keep `open` or
+  `open_and_migrate` for a store that exists. (#719)
+
 - **`sd_jwt_vc::verify` takes `VerifyOptions`.** The final argument is required to set the
   clock-skew leeway and verifier audience. A present `aud` must name that audience, or the
   token is refused; a token with `aud` is refused when no audience is configured. **Migration:**
@@ -714,6 +724,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   read the same way. (#633)
 
 ### Fixed
+
+- **The key store file is written readable by its owner alone on Unix.** Each save wrote a
+  temp file with the process's default mode, often `0644`, and renamed it over the store,
+  so other local users could copy the encrypted records and try passphrases against them
+  offline. The temp file is now made new with mode `0600`, after removing one a crashed
+  save left, and is never opened through a symlink. A store written before keeps its mode
+  until its next save. (#719)
+
+- **A key store save that returns survives a crash, on Unix.** Each save synced the temp
+  file and renamed it over the store, but never synced the directory the rename changed,
+  so after a power loss the store could come back as it was before the save, without a
+  key the save had added. The directory is now synced after the rename, and after
+  `KeyStore::create` links a new store into place. (#719)
 
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is

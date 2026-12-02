@@ -1,7 +1,7 @@
 //! Errors of the keystore module.
 //!
 // LAYOUT-DEVIATION: rule 1 counts three public types as a file that is no longer about
-// one thing, but it is a rule about types that have gravity. None of these four has an
+// one thing, but it is a rule about types that have gravity. None of these five has an
 // `impl` block or a serde derive, and each runs 15 to 30 lines with its docs. Each is one
 // way the key store refuses, and rule 14 asks for a module's failure modes to be read in
 // one file without reading the module.
@@ -60,6 +60,27 @@ pub struct KeyStoreLocked {
     /// The lock file, `<store file>.lock`, beside the store file once any symlink to it
     /// is resolved.
     pub lock_path: std::path::PathBuf,
+}
+
+/// No key store file is at the path that was opened.
+///
+/// [`KeyStore::open`](super::KeyStore::open) and
+/// [`KeyStore::open_and_migrate`](super::KeyStore::open_and_migrate) open a store that
+/// exists and never make one, so a mistyped path, or a volume that is not mounted, is
+/// refused and not answered with an empty store that the first `generate_key` would fill
+/// with a new identity. [`KeyStore::create`](super::KeyStore::create) makes a store. It is
+/// returned inside an `anyhow::Error`: recover it with
+/// `error.downcast_ref::<KeyStoreMissing>()`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "no key store at {}: `open` reads a store that exists, and `KeyStore::create` makes one",
+    .path.display()
+)]
+#[non_exhaustive]
+pub struct KeyStoreMissing {
+    /// The store file, as the lock resolved it: absolute, with any symlinked directory
+    /// followed.
+    pub path: std::path::PathBuf,
 }
 
 /// A revoked key was asked to sign.

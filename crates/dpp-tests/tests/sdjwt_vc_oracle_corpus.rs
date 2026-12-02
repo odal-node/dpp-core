@@ -120,7 +120,7 @@ impl Issuer {
         ));
         // A new passphrase per run, for a store that lives for one test.
         let passphrase = uuid::Uuid::now_v7().to_string();
-        let store = KeyStore::open(&path, &passphrase).expect("open the keystore");
+        let store = KeyStore::create(&path, &passphrase).expect("open the keystore");
         store.generate_key(KEY_ID).expect("generate the key");
         let info = store
             .public_key(KEY_ID)
