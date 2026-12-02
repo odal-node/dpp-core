@@ -151,7 +151,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   has no caller outside tests. It filtered a passport by the catalog's single, unversioned
   disclosure map, so the classes applied could postdate the signatures the passport carries.
   **Migration:** use `ProductGroupAccessPolicy::for_schema_version`, which reads the classes
-  from the schema version the passport declares.
+  from the schema version the passport declares. (#721)
 
 - **`sign_credential_sd_jwt` and `sign_presentation_sd_jwt` take an optional holder key.**
   A new last argument, `Option<&PublicKey>`: when given, the payload carries `cnf` naming it
