@@ -17,7 +17,7 @@ dpp-rules  = { workspace = true }
 
 serde      = { workspace = true }
 serde_json = { workspace = true }
-uuid       = { version = "1.14", features = ["v4", "serde", "js"] }
+uuid       = { workspace = true }
 chrono     = { workspace = true }
 
 [lints]
