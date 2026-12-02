@@ -81,6 +81,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   as a bad signature before. Keys a store generates are always points, so no stored
   key is affected unless the store was edited by hand. Migration: none. (#586)
 
+- **`DigitalLink::parse` returns `MissingPrimaryKey` for a path with no primary key.**
+  A URI whose path names no GS1 primary key returned `MissingGtin`, with the message "URI is
+  missing the '/01/' GTIN segment", which is wrong for a link meant to carry, say, an SSCC.
+  `MissingGtin` is still returned by `ElementString::to_digital_link` when no AI 01 is present,
+  and its message now says that.
+  **Migration:** a caller that matches `DigitalLinkError::MissingGtin` from `DigitalLink::parse`
+  must match `DigitalLinkError::MissingPrimaryKey` instead. (#722)
+
 - **`sd_jwt::holder_key_confirmation` takes a `PublicKey`.** It took the raw key bytes.
   Migration: `holder_key_confirmation(&PublicKey::from_bytes(KeyAlgorithm::Ed25519,
   &raw)?)`, or `holder_key_confirmation(&entry.public_key())` for a key the store holds.
@@ -657,6 +665,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and `rust-version` follows it, so CI still enforces the floor every crate's
   README states. The W3C `vc-jose-cose` harness is a binary of the unpublished
   `dpp-tests` crate, so it builds with the same toolchain as the workspace.
+
+- **dpp-registry no longer enables uuid's `v4` feature.** It never generated a version 4
+  UUID, so a dependent that called `Uuid::new_v4` while relying on dpp-registry to switch the
+  feature on must enable it itself. The crate now takes uuid from the workspace, which has
+  `v7` and `serde`; the `js` feature it also named still arrives through `dpp-domain`. (#723)
 
 - **A verifier no longer holds the `kid` to an absolute URL when there is no `iss`.**
   VC-JOSE-COSE §4.2 opens "When using controlled identifier documents with this

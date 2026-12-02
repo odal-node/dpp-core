@@ -240,7 +240,8 @@ Four rules are the caller's to know:
   `vc+jwt`, a `vc+sd-jwt` and a `vc+cose` can be verified: an envelope of any other
   format makes `verify_credentials` fail.
 - **Time is the `now` you pass.** `VerifyOptions::at(seconds)` holds `exp` and `nbf` to
-  it, with no leeway, and refuses one that is not a number. Without it neither is
+  it, with no leeway unless `with_leeway` gives one (at most `MAX_LEEWAY_SECONDS`), and
+  refuses one that is not a number. Without it neither is
   read. `iat` is never checked when verifying, because the specification says it
   describes the signature, and a credential's own `validFrom` and `validUntil` are
   yours to check. Signing refuses an `iat` that is not a number (RFC 7519 §4.1.6).
