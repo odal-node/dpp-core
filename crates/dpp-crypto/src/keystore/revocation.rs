@@ -90,7 +90,8 @@ impl RevocationRegistry {
     }
 
     /// For a store whose keys nothing can change once it is dropped, as an in-memory
-    /// store's: each cell keeps the state it has.
+    /// store's: each cell keeps the state it has. Built where `MemoryKeyStore` is.
+    #[cfg(any(test, feature = "test-utils"))]
     pub(crate) fn keeping() -> Self {
         Self {
             cells: Mutex::default(),
