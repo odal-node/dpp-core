@@ -17,6 +17,9 @@ on:
       - "crates/dpp-rules/**"
       - "crates/dpp-plugin-sdk/**"
       - "crates/dpp-plugin-traits/**"
+      - "crates/dpp-digital-link/**"
+      - "crates/dpp-aas/**"
+      - "crates/dpp-vocab/**"
       - "plugins/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -38,7 +41,7 @@ env:
 
 jobs:
   wasm-build:
-    name: WASM build — dpp-registry + dpp-domain
+    name: WASM build — dpp-registry, dpp-domain, dpp-digital-link, dpp-aas
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +65,14 @@ jobs:
 
       - name: Build dpp-domain (wasm32)
         working-directory: crates/dpp-domain
+        run: cargo build --target wasm32-unknown-unknown --release
+
+      - name: Build dpp-digital-link (wasm32)
+        working-directory: crates/dpp-digital-link
+        run: cargo build --target wasm32-unknown-unknown --release
+
+      - name: Build dpp-aas (wasm32)
+        working-directory: crates/dpp-aas
         run: cargo build --target wasm32-unknown-unknown --release
 
   product-group-plugins:
