@@ -703,6 +703,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   save left, and is never opened through a symlink. A store written before keeps its mode
   until its next save. (#719)
 
+- **A key store save that returns survives a crash, on Unix.** Each save synced the temp
+  file and renamed it over the store, but never synced the directory the rename changed,
+  so after a power loss the store could come back as it was before the save, without a
+  key the save had added. The directory is now synced after the rename, and after
+  `KeyStore::create` links a new store into place. (#719)
+
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is
   checked. A Key Binding JWT is a JWT, and RFC 7797 §7 forbids a JWT to use `b64` with a

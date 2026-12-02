@@ -766,12 +766,24 @@ impl KeyStore {
 /// one they can copy and attack the passphrase of offline, at their own pace. A store
 /// written before keeps its mode until its next save. On other platforms the file takes
 /// the permissions its directory gives.
+///
+/// On Unix the store's directory is synced after the rename, so a save that returns
+/// survives a crash: the rename changes the directory, and syncing the file does not
+/// make that change durable. Without it, a power loss could bring back the store as it
+/// was before the save, without a key the save added. See [`sync_dir_of`].
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     // `std::fs::rename` replaces an existing destination on both Unix and Windows.
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         anyhow::anyhow!("atomically replace key store: {e}")
+    })?;
+    sync_dir_of(path).with_context(|| {
+        format!(
+            "the key store at {} was replaced, but its directory could not be synced, so \
+             a crash may bring back the store it replaced",
+            path.display()
+        )
     })
 }
 
@@ -783,7 +795,8 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 /// written there after `create` looked, by a process that takes no lock, is never
 /// replaced, and a crash leaves either no store or a whole one. The temp name is removed
 /// either way. It needs a file system with hard links; on one without, it fails and names
-/// the error.
+/// the error. On Unix the directory is then synced, as [`atomic_write`] syncs it, so a
+/// store that `create` returns survives a crash.
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     let linked = std::fs::hard_link(&tmp, path);
@@ -801,7 +814,34 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
                 path.display()
             ))
         }
+    })?;
+    sync_dir_of(path).with_context(|| {
+        format!(
+            "the new key store at {} is written, but its directory could not be synced, so \
+             a crash may lose it; open it with `KeyStore::open`",
+            path.display()
+        )
     })
+}
+
+/// Sync the directory `path` is in, so a name that a rename or link just wrote there
+/// survives a crash. Syncing a file makes its contents durable, not the directory entry
+/// that names it.
+///
+/// Unix only, where a directory opens as a file; on other platforms it does nothing. A
+/// bare file name is in the current directory.
+pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let dir = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        std::fs::File::open(dir)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 /// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.

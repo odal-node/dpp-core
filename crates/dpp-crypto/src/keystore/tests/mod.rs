@@ -4,6 +4,7 @@ mod algorithm;
 mod backend;
 mod common;
 mod create;
+mod dir_sync;
 mod integrity;
 mod kdf;
 mod lock;
