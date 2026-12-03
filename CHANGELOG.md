@@ -281,10 +281,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   returns, an entry of the revoked key refuses with `SignError::Revoked` at its next `sign`;
   before, it kept the flag it was loaded with and went on signing under a key verifiers no
   longer accept. An entry of a key that `generate_key` replaced with no archive left refuses
-  with the new `KeyRemoved` (`SignError::Removed`). An entry whose `KeyStore` has been dropped
-  refuses with the new `KeyStoreClosed` (`SignError::StoreClosed`), because the store's lock
-  no longer stops another handle from revoking the key; a `MemoryKeyStore`'s entries keep
-  their state when it is dropped. A hygiene `rotate_key` or `archive_key` keeps the key
+  with the new `KeyRemoved` (`SignError::Removed`). An entry of a key that could still sign
+  when its `KeyStore` was dropped refuses with the new `KeyStoreClosed`
+  (`SignError::StoreClosed`), because the store's lock no longer stops another handle from
+  revoking the key; a `MemoryKeyStore`'s entries keep their state when it is dropped. A hygiene `rotate_key` or `archive_key` keeps the key
   published, so its entries keep signing. `CoseError` and `SdJwtError` gain `KeyRemoved` and
   `KeyStoreClosed` variants. The public `revoked` field, which any holder could set back to
   `false`, is gone. **Migration:** replace `entry.revoked` with `entry.is_revoked()`; handle
@@ -754,7 +754,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   file and renamed it over the store, but never synced the directory the rename changed,
   so after a power loss the store could come back as it was before the save, without a
   key the save had added. The directory is now synced after the rename, and after
-  `KeyStore::create` links a new store into place. (#719)
+  `KeyStore::create` links a new store into place. A save whose sync fails returns that
+  error, and the handle still holds what the file now holds, so its entries follow the file
+  and the next save keeps the change. (#719, #720)
 
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is

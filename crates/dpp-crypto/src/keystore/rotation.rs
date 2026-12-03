@@ -65,8 +65,7 @@ impl KeyStore {
         if let Some(record) = map.get(key_id).cloned() {
             let mut proposed = map.clone();
             proposed.insert(archived_key_name(key_id), record);
-            self.persist_envelope(&proposed)?;
-            self.install(&mut map, proposed);
+            self.commit(&mut map, proposed)?;
         }
         Ok(())
     }
@@ -183,13 +182,12 @@ impl KeyStore {
             }
             let new_fingerprint = new_record.fingerprint.clone();
             proposed.insert(key_id.to_owned(), new_record);
-            self.persist_envelope(&proposed)?;
-            // Only now, with the new map installed and the records lock still held: a
-            // failed save above returned before this, so it changes no entry, because the
-            // file still has the key as it was. A compromise rotation has revoked every
-            // record of the old key, so every entry that holds its cell refuses at its
-            // next `sign`.
-            self.install(&mut map, proposed);
+            // With the records lock still held. A save that fails before its rename changes
+            // no entry, because the file still has the key as it was. Once the file is
+            // replaced, the store takes the new map even if the directory sync then fails:
+            // a compromise rotation has revoked every record of the old key, so every entry
+            // that holds its cell refuses at its next `sign`.
+            self.commit(&mut map, proposed)?;
             return Ok(self.new_entry(material, new_fingerprint));
         }
         anyhow::bail!("concurrent rotations kept changing the algorithm of `{key_id}`; try again")

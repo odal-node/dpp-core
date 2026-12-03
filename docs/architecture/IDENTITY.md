@@ -193,7 +193,7 @@ There are four outcomes:
 | The key is current, or archived and not revoked | Signs. |
 | The key is revoked, once `revoke_and_rotate` has returned | `KeyRevoked`, at the entry's next `sign`. |
 | `generate_key` replaced the key, and no archive of it is left | `KeyRemoved`. |
-| The store has been dropped | `KeyStoreClosed`. |
+| The store was dropped while the key could still sign | `KeyStoreClosed`. A key it had revoked or replaced before the drop keeps refusing with `KeyRevoked` or `KeyRemoved`. |
 
 A hygiene `rotate_key` or an `archive_key` keeps the key published as an archived key that is
 not revoked, so an entry loaded before it keeps signing: its tokens still verify, and a

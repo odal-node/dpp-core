@@ -10,7 +10,7 @@ use super::super::{
     KeyBackend, KeyEntry, KeyRemoved, KeyRevoked, KeySigner, KeyStore, KeyStoreClosed,
     MemoryKeyStore, SignError,
 };
-use super::common::{temp_store, temp_store_at};
+use super::common::{temp_store, temp_store_at, with_failing_dir_sync};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
 
@@ -188,27 +188,23 @@ fn archiving_a_key_before_replacing_it_keeps_its_entries_signing() {
     }
 }
 
+/// Unix only: Windows will not rename a directory that holds an open file, and the store
+/// holds its lock file open.
 #[cfg(unix)]
 #[test]
 fn a_revocation_whose_save_fails_leaves_an_entry_loaded_before_it_signing() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let dir = crate::test_support::temp_dir("keystore-revoke-readonly");
+    let dir = crate::test_support::temp_dir("keystore-revoke-unsaved");
     std::fs::create_dir_all(&dir).expect("create the store's directory");
     let store = crate::test_support::create_empty_store(&dir.join("keys.json"));
     store.generate_key("iss").expect("generate");
     let loaded = store.load_key("iss").expect("load");
 
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).expect("read-only");
-    // A save writes into this directory, so the test means something only if this
-    // process cannot write into it.
-    let can_write = std::fs::File::create(dir.join("probe")).is_ok();
+    // A save writes a temp file beside the store, so every save fails while the directory
+    // is elsewhere, whatever this process is allowed to write.
+    let aside = dir.with_extension("aside");
+    std::fs::rename(&dir, &aside).expect("move the store's directory aside");
     let attempt = store.revoke_and_rotate("iss");
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).expect("restore");
-    assert!(
-        !can_write,
-        "the test needs a user who cannot write into a read-only directory"
-    );
+    std::fs::rename(&aside, &dir).expect("move the store's directory back");
 
     assert!(attempt.is_err(), "a revocation whose save fails must fail");
     assert!(!loaded.is_revoked());
@@ -223,6 +219,43 @@ fn a_revocation_whose_save_fails_leaves_an_entry_loaded_before_it_signing() {
     assert_eq!(loaded.sign(b"message"), revoked(&loaded));
     drop(store);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A revocation whose rename has replaced the file, and whose directory sync then fails,
+/// returns that error. The file has the key revoked, so the store takes the revocation as
+/// well: an entry loaded before it refuses, and the next save keeps it rather than writing
+/// the key back unrevoked.
+#[test]
+fn a_revocation_whose_directory_sync_fails_still_reaches_an_entry_loaded_before_it() {
+    let (store, path) = temp_store_at("revocation-sync-fails", "test-passphrase");
+    store.generate_key("iss").expect("generate");
+    let loaded = store.load_key("iss").expect("load");
+
+    let Err(error) = with_failing_dir_sync(|| store.revoke_and_rotate("iss")) else {
+        panic!("a save that could not be made durable must return its error");
+    };
+    assert!(
+        format!("{error:#}").contains("was replaced, but its directory could not be synced"),
+        "{error:#}"
+    );
+    assert!(loaded.is_revoked());
+    assert_eq!(loaded.sign(b"message"), revoked(&loaded));
+    let successor = store.load_key("iss").expect("the successor is current");
+    assert_ne!(successor.fingerprint, loaded.fingerprint);
+
+    store.generate_key("other").expect("a later save");
+    drop(store);
+    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    assert_eq!(
+        reopened.load_key("iss").expect("load").fingerprint,
+        successor.fingerprint
+    );
+    let archived = reopened
+        .load_archived_keys("iss")
+        .pop()
+        .expect("the revoked key is archived");
+    assert_eq!(archived.fingerprint, loaded.fingerprint);
+    assert_eq!(archived.sign(b"message"), revoked(&archived));
 }
 
 #[test]

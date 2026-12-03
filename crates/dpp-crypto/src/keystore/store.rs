@@ -353,7 +353,7 @@ impl KeyStore {
             }
         }
         let store = Self::fresh(path, passphrase, lock)?;
-        // Not `persist_envelope`, whose rename replaces whatever is at the path: the lock
+        // Not `commit`, whose rename replaces whatever is at the path: the lock
         // stops other handles, not a process that writes the file directly, so the path
         // is claimed again at the commit, which fails if anything got there first.
         write_new(&store.path, &store.envelope_bytes(&KeyRecordMap::new())?)?;
@@ -584,18 +584,37 @@ impl KeyStore {
         let mut map = self.records.write().expect("key store write lock poisoned");
         let mut proposed = map.clone();
         proposed.insert(key_id.to_owned(), record);
-        self.persist_envelope(&proposed)?;
-        self.install(&mut map, proposed);
+        self.commit(&mut map, proposed)?;
         Ok(self.new_entry(material, fingerprint))
     }
 
-    /// Make `proposed`, which has been saved, the map the store holds, and bring the
-    /// revocation cells in line with it. `map` is the records write guard, and it stays
-    /// held across both steps, so a `load_key` never sees a map that a cell has not caught
-    /// up with. Every committed write goes through here.
-    pub(crate) fn install(&self, map: &mut KeyRecordMap, proposed: KeyRecordMap) {
+    /// Save `proposed`, make it the map the store holds, and bring the revocation cells in
+    /// line with it. `map` is the records write guard, and it stays held throughout, so a
+    /// `load_key` never sees a map that a cell has not caught up with. Every write goes
+    /// through here.
+    ///
+    /// A save that fails before its rename has changed nothing, and `map` and every cell
+    /// stay as they were. Once the rename has replaced the file, the file holds `proposed`,
+    /// so the store takes it, even when the directory sync that follows fails. That error
+    /// is returned after the install, and the next write starts from what the file holds
+    /// rather than undoing it.
+    ///
+    /// On Unix the directory is synced after the rename, so a save that returns survives a
+    /// crash: the rename changes the directory, and syncing the file does not make that
+    /// change durable. Without it, a power loss could bring back the store as it was before
+    /// the save, without a key the save added. See [`sync_dir_of`].
+    pub(crate) fn commit(&self, map: &mut KeyRecordMap, proposed: KeyRecordMap) -> Result<()> {
+        let bytes = self.envelope_bytes(&proposed)?;
+        atomic_write(&self.path, &bytes).context("Failed to write key store file")?;
         *map = proposed;
         self.reconcile_revocations(map);
+        sync_dir_of(&self.path).with_context(|| {
+            format!(
+                "the key store at {} was replaced, but its directory could not be synced, so \
+                 a crash may bring back the store it replaced",
+                self.path.display()
+            )
+        })
     }
 
     /// Reconcile the revocation cells with `map`: a key no record holds any more is
@@ -785,11 +804,6 @@ impl KeyStore {
         ))
     }
 
-    pub(crate) fn persist_envelope(&self, map: &KeyRecordMap) -> Result<()> {
-        let bytes = self.envelope_bytes(map)?;
-        atomic_write(&self.path, &bytes).context("Failed to write key store file")
-    }
-
     /// The store file's bytes for `map`: the envelope, with its integrity tag.
     fn envelope_bytes(&self, map: &KeyRecordMap) -> Result<Vec<u8>> {
         let keys_clone: KeyRecordMap = map.clone();
@@ -820,23 +834,14 @@ impl KeyStore {
 /// written before keeps its mode until its next save. On other platforms the file takes
 /// the permissions its directory gives.
 ///
-/// On Unix the store's directory is synced after the rename, so a save that returns
-/// survives a crash: the rename changes the directory, and syncing the file does not
-/// make that change durable. Without it, a power loss could bring back the store as it
-/// was before the save, without a key the save added. See [`sync_dir_of`].
+/// The directory is not synced here: [`KeyStore::commit`] syncs it once it has taken the
+/// map the file now holds, since an error from the sync comes after the file is replaced.
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     // `std::fs::rename` replaces an existing destination on both Unix and Windows.
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         anyhow::anyhow!("atomically replace key store: {e}")
-    })?;
-    sync_dir_of(path).with_context(|| {
-        format!(
-            "the key store at {} was replaced, but its directory could not be synced, so \
-             a crash may bring back the store it replaced",
-            path.display()
-        )
     })
 }
 
@@ -848,8 +853,8 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 /// written there after `create` looked, by a process that takes no lock, is never
 /// replaced, and a crash leaves either no store or a whole one. The temp name is removed
 /// either way. It needs a file system with hard links; on one without, it fails and names
-/// the error. On Unix the directory is then synced, as [`atomic_write`] syncs it, so a
-/// store that `create` returns survives a crash.
+/// the error. On Unix the directory is then synced, as [`KeyStore::commit`] syncs it after
+/// a save, so a store that `create` returns survives a crash.
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     let linked = std::fs::hard_link(&tmp, path);
@@ -884,6 +889,12 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Unix only, where a directory opens as a file; on other platforms it does nothing. A
 /// bare file name is in the current directory.
 pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if FAIL_DIR_SYNC.get() {
+        return Err(std::io::Error::other(
+            "a test made this directory sync fail",
+        ));
+    }
     #[cfg(unix)]
     {
         let dir = path
@@ -895,6 +906,14 @@ pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
     #[cfg(not(unix))]
     let _ = path;
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// While set, every [`sync_dir_of`] on this thread fails. A failed sync comes after a
+    /// rename has already replaced the store, which no file permission can stage for every
+    /// user, root included.
+    pub(crate) static FAIL_DIR_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.

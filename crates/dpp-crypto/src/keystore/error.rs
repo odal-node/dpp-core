@@ -123,9 +123,10 @@ pub struct KeyRemoved {
 /// other handle can revoke a key it holds, and the store reaches each entry it handed out
 /// when it revokes one. Once the store is dropped that lock is gone: another handle can
 /// open the file and revoke the key, and nothing would reach this entry. So the entry
-/// refuses to sign. Open the store, and load the key again. An entry from an in-memory
-/// store never refuses this way: no other handle can reach a dropped in-memory store's
-/// keys, so its entries keep the state they had.
+/// refuses to sign. Open the store, and load the key again. A key the store had revoked or
+/// replaced before it was dropped goes on refusing with [`KeyRevoked`] or [`KeyRemoved`]. An
+/// entry from an in-memory store never refuses this way: no other handle can reach a dropped
+/// in-memory store's keys, so its entries keep the state they had.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
     "key {fingerprint} came from a key store that is now closed, so a revocation would not \
