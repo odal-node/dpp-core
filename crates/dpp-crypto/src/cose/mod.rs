@@ -35,4 +35,4 @@ mod tests;
 pub use algorithm::{accepts_cose_alg, cose_alg};
 pub use cwt::CwtClaims;
 pub use error::CoseError;
-pub use sign1::{ContentType, VerifiedSign1, sign_sign1, verify_sign1};
+pub use sign1::{ContentType, VerifiedSign1, sign_sign1, unverified_protected_kid, verify_sign1};

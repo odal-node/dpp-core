@@ -31,10 +31,10 @@ pub(crate) struct EnvelopeData {
 ///
 /// [`verify`](Self::verify) reads the content of the `data:` URL and verifies it under the
 /// issuer's key. This type has no accessor that decodes the credential, so no claim of it is
-/// returned unverified, and its data is private. The `kid` is read from the token's
-/// protected header, which is not verified either: it is a hint for choosing a key, and
-/// nothing more. The presentation that lists this envelope still carries the raw `data:`
-/// URL in its payload, so the token is reachable through
+/// returned unverified, and its data is private. The `kid` is read from the protected header
+/// of the token, or of a `vc+cose`'s `COSE_Sign1`, which is not verified either: it is a hint
+/// for choosing a key, and nothing more. The presentation that lists this envelope still
+/// carries the raw `data:` URL in its payload, so the token is reachable through
 /// [`VerifiedPresentation::payload`](super::VerifiedPresentation::payload).
 #[derive(Clone, PartialEq, Eq)]
 pub struct UnverifiedEnvelope {
@@ -43,10 +43,14 @@ pub struct UnverifiedEnvelope {
     /// The media type its `id` names, lower-cased and without parameters:
     /// `application/vc+jwt`, `application/vc+sd-jwt`, `application/vc+cose` and so on.
     pub media_type: String,
-    /// The `kid` the protected header of a `vc+jwt`, or of a `vc+sd-jwt`'s Issuer-signed JWT,
-    /// names, or `None` when it names none or its data cannot be read as one, and always
-    /// `None` for another media type. A `vc+cose`'s header is not read before its signature
-    /// verifies, so its `kid` is not offered here.
+    /// The `kid` the protected header of a `vc+jwt`, of a `vc+sd-jwt`'s Issuer-signed JWT, or
+    /// of a `vc+cose`'s `COSE_Sign1` names, or `None` when it names none or its data cannot
+    /// be read as one, and always `None` for another media type. A `vc+cose`'s `kid` is a
+    /// byte string, offered when it is UTF-8 text, and only from the protected header: one
+    /// in the unprotected header is not offered, because a verified message does not report
+    /// it either. A `vc+cose` is read by the rules its verifier applies without a key, so
+    /// one it would refuse for its structure or its headers (a label in both headers, `crit`)
+    /// has no `kid` here.
     pub kid: Option<String>,
     /// The data of a `vc+jwt`, a `vc+sd-jwt` or a `vc+cose`; `None` for any other media type.
     data: Option<EnvelopeData>,

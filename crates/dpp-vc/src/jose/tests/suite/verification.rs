@@ -74,7 +74,11 @@ fn row_7_the_presentation_verifies_and_lists_its_three_envelopes_unverified() {
                 "application/vc+sd-jwt",
                 Some("96qBnDpvS6x8YSCH_xmnLlXZMkDhHBr8lj99u5aog7s")
             ),
-            (2, "application/vc+cose", None),
+            (
+                2,
+                "application/vc+cose",
+                Some("73voMXFNmNlOEpuYCSJlh8eN0dscykoO6gBukgRS1uU")
+            ),
         ]
     );
 }
