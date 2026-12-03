@@ -14,6 +14,7 @@ mod owner_only;
 mod persist;
 mod persistence;
 mod private_jwk;
+mod revocation;
 mod rfc9106_vector;
 mod rotation;
 mod signer;

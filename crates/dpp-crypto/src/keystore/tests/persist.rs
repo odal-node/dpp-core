@@ -1,33 +1,28 @@
-//! A save that fails leaves the handle as the file has it. Each save writes a temp
-//! file beside the store and renames it over the store, so a directory the process
-//! cannot write into fails every save. Unix only, since it relies on directory
-//! permissions.
+//! A save that fails leaves the handle as the file has it: as it was, when the save failed
+//! before its rename, and as the save wrote it, when only the directory sync after the
+//! rename failed.
 
-#![cfg(unix)]
-
-use std::os::unix::fs::PermissionsExt;
-
+use super::common::{temp_store_at, with_failing_dir_sync};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::keystore::KeyStore;
 
+/// Each save writes a temp file beside the store and renames it over the store, so every
+/// save fails while the store's directory is moved aside. Unix only: Windows will not rename
+/// a directory that holds an open file, and the store holds its lock file open.
+#[cfg(unix)]
 #[test]
 fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
-    let dir = crate::test_support::temp_dir("keystore-readonly");
+    let dir = crate::test_support::temp_dir("keystore-unsaved");
     std::fs::create_dir_all(&dir).expect("create the store's directory");
     let path = dir.join("keys.json");
     let store = KeyStore::create(&path, "test-passphrase").expect("open");
     let before = store.generate_key("issuer").expect("generate");
 
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).expect("read-only");
-    // A save writes into this directory, so the test means something only if this
-    // process cannot write into it.
-    assert!(
-        std::fs::File::create(dir.join("probe")).is_err(),
-        "the test needs a user who cannot write into a read-only directory"
-    );
+    let aside = dir.with_extension("aside");
+    std::fs::rename(&dir, &aside).expect("move the store's directory aside");
     let rotated = store.rotate_key_to("issuer", KeyAlgorithm::EcdsaP256);
     let generated = store.generate_key_with("other", KeyAlgorithm::EcdsaP256);
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).expect("restore");
+    std::fs::rename(&aside, &dir).expect("move the store's directory back");
 
     assert!(rotated.is_err(), "a rotation whose save fails must fail");
     assert!(
@@ -57,4 +52,31 @@ fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
     );
     assert!(!reopened.has_key("other"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A save whose rename has replaced the file, and whose directory sync then fails, returns
+/// that error with the handle holding what the file holds, so the next save keeps the key.
+#[test]
+fn a_save_whose_directory_sync_fails_leaves_the_handle_as_the_file_is() {
+    let (store, path) = temp_store_at("persist-sync-fails", "test-passphrase");
+    store.generate_key("issuer").expect("generate");
+
+    let generated =
+        with_failing_dir_sync(|| store.generate_key_with("other", KeyAlgorithm::EcdsaP256));
+    assert!(
+        generated.is_err(),
+        "a save that is not durable returns its error"
+    );
+    let held = store
+        .load_key("other")
+        .expect("the file has the key, and so does the handle");
+    assert_eq!(held.algorithm(), KeyAlgorithm::EcdsaP256);
+
+    store.archive_key("issuer").expect("a later save");
+    drop(store);
+    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    assert_eq!(
+        reopened.load_key("other").expect("load").fingerprint,
+        held.fingerprint
+    );
 }

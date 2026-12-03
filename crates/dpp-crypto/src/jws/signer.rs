@@ -109,6 +109,9 @@ pub fn sign_typed_with(
         // The revoked key's own error, so that a caller can still recover it with
         // `downcast_ref::<KeyRevoked>()`.
         SignError::Revoked(revoked) => anyhow::Error::new(revoked),
+        // Likewise, `downcast_ref::<KeyStoreClosed>()`.
+        SignError::StoreClosed(closed) => anyhow::Error::new(closed),
+        SignError::Removed(removed) => anyhow::Error::new(removed),
         other => anyhow::Error::new(other),
     })
 }
@@ -120,8 +123,9 @@ pub fn sign_typed_with(
 /// `alg` and `typ` and no `kid` (RFC 9901 clause 4.3).
 ///
 /// # Errors
-/// [`SignError::Revoked`] if `key` is revoked, and [`SignError::Backend`] if the backend
-/// that holds it could not sign.
+/// [`SignError::Revoked`] if `key` is revoked, [`SignError::Removed`] if its key store
+/// replaced it, [`SignError::StoreClosed`] if its key store was dropped, and
+/// [`SignError::Backend`] if the backend that holds it could not sign.
 pub(crate) fn sign_with_header(
     key: &KeyEntry,
     header: &serde_json::Map<String, Value>,
@@ -153,7 +157,7 @@ pub fn verify(store: &dyn KeyBackend, key_id: &str, jws: &str) -> anyhow::Result
     }
 
     let key = store.load_key(key_id)?;
-    if key.revoked {
+    if key.is_revoked() {
         return Err(KeyRevoked {
             fingerprint: key.fingerprint.clone(),
         }

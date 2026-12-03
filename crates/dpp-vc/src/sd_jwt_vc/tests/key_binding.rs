@@ -3,6 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
+use dpp_crypto::jws::KeyAlgorithm;
 use dpp_crypto::keystore::{KeyEntry, KeyStore};
 use dpp_crypto::sd_jwt::{
     KeyBinding, KeyBindingPolicy, SdJwt, SdJwtError, build_payload, conceal,
@@ -12,7 +13,7 @@ use dpp_domain::ProductGroup;
 
 use super::super::{Issuance, PASSPORT_CLAIM, SdJwtVcError, TYP, issue, vct_for, verify};
 use super::common::*;
-use crate::test_support::temp_store;
+use crate::test_support::{memory_key, temp_store};
 
 const AUDIENCE: &str = "https://verifier.example";
 const NONCE: &str = "n-0S6_WzA2Mj";
@@ -22,9 +23,7 @@ fn vct() -> String {
 }
 
 fn holder() -> KeyEntry {
-    temp_store("sd-jwt-vc-holder", "holder")
-        .load_key("holder")
-        .expect("the key was just generated")
+    memory_key("holder", KeyAlgorithm::Ed25519)
 }
 
 /// The fixture credential, bound to `holder`.

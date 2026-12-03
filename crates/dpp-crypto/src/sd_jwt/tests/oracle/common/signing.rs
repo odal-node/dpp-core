@@ -9,7 +9,7 @@ use crate::jws::sign_typed;
 use crate::jws::verifier::verify_jws;
 use crate::keystore::{KeyEntry, KeyStore};
 use crate::sd_jwt::{KeyBindingPolicy, SdJwt};
-use crate::test_support::temp_store;
+use crate::test_support::{memory_key, temp_store};
 
 const KEY_ID: &str = "sdjwt-oracle-issuer";
 
@@ -151,9 +151,7 @@ pub(crate) fn ed25519_key(public_key_b64: &str) -> Option<crate::jws::PublicKey>
 /// A Holder: the Ed25519 key an Issuer names in `cnf` and binds a presentation
 /// with.
 pub(crate) fn holder(label: &str) -> KeyEntry {
-    temp_store(label, "holder")
-        .load_key("holder")
-        .expect("the key was just generated")
+    memory_key(label)
 }
 
 /// [`structure`] for a Verifier whose policy requires Key Binding: clause 7.1,

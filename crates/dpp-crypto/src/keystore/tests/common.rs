@@ -23,3 +23,12 @@ pub(super) fn temp_store_at(label: &str, passphrase: &str) -> (KeyStore, PathBuf
     let store = KeyStore::create(&path, passphrase).expect("open key store");
     (store, path)
 }
+
+/// Run `save` with every directory sync on this thread failing, as a sync after a rename
+/// can: the save replaces the file, then returns the sync's error.
+pub(super) fn with_failing_dir_sync<T>(save: impl FnOnce() -> T) -> T {
+    super::super::store::FAIL_DIR_SYNC.set(true);
+    let result = save();
+    super::super::store::FAIL_DIR_SYNC.set(false);
+    result
+}

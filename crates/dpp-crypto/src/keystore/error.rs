@@ -1,7 +1,7 @@
 //! Errors of the keystore module.
 //!
 // LAYOUT-DEVIATION: rule 1 counts three public types as a file that is no longer about
-// one thing, but it is a rule about types that have gravity. None of these five has an
+// one thing, but it is a rule about types that have gravity. None of these seven has an
 // `impl` block or a serde derive, and each runs 15 to 30 lines with its docs. Each is one
 // way the key store refuses, and rule 14 asks for a module's failure modes to be read in
 // one file without reading the module.
@@ -87,17 +87,54 @@ pub struct KeyStoreMissing {
 ///
 /// A key is revoked when it is compromised, and a revoked key signs nothing. Every
 /// signature this crate makes passes through [`KeyEntry::sign`](super::KeyEntry::sign),
-/// which refuses one. It reads the
-/// `revoked` flag the entry carries, which [`KeyStore::load_key`](super::KeyStore::load_key)
-/// copies when it loads: an entry loaded before the revocation keeps its copy and
-/// still signs, so load the key again after revoking it. The remedy is a new current key:
-/// [`KeyStore::revoke_and_rotate`](super::KeyStore::revoke_and_rotate) issues one and
-/// keeps the revoked key archived as revoked, so it stays out of every published key set.
+/// which refuses one. A [`KeyStore`](super::KeyStore) shares each key's revocation with
+/// every entry it has handed out for it, so once
+/// [`KeyStore::revoke_and_rotate`](super::KeyStore::revoke_and_rotate) returns, an entry
+/// loaded before it refuses at its next signature. The remedy is a new current key:
+/// `revoke_and_rotate` issues one and keeps the revoked key archived as revoked, so it stays
+/// out of every published key set.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("key {fingerprint} is revoked; give it a successor with `KeyStore::revoke_and_rotate`")]
 #[non_exhaustive]
 pub struct KeyRevoked {
     /// The revoked key's fingerprint, the hex SHA-256 of its public key.
+    pub fingerprint: String,
+}
+
+/// A key that its key store replaced was asked to sign.
+///
+/// [`KeyStore::generate_key`](super::KeyStore::generate_key) and
+/// [`generate_key_with`](super::KeyStore::generate_key_with) replace the key under an id
+/// without archiving it, so the store no longer holds the key and no key set publishes it:
+/// a signature by it would never verify. An entry loaded before the replacement refuses
+/// with this error. Load the current key. A rotation does not replace a key in this sense,
+/// since it archives the key it retires and keeps it published.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("key {fingerprint} is no longer in its key store, which replaced it; load the current key")]
+#[non_exhaustive]
+pub struct KeyRemoved {
+    /// The replaced key's fingerprint, the hex SHA-256 of its public key.
+    pub fingerprint: String,
+}
+
+/// A key was asked to sign after the key store it came from was dropped.
+///
+/// A store's lock keeps every other handle off its file, so while the store is open no
+/// other handle can revoke a key it holds, and the store reaches each entry it handed out
+/// when it revokes one. Once the store is dropped that lock is gone: another handle can
+/// open the file and revoke the key, and nothing would reach this entry. So the entry
+/// refuses to sign. Open the store, and load the key again. A key the store had revoked or
+/// replaced before it was dropped goes on refusing with [`KeyRevoked`] or [`KeyRemoved`]. An
+/// entry from an in-memory store never refuses this way: no other handle can reach a dropped
+/// in-memory store's keys, so its entries keep the state they had.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "key {fingerprint} came from a key store that is now closed, so a revocation would not \
+     reach it; open the key store and load the key again"
+)]
+#[non_exhaustive]
+pub struct KeyStoreClosed {
+    /// The key's fingerprint, the hex SHA-256 of its public key.
     pub fingerprint: String,
 }
 
@@ -112,6 +149,14 @@ pub enum SignError {
     /// The key is revoked, and a revoked key signs nothing.
     #[error(transparent)]
     Revoked(#[from] KeyRevoked),
+    /// The key was replaced in its key store and is no longer published, so a signature by it
+    /// would never verify.
+    #[error(transparent)]
+    Removed(#[from] KeyRemoved),
+    /// The key came from a key store that has since been dropped, so a revocation would not
+    /// reach it.
+    #[error(transparent)]
+    StoreClosed(#[from] KeyStoreClosed),
     /// The backend that holds the key could not sign: the device or service was not
     /// reachable, or refused. The text is the backend's own and carries no key material.
     #[error("the key could not sign: {0}")]
