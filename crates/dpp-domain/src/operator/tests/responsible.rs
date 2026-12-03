@@ -23,12 +23,14 @@ fn all_lists_every_variant() {
             | OperatorRole::Repurposer
             | OperatorRole::PreparerForReuse
             | OperatorRole::Repairer
-            | OperatorRole::Recycler => {}
+            | OperatorRole::Recycler
+            | OperatorRole::ProducerResponsibilityOrganisation
+            | OperatorRole::WasteManagementOperator => {}
         }
     }
     assert_eq!(
         OperatorRole::ALL.len(),
-        10,
+        12,
         "a variant was added to the match above but not to ALL"
     );
 }
@@ -60,6 +62,46 @@ fn art_4_2_admits_exactly_the_four_the_regulation_names() {
 fn a_distributor_can_never_be_the_art_4_operator() {
     assert!(!OperatorRole::Distributor.can_be_art_4_operator());
     assert!(!OperatorRole::Recycler.can_be_art_4_operator());
+}
+
+/// Neither waste role is one of the four Art. 4(2) names. A producer
+/// responsibility organisation and a waste management operator take over a waste
+/// battery under Regulation (EU) 2023/1542 Art. 77(7), second subparagraph, which
+/// is a different question from who answers for the product under Art. 4(2) of
+/// Regulation (EU) 2019/1020.
+#[test]
+fn a_waste_role_can_never_be_the_art_4_operator() {
+    assert!(!OperatorRole::ProducerResponsibilityOrganisation.can_be_art_4_operator());
+    assert!(!OperatorRole::WasteManagementOperator.can_be_art_4_operator());
+}
+
+/// Both waste roles are in `ALL`, so a host that walks the list to describe the
+/// roles it accepts sees them.
+#[test]
+fn the_waste_roles_are_in_all() {
+    assert!(OperatorRole::ALL.contains(&OperatorRole::ProducerResponsibilityOrganisation));
+    assert!(OperatorRole::ALL.contains(&OperatorRole::WasteManagementOperator));
+}
+
+/// The waste roles are spelled as every other role is: camelCase on the wire,
+/// and each reads back to the variant it was written from.
+#[test]
+fn the_waste_roles_serialise_camel_case_and_round_trip() {
+    for (role, wire) in [
+        (
+            OperatorRole::ProducerResponsibilityOrganisation,
+            "producerResponsibilityOrganisation",
+        ),
+        (
+            OperatorRole::WasteManagementOperator,
+            "wasteManagementOperator",
+        ),
+    ] {
+        let json = serde_json::to_value(&role).unwrap();
+        assert_eq!(json, wire);
+        let back: OperatorRole = serde_json::from_value(json).unwrap();
+        assert_eq!(back, role);
+    }
 }
 
 /// The transfer chain is a persisted shape, so an operator stored before the

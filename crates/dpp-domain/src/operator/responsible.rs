@@ -150,11 +150,14 @@ impl ResponsibleOperator {
 /// may be *the* responsible operator: a manufacturer established in the Union;
 /// an importer, where the manufacturer is not; an authorised representative
 /// with a written mandate; and a fulfilment service provider established in the
-/// Union, where no other is. This enum holds those four and five more, because
+/// Union, where no other is. This enum holds those four and eight more, because
 /// it also describes who a passport can be *transferred to* — a remanufacturer
 /// or a preparer for reuse takes over responsibility without being an Art. 4(2)
-/// designation, and a distributor appears in the chain while never being able
-/// to be the responsible operator at all.
+/// designation; a producer responsibility organisation or a waste management
+/// operator takes over a waste battery's responsibility under Art. 77(7), second
+/// subparagraph, of Regulation (EU) 2023/1542 without being one either; and a
+/// distributor appears in the chain while never being able to be the responsible
+/// operator at all.
 ///
 /// [`ResponsibilityBasis`](super::ResponsibilityBasis) is what narrows the set
 /// where the narrowing matters.
@@ -191,6 +194,18 @@ pub enum OperatorRole {
     Repairer,
     /// Processes end-of-life products for material recovery.
     Recycler,
+    /// A legal entity that organises the fulfilment of extended producer
+    /// responsibility obligations on behalf of several producers, Regulation (EU)
+    /// 2023/1542, Art. 3(49). Under Art. 77(7), second subparagraph, it takes over
+    /// the responsibility for a waste battery's Art. 77(4) obligations where the
+    /// producer has appointed it under Art. 57(1).
+    ProducerResponsibilityOrganisation,
+    /// A natural or legal person dealing on a professional basis with the separate
+    /// collection or treatment of waste batteries, Regulation (EU) 2023/1542,
+    /// Art. 3(56). Under Art. 77(7), second subparagraph, it takes over the
+    /// responsibility for a waste battery's Art. 77(4) obligations where it is
+    /// selected under Art. 57(8).
+    WasteManagementOperator,
 }
 
 impl OperatorRole {
@@ -211,6 +226,8 @@ impl OperatorRole {
         Self::PreparerForReuse,
         Self::Repairer,
         Self::Recycler,
+        Self::ProducerResponsibilityOrganisation,
+        Self::WasteManagementOperator,
     ];
 
     /// Whether this role can be the responsible operator under Art. 4(2) of

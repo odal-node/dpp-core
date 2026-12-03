@@ -295,6 +295,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`OperatorRole` names a producer responsibility organisation and a waste management
+  operator.** `OperatorRole::ProducerResponsibilityOrganisation` and
+  `OperatorRole::WasteManagementOperator` are the two receivers of a waste battery's
+  responsibility under Regulation (EU) 2023/1542, Art. 77(7), second subparagraph, besides
+  the producer. They serialise as `producerResponsibilityOrganisation` and
+  `wasteManagementOperator`, and are in `OperatorRole::ALL`. Neither can be the Art. 4(2)
+  operator. A waste handover can now record its receiver's role, where before it had to
+  leave the role unstated or name a role that is not true of the receiver. A reader built
+  before this release refuses either value. (#729)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
