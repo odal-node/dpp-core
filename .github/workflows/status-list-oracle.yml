@@ -19,8 +19,9 @@
 # Checks, in order, each a step so a failure names itself:
 #
 #   1. the corpus: 34 Status List Tokens built by our code. Seventeen this crate
-#      accepts (every width of 1, 2, 4 and 8 bits under EdDSA, ES256, ES384 and
-#      ES512, and the draft's own example) and seventeen it refuses, each for one
+#      accepts, signed by `sign_status_list_token` (every width of 1, 2, 4 and 8
+#      bits under EdDSA, ES256, ES384 and ES512, and the draft's own example) and
+#      seventeen it refuses, written by hand, each for one
 #      reason (typ, sub against uri, exp, a claim's type, ttl, bits, a padded `lst`,
 #      a gzip `lst`, an index past the list, a signature by another key). The
 #      library, with Node's `crypto` checking each signature, must read the first

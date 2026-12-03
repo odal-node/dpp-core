@@ -295,6 +295,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`dpp_vc::token_status_list::sign_status_list_token` signs a Status List Token.** A
+  status issuer that publishes its own list, the one an SD-JWT VC from `sd_jwt_vc::issue`
+  refers to, no longer assembles the JWT of draft-ietf-oauth-status-list-21 section 5.1
+  itself. It takes a `&dyn KeyBackend`, a key id, a `TokenStatusList` and a
+  `StatusListIssuance` (`uri`, `issued_at`, and `exp` and `ttl` as options), and writes
+  the protected header `typ`, `alg` and `kid` (the key's thumbprint URI, as
+  `sd_jwt_vc::issue` writes it) over the claims `sub`, `iat` and `status_list`, with `exp`
+  and `ttl` only where they are set. It signs under whatever algorithm the key has
+  (Ed25519, P-256, P-384 or P-521), reads no clock, and refuses an empty `uri`, an `exp`
+  that is not after `iat`, and a zero `ttl`, which `StatusListToken::verify` would refuse
+  or no credential could name. A signed token passes `StatusListToken::verify` and reads
+  back each entry as set, for 1, 2, 4 and 8 bits under each algorithm, on the draft's own
+  example list and its Appendix C lists. `TokenStatusListError` gains `Signing` and
+  `EmptyValidityWindow`. The accepted tokens of the `status-list-oracle.yml` corpus are
+  now signed this way, so `@owf/token-status-list` reads what this crate writes. Hosting
+  the token stays the host's, and no conformance is claimed to the draft. (#728)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
