@@ -35,11 +35,105 @@ did:web:manufacturer.example.com
 
 did:web:manufacturer.example.com:path:subpath
     -> GET https://manufacturer.example.com/path/subpath/did.json
+
+did:web:manufacturer.example.com%3A8443
+    -> GET https://manufacturer.example.com:8443/.well-known/did.json
 ```
 
 **Trust model:** if you trust that the manufacturer controls the domain (through DNS,
 the HTTPS certificate and domain registration), you trust the public keys in its DID
 document.
+
+### From a DID to its URL
+
+```rust
+let url = dpp_vc::did_web_document_url("did:web:example.com%3A3000:user:alice")?;
+assert_eq!(url, "https://example.com:3000/user/alice/did.json");
+```
+
+`did_web_document_url` is pure. It applies the resolution steps of the W3C Credentials
+Community Group's *did:web Method Specification* (<https://w3c-ccg.github.io/did-method-web/>,
+an unofficial draft, read on 2026-12-03): replace each `:` with `/`, percent-decode the
+colon before a port, prepend `https://`, add `/.well-known` when there is no path, and
+append `/did.json`. `did_for` makes the DID from a base URL, and for the host and port
+forms the two are inverses. It returns a `DidWebUrlError` for a DID the method does not
+allow:
+
+| Refused | Variant |
+|---|---|
+| Not `did:web:` in lowercase | `NotDidWeb` |
+| No host | `MissingHost` |
+| A character outside letters, digits, `.`, `-`, `_`, `:` and `%`, so no DID URL (`/`, `?`, `#`), no `@`, no Unicode, no brackets | `DisallowedCharacter` |
+| A `%` escape other than the colon before a port, or any in a path | `UnexpectedPercentEncoding` |
+| A host that is not a domain name (empty or over-long label, a leading or trailing `-`, a name over 253 characters) | `InvalidHost` |
+| An IP address, or a host a URL parser reads as one | `IpAddress` |
+| A port that is not 1 to 65535 | `InvalidPort` |
+| An empty path segment | `EmptyPathSegment` |
+| A path segment `.` or `..` | `DotPathSegment` |
+
+The specification says the identifier "MUST NOT include IP addresses", so the function
+refuses an IP address whichever address it is. That includes `127.1`, `2130706433` and
+`0x7f.0.0.1`, which a URL parser reads as IPv4 addresses. This is a rule about what a
+`did:web` DID is, and it is not an access rule: a domain *name* can resolve to a loopback
+or private address, only DNS can say, and this library does no DNS. That check belongs to
+the fetch, below. `localhost` is such a name and passes the function.
+
+The specification is silent on a `%` escape in a path, so the function refuses every one:
+`%2F` or `%2e%2e` would let a DID read as one path and fetch another.
+
+### The fetch contract
+
+This library does not fetch. The application that does follows these rules. The
+specification fixes rules 1 and 4. It says nothing about redirects, private addresses,
+caching or a key the document no longer lists, so rules 2, 3, 5 and 6 are this
+repository's.
+
+1. **HTTPS only.** Fetch the URL `did_web_document_url` returned, with `GET`, and never
+   at another scheme. A TLS failure is a failed fetch. The certificate must be valid
+   for the host name in the DID, and the TLS settings follow the specification's in-transit
+   security section, which this document does not restate.
+2. **A redirect is a failed fetch.** Do not follow any 3xx response. A redirect would
+   take the fetch to a host the DID does not name, where the certificate checked is that
+   host's and the address rules below would have to be applied again. An operator serves
+   the document at the URL the DID gives. A verifier that follows redirects anyway applies
+   every rule in this list to each hop, refuses any hop that is not HTTPS, and still
+   compares the document's `id` with the DID it began with.
+3. **Refuse private and loopback addresses, after DNS resolution.** Resolve the host,
+   then refuse the fetch if any returned address, IPv4 or IPv6, is one the IANA IPv4 and
+   IPv6 special-purpose address registries mark as not globally reachable (read
+   2026-12-03). Among them: loopback (`127.0.0.0/8`, `::1`), private use (`10.0.0.0/8`,
+   `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link local (`169.254.0.0/16`, which
+   holds the address cloud hosts serve credentials from, and `fe80::/10`), shared address
+   space (`100.64.0.0/10`), and the unspecified, benchmarking, documentation and reserved
+   blocks. Also refuse multicast (`224.0.0.0/4`, `ff00::/8`). An address that carries an
+   IPv4 address inside it is checked by the one inside: `::ffff:0:0/96`, the NAT64 prefix
+   `64:ff9b::/96` and 6to4 `2002::/16`; refuse Teredo `2001::/32`. Then connect to an
+   address from the set that was checked, and never to the result of a second lookup, which
+   a hostile DNS server can answer differently. The certificate is still checked against
+   the host name, not the address. A fetch through an HTTP proxy resolves at the proxy, so
+   the proxy must enforce this rule, or the verifier must not use one.
+4. **Check the document.** Only a 200 response is a document. Its `id` must equal, as text, the DID the fetch was made for
+   (the specification's resolution step 7). `resolve_verification_key` then checks that
+   the `kid` names that same `id`. Bound the size of the body and the time of the fetch.
+5. **Cache for at most one hour.** Keep a document only after a fetch that passed every
+   rule above, for no longer than 60 minutes from the fetch, and for less if the response
+   says so (`Cache-Control: no-store`, or a shorter `max-age`). A longer `max-age` does not
+   extend it. The bound is the longest a key can verify after the issuer has removed it
+   from the document. When the time is up, fetch again; if that fails, verification
+   fails, and the expired copy is not used instead. A failed fetch is never kept as an
+   answer to which keys a DID has.
+6. **A document that no longer lists the key is the answer.** A passport verifies against
+   the document as it stands at the fetch. `resolve_verification_key` returns `None`
+   for a key the document does not list, so the passport does not verify, and that is
+   intended. Rotation keeps the old key in the document, so passports it signed keep
+   verifying. A **revoked** key is never listed, so passports it signed stop. A signature
+   made by a key that is later found compromised cannot be told from one a thief made
+   after, and the library has no record of when a signature was made, so the document
+   cannot vouch for what a revoked key signed. The verifier therefore does not fall back to
+   the current key, to an older cached document, or to a copy it kept for the purpose, and
+   it does not treat the missing key as an unavailable document. It reports the passport as
+   not verified. To make such a passport verify again, the issuer publishes a new version of
+   it, signed with a key the document lists.
 
 ---
 
@@ -231,7 +325,7 @@ verify_jws(jws_compact, &key)?;
 The verifier:
 
 1. Takes the issuer's DID document as an argument. This library does no network I/O, so
-   your application fetches it first, by the `did:web` resolution rule.
+   your application fetches it first, under the fetch contract in §2.
 2. Resolves the verification method the JWS `kid` names, with the binding checks of
    Controlled Identifiers v1.0 §3.3: the document is the one the `kid` names, the method
    belongs to that document, and `assertionMethod` references it. A `kid` that is a

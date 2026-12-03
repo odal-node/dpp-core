@@ -295,6 +295,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`did_web_document_url` turns a `did:web` DID into the URL of its DID document.** It is
+  pure, and applies the resolution steps of the W3C Credentials Community Group's
+  *did:web Method Specification*: `did:web:example.com%3A3000:user:alice` gives
+  `https://example.com:3000/user/alice/did.json`, and a DID with no path gives
+  `/.well-known/did.json`. For the host and port forms it inverts `did_for`. It returns
+  the new `DidWebUrlError` for a DID the method does not allow: not `did:web`, no host, a
+  character outside the DID identifier alphabet, a `%` escape other than the port's colon,
+  a host that is not a domain name, an IP address (which the specification forbids, and
+  which includes `127.1` and `2130706433`, spellings a URL parser reads as IPv4), a port
+  outside 1 to 65535, and an empty, `.` or `..` path segment. A domain name that resolves
+  to a private or loopback address is not refused, since only DNS can say. `did_for` is
+  unchanged. `docs/architecture/IDENTITY.md` now states the contract for the fetch the
+  caller performs: HTTPS only, no redirects, refusing private and loopback addresses after
+  DNS resolution, caching for at most one hour, and treating a document that no longer
+  lists a key as the answer, so a passport a revoked key signed no longer verifies. (#696)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
