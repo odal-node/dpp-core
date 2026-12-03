@@ -8,6 +8,7 @@ use zeroize::Zeroizing;
 
 use super::backend::KeyBackend;
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
+use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, archived_key_name, check_key_id};
 use super::store::{PublicKeyInfo, default_algorithm};
 use crate::jws::algorithm::KeyAlgorithm;
@@ -23,10 +24,25 @@ use crate::jws::public_key::PublicKey;
 ///
 /// Rotation behaves as the file store's does: the replaced key is archived under its own
 /// algorithm, a compromise revokes every record that holds the key, and a revoked key
-/// stays revoked when it is archived again.
-#[derive(Default)]
+/// stays revoked when it is archived again. As with the file store, an entry signs only
+/// while the store still publishes its key: once a revocation returns every entry of the
+/// revoked key refuses, and a key replaced by `generate_key` refuses. Unlike the file
+/// store's, an entry keeps the state it has when the store is dropped: no other handle can
+/// reach the keys of a dropped in-memory store, so nothing can change them.
 pub struct MemoryKeyStore {
     records: RwLock<HashMap<String, Record>>,
+    /// The revocation cells of the entries this store hands out. Taken after `records`
+    /// and never before it.
+    revocations: RevocationRegistry,
+}
+
+impl Default for MemoryKeyStore {
+    fn default() -> Self {
+        Self {
+            records: RwLock::default(),
+            revocations: RevocationRegistry::keeping(),
+        }
+    }
 }
 
 /// One key: its secret, so that [`load_key`](KeyBackend::load_key) can hand out a fresh
@@ -41,8 +57,8 @@ struct Record {
 }
 
 impl Record {
-    /// A fresh key pair, as a record and as the entry to hand back.
-    fn generate(algorithm: KeyAlgorithm) -> (Self, KeyEntry) {
+    /// A fresh key pair, as a record and as the material to build the entry from.
+    fn generate(algorithm: KeyAlgorithm) -> (Self, SigningMaterial) {
         let material = SigningMaterial::generate(algorithm);
         let public = material.public_key();
         let fingerprint = fingerprint_of(&public);
@@ -50,18 +66,19 @@ impl Record {
             secret: material.secret(),
             algorithm,
             public,
-            fingerprint: fingerprint.clone(),
+            fingerprint,
             revoked: false,
         };
-        (record, KeyEntry::new(material, fingerprint, false))
+        (record, material)
     }
 
-    fn entry(&self) -> Result<KeyEntry> {
+    fn entry(&self, revocations: &RevocationRegistry) -> Result<KeyEntry> {
         let material = SigningMaterial::from_secret(self.algorithm, &self.secret)?;
+        let revocation = revocations.cell(&self.fingerprint, self.revoked);
         Ok(KeyEntry::new(
             material,
             self.fingerprint.clone(),
-            self.revoked,
+            revocation,
         ))
     }
 
@@ -88,6 +105,21 @@ impl MemoryKeyStore {
         self.records.write().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Bring the revocation cells in line with `map`, which the caller has just changed
+    /// under the records write lock.
+    fn reconcile(&self, map: &HashMap<String, Record>) {
+        self.revocations.reconcile(
+            map.values()
+                .map(|record| (record.fingerprint.as_str(), record.revoked)),
+        );
+    }
+
+    /// The entry for `material`, which the caller has just installed under `fingerprint`.
+    fn new_entry(&self, material: SigningMaterial, fingerprint: String) -> KeyEntry {
+        let revocation = self.revocations.cell(&fingerprint, false);
+        KeyEntry::new(material, fingerprint, revocation)
+    }
+
     /// Poison the lock, as a thread that panics while it holds it does.
     #[cfg(test)]
     pub(super) fn poison_for_test(&self) {
@@ -104,7 +136,7 @@ impl KeyBackend for MemoryKeyStore {
         let map = self.read();
         map.get(key_id)
             .ok_or_else(|| anyhow::anyhow!("no key found for {key_id}"))?
-            .entry()
+            .entry(&self.revocations)
     }
 
     fn public_key(&self, key_id: &str) -> Option<PublicKeyInfo> {
@@ -140,10 +172,12 @@ impl KeyBackend for MemoryKeyStore {
 
     fn generate_key_with(&self, key_id: &str, algorithm: KeyAlgorithm) -> Result<KeyEntry> {
         check_key_id(key_id)?;
-        let (record, entry) = Record::generate(algorithm);
+        let (record, material) = Record::generate(algorithm);
+        let fingerprint = record.fingerprint.clone();
         let mut map = self.write();
         map.insert(key_id.to_owned(), record);
-        Ok(entry)
+        self.reconcile(&map);
+        Ok(self.new_entry(material, fingerprint))
     }
 
     fn rotate(
@@ -158,7 +192,8 @@ impl KeyBackend for MemoryKeyStore {
             map.get(key_id)
                 .map_or_else(default_algorithm, |record| record.algorithm)
         });
-        let (record, entry) = Record::generate(algorithm);
+        let (record, material) = Record::generate(algorithm);
+        let fingerprint = record.fingerprint.clone();
         if let Some(current) = map.get(key_id).cloned() {
             if revoke_old {
                 // Earlier archives of this key hold the same material, so a compromise
@@ -176,6 +211,7 @@ impl KeyBackend for MemoryKeyStore {
             map.insert(archived_key_name(key_id), archived);
         }
         map.insert(key_id.to_owned(), record);
-        Ok(entry)
+        self.reconcile(&map);
+        Ok(self.new_entry(material, fingerprint))
     }
 }

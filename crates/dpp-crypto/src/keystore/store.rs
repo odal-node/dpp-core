@@ -20,6 +20,7 @@ use super::crypto::{
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
 use super::error::KeyStoreMissing;
 use super::lock::StoreLock;
+use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
@@ -250,6 +251,13 @@ impl UpgradeNeeded {
 /// know. Never run an older build against a file a newer one has open.
 pub struct KeyStore {
     pub(crate) path: std::path::PathBuf,
+    /// The revocation cells of the entries this store hands out. Taken after `records`
+    /// and never before it. Dropped with the store, which closes the cells.
+    ///
+    /// Declared before `lock`, because fields drop in declaration order: the cells close
+    /// before the lock is released, so no other handle can open the file and revoke a
+    /// key while an entry of this store still signs.
+    pub(crate) revocations: RevocationRegistry,
     /// The lock that makes this the only handle on the file. Held for as long as the
     /// handle is, and moved, not released, when `open_and_migrate` re-opens the file.
     pub(crate) lock: StoreLock,
@@ -345,7 +353,7 @@ impl KeyStore {
             }
         }
         let store = Self::fresh(path, passphrase, lock)?;
-        // Not `persist_envelope`, whose rename replaces whatever is at the path: the lock
+        // Not `commit`, whose rename replaces whatever is at the path: the lock
         // stops other handles, not a process that writes the file directly, so the path
         // is claimed again at the commit, which fails if anything got there first.
         write_new(&store.path, &store.envelope_bytes(&KeyRecordMap::new())?)?;
@@ -466,6 +474,7 @@ impl KeyStore {
                     integrity_key,
                     salt,
                     records: RwLock::new(envelope.keys),
+                    revocations: RevocationRegistry::closing(),
                     needs_migration: RwLock::new(false),
                     upgrade_needed,
                     records_bound,
@@ -505,6 +514,7 @@ impl KeyStore {
                     integrity_key,
                     salt,
                     records: RwLock::new(records),
+                    revocations: RevocationRegistry::closing(),
                     needs_migration: RwLock::new(true),
                     upgrade_needed: Some(UpgradeNeeded::LegacyKdf),
                     // A legacy store predates binding by definition; migration
@@ -536,6 +546,7 @@ impl KeyStore {
             integrity_key,
             salt,
             records: RwLock::new(HashMap::new()),
+            revocations: RevocationRegistry::closing(),
             needs_migration: RwLock::new(false),
             upgrade_needed: None,
             // Nothing to migrate: every record this store will ever hold is
@@ -551,6 +562,11 @@ impl KeyStore {
 
     /// Generate a key of `algorithm` under `key_id`, replacing any key there.
     ///
+    /// The key it replaces is not archived, so the store no longer holds it, unless an
+    /// earlier [`archive_key`](Self::archive_key) kept a copy. Every entry of a replaced key
+    /// refuses to sign with [`KeyRemoved`](super::KeyRemoved), since no key set publishes
+    /// it. To retire a key and keep it published, use [`rotate_key`](Self::rotate_key).
+    ///
     /// # Errors
     /// When `key_id` contains `#archived-`, which is how a rotation names an archived
     /// key, when the store still needs migration, or when it cannot be written.
@@ -563,23 +579,67 @@ impl KeyStore {
             );
         }
         let material = SigningMaterial::generate(algorithm);
-        let (record, entry) = self.seal_new_record(material)?;
-        {
-            let mut map = self.records.write().expect("key store write lock poisoned");
-            let mut proposed = map.clone();
-            proposed.insert(key_id.to_owned(), record);
-            self.persist_envelope(&proposed)?;
-            *map = proposed;
-        }
-        Ok(entry)
+        let (record, material) = self.seal_new_record(material)?;
+        let fingerprint = record.fingerprint.clone();
+        let mut map = self.records.write().expect("key store write lock poisoned");
+        let mut proposed = map.clone();
+        proposed.insert(key_id.to_owned(), record);
+        self.commit(&mut map, proposed)?;
+        Ok(self.new_entry(material, fingerprint))
     }
 
-    /// Encrypt fresh key material into a record bound to its own fingerprint,
-    /// and hand back the in-memory entry beside it. Writes nothing.
+    /// Save `proposed`, make it the map the store holds, and bring the revocation cells in
+    /// line with it. `map` is the records write guard, and it stays held throughout, so a
+    /// `load_key` never sees a map that a cell has not caught up with. Every write goes
+    /// through here.
+    ///
+    /// A save that fails before its rename has changed nothing, and `map` and every cell
+    /// stay as they were. Once the rename has replaced the file, the file holds `proposed`,
+    /// so the store takes it, even when the directory sync that follows fails. That error
+    /// is returned after the install, and the next write starts from what the file holds
+    /// rather than undoing it.
+    ///
+    /// On Unix the directory is synced after the rename, so a save that returns survives a
+    /// crash: the rename changes the directory, and syncing the file does not make that
+    /// change durable. Without it, a power loss could bring back the store as it was before
+    /// the save, without a key the save added. See [`sync_dir_of`].
+    pub(crate) fn commit(&self, map: &mut KeyRecordMap, proposed: KeyRecordMap) -> Result<()> {
+        let bytes = self.envelope_bytes(&proposed)?;
+        atomic_write(&self.path, &bytes).context("Failed to write key store file")?;
+        *map = proposed;
+        self.reconcile_revocations(map);
+        sync_dir_of(&self.path).with_context(|| {
+            format!(
+                "the key store at {} was replaced, but its directory could not be synced, so \
+                 a crash may bring back the store it replaced",
+                self.path.display()
+            )
+        })
+    }
+
+    /// Reconcile the revocation cells with `map`: a key no record holds any more is
+    /// removed, and one that every record holding it marks revoked is revoked.
+    pub(crate) fn reconcile_revocations(&self, map: &KeyRecordMap) {
+        self.revocations.reconcile(
+            map.values()
+                .map(|record| (record.fingerprint.as_str(), record.revoked)),
+        );
+    }
+
+    /// The entry for key material this store has just installed under `fingerprint`. Made
+    /// only after the record is in the map, so that a reconcile has seen it.
+    pub(crate) fn new_entry(&self, material: SigningMaterial, fingerprint: String) -> KeyEntry {
+        let revocation = self.revocations.cell(&fingerprint, false);
+        KeyEntry::new(material, fingerprint, revocation)
+    }
+
+    /// Encrypt fresh key material into a record bound to its own fingerprint, and hand
+    /// the material back beside it. Writes nothing, and makes no entry: an entry is made
+    /// with [`Self::new_entry`] once the record is installed.
     pub(crate) fn seal_new_record(
         &self,
         material: SigningMaterial,
-    ) -> Result<(KeyRecord, KeyEntry)> {
+    ) -> Result<(KeyRecord, SigningMaterial)> {
         let public = material.public_key();
         let fingerprint = fingerprint_of(&public);
         let verifying_key_hex = hex::encode(public.as_bytes());
@@ -602,9 +662,20 @@ impl KeyStore {
             verifying_key_hex,
             material.algorithm(),
         );
-        Ok((record, KeyEntry::new(material, fingerprint, false)))
+        Ok((record, material))
     }
 
+    /// Loads the current key under `key_id`.
+    ///
+    /// The entry signs only while this store still publishes its key. Once
+    /// [`Self::revoke_and_rotate`] returns, every entry the store has handed out for the
+    /// revoked key, this one included, refuses to sign at its next [`KeyEntry::sign`] with
+    /// [`KeyRevoked`](super::KeyRevoked). If [`Self::generate_key_with`] replaces the key
+    /// and no archive keeps it, the entry refuses with [`KeyRemoved`](super::KeyRemoved). A
+    /// signature already under way when a change commits may finish. If the store is
+    /// dropped, the entry refuses with [`KeyStoreClosed`](super::KeyStoreClosed), since the
+    /// store's lock no longer stops another handle from revoking the key: open the store and
+    /// load the key again.
     pub fn load_key(&self, key_id: &str) -> Result<KeyEntry> {
         let map = self.records.read().expect("key store read lock poisoned");
         let record = map
@@ -725,16 +796,12 @@ impl KeyStore {
         // The record's algorithm decides how the secret is read. It is covered by
         // the envelope HMAC, so it cannot be flipped without failing open.
         let material = SigningMaterial::from_secret(record.algorithm, raw.as_slice())?;
+        let revocation = self.revocations.cell(&record.fingerprint, record.revoked);
         Ok(KeyEntry::new(
             material,
             record.fingerprint.clone(),
-            record.revoked,
+            revocation,
         ))
-    }
-
-    pub(crate) fn persist_envelope(&self, map: &KeyRecordMap) -> Result<()> {
-        let bytes = self.envelope_bytes(map)?;
-        atomic_write(&self.path, &bytes).context("Failed to write key store file")
     }
 
     /// The store file's bytes for `map`: the envelope, with its integrity tag.
@@ -767,23 +834,14 @@ impl KeyStore {
 /// written before keeps its mode until its next save. On other platforms the file takes
 /// the permissions its directory gives.
 ///
-/// On Unix the store's directory is synced after the rename, so a save that returns
-/// survives a crash: the rename changes the directory, and syncing the file does not
-/// make that change durable. Without it, a power loss could bring back the store as it
-/// was before the save, without a key the save added. See [`sync_dir_of`].
+/// The directory is not synced here: [`KeyStore::commit`] syncs it once it has taken the
+/// map the file now holds, since an error from the sync comes after the file is replaced.
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     // `std::fs::rename` replaces an existing destination on both Unix and Windows.
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         anyhow::anyhow!("atomically replace key store: {e}")
-    })?;
-    sync_dir_of(path).with_context(|| {
-        format!(
-            "the key store at {} was replaced, but its directory could not be synced, so \
-             a crash may bring back the store it replaced",
-            path.display()
-        )
     })
 }
 
@@ -795,8 +853,8 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 /// written there after `create` looked, by a process that takes no lock, is never
 /// replaced, and a crash leaves either no store or a whole one. The temp name is removed
 /// either way. It needs a file system with hard links; on one without, it fails and names
-/// the error. On Unix the directory is then synced, as [`atomic_write`] syncs it, so a
-/// store that `create` returns survives a crash.
+/// the error. On Unix the directory is then synced, as [`KeyStore::commit`] syncs it after
+/// a save, so a store that `create` returns survives a crash.
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     let linked = std::fs::hard_link(&tmp, path);
@@ -831,6 +889,12 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Unix only, where a directory opens as a file; on other platforms it does nothing. A
 /// bare file name is in the current directory.
 pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if FAIL_DIR_SYNC.get() {
+        return Err(std::io::Error::other(
+            "a test made this directory sync fail",
+        ));
+    }
     #[cfg(unix)]
     {
         let dir = path
@@ -842,6 +906,14 @@ pub(crate) fn sync_dir_of(path: &Path) -> std::io::Result<()> {
     #[cfg(not(unix))]
     let _ = path;
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// While set, every [`sync_dir_of`] on this thread fails. A failed sync comes after a
+    /// rename has already replaced the store, which no file permission can stage for every
+    /// user, root included.
+    pub(crate) static FAIL_DIR_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.

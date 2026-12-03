@@ -6,7 +6,8 @@ use zeroize::Zeroizing;
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
 
-use super::error::{KeyRevoked, SignError};
+use super::error::{KeyRemoved, KeyRevoked, KeyStoreClosed, SignError};
+use super::revocation::{KeyState, RevocationCell};
 use super::signer::KeySigner;
 
 /// A key pair, ready to sign.
@@ -21,12 +22,25 @@ use super::signer::KeySigner;
 /// A [`KeyBackend`](super::KeyBackend) returns one from [`load_key`](super::KeyBackend::load_key),
 /// and it is one key for as long as it lives: a caller that takes the `kid` from it and
 /// then signs with it has a token whose header names the key that signed.
+///
+/// An entry made by a [`KeyStore`](super::KeyStore) signs only while its store still
+/// publishes its key. A store shares each key's state with every entry it hands out for
+/// it, whether the entry was loaded before a change or after, so [`sign`](Self::sign) has
+/// four outcomes. A key that is current or archived signs. A key revoked by
+/// [`revoke_and_rotate`](super::KeyStore::revoke_and_rotate) refuses with [`KeyRevoked`]
+/// once that call returns, at the entry's next `sign`. A key the store replaced, with
+/// [`generate_key`](super::KeyStore::generate_key) over it and no archive of it left,
+/// refuses with [`KeyRemoved`]. And an entry whose `KeyStore` has been dropped refuses with
+/// [`KeyStoreClosed`], since the store's lock is what keeps every other handle from
+/// revoking its keys: open the store and load the key again. A signature already under
+/// way when a change commits may finish. An entry that belongs to no store, one from
+/// [`from_private_jwk`](Self::from_private_jwk), is not affected by any store.
 #[non_exhaustive]
 pub struct KeyEntry {
     signer: Signer,
     pub fingerprint: String,
-    /// Whether this key has been revoked (see `KeyRecord::revoked`).
-    pub revoked: bool,
+    /// Whether the store still publishes the key, shared with the store that made the entry.
+    revocation: RevocationCell,
 }
 
 /// Where the private half is.
@@ -42,11 +56,15 @@ enum Signer {
 }
 
 impl KeyEntry {
-    pub(crate) fn new(material: SigningMaterial, fingerprint: String, revoked: bool) -> Self {
+    pub(crate) fn new(
+        material: SigningMaterial,
+        fingerprint: String,
+        revocation: RevocationCell,
+    ) -> Self {
         Self {
             signer: Signer::Local(material),
             fingerprint,
-            revoked,
+            revocation,
         }
     }
 
@@ -55,15 +73,31 @@ impl KeyEntry {
     ///
     /// The fingerprint is the hex SHA-256 of the signer's public key, which is the one the
     /// file store records, so a key has the same fingerprint wherever it is kept.
-    /// `revoked` is the backend's own record of whether the key is revoked.
+    ///
+    /// `revoked` is the backend's own record of whether the key is revoked, and the entry
+    /// carries it as given: nothing updates it afterwards. A backend that keeps its keys
+    /// behind a [`KeySigner`] refuses a revoked key where the key is kept, so a
+    /// revocation reaches an entry that was made before it.
     #[must_use]
     pub fn from_signer(signer: Box<dyn KeySigner>, revoked: bool) -> Self {
         let fingerprint = fingerprint_of(&signer.public_key());
         Self {
             signer: Signer::Backend(signer),
             fingerprint,
-            revoked,
+            revocation: RevocationCell::standalone(revoked),
         }
+    }
+
+    /// Whether the key is revoked.
+    ///
+    /// For an entry a [`KeyStore`](super::KeyStore) made, this follows the store: it is
+    /// `true` once [`revoke_and_rotate`](super::KeyStore::revoke_and_rotate) has revoked the
+    /// key, including for an entry loaded before. A key that was replaced, or whose store
+    /// was dropped, is not revoked, though its entry refuses to sign with [`KeyRemoved`] or
+    /// [`KeyStoreClosed`].
+    #[must_use]
+    pub fn is_revoked(&self) -> bool {
+        self.revocation.state() == KeyState::Revoked
     }
 
     /// The algorithm the key signs under, read from the key itself.
@@ -92,16 +126,39 @@ impl KeyEntry {
     ///
     /// # Errors
     ///
-    /// [`SignError::Revoked`] if the key is revoked. Every key set built from a key store
-    /// leaves a revoked key out, so a signature by one is a signature no verifier
-    /// should accept. [`SignError::Backend`] if the key is not held in memory and the
-    /// backend that holds it could not sign.
+    /// [`SignError::Revoked`] if the key is revoked, including when the revocation was made
+    /// after the entry was loaded. Every key set built from a key store leaves a revoked key
+    /// out, so a signature by one is a signature no verifier should accept.
+    /// [`SignError::Removed`] if the key store replaced the key and no longer holds it, so no
+    /// key set publishes it. [`SignError::StoreClosed`] if the entry came from a
+    /// [`KeyStore`](super::KeyStore) that has been dropped and the key was not revoked or
+    /// replaced: with the store's lock gone, a revocation would not reach the entry.
+    /// [`SignError::Backend`] if the key is not held in memory and the backend that holds it
+    /// could not sign.
+    ///
+    /// The state is read once, before the key signs. A signature already under way when a
+    /// revocation commits may finish.
     pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>, SignError> {
-        if self.revoked {
-            return Err(KeyRevoked {
-                fingerprint: self.fingerprint.clone(),
+        match self.revocation.state() {
+            KeyState::Live => {}
+            KeyState::Revoked => {
+                return Err(KeyRevoked {
+                    fingerprint: self.fingerprint.clone(),
+                }
+                .into());
             }
-            .into());
+            KeyState::Removed => {
+                return Err(KeyRemoved {
+                    fingerprint: self.fingerprint.clone(),
+                }
+                .into());
+            }
+            KeyState::Closed => {
+                return Err(KeyStoreClosed {
+                    fingerprint: self.fingerprint.clone(),
+                }
+                .into());
+            }
         }
         match &self.signer {
             Signer::Local(material) => Ok(material.sign(message)),

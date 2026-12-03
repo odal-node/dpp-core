@@ -43,7 +43,7 @@ fn rotate_key_archives_old_and_installs_new() {
     assert_eq!(archived.len(), 1);
     assert_eq!(archived[0].fingerprint, k1.fingerprint);
     assert!(
-        !archived[0].revoked,
+        !archived[0].is_revoked(),
         "hygiene rotation keeps the old key valid"
     );
 }
@@ -63,7 +63,7 @@ fn compromise_rotation_revokes_earlier_archives_of_the_same_key() {
     assert!(
         archived
             .iter()
-            .all(|a| a.fingerprint == k1.fingerprint && a.revoked),
+            .all(|a| a.fingerprint == k1.fingerprint && a.is_revoked()),
         "every archived copy of the compromised key is revoked"
     );
 }
@@ -74,12 +74,12 @@ fn revoke_and_rotate_marks_old_key_revoked() {
     let k1 = store.generate_key("iss").expect("gen");
     let k2 = store.revoke_and_rotate("iss").expect("revoke+rotate");
     assert_ne!(k1.fingerprint, k2.fingerprint);
-    assert!(!k2.revoked, "the new current key is not revoked");
+    assert!(!k2.is_revoked(), "the new current key is not revoked");
     let archived = store.load_archived_keys("iss");
     assert_eq!(archived.len(), 1);
     assert_eq!(archived[0].fingerprint, k1.fingerprint);
     assert!(
-        archived[0].revoked,
+        archived[0].is_revoked(),
         "compromise rotation marks the old key revoked"
     );
 }
@@ -97,6 +97,9 @@ fn store_with_revoked_current() -> KeyStore {
         .get_mut("iss")
         .expect("the current record")
         .revoked = true;
+    // A store reconciles its revocation cells after each committed write, and this edit
+    // is not one. A store that opens on a revoked record makes its cells revoked.
+    store.reconcile_revocations(&store.records.read().expect("lock"));
     store
 }
 
@@ -106,7 +109,7 @@ fn store_with_revoked_current() -> KeyStore {
 fn a_revoked_key_signs_nothing() {
     let store = store_with_revoked_current();
     let key = store.load_key("iss").expect("a revoked key still loads");
-    assert!(key.revoked);
+    assert!(key.is_revoked());
 
     let super::super::SignError::Revoked(refused) = key
         .sign(b"message")
@@ -145,7 +148,7 @@ fn rotating_a_revoked_current_key_keeps_it_revoked() {
     let archived = store.load_archived_keys("iss");
     assert_eq!(archived.len(), 1);
     assert_eq!(archived[0].fingerprint, revoked);
-    assert!(archived[0].revoked, "the revoked key stays revoked");
+    assert!(archived[0].is_revoked(), "the revoked key stays revoked");
 }
 
 #[test]
@@ -161,7 +164,7 @@ fn revoked_state_persists_across_reopen() {
     assert!(
         archived
             .iter()
-            .any(|k| k.fingerprint == revoked_fp && k.revoked),
+            .any(|k| k.fingerprint == revoked_fp && k.is_revoked()),
         "revoked flag must survive a reopen (and the HMAC must still verify)"
     );
 }

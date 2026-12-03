@@ -11,8 +11,12 @@
 //! - `memory`: `MemoryKeyStore`, a second backend, behind the `test-utils` feature.
 //! - `entry`: [`KeyEntry`], the key handed back to callers, which signs.
 //! - `error`: [`PrivateJwkError`], why a JWK was refused as a private key,
-//!   [`KeyStoreLocked`], why a store was refused because it is open elsewhere, and
-//!   [`KeyStoreMissing`], why an open found no store.
+//!   [`KeyStoreLocked`], why a store was refused because it is open elsewhere,
+//!   [`KeyStoreMissing`], why an open found no store,
+//!   [`KeyRemoved`], why an entry refused to sign because its key was replaced, and
+//!   [`KeyStoreClosed`], why one refused because its store was dropped.
+//! - `revocation`: the cells through which a revocation, a replacement and the drop of a file
+//!   store reach the entries the store has already handed out.
 //! - `lock`: the exclusive lock on `<store file>.lock` that gives a store one handle.
 //! - `private_jwk` — [`KeyEntry::from_private_jwk`], which builds a key pair from the
 //!   private JWK of a key someone else generated, in memory only.
@@ -53,6 +57,7 @@ mod lock;
 mod memory;
 mod migration;
 mod private_jwk;
+mod revocation;
 mod rotation;
 mod signer;
 mod store;
@@ -63,7 +68,10 @@ pub use backend::KeyBackend;
 pub use entry::KeyEntry;
 #[cfg(test)]
 pub(crate) use entry::SigningMaterial;
-pub use error::{KeyRevoked, KeyStoreLocked, KeyStoreMissing, PrivateJwkError, SignError};
+pub use error::{
+    KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, KeyStoreMissing, PrivateJwkError,
+    SignError,
+};
 #[cfg(any(test, feature = "test-utils"))]
 pub use memory::MemoryKeyStore;
 pub use signer::KeySigner;

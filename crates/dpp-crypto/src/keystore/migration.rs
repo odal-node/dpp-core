@@ -143,9 +143,8 @@ impl KeyStore {
             );
         }
 
-        self.persist_envelope(&migrated)
+        self.commit(&mut map, migrated)
             .context("Failed to persist migrated key store")?;
-        *map = migrated;
 
         drop(map);
         *self.needs_migration.write().expect("lock") = false;

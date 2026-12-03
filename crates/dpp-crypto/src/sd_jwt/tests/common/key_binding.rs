@@ -10,12 +10,10 @@ use super::super::super::{
 use super::stub_jwt;
 use crate::jws::signer::sign_with_header;
 use crate::keystore::KeyEntry;
-use crate::test_support::temp_store;
+use crate::test_support::memory_key;
 
 pub(crate) fn holder(label: &str) -> KeyEntry {
-    temp_store(label, "holder")
-        .load_key("holder")
-        .expect("the key was just made")
+    memory_key(label)
 }
 
 pub(crate) fn binding() -> KeyBinding {

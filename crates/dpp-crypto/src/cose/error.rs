@@ -79,6 +79,13 @@ pub enum CoseError {
     /// The signing key is revoked, and a revoked key signs nothing.
     #[error(transparent)]
     KeyRevoked(#[from] crate::keystore::KeyRevoked),
+    /// The signing key came from a key store that has been dropped, so a revocation would
+    /// not reach it.
+    #[error(transparent)]
+    KeyStoreClosed(#[from] crate::keystore::KeyStoreClosed),
+    /// The signing key was replaced in its key store, so no key set publishes it.
+    #[error(transparent)]
+    KeyRemoved(#[from] crate::keystore::KeyRemoved),
     /// The backend that holds the signing key could not sign. The text is the backend's.
     #[error("the key could not sign: {0}")]
     Signing(String),
@@ -88,6 +95,8 @@ impl From<crate::keystore::SignError> for CoseError {
     fn from(refusal: crate::keystore::SignError) -> Self {
         match refusal {
             crate::keystore::SignError::Revoked(revoked) => Self::KeyRevoked(revoked),
+            crate::keystore::SignError::StoreClosed(closed) => Self::KeyStoreClosed(closed),
+            crate::keystore::SignError::Removed(removed) => Self::KeyRemoved(removed),
             crate::keystore::SignError::Backend(reason) => Self::Signing(reason),
         }
     }
