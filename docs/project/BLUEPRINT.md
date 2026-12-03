@@ -17,10 +17,11 @@ infrastructure.
 ### 1. Sign at the source
 
 The library validates product data against the product group schema and signs it with the
-manufacturer's Ed25519 key. What an application stores and serves is the signed passport:
-the data the operator chose to publish, bound to its signatures. Source files (spreadsheets,
-ERP exports) are not part of it, and a verifier needs nothing from the issuer's systems
-except its public `did:web` document.
+manufacturer's configured key. The key may use Ed25519 or one of the supported ECDSA
+curves; the passport flow produces a compact JWS. What an application stores and serves is
+the signed passport: the data the operator chose to publish, bound to its signatures.
+Source files (spreadsheets, ERP exports) are not part of it, and a verifier needs nothing
+from the issuer's systems except its public `did:web` document.
 
 ### 2. Open standards first
 
@@ -30,6 +31,7 @@ protocols. The library implements:
 - EN 18219 product identifiers: a GS1 Digital Link, an IEC 61406 identification link or
   a decentralised identifier (DID), with GS1 Digital Link parsing and QR resolution
 - W3C Verifiable Credentials: access control and manufacturer identity
+- ETSI TS 119 182-1 JAdES baseline signature construction (B-B, B-T, B-LT and B-LTA)
 - IDTA Asset Administration Shell: AAS-shaped output for Industry 4.0 tooling
 - CEN/CENELEC JTC 24: the EU passport data model, tracked as it evolves
 - `did:web`: manufacturer identity over DNS and HTTPS

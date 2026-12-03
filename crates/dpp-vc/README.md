@@ -39,7 +39,7 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 
 | Concern | Where it lives | Why not here |
 |---|---|---|
-| Cryptographic primitives: JWS, keys, keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
+| Cryptographic primitives: JWS, COSE, JAdES construction, keys and keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
 | The disclosure contract: `Audience`, `Disclosure`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
 | Projections: GS1, AAS | `dpp-digital-link`, `dpp-aas` | Rendering a passport for an ecosystem says nothing about trust |
 
@@ -240,7 +240,8 @@ Four rules are the caller's to know:
   `vc+jwt`, a `vc+sd-jwt` and a `vc+cose` can be verified: an envelope of any other
   format makes `verify_credentials` fail.
 - **Time is the `now` you pass.** `VerifyOptions::at(seconds)` holds `exp` and `nbf` to
-  it, with no leeway, and refuses one that is not a number. Without it neither is
+  it, with no leeway unless `with_leeway` gives one (at most `MAX_LEEWAY_SECONDS`), and
+  refuses one that is not a number. Without it neither is
   read. `iat` is never checked when verifying, because the specification says it
   describes the signature, and a credential's own `validFrom` and `validUntil` are
   yours to check. Signing refuses an `iat` that is not a number (RFC 7519 §4.1.6).

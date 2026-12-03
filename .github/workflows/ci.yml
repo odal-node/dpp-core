@@ -92,7 +92,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-hack
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-hack@0.6.46
       # Every other job here builds with `--all-features`, which compiles the build
@@ -119,7 +119,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-nextest
       # --all-features is load-bearing: no crate in this workspace enables
@@ -168,6 +168,28 @@ jobs:
       - name: cargo test --doc
         run: cargo test --doc --workspace --all-features
 
+  package:
+    name: Crates package and verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: just
+      # Nothing else runs `cargo package`, so a crate that cannot be packaged
+      # would surface only inside a release, after earlier crates were published.
+      # This runs the recipe the pre-release hook runs, on every pull request.
+      - name: Package every publishable crate
+        run: just package-check
+
   audit:
     name: Security audit
     runs-on: ubuntu-latest
@@ -189,23 +211,23 @@ jobs:
       # it still pinned the workspace crates at 0.10.0.
       - name: Lockfiles match their manifests
         run: |
-          for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+          for ws in . plugins fuzz; do
             (cd "$ws" && cargo metadata --locked --format-version 1 > /dev/null) || {
               echo "::error::$ws/Cargo.lock does not match $ws/Cargo.toml. Run 'just lock-regen' and commit the lockfile."
               exit 1
             }
           done
-      # All four lockfiles, matching `just audit`. `plugins/`, `fuzz/` and
-      # `w3c-suites/vc-jose-cose/` are their own workspaces, so a scan of the root reads neither of them; they
-      # had only the `--locked` check above, which proves a lockfile matches its
-      # manifest and says nothing about advisories. Every workspace is scanned
-      # before the step fails, so one run names every finding.
+      # All three lockfiles, matching `just audit`. `plugins/` and `fuzz/` are their own
+      # workspaces, so a scan of the root reads neither of them; they had only the
+      # `--locked` check above, which proves a lockfile matches its manifest and says
+      # nothing about advisories. Every workspace is scanned before the step fails, so one
+      # run names every finding.
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       - name: cargo audit
         run: |
           rc=0
-          for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+          for ws in . plugins fuzz; do
             echo "::group::$ws"
             cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
             echo "::endgroup::"
@@ -224,13 +246,13 @@ jobs:
       # gap that mattered: a consumer vendoring this crate inherits its graph's
       # obligations.
       - name: Install cargo-deny
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-deny
       - name: cargo deny
         run: |
           rc=0
-          for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+          for ws in . plugins fuzz; do
             echo "::group::$ws"
             cargo deny --manifest-path "$ws/Cargo.toml" check bans licenses sources || rc=1
             echo "::endgroup::"
@@ -250,7 +272,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: just
       # Plugins are excluded from the workspace, so `cargo nextest run

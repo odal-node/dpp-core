@@ -1,7 +1,7 @@
 //! Shared `#[cfg(test)]`-only fixtures for this crate's test suites.
 //!
 //! The VC-JOSE-COSE fixtures are the input files of the W3C VC-JOSE-COSE test suite,
-//! carried verbatim: see `jose::fixtures_tests` for where they come from and the pin on
+//! carried verbatim: see `jose::tests::fixtures` for where they come from and the pin on
 //! each. Each is embedded here once, so no test reads from the file system. The rest
 //! builds a credential and a presentation under a key the test generated, and forges
 //! tokens with a genuine signature over a header or payload that `sign_credential`
@@ -35,11 +35,21 @@ pub(crate) fn temp_store(label: &str, key_id: &str) -> KeyStore {
 /// [`temp_store`], with a key of `algorithm` in place of an Ed25519 one.
 pub(crate) fn temp_store_with(label: &str, key_id: &str, algorithm: KeyAlgorithm) -> KeyStore {
     let path = std::env::temp_dir().join(format!("test-{label}-{}.json", uuid::Uuid::now_v7()));
-    let store = KeyStore::open(path, "test-pass").expect("open store");
+    let store = KeyStore::create(path, "test-pass").expect("open store");
     store
         .generate_key_with(key_id, algorithm)
         .expect("generate key");
     store
+}
+
+/// A fresh key of `algorithm` named `key_id`, for a helper that returns the key alone.
+///
+/// An in-memory store makes it. A file store's entries refuse once their store is dropped;
+/// an in-memory store's keep signing, so the key outlives the store that made it.
+pub(crate) fn memory_key(key_id: &str, algorithm: KeyAlgorithm) -> KeyEntry {
+    dpp_crypto::keystore::MemoryKeyStore::new()
+        .generate_key_with(key_id, algorithm)
+        .expect("generate key")
 }
 
 // ── Signing while the key rotates ─────────────────────────────────────────────
@@ -346,9 +356,7 @@ pub(crate) const KID: &str = "https://issuer.example/keys#1";
 
 /// A key this test generated, of `algorithm`.
 pub(crate) fn generated(algorithm: KeyAlgorithm) -> KeyEntry {
-    temp_store_with("jose", "k", algorithm)
-        .load_key("k")
-        .expect("the key was just generated")
+    memory_key("k", algorithm)
 }
 
 /// A credential that uses only base-vocabulary terms.

@@ -11,6 +11,7 @@ use zeroize::Zeroizing;
 
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
 use super::error::PrivateJwkError;
+use super::revocation::RevocationCell;
 use crate::jws::algorithm::{ED25519_CRV, KeyAlgorithm, P256_CRV, P384_CRV, P521_CRV};
 use crate::jws::public_key::PublicKey;
 
@@ -92,6 +93,9 @@ impl KeyEntry {
     ///   which for an EC curve means zero or at or above the group order;
     /// - a `d` that derives a public key other than the JWK's `x` and `y`.
     ///
+    /// The entry belongs to no store, and so no revocation reaches it and no store's drop
+    /// stops it: it signs for as long as the caller holds it.
+    ///
     /// The private scalar is zeroized when the entry drops, as a generated key's is.
     /// The JWK belongs to the caller and still holds `d` as text once this returns, so
     /// clearing it is the caller's job.
@@ -116,6 +120,10 @@ impl KeyEntry {
             return Err(PrivateJwkError::KeyPairMismatch);
         }
         let fingerprint = fingerprint_of(&public);
-        Ok(Self::new(material, fingerprint, false))
+        Ok(Self::new(
+            material,
+            fingerprint,
+            RevocationCell::standalone(false),
+        ))
     }
 }

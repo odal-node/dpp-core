@@ -69,7 +69,7 @@ dpp-core/
       instruments/      one manifest per EU act
       schemas/          versioned JSON Schemas, embedded with include_str!
     dpp-rules/          no_std, zero-dependency cross-field regulatory rules
-    dpp-crypto/         Ed25519, AES-GCM, JWS, JAdES, SD-JWT, encrypted keystore
+    dpp-crypto/         Ed25519/ECDSA, AES-GCM, JWS, COSE, JAdES, SD-JWT, encrypted keystore
     dpp-vc/             W3C VCs, did:web, status lists, LocalIdentityService, JSON-LD
     dpp-digital-link/   GS1 Digital Link parser, link-type negotiation
     dpp-aas/            Asset Administration Shell shells and submodels
@@ -113,7 +113,7 @@ Anything that must agree with the domain about whether an identifier is well for
 depends on it directly instead of restating the table. Because `dpp-rules` is `no_std`
 with no dependencies, that edge costs nothing.
 
-`dpp-tests` keeps three edges as normal dependencies because `src/fixtures.rs` is a
+`dpp-tests` keeps three edges as normal dependencies because `src/fixtures/` is a
 library used by the integration tests. The crate is `publish = false`, so none of these
 edges reach a published graph.
 
@@ -134,8 +134,8 @@ runs inside a host as Wasm, so none of those crates may appear anywhere in
 ### Where a file goes
 
 [`docs/architecture/CODE-LAYOUT.md`](docs/architecture/CODE-LAYOUT.md) is the standard:
-one public type per file, `mod.rs` is a pure index, tests live in sibling files rather
-than inline, every file opens with a `//!` doc comment, and only `lib.rs` sits at a
+one public type per file, `mod.rs` is a pure index, tests live in a `tests` directory rather
+than beside or inside the source, every file opens with a `//!` doc comment, and only `lib.rs` sits at a
 crate's `src/` root.
 
 Tests in `crates/dpp-tests/tests/` enforce most of these rules, so `just check` reports
@@ -183,7 +183,7 @@ Code passes `cargo clippy --workspace --all-targets --all-features -- -D warning
 
 | Kind | Where | Scope |
 |---|---|---|
-| Unit tests | a sibling `tests.rs` (or `<name>_tests.rs`) next to the code | Pure logic |
+| Unit tests | the module's own `tests/` directory, `src/<module>/tests/`, declared once as `#[cfg(test)] mod tests;` | Pure logic, and anything that needs a private item |
 | Crate integration tests | `crates/<crate>/tests/` | One crate's public API |
 | Cross-crate and structural tests | `crates/dpp-tests/tests/` | Behaviour across crates, layout rules, documentation drift |
 | Doctests | each crate's README and doc comments | The examples readers copy |

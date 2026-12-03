@@ -13,6 +13,12 @@ use super::error::SignError;
 /// [`KeyEntry`](super::KeyEntry) built with
 /// [`KeyEntry::from_signer`](super::KeyEntry::from_signer).
 ///
+/// **Revocation is the backend's where the key is kept.** The entry carries the flag the
+/// backend gave it, and nothing updates that flag afterwards, so a revocation made after an
+/// entry was built does not reach it. A backend that keeps its keys behind a signer refuses
+/// a revoked key itself, in [`sign`](Self::sign), so that an entry built before the
+/// revocation refuses too.
+///
 /// **A signer is one key for its whole life.** [`algorithm`](Self::algorithm),
 /// [`public_key`](Self::public_key) and [`sign`](Self::sign) all answer for the same
 /// key, every time. That is what lets a caller take a token's `alg` and `kid` from the
@@ -34,8 +40,9 @@ pub trait KeySigner: Send + Sync {
     /// with `S` in the lower half of its range, the form
     /// [`PublicKey::verify`](crate::jws::PublicKey::verify) reads.
     ///
-    /// Revocation is not this method's to check: [`KeyEntry::sign`](super::KeyEntry::sign)
-    /// refuses a revoked key before it asks the signer.
+    /// [`KeyEntry::sign`](super::KeyEntry::sign) refuses a key its entry was built revoked
+    /// before it asks the signer. A revocation made after that is this method's to refuse,
+    /// where the key is kept.
     ///
     /// # Errors
     ///

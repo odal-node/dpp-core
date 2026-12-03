@@ -4,6 +4,7 @@
 use base64::Engine;
 use serde_json::Value;
 
+use super::error::JwsError;
 use crate::keystore::{KeyBackend, KeyEntry, KeyRevoked, SignError};
 
 /// Produces a compact JWS, signed under the key's own algorithm (`EdDSA` for Ed25519,
@@ -108,6 +109,9 @@ pub fn sign_typed_with(
         // The revoked key's own error, so that a caller can still recover it with
         // `downcast_ref::<KeyRevoked>()`.
         SignError::Revoked(revoked) => anyhow::Error::new(revoked),
+        // Likewise, `downcast_ref::<KeyStoreClosed>()`.
+        SignError::StoreClosed(closed) => anyhow::Error::new(closed),
+        SignError::Removed(removed) => anyhow::Error::new(removed),
         other => anyhow::Error::new(other),
     })
 }
@@ -119,8 +123,9 @@ pub fn sign_typed_with(
 /// `alg` and `typ` and no `kid` (RFC 9901 clause 4.3).
 ///
 /// # Errors
-/// [`SignError::Revoked`] if `key` is revoked, and [`SignError::Backend`] if the backend
-/// that holds it could not sign.
+/// [`SignError::Revoked`] if `key` is revoked, [`SignError::Removed`] if its key store
+/// replaced it, [`SignError::StoreClosed`] if its key store was dropped, and
+/// [`SignError::Backend`] if the backend that holds it could not sign.
 pub(crate) fn sign_with_header(
     key: &KeyEntry,
     header: &serde_json::Map<String, Value>,
@@ -138,46 +143,35 @@ pub(crate) fn sign_with_header(
 
 /// Verify a compact JWS produced by [`sign`] using the key store.
 ///
+/// A flattened JWS JSON Serialization answers `false`, as it does for
+/// [`verify_jws`](super::verifier::verify_jws): this returns a verdict and not the
+/// payload it covers.
+///
 /// # Errors
 /// If `key_id` names no key, if the key is revoked ([`KeyRevoked`]), or if the
 /// signature is not base64url of the algorithm's length. A revoked key is refused
 /// rather than used, because every key set built from the store leaves it out.
 pub fn verify(store: &dyn KeyBackend, key_id: &str, jws: &str) -> anyhow::Result<bool> {
-    let parts: Vec<&str> = jws.splitn(3, '.').collect();
-    if parts.len() != 3 {
+    if jws.splitn(3, '.').count() != 3 {
         return Ok(false);
     }
 
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
     let key = store.load_key(key_id)?;
-    if key.revoked {
+    if key.is_revoked() {
         return Err(KeyRevoked {
             fingerprint: key.fingerprint.clone(),
         }
         .into());
     }
 
-    // Bind `alg` to the key record, never the other way round. The header is
-    // attacker-supplied, so it may only *confirm* what the key already says —
-    // it must never select the verification path. Rejects `alg:none` and every
-    // substitution by the same check, and any `crit`.
-    if !super::verifier::header_admissible(jws, key.algorithm()) {
-        return Ok(false);
+    match super::verifier::verify_jws(jws, &key.public_key()) {
+        Ok(()) => Ok(true),
+        Err(
+            JwsError::MalformedCompact
+            | JwsError::JsonSerialization
+            | JwsError::HeaderRefused(_)
+            | JwsError::SignatureDoesNotVerify,
+        ) => Ok(false),
+        Err(error) => Err(error.into()),
     }
-
-    let signing_input = format!("{}.{}", parts[0], parts[1]);
-
-    let sig_bytes = b64
-        .decode(parts[2])
-        .map_err(|e| anyhow::anyhow!("base64: {e}"))?;
-    if sig_bytes.len() != key.algorithm().signature_len() {
-        return Err(anyhow::anyhow!("invalid signature length"));
-    }
-
-    // Per-algorithm checks, Ed25519's strict verification included, live in one
-    // place — see `PublicKey::verify`.
-    Ok(key
-        .public_key()
-        .verify(signing_input.as_bytes(), &sig_bytes))
 }

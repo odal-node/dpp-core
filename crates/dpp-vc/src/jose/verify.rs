@@ -1,11 +1,10 @@
 //! Verifying a credential secured as a VC-JOSE-COSE `vc+jwt`, and the checks a
 //! presentation's outer token shares with it.
 
-use base64::Engine as _;
 use serde_json::{Map, Value};
 
-use dpp_crypto::jws::verifier::{header_refusal, verify_jws};
-use dpp_crypto::jws::{HeaderRefusal, PublicKey};
+use dpp_crypto::jws::verifier::verify_jws_with_payload;
+use dpp_crypto::jws::{HeaderRefusal, JwsError, PublicKey};
 
 use super::absolute_url::is_absolute_url;
 use super::error::JoseError;
@@ -57,15 +56,15 @@ pub(crate) const PRESENTATION_CTY: &str = "vp";
 ///
 /// # Time
 ///
-/// `options` carries `now`, seconds since the Unix epoch, supplied rather than read, as in
-/// [`sd_jwt_vc::verify`](crate::sd_jwt_vc::verify): a result that depends on a
-/// hidden clock cannot be reproduced.
+/// `options` carries `now`, seconds since the Unix epoch, supplied rather than read, and a
+/// leeway for clock skew, as in [`sd_jwt_vc::verify`](crate::sd_jwt_vc::verify): a result that
+/// depends on a hidden clock cannot be reproduced. Leeway defaults to zero and is capped at
+/// [`super::MAX_LEEWAY_SECONDS`].
 ///
 /// - **A `now`**: `exp`, if present, must be a JSON number and `now` must be
 ///   before it (RFC 7519 §4.1.4); `nbf`, if present, must be a JSON number and
 ///   `now` must not be before it (RFC 7519 §4.1.5). A value that is not a number is
-///   refused, not skipped. There is no leeway: the comparison is exact, as in
-///   `sd_jwt_vc::verify`.
+///   refused, not skipped. The configured leeway is applied alike to both claims.
 /// - **No `now`**: no check of `exp` or `nbf`, and not their type either.
 ///
 /// # Audience
@@ -124,32 +123,46 @@ pub(crate) fn open_token(
     typ: &'static str,
     cty: &'static str,
 ) -> Result<Map<String, Value>, JoseError> {
-    if jws.split('.').count() != 3 {
+    // A JSON serialization with two dots in it would pass the segment count, and its
+    // signature would verify through `verify_jws_with_payload` before the `typ` check
+    // reported an unreadable header. VC-JOSE-COSE secures with the compact form only.
+    if jws.trim_start().starts_with('{') || jws.split('.').count() != 3 {
         return Err(JoseError::NotCompactJws);
     }
-    match header_refusal(jws, key.algorithm()) {
-        None => {}
-        Some(HeaderRefusal::Critical) => return Err(JoseError::UnsupportedCritical),
-        Some(HeaderRefusal::Algorithm { found }) => {
+    let payload_bytes = match verify_jws_with_payload(jws, key) {
+        Ok(payload) => payload,
+        Err(JwsError::MalformedCompact | JwsError::JsonSerialization) => {
+            return Err(JoseError::NotCompactJws);
+        }
+        Err(JwsError::HeaderRefused(HeaderRefusal::Critical)) => {
+            return Err(JoseError::UnsupportedCritical);
+        }
+        Err(JwsError::HeaderRefused(HeaderRefusal::Algorithm { found })) => {
             return Err(JoseError::AlgorithmMismatch {
                 header_alg: found,
                 key_alg: key.algorithm(),
             });
         }
-        Some(_) => return Err(JoseError::UnreadableHeader),
-    }
-    if unencoded_payload(jws) {
-        return Err(JoseError::UnencodedPayload);
-    }
-    match verify_jws(jws, key) {
-        Ok(true) => {}
-        Ok(false) => return Err(JoseError::SignatureDoesNotVerify),
-        Err(e) => {
-            return Err(JoseError::Unverifiable {
-                reason: e.to_string(),
+        Err(JwsError::HeaderRefused(HeaderRefusal::UnsupportedParameter { name }))
+            if name == "b64" =>
+        {
+            return Err(JoseError::UnencodedPayload);
+        }
+        Err(JwsError::HeaderRefused(_)) => return Err(JoseError::UnreadableHeader),
+        Err(JwsError::SignatureDoesNotVerify) => {
+            return Err(JoseError::SignatureDoesNotVerify);
+        }
+        Err(error @ JwsError::BadPayload) => {
+            return Err(JoseError::MalformedPayload {
+                reason: format!("not base64url: {error}"),
             });
         }
-    }
+        Err(error) => {
+            return Err(JoseError::Unverifiable {
+                reason: error.to_string(),
+            });
+        }
+    };
     match media_type::header_type_refusal(jws, typ, cty) {
         None => {}
         Some(TypeRefusal::Typ { found }) => {
@@ -169,14 +182,8 @@ pub(crate) fn open_token(
         Some(TypeRefusal::Unreadable) => return Err(JoseError::UnreadableHeader),
     }
 
-    let payload = jws.split('.').nth(1).unwrap_or_default();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(payload)
-        .map_err(|e| JoseError::MalformedPayload {
-            reason: format!("not base64url: {e}"),
-        })?;
     let Value::Object(payload) =
-        serde_json::from_slice(&bytes).map_err(|e| JoseError::MalformedPayload {
+        serde_json::from_slice(&payload_bytes).map_err(|e| JoseError::MalformedPayload {
             reason: format!("not JSON: {e}"),
         })?
     else {
@@ -200,23 +207,10 @@ pub(crate) fn claims_of(
         }
     }
     if let Some(now) = options.now {
-        check_time(&payload, now)?;
+        check_time(&payload, now, options.leeway().as_secs_f64())?;
     }
     check_audience(&payload, options.audience)?;
     Ok(payload)
-}
-
-/// Whether the protected header sets `b64` to the boolean `false` (RFC 7797 §7). The
-/// header has already been read by [`header_refusal`], so an unreadable one answers
-/// `false` here and is refused there.
-fn unencoded_payload(jws: &str) -> bool {
-    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    jws.split('.')
-        .next()
-        .and_then(|segment| b64.decode(segment).ok())
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .and_then(|header| header.get("b64").cloned())
-        == Some(Value::Bool(false))
 }
 
 /// `claim` read as a NumericDate: `None` when it is absent, its value when it is a finite
@@ -252,7 +246,7 @@ pub(crate) fn check_temporal_claims(payload: &Map<String, Value>) -> Result<(), 
 /// `sd_jwt_vc::verify` makes: skipping an `exp` that does not parse would turn it
 /// into an absent `exp`, which is the unbounded case. A NumericDate may be
 /// fractional (RFC 7519 §2), so the claim is read as a number and compared as one.
-fn check_time(payload: &Map<String, Value>, now: i64) -> Result<(), JoseError> {
+fn check_time(payload: &Map<String, Value>, now: i64, leeway: f64) -> Result<(), JoseError> {
     // Exact for every instant a NumericDate can sensibly name; an `i64` that does
     // not fit an `f64`'s 53 bits is far past the year 285 million.
     let now = now as f64;
@@ -260,18 +254,23 @@ fn check_time(payload: &Map<String, Value>, now: i64) -> Result<(), JoseError> {
         let Some(seconds) = numeric_date(payload, claim)? else {
             continue;
         };
-        check_instant(claim, seconds, now)?;
+        check_instant(claim, seconds, now, leeway)?;
     }
     Ok(())
 }
 
 /// One time claim against `now`: `exp` of `seconds` has been reached when `now` is not before
 /// it (RFC 7519 §4.1.4), and `nbf` of `seconds` has not been when `now` is before it (§4.1.5).
-/// Any other claim name passes. Exact, with no leeway.
-pub(crate) fn check_instant(claim: &str, seconds: f64, now: f64) -> Result<(), JoseError> {
+/// `leeway` is applied in either direction. Any other claim name passes.
+pub(crate) fn check_instant(
+    claim: &str,
+    seconds: f64,
+    now: f64,
+    leeway: f64,
+) -> Result<(), JoseError> {
     match claim {
-        "exp" if now >= seconds => Err(JoseError::Expired),
-        "nbf" if now < seconds => Err(JoseError::NotYetValid),
+        "exp" if now >= seconds && now - seconds >= leeway => Err(JoseError::Expired),
+        "nbf" if now < seconds && seconds - now > leeway => Err(JoseError::NotYetValid),
         _ => Ok(()),
     }
 }
@@ -281,7 +280,10 @@ pub(crate) fn check_instant(claim: &str, seconds: f64, now: f64) -> Result<(), J
 /// string, or an array of strings of which one is equal to it, compared exactly. An `aud`
 /// of any other shape is refused first, so a `null` or a number cannot read as no `aud`,
 /// and an array with one entry that is not a string is refused whatever else it holds.
-fn check_audience(payload: &Map<String, Value>, audience: Option<&str>) -> Result<(), JoseError> {
+pub(crate) fn check_audience(
+    payload: &Map<String, Value>,
+    audience: Option<&str>,
+) -> Result<(), JoseError> {
     let Some(aud) = payload.get("aud") else {
         return Ok(());
     };

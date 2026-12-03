@@ -65,8 +65,7 @@ impl KeyStore {
         if let Some(record) = map.get(key_id).cloned() {
             let mut proposed = map.clone();
             proposed.insert(archived_key_name(key_id), record);
-            self.persist_envelope(&proposed)?;
-            *map = proposed;
+            self.commit(&mut map, proposed)?;
         }
         Ok(())
     }
@@ -76,7 +75,9 @@ impl KeyStore {
     /// persisted write. Use for routine/hygiene rotation. Returns the new key.
     ///
     /// A current key that is already revoked is archived revoked: a rotation never
-    /// makes a revoked key valid again.
+    /// makes a revoked key valid again. An unrevoked key stays published as an archived key,
+    /// so an entry loaded before the rotation keeps signing, and a rotation that lands
+    /// between a caller's load and its sign does not fail the signature.
     ///
     /// Unlike calling [`archive_key`](Self::archive_key) then
     /// [`generate_key`](Self::generate_key), there is no intermediate on-disk
@@ -100,6 +101,15 @@ impl KeyStore {
     /// the published DID document and signatures it produced no longer verify.
     /// Use this on key **compromise** (vs. hygiene rotation, where the old key
     /// stays valid — see [`rotate_key`](Self::rotate_key)).
+    ///
+    /// Once this returns, every [`KeyEntry`] this store handed out for the revoked key, by
+    /// [`load_key`](Self::load_key), [`load_archived_keys`](Self::load_archived_keys), a
+    /// generation or a rotation, refuses to sign at its next [`KeyEntry::sign`] with
+    /// [`KeyRevoked`](super::KeyRevoked), whether it was loaded before the revocation or
+    /// after. A signature already under way when the revocation commits may finish. A
+    /// revocation whose save fails changes nothing: the file still has the key unrevoked,
+    /// and so does every entry. An entry whose store has been dropped refuses with
+    /// [`KeyStoreClosed`](super::KeyStoreClosed).
     pub fn revoke_and_rotate(&self, key_id: &str) -> Result<KeyEntry> {
         self.rotate_inner(key_id, true, None)
     }
@@ -140,7 +150,7 @@ impl KeyStore {
                     algorithm_of(&map, key_id)
                 }
             };
-            let (new_record, entry) = self.seal_new_record(SigningMaterial::generate(chosen))?;
+            let (new_record, material) = self.seal_new_record(SigningMaterial::generate(chosen))?;
 
             let mut map = self.records.write().expect("key store write lock poisoned");
             if algorithm.is_none() && algorithm_of(&map, key_id) != chosen {
@@ -170,10 +180,15 @@ impl KeyStore {
                 };
                 proposed.insert(archived_key_name(key_id), archived);
             }
+            let new_fingerprint = new_record.fingerprint.clone();
             proposed.insert(key_id.to_owned(), new_record);
-            self.persist_envelope(&proposed)?;
-            *map = proposed;
-            return Ok(entry);
+            // With the records lock still held. A save that fails before its rename changes
+            // no entry, because the file still has the key as it was. Once the file is
+            // replaced, the store takes the new map even if the directory sync then fails:
+            // a compromise rotation has revoked every record of the old key, so every entry
+            // that holds its cell refuses at its next `sign`.
+            self.commit(&mut map, proposed)?;
+            return Ok(self.new_entry(material, new_fingerprint));
         }
         anyhow::bail!("concurrent rotations kept changing the algorithm of `{key_id}`; try again")
     }

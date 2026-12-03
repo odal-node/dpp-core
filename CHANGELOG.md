@@ -15,6 +15,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`KeyStore::open` and `KeyStore::open_and_migrate` no longer make a store.** A path with
+  no file was opened as a new, empty store, so a mistyped path or a volume that was not
+  mounted came up empty, and a caller that generates a key when none is found signed from
+  then on under a new identity. Both now refuse such a path with the new `KeyStoreMissing`,
+  recovered with `error.downcast_ref::<KeyStoreMissing>()`, which names the path. The new
+  `KeyStore::create` makes a store and writes it at once, empty, and refuses a path where
+  anything already is, a symlink included, so it never replaces a store and its keys.
+  **Migration:** call `KeyStore::create` where a store is first made, and keep `open` or
+  `open_and_migrate` for a store that exists. (#719)
+
+- **`sd_jwt_vc::verify` takes `VerifyOptions`.** The final argument is required to set the
+  clock-skew leeway and verifier audience. A present `aud` must name that audience, or the
+  token is refused; a token with `aud` is refused when no audience is configured. **Migration:**
+  append `VerifyOptions::new()` to an existing call to retain default verification for
+  credentials without `aud`, and use `.for_audience(...)` for credentials that carry it. (#693)
+
 - **Signing and publishing take a `KeyBackend`, not a `KeyStore`.** `jws::sign`,
   `jws::sign_typed`, `jws::verify`, `build_did_document`, `build_issuer_metadata`,
   `sd_jwt_vc::issue` and `sign_access_credential` take `&dyn KeyBackend`, and
@@ -23,15 +39,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `&KeyStore` or `&Arc<KeyStore>` compiles as before. The one exception is
   `Arc::clone(&store)` handed straight to `LocalIdentityService::new`, whose type is now
   inferred from the parameter: write `Arc::<KeyStore>::clone(&store)`. `KeyEntry::sign`
-  returns `SignError`, which is `Revoked(KeyRevoked)`, the error it returned before, or
-  `Backend(String)`, a signer that failed. `CoseError` and `SdJwtError` gain
-  `Signing(String)` for the second, and `jws::sign_typed_with` still returns a revoked
-  key's own `KeyRevoked`, so `downcast_ref::<KeyRevoked>()` keeps working. `KeyEntry` and
+  returns `SignError`. Its `Revoked(KeyRevoked)` is the error it returned before, and
+  `Backend(String)` is a signer that failed; the `Removed` and `StoreClosed` it also has are
+  in the entry on `KeyEntry::is_revoked`. `CoseError` and `SdJwtError` gain
+  `Signing(String)` for `Backend`, and `jws::sign_typed_with` still returns a revoked key's
+  own `KeyRevoked`, so `downcast_ref::<KeyRevoked>()` keeps working. `KeyEntry` and
   `LocalIdentityService` now hold a trait object, so neither is `UnwindSafe` or
   `RefUnwindSafe` any more, and a caller that moves one into `catch_unwind` has to wrap it in
-  `AssertUnwindSafe`. `KeyStore::generate_key_with` and the rotations now refuse a key id that contains
-  `#archived-`, which is how an archived key is named: a current key by that name was left
-  out of the listing and read as an archive of another key. (#646)
+  `AssertUnwindSafe`. `KeyStore::generate_key_with` and the rotations now refuse a key id
+  that contains `#archived-`, which is how an archived key is named: a current key by that
+  name was left out of the listing and read as an archive of another key. (#646)
+
+- **`build_did_document` no longer creates a missing signing key.** It now returns an
+  error when `key_id` is absent. During application startup, before constructing the
+  identity service or serving the DID document, create the issuer's key only when the
+  store holds none: `if !store.has_key(key_id) { store.generate_key(key_id)?; }`.
+  `generate_key` replaces an existing key without archiving it, so calling it on every
+  start discards the issuer key, and every signature made with it stops verifying. (#689)
 
 - **Verification takes a `PublicKey`, not base64 text.**
   `jws::verifier::verify_jws` takes `&PublicKey`, a validated key that carries the
@@ -40,6 +64,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and pass `&key` where a base64url string was passed. A key that is not a point on
   the curve is refused when it is built, not when a signature is checked against it.
   (#586)
+
+- **`jws::verifier::verify_jws` returns `Result<(), JwsError>`, not
+  `anyhow::Result<bool>`, and `verify_jws_with_payload` returns
+  `Result<Vec<u8>, JwsError>`, not `anyhow::Result<Option<Vec<u8>>>`.** A valid signature
+  returns `Ok`; a refusal returns a distinct error for a malformed compact form, a JSON
+  serialization given to `verify_jws`, a JSON serialization that is not a flattened JWS the
+  verifier reads, bad signature base64, signature length, a refused header (carrying its
+  `HeaderRefusal`), a signature that does not verify, or a signed payload that is not
+  base64url. **Migration:** handle `JwsError::SignatureDoesNotVerify` as the ordinary
+  invalid-signature outcome, and handle the other `JwsError` variants as verification
+  failures. `is_payload_decode_error` is removed; match `JwsError::BadPayload` instead.
+  `header_refusal` remains available for callers that inspect a header without verifying
+  its signature. (#688)
 
 - **`resolve_verification_key` returns `Option<PublicKey>`.** It returned the base64url
   `x` of the verification method's JWK. Pass the returned key to `verify_jws` as it
@@ -58,6 +95,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   as a bad signature before. Keys a store generates are always points, so no stored
   key is affected unless the store was edited by hand. Migration: none. (#586)
 
+- **`DigitalLink::parse` returns `MissingPrimaryKey` for a path with no primary key.**
+  A URI whose path names no GS1 primary key returned `MissingGtin`, with the message "URI is
+  missing the '/01/' GTIN segment", which is wrong for a link meant to carry, say, an SSCC.
+  `MissingGtin` is still returned by `ElementString::to_digital_link` when no AI 01 is present,
+  and its message now says that.
+  **Migration:** a caller that matches `DigitalLinkError::MissingGtin` from `DigitalLink::parse`
+  must match `DigitalLinkError::MissingPrimaryKey` instead. (#722)
+
 - **`sd_jwt::holder_key_confirmation` takes a `PublicKey`.** It took the raw key bytes.
   Migration: `holder_key_confirmation(&PublicKey::from_bytes(KeyAlgorithm::Ed25519,
   &raw)?)`, or `holder_key_confirmation(&entry.public_key())` for a key the store holds.
@@ -70,8 +115,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`KeyEntry` no longer exposes its key material.** The public `signing_key` and
   `verifying_key` fields are removed. Migration: `entry.public_key()` for the public
-  half and `entry.sign(message)` for a signature. `fingerprint` and `revoked` stay
-  public. (#586)
+  half and `entry.sign(message)` for a signature. `fingerprint` stays public; `revoked` is
+  `is_revoked()`, as the entry on loaded keys says. (#586)
 
 - **`KeyEntry::algorithm` is a method, not a field**, since a writable copy could
   disagree with the key material it describes. Migration: read `entry.algorithm()` where
@@ -124,6 +169,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   where a token carries no Key Binding JWT. A caller whose tokens carry `aud` passes the
   audience it identifies as. (#637)
 
+- **`ProductGroupAccessPolicy::from_catalog` is removed.** It was deprecated since 0.17.0 and
+  has no caller outside tests. It filtered a passport by the catalog's single, unversioned
+  disclosure map, so the classes applied could postdate the signatures the passport carries.
+  **Migration:** use `ProductGroupAccessPolicy::for_schema_version`, which reads the classes
+  from the schema version the passport declares. (#721)
+
 - **`sign_credential_sd_jwt` and `sign_presentation_sd_jwt` take an optional holder key.**
   A new last argument, `Option<&PublicKey>`: when given, the payload carries `cnf` naming it
   as `dpp_crypto::sd_jwt::holder_key_confirmation` writes it (VC-JOSE-COSE §4.1.3, RFC 7800
@@ -155,10 +206,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A revoked key signs nothing.** `KeyEntry::sign` refuses a key whose `revoked` flag is
   set, with a `KeyRevoked` that names its fingerprint and `KeyStore::revoke_and_rotate`,
-  returned as `SignError::Revoked` (see the entry on `KeyBackend`). Every signature `dpp-crypto` makes passes through it, so
-  `jws::sign`, `jws::sign_typed`, `jws::sign_typed_with`, `cose::sign_sign1`
-  (`CoseError::KeyRevoked`) and `SdJwt::present_with_key_binding` (`SdJwtError::KeyRevoked`)
-  refuse one too, and so do the `dpp-vc` signers built on them; `jws::verify` refuses to
+  returned as `SignError::Revoked` (see the entry on `KeyBackend`). Every signature
+  `dpp-crypto` makes passes through it, so `jws::sign`, `jws::sign_typed`,
+  `jws::sign_typed_with`, `cose::sign_sign1` (`CoseError::KeyRevoked`) and
+  `SdJwt::present_with_key_binding` (`SdJwtError::KeyRevoked`) refuse one too, and so do
+  the `dpp-vc` signers built on them; `jws::verify` refuses to
   verify under one. Before, a revoked current key went on signing, whatever the published
   documents said. Migration: handle the `Result` where `KeyEntry::sign` is called, with `?`,
   or with `expect` for a key that is not revoked, such as one from `from_private_jwk`. A
@@ -208,7 +260,142 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   non-`move` closure that used a value of it now captures it by reference where it moved
   it. Migration: none for code that does not depend on the move. (#663)
 
+- **`VerificationResult` gains `RevocationIndeterminate` and `NotYetValid`.** A credential
+  that declares a revocation status the check cannot answer is `RevocationIndeterminate`,
+  where it was `Revoked`: no status list was supplied, or the list cannot answer for its
+  entry, because the entry's `statusPurpose` is not `revocation`, or its index is missing,
+  not a number, or out of range. `Revoked` now means only that the status bit is set. A
+  credential whose `validFrom` is later than the time it is checked at is
+  `NotYetValid { valid_from }`, where it was `MalformedCredential`. Neither variant is
+  valid, so `is_valid()` is false and a caller refuses both as it refuses `Revoked` and
+  `Expired`; the fail-closed policy is unchanged. **Migration:** a `match` on
+  `VerificationResult` needs an arm for each new variant. A caller that tested for
+  `Revoked` to catch an unavailable status list also tests for `RevocationIndeterminate`,
+  and a caller that matched `MalformedCredential` for a future `validFrom` matches
+  `NotYetValid` instead. (#699)
+
+- **`VerificationResult::InvalidSignature` and `MalformedCredential` carry a reason, not
+  prose.** `InvalidSignature` carries the `AuthenticationFailure` that
+  `authenticate_access_credential_with_reason` already returns, and `MalformedCredential`
+  carries the new `#[non_exhaustive]` `MalformedCredentialReason`, whose variants are
+  `MissingCredentialType` and `UnreadablePayload { reason }`. Both reasons implement
+  `Display` with the sentence the variants carried before, so a caller that printed it
+  prints the same text. **Migration:** a pattern that bound the `String`, such as
+  `InvalidSignature(message)`, binds the reason instead, and a caller that matched on the
+  text matches on the variant; `message.to_string()` gives the old text. (#724)
+
+- **A `KeyEntry` signs only while its store still publishes its key, and `KeyEntry::revoked`
+  is now `KeyEntry::is_revoked()`.** A store shares each key's state with every entry it hands
+  out for it, so an entry loaded before a change follows it. Once `revoke_and_rotate`
+  returns, an entry of the revoked key refuses with `SignError::Revoked` at its next `sign`;
+  before, it kept the flag it was loaded with and went on signing under a key verifiers no
+  longer accept. An entry of a key that `generate_key` replaced with no archive left refuses
+  with the new `KeyRemoved` (`SignError::Removed`). An entry of a key that could still sign
+  when its `KeyStore` was dropped refuses with the new `KeyStoreClosed`
+  (`SignError::StoreClosed`), because the store's lock no longer stops another handle from
+  revoking the key; a `MemoryKeyStore`'s entries keep their state when it is dropped. A
+  hygiene `rotate_key` or `archive_key` keeps the key published, so its entries keep signing.
+  `CoseError` and `SdJwtError` gain `KeyRemoved` and `KeyStoreClosed` variants. The public
+  `revoked` field, which any holder could set back to `false`, is gone. **Migration:**
+  replace `entry.revoked` with `entry.is_revoked()`; handle the new variants where you match
+  `SignError`, `CoseError` or `SdJwtError`; and keep a `KeyStore` open for as long as its
+  entries sign. A `KeyBackend` that builds its entries with `KeyEntry::from_signer` refuses a
+  revoked or replaced key where the key is kept, since such an entry carries the flag it was
+  given. (#720)
+
+- **A `JadesError` variant can no longer be cast to an integer.** The enum gains
+  `NotADigitalSignatureAlgorithm` and `InvalidCertificateEncoding`, which carry fields, so a
+  cast such as `JadesError::EmptyCertificateChain as u8` no longer compiles. New variants
+  also come before `EmptyCertificateChain` and `EmptyThumbprint`, so the values such a cast
+  gave would have moved. **Migration:** match on the variant. (#711)
+
 ### Added
+
+- **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
+  of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
+  key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
+  is not offered, because `verify_sign1` never reports one. The message is read by the rules
+  of `verify_sign1` that need no key, so one that verifier would refuse for its structure or
+  for a header rule that needs no key, such as `crit` or a missing protected `alg`, gives
+  `None`, as does one whose `kid` is not UTF-8. One whose `alg` is not the key's still gives
+  its `kid`, since that takes the key to judge. The new
+  `dpp_crypto::cose::unverified_protected_kid` reads that `kid` without verifying anything.
+  (#694)
+
+- **JAdES B-T, B-LT and B-LTA construction.** `PreparedJades::assemble_with_timestamp` adds
+  an RFC 3161 signature time-stamp as an ETSI `sigTst` through the `TimestampAuthority` port,
+  and the result is a flattened JWS JSON Serialization. `JadesLongTermEvidence` adds typed,
+  caller-supplied certificate and revocation material as `xVals`, `rVals` and `tstVD`
+  components to a B-T signature. `ArchiveTimestampAuthority` receives the archive-imprint
+  bytes ETSI TS 119 182-1 clause 5.3.6.2.3 defines: the base64url payload, protected-header
+  and signature segments, each followed by a period, then the `etsiU` components in order
+  with no separator between them. Base64url components are appended as their encoded strings,
+  unchanged; clear-JSON components are each canonicalized with RFC 8785, which is not a
+  canonicalization of the whole input; DSS 6.2 does not canonicalize and no independent
+  validator is known to judge a clear-JSON archive time-stamp, so Base64url is the default and
+  the one the oracle checks. The clear-JSON input is recomputed in tests with a second
+  RFC 8785 implementation (`serde_json_canonicalizer`, a dev-dependency), which also agrees
+  with the crate's canonicalizer over arbitrary JSON. The authority must hash the supplied bytes unchanged.
+  Archive tokens are appended as `arcTst`, and renewal preserves prior components while
+  adding `anyValData` when new validation data is needed. Every step that reaches a
+  time-stamping authority borrows the signature it extends, so a failed request loses
+  nothing, and a returned token that is not a `ContentInfo` of type `id-signedData` (the whole
+  `TimeStampResp`, base64 text, a buffer cut off before its `SignedData`) is refused as
+  `NotATimeStampToken`. The validation values an archive step takes go in by value; a caller
+  that retries a failed step keeps a copy.
+  The DSS 6.2 oracle recognizes generated signatures at `JAdES-BASELINE-T`,
+  `JAdES-BASELINE-LT` and `JAdES-BASELINE-LTA` and detects a corrupted imprint; local
+  self-signed test certificates establish structure and level only, not trust or qualified
+  status. The ports do no I/O, and the caller remains responsible for evidence selection and
+  validation. (#687, #712)
+
+- **A JAdES signature restored at each stage.** The stage a signature has reached lives in
+  memory, and B-LT evidence and archive time-stamps are added days after signing, so a
+  restart ended the lifecycle. `JadesSignature::restore` reads a serialized B-T, B-LT or
+  B-LTA back, with its components preserved as written, and `restore_archived` does so for
+  B-LTA alone. Restoration is structural: it does not verify the signature or the
+  time-stamp tokens. It refuses a protected header that is not a baseline signature's (no
+  `alg` naming a digital signature, none of the digest references `x5t#S256`, `sigX5ts` and
+  `x5t#o` that Table 1 asks for, no claimed signing time, or an `iat` or `sigT` in the wrong
+  form; a `sigT` may be `Z` or `+00:00`); a protected header with
+  `x5t`, which clause 5.1.6 forbids, with `adoTst`, whose validation data cannot be placed
+  where clause 5.3.6.1 puts it, or with `sigD`, `crit` or `b64` other than `true`, whose
+  archive-imprint input is not built; the reference components Table 1 forbids at B-LT and
+  B-LTA (`xRefs`, `axRefs`, `rRefs`, `arRefs`, `sigRTst`, `rfsTst`); a second `xVals`,
+  `rVals`, `axVals` or `arVals`; an evidence component (`xVals`, `rVals`, `axVals`, `arVals`,
+  `anyValData`, `tstVD`) whose value is not the shape Annex B gives it, such as
+  `{"xVals": null}`; a `tstVD` that does not immediately follow its `sigTst` or `arcTst`
+  (clause 5.3.6.1); a `sigTst` or `arcTst` that is not a well-formed RFC 3161 container; a
+  `canonAlg` that contradicts the incorporation; and mixed incorporation. Assembling a B-T
+  signature refuses a header that names the signing certificate only through `x5c`
+  (`NoCertificateDigest`), which Table 1 does not accept as a reference at any level. (#712)
+
+- **JWS verification returns authenticated payload bytes.** `verify_jws_with_payload`
+  verifies a compact JWS or a flattened JWS JSON Serialization and returns the decoded
+  payload only after the signature verifies. It refuses general serialization, ignores
+  unknown top-level members, and refuses an unprotected `header` that repeats a protected
+  parameter or carries `crit` or `b64`. `verify_jws` stays compact-only and refuses the JSON
+  form with `JwsError::JsonSerialization`: it returns a verdict and not the bytes it covers, and a caller that
+  then splits the same string on `.` would read a payload out of text, such as the
+  unprotected `header`, that the signature does not cover. Both report each refusal as a
+  `JwsError`, with malformed payload base64url as `JwsError::BadPayload`. `dpp-vc` reads the claims of a
+  token, the signed document of a snapshot and the payload of an identity signature from
+  the returned bytes, and maps authenticated malformed payloads to
+  `JoseError::MalformedPayload` for VC JWTs and `BadClaim("payload")` for status-list
+  tokens, and reports protected `b64: false` as `UnencodedPayload`. `HeaderRefusal` gains
+  `UnsupportedParameter` (the enum is `#[non_exhaustive]`). (#713)
+
+- **JAdES protected headers refuse blank values and non-signature algorithms.**
+  `JadesHeader::to_json_bytes` rejects whitespace-only `alg` values and blank supplied `cty`
+  values with distinct errors, and refuses an `alg` that is not a registered JOSE digital
+  signature algorithm (`none`, `HS256`, `RSA-OAEP` and the like) as
+  `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
+  certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS, a MAC nor an
+  encryption algorithm is one. (#711)
+
+- **Configurable clock-skew leeway for JWT, COSE, and SD-JWT temporal verification.**
+  `VerifyOptions::with_leeway(seconds)` defaults to zero, is capped at five minutes, and
+  applies equally to `exp` and `nbf`. (#693)
 
 - **`TransferChain::from_value`: a stored chain read with its refusal as a value.** It applies
   the check `Deserialize` applies, and returns `ChainReadError`. `Refused` holds
@@ -494,6 +681,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   a metric label. A caller that only needs the level no longer has to re-declare the
   three names, nor match a `#[non_exhaustive]` enum with a wildcard. (#672)
 
+- **`PersonalDataPort::summaries_for` lists what is held for a passport without its data.** It
+  returns a `HeldSummary` for each record, present or erased, in the order stored: a present
+  record's identifier, passport, field and storage time, or an erased record's
+  `ErasureReceipt`. It is provided, so existing holders keep compiling. (#682)
+
 ### Changed
 
 - **Concealing pads with decoy digests, so the length of `_sd` does not give the number of
@@ -536,8 +728,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **The minimum supported Rust version is 1.100, from 1.99.** The toolchain this
   repository builds and tests with moves to 1.100.0, the latest stable release,
   and `rust-version` follows it, so CI still enforces the floor every crate's
-  README states. The W3C `vc-jose-cose` harness image builds on
-  `rust:1.100.0-slim-bookworm`. (#667)
+  README states. The W3C `vc-jose-cose` harness is a binary of the unpublished
+  `dpp-tests` crate, so it builds with the same toolchain as the workspace. (#667)
+
+- **dpp-registry no longer enables uuid's `v4` feature.** It never generated a version 4
+  UUID, so a dependent that called `Uuid::new_v4` while relying on dpp-registry to switch the
+  feature on must enable it itself. The crate now takes uuid from the workspace, which has
+  `v7` and `serde`; the `js` feature it also named still arrives through `dpp-domain`. (#723)
 
 - **A verifier no longer holds the `kid` to an absolute URL when there is no `iss`.**
   VC-JOSE-COSE §4.2 opens "When using controlled identifier documents with this
@@ -579,6 +776,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **The key store file is written readable by its owner alone on Unix.** Each save wrote a
+  temp file with the process's default mode, often `0644`, and renamed it over the store,
+  so other local users could copy the encrypted records and try passphrases against them
+  offline. The temp file is now made new with mode `0600`, after removing one a crashed
+  save left, and is never opened through a symlink. A store written before keeps its mode
+  until its next save. (#719)
+
+- **A key store save that returns survives a crash, on Unix.** Each save synced the temp
+  file and renamed it over the store, but never synced the directory the rename changed,
+  so after a power loss the store could come back as it was before the save, without a
+  key the save had added. The directory is now synced after the rename, and after
+  `KeyStore::create` links a new store into place. A save whose sync fails returns that
+  error, and the handle still holds what the file now holds, so its entries follow the file
+  and the next save keeps the change. (#719, #720)
+
 - **`SdJwt::disclosed_payload_with_key_binding` refuses a Key Binding JWT whose header sets
   `b64` to `false`,** as `SdJwtError::KeyBindingRejected("b64")`, before its signature is
   checked. A Key Binding JWT is a JWT, and RFC 7797 §7 forbids a JWT to use `b64` with a
@@ -611,6 +823,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   every token now verifies against the keys published once the rotations stop; with
   the two reads, each of the three signers produced such a token in each of three
   runs. Migration: none. (#622)
+
+- **A JAdES header never carries a thumbprint that contradicts its chain.** For a
+  `CertificateRef::ChainWithThumbprint`, `JadesHeader::to_json_bytes` and `prepare` now
+  compare `x5t#S256` with the SHA-256 digest of `chain[0]`, and refuse the header with the
+  new `JadesError::ThumbprintMismatch` when they differ or when `chain[0]` is not base64.
+  Before, both were written, so the header referenced one certificate and carried another.
+  `is_eu_recognised_profile` still answers only whether the format is present. Migration:
+  none for a reference built by `chain_of_der`, which takes the digest from the chain; a
+  reference built by hand must carry the digest of its first certificate. (#700)
 
 ## [0.24.0] - 2026-11-16
 

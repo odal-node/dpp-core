@@ -118,7 +118,7 @@ fn sd_jwt_vc(store: &KeyStore) -> Result<dpp_crypto::sd_jwt::SdJwt, dpp_vc::SdJw
 /// it reaches the key.
 async fn every_signer_refuses(store: &Arc<KeyStore>) {
     let key = store.load_key(KEY_ID).expect("a revoked key still loads");
-    assert!(key.revoked, "the current key reads back revoked");
+    assert!(key.is_revoked(), "the current key reads back revoked");
     let fingerprint = key.fingerprint.clone();
 
     let SignError::Revoked(refused) = key.sign(b"anything").expect_err("the key itself refuses")

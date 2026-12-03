@@ -58,16 +58,15 @@ fmt-check:
 # explicitly allowed — but nothing had ever looked, which for a crate other
 # people vendor is the part that mattered.
 #
-# 🚨 All four workspaces, not the root alone. `plugins/`, `fuzz/` and
-# `w3c-suites/vc-jose-cose/` have their own lockfiles and manifests, and a scan of
-# the root reads none of them: the first two were unchecked for advisories,
-# licences and bans until this looped over them. Every
+# 🚨 All three workspaces, not the root alone. `plugins/` and `fuzz/` have their own
+# lockfiles and manifests, and a scan of the root reads neither of them: both were
+# unchecked for advisories, licences and bans until this looped over them. Every
 # workspace is scanned before the recipe fails, so one run names every finding.
 audit:
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+    for ws in . plugins fuzz; do
         echo "== $ws"
         cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
         cargo deny --manifest-path "$ws/Cargo.toml" check bans licenses sources || rc=1
@@ -85,19 +84,19 @@ audit:
 # the daily advisory run keep scanning the **old** graph — authoritative-looking
 # and wrong, which is the failure this whole branch is about. `--locked` fails
 # instead of silently re-resolving. Regenerate with `just lock-regen`, never by
-# hand. One per workspace, matching the four tracked lockfiles.
+# hand. One per workspace, matching the three tracked lockfiles.
 lock-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+    for ws in . plugins fuzz; do
         (cd "$ws" && cargo metadata --locked --format-version 1 > /dev/null) || {
             echo "ERROR: $ws/Cargo.lock does not match $ws/Cargo.toml. Run 'just lock-regen' and commit the lockfile."
             exit 1
         }
     done
-    echo "4 lockfiles match their manifests."
+    echo "3 lockfiles match their manifests."
 
-# Bring all four lockfiles back in line with their manifests, moving only what a
+# Bring all three lockfiles back in line with their manifests, moving only what a
 # changed requirement forces.
 #
 # The repair for `lock-check`. A manifest edit (a Dependabot bump of a version in
@@ -114,36 +113,57 @@ lock-check:
 lock-regen:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz w3c-suites/vc-jose-cose; do
+    for ws in . plugins fuzz; do
         (cd "$ws" && cargo update --workspace)
     done
 
 # The `pre-release-hook` in `crates/dpp-tests/Cargo.toml`, run by cargo-release
 # before it commits or publishes anything: refuse a checkout that is not
-# origin's main, then relock the three workspaces beside this one.
-pre-release: release-head-check relock
+# origin's main, relock the two workspaces beside this one, then package every
+# publishable crate. Packaging is last, and it is the step that stops a crate that
+# cannot be packaged before the first crate is published.
+pre-release: release-head-check relock package-check
 
 # Refuse a release from anything but main as origin has it. Runs in a dry run
 # too, so the dry run shows the refusal. The reasons are in the script.
 release-head-check:
     bash scripts/release-head-check.sh
 
-# Re-resolve the lockfiles of the three workspaces beside this one, after a version
-# moved. `plugins/`, `fuzz/` and `w3c-suites/vc-jose-cose/` record the version of the
-# workspace crates they take by path, and cargo-release only sees this workspace, so
-# it leaves all three lockfiles stale and `lock-check` red. It is the second step of `pre-release`;
+# Re-resolve the lockfiles of the two workspaces beside this one, after a version
+# moved. `plugins/` and `fuzz/` record the version of the workspace crates they take by
+# path, and cargo-release only sees this workspace, so it leaves both lockfiles stale
+# and `lock-check` red. It is the second step of `pre-release`;
 # it runs under `cargo release --dry-run` too, so it does nothing there. By
 # hand: `just relock`.
 relock:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "${DRY_RUN:-false}" = "true" ]; then
-        echo "dry run: leaving the plugins, fuzz and w3c-suites lockfiles alone."
+        echo "dry run: leaving the plugins and fuzz lockfiles alone."
         exit 0
     fi
-    for ws in plugins fuzz w3c-suites/vc-jose-cose; do
+    for ws in plugins fuzz; do
         (cd "$ws" && cargo update --workspace)
     done
+
+# Package every publishable crate and verify each one builds from its packaged
+# form, the way crates.io receives it.
+#
+# Nothing else runs `cargo package`. A crate that cannot be packaged, such as one
+# whose `include_str!` reaches outside its directory, fails only inside
+# cargo-release, which publishes crates one at a time: the crates before it would
+# already be on crates.io, and that cannot be undone. `pre-release` runs this
+# before the first publish. `dpp-tests` and `dpp-benches` are `publish = false`
+# and are left out.
+#
+# `--allow-dirty` is load-bearing in the hook. cargo-release writes its version bump
+# and replacements before `pre-release` runs and commits them afterwards, so without
+# the flag cargo package refuses the very tree the release is about to publish. It
+# is safe because cargo-release refuses to start on a dirty tree: the only changes
+# present at that point are its own. CI checks out a clean tree, so the flag changes
+# nothing there.
+package-check:
+    cargo package --allow-dirty --workspace --exclude dpp-tests --exclude dpp-benches
 
 # Check the public API against the last published release.
 #
@@ -404,11 +424,11 @@ jades-oracle:
     # catchable on any machine, and was not being caught on the machines most
     # likely to edit the file: the ones without Maven, which skipped straight
     # past it.
-    python -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('.github/oracle/jades/pom.xml'); print('pom.xml is well-formed XML')"
+    python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('.github/oracle/jades/pom.xml'); print('pom.xml is well-formed XML')"
     command -v mvn >/dev/null || { echo "Maven is not installed, so the DSS run is skipped. The POM check above still ran. CI runs the full oracle in jades-oracle.yml."; exit 0; }
     EMIT_JADES_ARTIFACT=1 cargo test -p dpp-crypto --test jades_oracle_artifact -- --nocapture
     (cd .github/oracle/jades && mvn -q -B package)
-    java -jar .github/oracle/jades/target/jades-oracle.jar target/jades-oracle/signature.jws
+    bash .github/oracle/jades/check-artefacts.sh
 
 # Run all gate checks (fmt → lint → test → plugin tests → doc → audit)
 #
@@ -437,18 +457,18 @@ check: fmt-check lint fmt-check-plugins lint-plugins test test-doc test-plugins 
 # branch being merged into, and never fails, for the same reason.
 
 # Everything CI runs, plus docs. Run before pushing; `check` is the inner loop.
-ci: check wasm-build build-plugins test-count
+ci: check wasm-build build-plugins test-count package-check
 
-# `dpp-registry` and `dpp-domain` are consumed from WebAssembly, so neither may
-# reach for a host-only facility (platform entropy, filesystem, threads). Built
-# per-crate, not workspace-wide, because most of the workspace is *not*
-# wasm32-safe by design and never needs to be.
+# `dpp-registry`, `dpp-domain`, `dpp-digital-link` and `dpp-aas` are consumed from
+# WebAssembly, so none of them may reach for a host-only facility (platform
+# entropy, filesystem, threads). Built per-crate, not workspace-wide, because most
+# of the workspace is *not* wasm32-safe by design and never needs to be.
 
 # Cross-compile the crates that must stay wasm32-safe.
 wasm-build:
     #!/usr/bin/env bash
     set -euo pipefail
-    for crate in dpp-registry dpp-domain; do
+    for crate in dpp-registry dpp-domain dpp-digital-link dpp-aas; do
         echo "Building $crate (wasm32-unknown-unknown)..."
         (cd "crates/$crate" && cargo build --target wasm32-unknown-unknown --release)
     done

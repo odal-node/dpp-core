@@ -52,9 +52,17 @@ use crate::jws::algorithm::KeyAlgorithm;
 pub trait KeyBackend: Send + Sync {
     /// The current key under `key_id`.
     ///
-    /// The entry carries the revocation state the backend recorded when it was loaded:
-    /// an entry loaded before a revocation keeps its copy and still signs, so load
-    /// the key again after revoking it.
+    /// An entry signs only while its backend still publishes its key. A current or archived
+    /// key signs. Once [`Self::revoke_and_rotate`] returns, every entry the backend handed out
+    /// for the revoked key, this one included, refuses at its next [`KeyEntry::sign`] with
+    /// [`KeyRevoked`](super::KeyRevoked). A key that [`generate_key_with`](Self::generate_key_with)
+    /// replaced without archiving refuses with [`KeyRemoved`](super::KeyRemoved). A signature
+    /// already under way when a change commits may finish. The file store shares each key's
+    /// state with the entries it makes, and an entry refuses with
+    /// [`KeyStoreClosed`](super::KeyStoreClosed) once its store is dropped. A backend whose
+    /// keys sit behind a [`KeySigner`](super::KeySigner) builds the entry with
+    /// [`KeyEntry::from_signer`], which carries the backend's flag as given, and refuses a
+    /// revoked or replaced key where the key is kept.
     ///
     /// # Errors
     ///
@@ -81,6 +89,8 @@ pub trait KeyBackend: Send + Sync {
     fn list(&self) -> Result<Vec<(String, PublicKeyInfo)>>;
 
     /// Generate a key of `algorithm` under `key_id`, replacing any key there, and return it.
+    ///
+    /// Entries of the key it replaces refuse to sign with [`KeyRemoved`](super::KeyRemoved).
     ///
     /// Replacing is not rotating: the old key is not archived, so a signature it made no
     /// longer has a key to verify against. Use [`rotate_key`](Self::rotate_key) to keep it.
@@ -131,7 +141,8 @@ pub trait KeyBackend: Send + Sync {
     }
 
     /// Routine rotation: archive the current key, kept valid so older signatures still
-    /// verify, and install a fresh one of the same algorithm.
+    /// verify, and install a fresh one of the same algorithm. The archived key stays
+    /// published, so an entry loaded before the rotation keeps signing.
     ///
     /// # Errors
     ///
@@ -152,6 +163,12 @@ pub trait KeyBackend: Send + Sync {
     /// Rotation on **compromise**: archive the current key as revoked, so every key set
     /// built from the backend drops it and its signatures no longer verify, and install a
     /// fresh one of the same algorithm.
+    ///
+    /// Once this returns, every entry the backend handed out for the revoked key refuses
+    /// to sign at its next [`KeyEntry::sign`], whether it was loaded before the revocation
+    /// or after. A signature already under way when the revocation commits may finish. A
+    /// backend that keeps its keys behind a [`KeySigner`](super::KeySigner) makes the
+    /// refusal where the keys are kept.
     ///
     /// # Errors
     ///

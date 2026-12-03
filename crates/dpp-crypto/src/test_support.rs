@@ -18,15 +18,25 @@ pub(crate) fn temp_dir(label: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(unique_name(label))
 }
 
-/// An empty [`KeyStore`] at `path`. Opening writes nothing: the file appears on the
-/// first save.
-pub(crate) fn open_empty_store(path: &std::path::Path) -> KeyStore {
-    KeyStore::open(path, "test-pass").expect("open store")
+/// An empty [`KeyStore`] made at `path`, which is written at once, with no key.
+pub(crate) fn create_empty_store(path: &std::path::Path) -> KeyStore {
+    KeyStore::create(path, "test-pass").expect("create store")
 }
 
 /// A fresh [`KeyStore`] at a unique temp path, with one key already generated.
 pub(crate) fn temp_store(label: &str, key_id: &str) -> KeyStore {
-    let store = open_empty_store(&temp_path(label));
+    let store = create_empty_store(&temp_path(label));
     store.generate_key(key_id).expect("generate key");
     store
+}
+
+/// A fresh Ed25519 key named `key_id`, for a helper that returns the key alone.
+///
+/// An in-memory store makes it. A file store's entries refuse once their store is dropped;
+/// an in-memory store's keep signing, so the key outlives the store that made it.
+pub(crate) fn memory_key(key_id: &str) -> crate::keystore::KeyEntry {
+    use crate::keystore::{KeyBackend, MemoryKeyStore};
+    MemoryKeyStore::new()
+        .generate_key(key_id)
+        .expect("generate key")
 }

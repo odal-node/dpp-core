@@ -1,9 +1,9 @@
-# Identity: `did:web`, JWS and key management
+# Identity: `did:web`, signing and key management
 
 Identity spans two crates: the cryptographic primitives in `dpp-crypto` (key
-management, JWS signing) and the trust layer in `dpp-vc` (`did:web` documents,
-Verifiable Credentials, status lists). This document also covers the trust model that
-binds a physical product to its passport.
+management, JWS and COSE signing, and JAdES construction) and the trust layer in
+`dpp-vc` (`did:web` documents, Verifiable Credentials, status lists). This document
+also covers the trust model that binds a physical product to its passport.
 
 The split is deliberate: signing bytes is a different job from deciding whose signature
 means what. `dpp-vc` depends on `dpp-crypto`, never the reverse.
@@ -46,7 +46,8 @@ document.
 ## 3. DID document structure
 
 Every issuer has one DID document. `dpp_vc::did_builder` builds it from the
-`dpp-crypto` KeyStore state.
+`dpp-crypto` key-backend state. This example uses Ed25519; the builder also publishes
+P-256, P-384 and P-521 keys with their corresponding JWK and JOSE algorithm values.
 
 ```json
 {
@@ -88,14 +89,24 @@ Every issuer has one DID document. `dpp_vc::did_builder` builds it from the
 
 ### KeyStore
 
-Ed25519 key storage encrypted with AES-256-GCM, persisted as a JSON file on the local
-filesystem. The path is injected, so tests use temporary directories.
+Ed25519 and ECDSA P-256, P-384 and P-521 key storage encrypted with AES-256-GCM,
+persisted as a JSON file on the local filesystem. `generate_key` makes the default
+Ed25519 key; use `generate_key_with` to choose another supported algorithm. The path is
+injected, so tests use temporary directories.
 
 ```rust
-let store = KeyStore::open(&path, passphrase)?;
+let store = KeyStore::create(&path, passphrase)?; // a new store, written at once
 store.generate_key(&key_id)?;             // new Ed25519 key pair
+drop(store);
+let store = KeyStore::open(&path, passphrase)?;   // a store that exists
 let key = store.load_key(&key_id)?;       // load an existing key
 ```
+
+`create` refuses a path where anything already is, so it cannot replace a store and its
+keys. `open` and `open_and_migrate` refuse a path with no file as `KeyStoreMissing`: a
+mistyped path, or a volume that is not mounted, fails at the open instead of becoming an
+empty store that the next `generate_key` fills with a new identity. On Unix every save
+writes the file readable by its owner alone (`0600`).
 
 A store has one handle at a time. `open` takes an exclusive lock on `<store file>.lock`
 and holds it until the handle is dropped, or the process ends; a second `open` of the file,
@@ -140,7 +151,8 @@ token's `kid` is fixed for as long as the token exists.
 Rotation does not invalidate existing signatures:
 
 1. The current key is archived with a timestamp.
-2. A new Ed25519 key pair is generated and listed first as the current key.
+2. A new key pair is generated and listed first as the current key; it may use a
+   different supported algorithm from the archived key.
 3. Archived keys keep their identifiers and stay under `assertionMethod`.
 4. Everything signed from now on uses the new key.
 5. A token names the key that signed it in its `kid`, so verifiers use that key, not the
@@ -152,26 +164,51 @@ Rotation does not invalidate existing signatures:
 
 ### Signing
 
-`dpp_crypto::jws::signer::sign()` produces a compact JWS (EdDSA with Ed25519):
+`dpp_crypto::jws::signer::sign()` produces a compact JWS using the algorithm recorded
+with the signing key: EdDSA with Ed25519, ES256 with P-256, ES384 with P-384, or ES512
+with P-521.
 
 1. Serialise the payload as RFC 8785 (JCS) canonical JSON.
-2. Build the protected header: `{"alg": "EdDSA", "kid": "{kid}"}`, plus `typ` where the
-   token type defines one. For anything verified through the DID document, the `kid` is
-   the absolute DID URL of the signing key's verification method,
+2. Build the protected header: `{"alg": "<key algorithm>", "kid": "{kid}"}`, plus `typ`
+   where the token type defines one. For anything verified through the DID document, the
+   `kid` is the absolute DID URL of the signing key's verification method,
    `{did}#urn:ietf:params:oauth:jwk-thumbprint:sha-256:{thumbprint}`. An SD-JWT VC
    carries the thumbprint URI alone, which is what its issuer metadata's key set names.
 3. Signing input: `base64url(header) || "." || base64url(payload)`.
-4. Sign with Ed25519.
+4. Sign with the algorithm bound to the key.
 5. Compact serialisation: `{header_b64}.{payload_b64}.{signature_b64}`.
 
 A revoked key signs nothing. `KeyEntry::sign`, which every signature passes through, a
 JWS, a `COSE_Sign1` and an SD-JWT Key Binding JWT alike, refuses it with `KeyRevoked`,
 which names `KeyStore::revoke_and_rotate` as the way to a key that signs.
 
-The refusal reads the `revoked` flag a `KeyEntry` carries, and `KeyStore::load_key` copies
-the flag into an owned entry when it loads. An entry loaded before `revoke_and_rotate`
-runs keeps its copy and still signs, so a process that holds one must load the key
-again after a revocation.
+A `KeyEntry` a `KeyStore` hands out signs only while the store still publishes its key. The
+store shares each key's state with every entry it has handed out for that key, `load_key`,
+`load_archived_keys`, `generate_key` and the rotations alike, whether the entry was made
+before a change or after. `sign` reads one atomic flag: it does no I/O and asks no backend.
+There are four outcomes:
+
+| The store's state for the key | `sign` |
+|---|---|
+| The key is current, or archived and not revoked | Signs. |
+| The key is revoked, once `revoke_and_rotate` has returned | `KeyRevoked`, at the entry's next `sign`. |
+| `generate_key` replaced the key, and no archive of it is left | `KeyRemoved`. |
+| The store was dropped while the key could still sign | `KeyStoreClosed`. A key it had revoked or replaced before the drop keeps refusing with `KeyRevoked` or `KeyRemoved`. |
+
+A hygiene `rotate_key` or an `archive_key` keeps the key published as an archived key that is
+not revoked, so an entry loaded before it keeps signing: its tokens still verify, and a
+rotation that lands between a caller's load and its sign does not fail the signature. A
+signature already under way when a change commits may finish. A revocation whose save fails
+changes nothing, because the file still has the key unrevoked, and so does every entry.
+`KeyEntry::is_revoked` reports the revoked state.
+
+The store's lock is what keeps every other handle from revoking its keys. An entry whose store
+has been dropped has lost that, so a process that needs the key opens the store and loads it
+again. An entry of a key that was revoked before the store was dropped still refuses as
+revoked. An entry from `KeyEntry::from_private_jwk` belongs to no store and is not affected by
+any store. A backend that keeps its keys behind a `KeySigner` builds its entries with
+`KeyEntry::from_signer`, which carries the backend's flag as given, and refuses a revoked or
+replaced key where the key is kept.
 
 `EdDSA` is the identifier RFC 9864 deprecates in favour of `Ed25519`. It is still the one
 written, because the European Commission's DSS validator maps only `EdDSA` for JOSE and
@@ -200,7 +237,31 @@ The verifier:
    belongs to that document, and `assertionMethod` references it. A `kid` that is a
    thumbprint URI must be the key's own, and a JWK that declares an `alg` must match the
    header. A token without a `kid` is refused.
-3. Rebuilds the signing input and verifies the Ed25519 signature.
+3. Rebuilds the signing input and verifies the signature with the resolved key's
+   algorithm. `verify_jws` verifies a compact JWS and refuses a flattened JWS JSON
+   Serialization, whose text carries members the signature does not cover;
+   `verify_jws_with_payload` accepts both and returns the payload bytes the signature covers,
+   which is what a caller must read the claims from.
+
+### JAdES baseline construction (`dpp-crypto`)
+
+JAdES is a separate signature-format API, not a change to `IdentityPort` or the compact
+passport JWS described above. `dpp_crypto::jades` prepares the protected header and
+signing input for an external signer, then assembles attached-payload signatures:
+
+- **B-B** assembles the signature as compact JWS.
+- **B-T** adds an RFC 3161 signature time-stamp through `TimestampAuthority` and uses
+  flattened JWS JSON Serialization.
+- **B-LT** adds caller-supplied certificate and revocation material, including timestamp
+  validation data where supplied.
+- **B-LTA** adds an archive time-stamp through `ArchiveTimestampAuthority`; archive
+  renewal appends a later timestamp without rewriting earlier protected components.
+
+The timestamp-authority traits are I/O-free ports; an application provides their
+implementations and validates the RFC 3161 responses and imprints. The builder assembles
+the supplied validation values but does not establish evidence completeness, certificate
+trust, or qualified-signature status. See the [`dpp-crypto` guide](../../crates/dpp-crypto/README.md)
+for the construction boundaries and DSS test scope.
 
 ---
 

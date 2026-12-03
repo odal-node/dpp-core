@@ -29,15 +29,7 @@
 
 mod builder;
 pub mod jwt;
-#[cfg(test)]
-mod jwt_algorithm_tests;
-#[cfg(test)]
-mod jwt_reason_tests;
-#[cfg(test)]
-mod jwt_tests;
 mod revocation;
-#[cfg(test)]
-mod revocation_tests;
 #[cfg(test)]
 mod tests;
 mod trust;
@@ -55,6 +47,7 @@ pub use types::{
     Audience, CredentialRole, CredentialStatus, DppAccessCredential, DppCredentialSubject,
 };
 pub use verify::{
-    VerificationResult, verify_credential_claims, verify_credential_claims_with_trust,
-    verify_credential_with_revocation, verify_credential_with_revocation_and_trust,
+    MalformedCredentialReason, VerificationResult, verify_credential_claims,
+    verify_credential_claims_with_trust, verify_credential_with_revocation,
+    verify_credential_with_revocation_and_trust,
 };

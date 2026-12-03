@@ -87,7 +87,7 @@ impl Signers {
             uuid::Uuid::now_v7()
         ));
         // A new passphrase per run, for a store that lives for one test.
-        let store = KeyStore::open(&path, &uuid::Uuid::now_v7().to_string()).expect("open");
+        let store = KeyStore::create(&path, &uuid::Uuid::now_v7().to_string()).expect("open");
         for (id, algorithm) in KEYS {
             store.generate_key_with(id, algorithm).expect("a key");
         }

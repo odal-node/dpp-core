@@ -2,10 +2,11 @@
 
 An open-source Rust library for EU Digital Product Passports (DPPs), under the
 Apache License 2.0. It holds the passport data model, versioned JSON Schemas per
-product group, regulatory validation rules, Ed25519/JWS signing, W3C Verifiable
-Credentials, product identifiers under three EN 18219 schemes (GS1, identification
-link, DID) with GS1 Digital Link parsing and building, and Asset Administration Shell
-export. It is stateless: no database, no HTTP server, no network I/O.
+product group, regulatory validation rules, Ed25519 and ECDSA signing with JWS and
+COSE, JAdES baseline-signature construction, W3C Verifiable Credentials, product
+identifiers under three EN 18219 schemes (GS1, identification link, DID) with GS1
+Digital Link parsing and building, and Asset Administration Shell export. It is
+stateless: no database, no HTTP server, no network I/O.
 
 [![crates.io](https://img.shields.io/crates/v/dpp-domain.svg)](https://crates.io/crates/dpp-domain)
 [![docs.rs](https://img.shields.io/docsrs/dpp-domain)](https://docs.rs/dpp-domain)
@@ -39,7 +40,7 @@ signature. This uses only the published crates.
 
 ```bash
 cargo new hello-dpp && cd hello-dpp
-cargo add dpp-domain dpp-crypto serde_json anyhow
+cargo add dpp-domain dpp-crypto serde_json anyhow tempfile
 ```
 
 Replace `src/main.rs` with:
@@ -76,13 +77,12 @@ fn main() -> anyhow::Result<()> {
     println!("valid against battery schema v{version}");
 
     // 2. Sign it as a compact JWS with an Ed25519 key from an encrypted keystore: a new
-    //    file each run, under the passphrase you typed.
+    //    store each run, under the passphrase you typed, in a temporary directory that is
+    //    removed when the program ends.
     let passphrase = std::env::var("KEYSTORE_PASSPHRASE")?;
-    let path = std::env::temp_dir().join(format!("hello-keys-{}.json", std::process::id()));
-    let store = KeyStore::open(path, &passphrase)?;
-    if store.public_key("issuer").is_none() {
-        store.generate_key("issuer")?;
-    }
+    let dir = tempfile::tempdir()?;
+    let store = KeyStore::create(dir.path().join("keys.json"), &passphrase)?;
+    store.generate_key("issuer")?;
     let kid = store.public_key("issuer").expect("generated above").thumbprint_uri()?;
     let jws = signer::sign(&store, "issuer", &data, &kid)?;
 
@@ -126,7 +126,7 @@ cargo run -p dpp-registry --example registry_identifiers   # EU registry identif
 | Crate | What it does |
 |---|---|
 | [`dpp-domain`](crates/dpp-domain) | Passport data model, port traits, the instrument catalog (which act applies to which product group, from when), per-field disclosure policy, and the versioned JSON Schemas |
-| [`dpp-crypto`](crates/dpp-crypto) | Ed25519 keys, compact JWS, JCS canonicalisation, JAdES baseline construction, SD-JWT selective disclosure, and an AES-256-GCM keystore with Argon2id key derivation |
+| [`dpp-crypto`](crates/dpp-crypto) | Ed25519 and P-256/P-384/P-521 key management, JWS, COSE_Sign1, JCS, JAdES B-B/B-T/B-LT/B-LTA construction, SD-JWT selective disclosure, and an AES-256-GCM keystore with Argon2id key derivation |
 | [`dpp-vc`](crates/dpp-vc) | W3C Verifiable Credentials, `did:web` documents, Bitstring Status List revocation, SD-JWT VC, and the JSON-LD context |
 | [`dpp-digital-link`](crates/dpp-digital-link) | GS1 Digital Link parsing and building, and link-type negotiation |
 | [`dpp-aas`](crates/dpp-aas) | Asset Administration Shell projection of a passport: shells and per-product-group submodels |
