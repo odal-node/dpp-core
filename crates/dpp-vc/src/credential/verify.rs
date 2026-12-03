@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 
+use super::jwt::AuthenticationFailure;
 use super::revocation::{RevocationOutcome, check_revocation};
 use super::trust::TrustedIssuerRegistry;
 use super::types::{Audience, CredentialRole, DppAccessCredential};
@@ -20,8 +21,13 @@ pub enum VerificationResult {
     Expired { expired_at: DateTime<Utc> },
     /// The credential's `validFrom` is later than `now`; the mirror of `Expired`.
     NotYetValid { valid_from: DateTime<Utc> },
-    /// JWS signature is invalid or cannot be verified.
-    InvalidSignature(String),
+    /// The credential could not be authenticated: the signature is invalid or
+    /// cannot be verified, or the envelope is not the issuer's.
+    ///
+    /// The reason says which. A payload that is not a credential is
+    /// [`MalformedCredential`](Self::MalformedCredential) instead, so
+    /// [`AuthenticationFailure::MalformedPayload`] is never carried here.
+    InvalidSignature(AuthenticationFailure),
     /// The status bit is set, so the issuer has revoked the credential.
     Revoked,
     /// The credential declares a revocation status that could not be answered:
@@ -32,12 +38,29 @@ pub enum VerificationResult {
     /// unavailable list from a revocation.
     RevocationIndeterminate,
     /// Credential is structurally invalid (missing fields, wrong type).
-    MalformedCredential(String),
+    MalformedCredential(MalformedCredentialReason),
     /// The credential's scope doesn't cover the requested resource.
     OutOfScope { reason: String },
     /// The credential's issuer DID is not in the operator's trust registry for
     /// the audience it claims to grant.
     UntrustedIssuer { issuer_did: String },
+}
+
+/// Why a credential is [`MalformedCredential`](VerificationResult::MalformedCredential).
+///
+/// [`Display`](std::fmt::Display) is the sentence the variant has always carried.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum MalformedCredentialReason {
+    /// The credential's `type` does not include `VerifiableCredential`.
+    #[error("Missing 'VerifiableCredential' type")]
+    MissingCredentialType,
+    /// The signed payload is not a credential: not base64url, or not the document.
+    #[error("{reason}")]
+    UnreadablePayload {
+        /// What was wrong with it.
+        reason: String,
+    },
 }
 
 impl VerificationResult {
@@ -63,7 +86,7 @@ pub fn verify_credential_claims(
         .contains(&"VerifiableCredential".to_owned())
     {
         return VerificationResult::MalformedCredential(
-            "Missing 'VerifiableCredential' type".into(),
+            MalformedCredentialReason::MissingCredentialType,
         );
     }
 

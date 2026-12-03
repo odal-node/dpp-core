@@ -10,8 +10,8 @@ use serde_json::json;
 
 use super::super::jwt::envelope::{BASE_URL, ISSUER_DID, KEY_ID, credential_from, signed};
 use crate::credential::{
-    AuthenticationFailure, VerificationResult, authenticate_access_credential,
-    authenticate_access_credential_with_reason,
+    AuthenticationFailure, MalformedCredentialReason, VerificationResult,
+    authenticate_access_credential, authenticate_access_credential_with_reason,
 };
 use crate::did_builder::build_did_document;
 use crate::test_support::temp_store;
@@ -138,16 +138,15 @@ fn a_kid_that_is_a_bare_fingerprint_names_no_key() {
     );
 }
 
-/// The untyped function answers every token as it did before the reason had a
-/// type: the same [`VerificationResult`] variant and the same prose, so a caller
-/// that already shows it sees no change.
+/// The untyped function answers every token with the [`VerificationResult`]
+/// variant it always did, now carrying the typed reason rather than prose.
 ///
 /// Each expected answer is written out rather than derived from the typed
 /// function. The untyped one is defined as the typed one folded, so comparing
 /// the two would pass whatever the folding did; only a pinned answer catches a
-/// refusal moved to another variant or reworded.
+/// refusal moved to another variant or given another reason.
 #[test]
-fn the_untyped_function_answers_as_it_always_has() {
+fn the_untyped_function_carries_the_typed_reason() {
     let s = signer("jwt-agree");
     let credential = serde_json::to_value(credential_from(ISSUER_DID)).expect("serialise");
     let good = signed(&s.store, &credential, &s.kid, Some("vc+jwt"), Some("vc"));
@@ -166,32 +165,40 @@ fn the_untyped_function_answers_as_it_always_has() {
     tampered[1] = b64.encode(serde_json::to_vec(&payload).expect("re-encode"));
     let tampered = tampered.join(".");
 
-    let no_key = |document: &str, kid: &str| {
-        Err(VerificationResult::InvalidSignature(format!(
-            "the DID document for {document} publishes no key matching kid {kid}"
-        )))
+    let no_key = |document: Option<&str>, kid: Option<&str>| {
+        Err(VerificationResult::InvalidSignature(
+            AuthenticationFailure::NoMatchingKey {
+                document: document.map(str::to_owned),
+                kid: kid.map(str::to_owned),
+            },
+        ))
     };
     let cases = [
         ("authenticates", &good, &s.doc, Ok(ISSUER_DID.to_owned())),
-        ("no key", &good, &empty, no_key(ISSUER_DID, &s.kid)),
+        (
+            "no key",
+            &good,
+            &empty,
+            no_key(Some(ISSUER_DID), Some(&s.kid)),
+        ),
         (
             "another DID's document",
             &good,
             &other_doc,
-            no_key("did:web:other.example", &s.kid),
+            no_key(Some("did:web:other.example"), Some(&s.kid)),
         ),
         (
             "a document with no id",
             &good,
             &no_id,
-            no_key("(no id)", &s.kid),
+            no_key(None, Some(&s.kid)),
         ),
         (
             "a signature that does not verify",
             &tampered,
             &s.doc,
             Err(VerificationResult::InvalidSignature(
-                "signature did not verify against the issuer's published key".to_owned(),
+                AuthenticationFailure::SignatureDoesNotVerify,
             )),
         ),
         (
@@ -199,20 +206,22 @@ fn the_untyped_function_answers_as_it_always_has() {
             &signed(&s.store, &credential, &s.kid, None, None),
             &s.doc,
             Err(VerificationResult::InvalidSignature(
-                "the token's typ is absent, not vc+jwt".to_owned(),
+                AuthenticationFailure::NotTypedAsCredential {
+                    reason: "the token's typ is absent, not vc+jwt".to_owned(),
+                },
             )),
         ),
         (
             "not a JWS",
             &"not-a-jws".to_owned(),
             &s.doc,
-            no_key(ISSUER_DID, "(none)"),
+            no_key(Some(ISSUER_DID), None),
         ),
         (
             "an unreadable header",
             &"a.b.c".to_owned(),
             &s.doc,
-            no_key(ISSUER_DID, "(none)"),
+            no_key(Some(ISSUER_DID), None),
         ),
     ];
     for (case, jws, doc, expected) in cases {
@@ -234,8 +243,9 @@ fn the_untyped_function_answers_as_it_always_has() {
     );
     assert!(matches!(
         authenticate_access_credential(&not_a_credential, &s.doc),
-        Err(VerificationResult::MalformedCredential(reason))
-            if reason.starts_with("payload is not a credential: ")
+        Err(VerificationResult::MalformedCredential(
+            MalformedCredentialReason::UnreadablePayload { reason }
+        )) if reason.starts_with("payload is not a credential: ")
     ));
 }
 
@@ -261,4 +271,39 @@ fn an_absent_kid_and_document_id_are_absent() {
         failure.to_string(),
         "the DID document for (no id) publishes no key matching kid (none)"
     );
+}
+
+/// An authentication refusal reaches the caller as the failure itself, inside
+/// `InvalidSignature`, so the caller matches on it and never on its prose.
+#[test]
+fn an_authentication_refusal_is_carried_as_the_failure_itself() {
+    assert_eq!(
+        AuthenticationFailure::SignatureDoesNotVerify.into_verification_result(),
+        VerificationResult::InvalidSignature(AuthenticationFailure::SignatureDoesNotVerify)
+    );
+    assert_eq!(
+        AuthenticationFailure::NotACompactJws.into_verification_result(),
+        VerificationResult::InvalidSignature(AuthenticationFailure::NotACompactJws)
+    );
+}
+
+/// A payload that is not a credential is a malformed credential, not an
+/// invalid signature, and keeps the text that says what was wrong with it.
+#[test]
+fn an_unreadable_payload_is_a_malformed_credential_that_keeps_its_text() {
+    let result = AuthenticationFailure::MalformedPayload {
+        reason: "payload is not base64url: x".to_owned(),
+    }
+    .into_verification_result();
+
+    assert_eq!(
+        result,
+        VerificationResult::MalformedCredential(MalformedCredentialReason::UnreadablePayload {
+            reason: "payload is not base64url: x".to_owned(),
+        })
+    );
+    let VerificationResult::MalformedCredential(reason) = result else {
+        panic!("a malformed credential");
+    };
+    assert_eq!(reason.to_string(), "payload is not base64url: x");
 }

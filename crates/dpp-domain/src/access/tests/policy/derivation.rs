@@ -8,26 +8,21 @@ use crate::{Audience, Disclosure, ProductGroupCatalog};
 use super::super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 use super::super::common::{battery_policy, filter_payload};
 
-/// The schema-sourced policy agrees with the catalog map it will replace.
+/// The schema-sourced policy agrees with the catalog's own disclosure map.
 ///
-/// Until the cutover both exist, and a silent divergence between them would be
-/// worse than either alone — the served view would depend on which constructor
-/// a caller happened to use.
+/// The catalog keeps its disclosure map per product group, and other checks read
+/// that map directly. A divergence from a schema version's annotations would leave
+/// two sources disagreeing about the same field's class.
 #[test]
-#[expect(
-    deprecated,
-    reason = "this test exists precisely to compare the two constructors"
-)]
-fn the_schema_policy_matches_the_catalog_policy_today() {
+fn the_schema_policy_matches_the_catalog_map_today() {
     let reg = crate::schemas::VersionedSchemaRegistry::new();
     let (version, json) = reg.latest("battery").expect("battery schema exists");
     let from_schema = ProductGroupAccessPolicy::from_schema("battery", &version.to_string(), json)
         .expect("the current schema yields a policy");
-    let from_catalog =
-        ProductGroupAccessPolicy::from_catalog(&ProductGroupCatalog::new(), "battery")
-            .expect("in catalog");
+    let catalog = ProductGroupCatalog::new();
+    let catalog_map = &catalog.get("battery").expect("in catalog").disclosure;
 
-    for (field, class) in &from_catalog.field_disclosure {
+    for (field, class) in catalog_map {
         assert_eq!(
             from_schema.disclosure_for_field(field),
             *class,

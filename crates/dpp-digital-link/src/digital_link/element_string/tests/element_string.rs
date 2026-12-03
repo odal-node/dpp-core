@@ -134,3 +134,17 @@ fn decodes_a_non_gtin_primary_key_but_cannot_build_a_link() {
         .expect_err("no GTIN present");
     assert!(matches!(err, DigitalLinkError::MissingGtin), "got {err:?}");
 }
+
+/// An element string with no AI 01 has no GTIN to build a link on, and names
+/// that as `MissingGtin`. It is not a URI, so the path-level
+/// `MissingPrimaryKey` does not apply.
+#[test]
+fn an_element_string_without_ai_01_still_names_the_missing_gtin() {
+    let parsed = ElementString::parse("21SN-1").expect("parses");
+    assert!(parsed.gtin.is_none());
+
+    let err = parsed
+        .to_digital_link("https://id.example.com")
+        .expect_err("no GTIN present");
+    assert!(matches!(err, DigitalLinkError::MissingGtin), "got {err:?}");
+}

@@ -28,7 +28,7 @@ use dpp_rules::bundle::{
     content_hash, verify_bundle,
 };
 use dpp_tests::fixtures::make_subject;
-use dpp_vc::credential::authenticate_access_credential;
+use dpp_vc::credential::{AuthenticationFailure, authenticate_access_credential};
 use dpp_vc::jose::VerifyOptions;
 use dpp_vc::sd_jwt_vc::{Issuance, issue, verify};
 use dpp_vc::{
@@ -55,7 +55,7 @@ fn crit() -> Value {
 
 fn temp_store(label: &str) -> KeyStore {
     let path = std::env::temp_dir().join(format!("test-{label}-{}.json", uuid::Uuid::now_v7()));
-    let store = KeyStore::open(path, "test-pass").expect("open store");
+    let store = KeyStore::create(path, "test-pass").expect("open store");
     store.generate_key(KEY_ID).expect("generate key");
     store
 }
@@ -166,7 +166,9 @@ fn an_access_credential_with_crit_does_not_authenticate() {
     );
     assert!(matches!(
         authenticate_access_credential(&access_credential(&store, &crit()), &document),
-        Err(VerificationResult::InvalidSignature(_))
+        Err(VerificationResult::InvalidSignature(
+            AuthenticationFailure::Unverifiable { .. }
+        ))
     ));
 }
 

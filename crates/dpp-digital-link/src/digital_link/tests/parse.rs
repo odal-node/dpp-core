@@ -74,12 +74,12 @@ fn invalid_gtin_rejected() {
 }
 
 #[test]
-fn missing_gtin_rejected() {
+fn a_path_with_no_primary_key_names_the_missing_key() {
     // AI 21 is a qualifier, not a primary key, so there is genuinely no primary
-    // key here and `MissingGtin` is the accurate verdict.
+    // key here and `MissingPrimaryKey` is the accurate verdict.
     let uri = "https://id.odal-node.io/21/SN1";
     assert!(matches!(
         DigitalLink::parse(uri),
-        Err(DigitalLinkError::MissingGtin)
+        Err(DigitalLinkError::MissingPrimaryKey)
     ));
 }

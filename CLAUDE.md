@@ -255,7 +255,7 @@ not by what a stored one can.
 
 ### Wasm Targets
 
-- `wasm32-unknown-unknown` — `dpp-registry`, `dpp-digital-link`, `dpp-aas` (not `dpp-crypto`/`dpp-vc`: the RNG needs a platform entropy source)
+- `wasm32-unknown-unknown` — `dpp-registry`, `dpp-domain`, `dpp-digital-link`, `dpp-aas` (not `dpp-crypto`/`dpp-vc`: the RNG needs a platform entropy source)
 - `wasm32-wasip1` — product group plugins (wasmtime host in platform)
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 

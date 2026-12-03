@@ -11,12 +11,13 @@ use dpp_crypto::keystore::KeyStore;
 use serde_json::json;
 
 fn main() {
-    // `KeyStore::open` creates the file if it is absent, so the path is a real
-    // decision: a deployment passes a configured location outside the source
-    // tree. This example uses a temp path and removes it on the way out.
+    // `KeyStore::create` makes the file and `KeyStore::open` reads one that exists,
+    // so the path is a real decision: a deployment passes a configured location
+    // outside the source tree. This example uses a temp path and removes it on the
+    // way out.
     let path = std::env::temp_dir().join(format!("odal-example-{}.json", std::process::id()));
 
-    let store = KeyStore::open(&path, "correct-horse-battery-staple").expect("open keystore");
+    let store = KeyStore::create(&path, "correct-horse-battery-staple").expect("create keystore");
     store.generate_key("issuer").expect("generate key");
 
     println!("=== Keystore ===\n");
