@@ -469,6 +469,34 @@ disclosure's); the type reads a malformed one back all the same, so it can be re
 The records know what is required and never what is held; storing them and their
 documents is a host's concern.
 
+**Checking a disclosure the way an authority verifies it.** Impl. Reg. (EU) 2026/2
+Art. 5(1) has a competent national authority apply the principles and procedure of its
+Annex III. Two of its checks can be run before publishing, and both report and never
+refuse:
+
+- *Derogations.* Annex III presumes a derogation applicable when the documentation Del. Reg.
+  (EU) 2026/296 Art. 3 lists is made available. `derogations_missing_documents` takes a
+  year's records and the kinds of document each holds, and lists the lines of the table, as
+  `aggregate` makes them, that cite a derogation while some record lacks one of those
+  documents. It reuses `DiscardRecord::missing_evidence` and adds nothing to the record.
+- *Number and weight.* Annex III compares the disclosed number or weight with the number
+  calculated from the delivery documentation, and treats a difference of less than 10 % of
+  the disclosed number as compliance. `DeliveryFigure` is what one such document states, a
+  number of units, a weight in grams, or both, each optional; it sits beside the document and
+  not in the record, because one delivery note can cover several discards and one discard
+  can rest on several notes, and it has its own schema, `delivery-figure` v1.0.0.
+  `compare_deliveries` takes the disclosed totals (`DisclosedTotals`) and a year's documents
+  and reports the units difference and the weight difference separately, each as a share of
+  the disclosed figure and against the 10 %, because the act does not say how weight is
+  measured against it. Each document counts once however many records cite it, by an
+  identifier the caller chooses (the evidence model holds no content hash, so a host that
+  keeps the files should use one); a document that states no figure is counted apart and is
+  never added as zero.
+
+The third check, of the treatment, is the `TreatmentStatement` document the record already
+requires. Annex III's risk criteria, a high share of unknown treatment and numbers unusually
+low against peers or earlier years, set no threshold, so neither is a rule here.
+
 **There is no v1.0.0.** It predated both acts and nothing could carry a document forward
 from it: a financial year cannot be derived from `"2026-Q2"`, a CN code cannot be
 derived from `"apparel"`, a six-way split cannot be derived from one destination, and its
