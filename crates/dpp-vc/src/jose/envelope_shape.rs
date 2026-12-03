@@ -94,7 +94,8 @@ pub(crate) fn inspect(index: usize, value: &Value) -> Result<UnverifiedEnvelope,
 /// text), read as a hint for choosing a key and from nothing that has been verified. `None`
 /// when the data cannot be read as one, which is for [`UnverifiedEnvelope::verify`] to
 /// refuse. A `COSE_Sign1` is read by the rules of its verifier that need no key, so a message
-/// that verifier would refuse for its structure or headers offers no hint.
+/// that verifier would refuse for its structure, or for a header rule that needs no key,
+/// offers no hint.
 fn kid_hint(media_type: &str, data: &EnvelopeData) -> Option<String> {
     match media_type {
         VC_JWT | VC_SD_JWT => {

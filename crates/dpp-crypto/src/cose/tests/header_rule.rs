@@ -429,4 +429,36 @@ fn the_unverified_kid_applies_the_rules_that_need_no_key() {
 
     let not_a_message = [0x01];
     assert!(unverified_protected_kid(&not_a_message).is_err());
+
+    // That an `alg` is in the protected header needs no key either.
+    let kid_only = map(&[(uint(4), bstr(b"key-1"))]);
+    let no_alg = message(&signer(), &kid_only, &no_unprotected(), b"payload");
+    assert_eq!(
+        unverified_protected_kid(&no_alg),
+        Err(CoseError::MissingAlgorithm)
+    );
+    let alg_unprotected = message(
+        &signer(),
+        &kid_only,
+        &map(&[(uint(1), nint(P256_ALG))]),
+        b"payload",
+    );
+    assert_eq!(
+        unverified_protected_kid(&alg_unprotected),
+        Err(CoseError::AlgorithmNotProtected)
+    );
+}
+
+/// That the `alg` is the key's needs the key, so a message whose `alg` is another key's still
+/// gives its `kid`, and verification refuses it.
+#[test]
+fn the_unverified_kid_does_not_judge_the_alg_against_a_key() {
+    // Signed by the P-256 key, but saying EdDSA.
+    let protected = map(&[(uint(1), nint(-8)), (uint(4), bstr(b"key-1"))]);
+    let other = message(&signer(), &protected, &no_unprotected(), b"payload");
+    assert_eq!(verify(&other), Err(CoseError::AlgorithmMismatch));
+    assert_eq!(
+        unverified_protected_kid(&other),
+        Ok(Some(b"key-1".to_vec()))
+    );
 }

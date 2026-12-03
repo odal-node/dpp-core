@@ -208,11 +208,10 @@ pub fn verify_sign1(message: &[u8], key: &PublicKey) -> Result<VerifiedSign1, Co
     let Sign1Parts {
         protected_bytes,
         protected,
-        unprotected,
         payload,
         signature,
     } = read_parts(message)?;
-    check_algorithm(&protected, &unprotected, key)?;
+    check_algorithm(&protected, key)?;
 
     let expected = key.algorithm().signature_len();
     if signature.len() != expected {
@@ -240,11 +239,13 @@ pub fn verify_sign1(message: &[u8], key: &PublicKey) -> Result<VerifiedSign1, Co
 /// verifying anything**: no signature is checked and no key is involved, so the result
 /// is a hint for finding the key and proves nothing.
 ///
-/// The message is read by the code [`verify_sign1`] reads it with and held to every rule of
+/// The message is read by the code [`verify_sign1`] reads it with, and held to every rule of
 /// it that needs no key: the structure, the rules of each header map (a label twice, `crit`,
-/// the types of the parameters read), no label in both maps, and `typ` and the CWT Claims
-/// parameter not in the unprotected header. What needs the key (`alg`, the signature) is not
-/// checked. A `kid` in the unprotected header is not returned, as [`verify_sign1`] does not
+/// the types of the parameters read), no label in both maps, `typ` and the CWT Claims
+/// parameter not in the unprotected header, and an `alg` in the protected header. What needs
+/// the key (that `alg` is the key's, and the signature) is not checked, so a message whose
+/// `alg` is not the key's still gives its `kid`. A `kid` in the unprotected header is not
+/// returned, as [`verify_sign1`] does not
 /// return one: nothing authenticates it, and a verified message never reports it.
 ///
 /// `Ok(None)` when the protected header has no `kid`.
@@ -256,11 +257,10 @@ pub fn unverified_protected_kid(message: &[u8]) -> Result<Option<Vec<u8>>, CoseE
     Ok(parts.protected.kid.map(<[u8]>::to_vec))
 }
 
-/// The four items of a `COSE_Sign1`, its headers read.
+/// What verifying a `COSE_Sign1` needs of it, its protected header read.
 struct Sign1Parts<'a> {
     protected_bytes: &'a [u8],
     protected: Bucket<'a>,
-    unprotected: Bucket<'a>,
     payload: &'a [u8],
     signature: &'a [u8],
 }
@@ -292,7 +292,6 @@ fn read_parts(message: &[u8]) -> Result<Sign1Parts<'_>, CoseError> {
     Ok(Sign1Parts {
         protected_bytes,
         protected,
-        unprotected,
         payload,
         signature,
     })
@@ -313,7 +312,8 @@ fn read_protected(bytes: &[u8]) -> Result<Bucket<'_>, CoseError> {
     }
 }
 
-/// The rules that need both buckets and no key.
+/// The rules that need both buckets and no key, the last of them that `alg` is in the
+/// protected header.
 fn check_buckets(protected: &Bucket<'_>, unprotected: &Bucket<'_>) -> Result<(), CoseError> {
     if unprotected.typ.is_some() {
         return Err(CoseError::TypeNotProtected);
@@ -329,19 +329,21 @@ fn check_buckets(protected: &Bucket<'_>, unprotected: &Bucket<'_>) -> Result<(),
     {
         return Err(CoseError::LabelInBothBuckets);
     }
+    if protected.alg.is_none() {
+        return Err(if unprotected.alg.is_some() {
+            CoseError::AlgorithmNotProtected
+        } else {
+            CoseError::MissingAlgorithm
+        });
+    }
     Ok(())
 }
 
-/// The rule that needs the key: `alg` is in the protected header and is the key's.
-fn check_algorithm(
-    protected: &Bucket<'_>,
-    unprotected: &Bucket<'_>,
-    key: &PublicKey,
-) -> Result<(), CoseError> {
+/// The rule that needs the key: the protected `alg`, which [`check_buckets`] has found, is
+/// the key's.
+fn check_algorithm(protected: &Bucket<'_>, key: &PublicKey) -> Result<(), CoseError> {
     match protected.alg {
-        None if unprotected.alg.is_some() => Err(CoseError::AlgorithmNotProtected),
-        None => Err(CoseError::MissingAlgorithm),
         Some(Alg::Integer(alg)) if accepts_cose_alg(key.algorithm(), alg) => Ok(()),
-        Some(_) => Err(CoseError::AlgorithmMismatch),
+        _ => Err(CoseError::AlgorithmMismatch),
     }
 }

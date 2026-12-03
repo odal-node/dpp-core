@@ -49,8 +49,9 @@ pub struct UnverifiedEnvelope {
     /// byte string, offered when it is UTF-8 text, and only from the protected header: one
     /// in the unprotected header is not offered, because a verified message does not report
     /// it either. A `vc+cose` is read by the rules its verifier applies without a key, so
-    /// one it would refuse for its structure or its headers (a label in both headers, `crit`)
-    /// has no `kid` here.
+    /// one it would refuse for its structure or for a header rule that needs no key (a label
+    /// in both headers, `crit`, no protected `alg`) has no `kid` here. One whose `alg` is not
+    /// the key's still has its `kid`, since that takes the key to judge.
     pub kid: Option<String>,
     /// The data of a `vc+jwt`, a `vc+sd-jwt` or a `vc+cose`; `None` for any other media type.
     data: Option<EnvelopeData>,
