@@ -295,6 +295,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
+  of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
+  key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
+  is not offered, because `verify_sign1` never reports one. The message is read by the rules
+  of `verify_sign1` that need no key, so one that verifier would refuse for its structure or
+  for a header rule that needs no key, such as `crit` or a missing protected `alg`, gives
+  `None`, as does one whose `kid` is not UTF-8. One whose `alg` is not the key's still gives
+  its `kid`, since that takes the key to judge. The new
+  `dpp_crypto::cose::unverified_protected_kid` reads that `kid` without verifying anything.
+  (#694)
+
 - **JAdES B-T, B-LT and B-LTA construction.** `PreparedJades::assemble_with_timestamp` adds
   an RFC 3161 signature time-stamp as an ETSI `sigTst` through the `TimestampAuthority` port,
   and the result is a flattened JWS JSON Serialization. `JadesLongTermEvidence` adds typed,

@@ -15,9 +15,10 @@
 
 use serde_json::Value;
 
+use dpp_crypto::cose::unverified_protected_kid;
 use dpp_crypto::jws::verifier::extract_kid_from_jws;
 
-use super::data_url::{decode_text, split_data_url};
+use super::data_url::{decode_data, decode_text, split_data_url};
 use super::error::JoseError;
 use super::unverified_envelope::{EnvelopeData, UnverifiedEnvelope, VC_COSE, VC_JWT, VC_SD_JWT};
 
@@ -89,18 +90,27 @@ pub(crate) fn inspect(index: usize, value: &Value) -> Result<UnverifiedEnvelope,
 }
 
 /// The `kid` the protected header of a `vc+jwt`, or of a `vc+sd-jwt`'s Issuer-signed JWT,
-/// names, read as a hint for choosing a key and from nothing that has been verified. `None`
+/// names, or the `kid` the protected header of a `vc+cose`'s `COSE_Sign1` names (as UTF-8
+/// text), read as a hint for choosing a key and from nothing that has been verified. `None`
 /// when the data cannot be read as one, which is for [`UnverifiedEnvelope::verify`] to
-/// refuse, and always for a `vc+cose`, whose header is read only once its signature has
-/// verified.
+/// refuse. A `COSE_Sign1` is read by the rules of its verifier that need no key, so a message
+/// that verifier would refuse for its structure, or for a header rule that needs no key,
+/// offers no hint.
 fn kid_hint(media_type: &str, data: &EnvelopeData) -> Option<String> {
-    if media_type != VC_JWT && media_type != VC_SD_JWT {
-        return None;
-    }
-    let text = decode_text(&data.data, data.base64).ok()?;
     match media_type {
-        VC_JWT => extract_kid_from_jws(&text),
-        VC_SD_JWT => extract_kid_from_jws(text.split('~').next().unwrap_or_default()),
+        VC_JWT | VC_SD_JWT => {
+            let text = decode_text(&data.data, data.base64).ok()?;
+            if media_type == VC_JWT {
+                extract_kid_from_jws(&text)
+            } else {
+                extract_kid_from_jws(text.split('~').next().unwrap_or_default())
+            }
+        }
+        VC_COSE => {
+            let bytes = decode_data(&data.data, data.base64).ok()?;
+            let kid = unverified_protected_kid(&bytes).ok()??;
+            String::from_utf8(kid).ok()
+        }
         _ => None,
     }
 }

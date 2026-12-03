@@ -7,7 +7,7 @@
 
 use super::super::algorithm::accepts_cose_alg;
 use super::super::error::CoseError;
-use super::super::sign1::{ContentType, verify_sign1};
+use super::super::sign1::{ContentType, unverified_protected_kid, verify_sign1};
 use super::super::test_support::{
     ALGORITHMS, FULLY_SPECIFIED, NULL, P256_ALG, array, bstr, key_pair, map, message, nint,
     no_unprotected, ok, ordinary, protected_map, protected_with, public_key, signer, tstr, uint,
@@ -362,5 +362,103 @@ fn unprotected_values_are_not_returned() {
     assert_eq!(
         (verified.kid, verified.content_type, verified.typ),
         (None, None, None)
+    );
+}
+
+// ── The kid read without verifying ────────────────────────────────────────────
+
+/// The hint is the protected `kid`, read from a message whose signature is never checked, and
+/// it is the one `verify_sign1` returns.
+#[test]
+fn the_unverified_kid_is_the_protected_one() {
+    let key = signer();
+    let message = ordinary(&key, P256_ALG);
+    assert_eq!(
+        unverified_protected_kid(&message),
+        Ok(Some(b"key-1".to_vec()))
+    );
+    assert_eq!(
+        verify(&message).unwrap().kid,
+        Some(b"key-1".to_vec()),
+        "the verified kid agrees"
+    );
+
+    // A signature that is wrong still gives the hint: nothing is verified.
+    let mut tampered = message;
+    *tampered.last_mut().unwrap() ^= 1;
+    assert_eq!(verify(&tampered), Err(CoseError::Signature));
+    assert_eq!(
+        unverified_protected_kid(&tampered),
+        Ok(Some(b"key-1".to_vec()))
+    );
+}
+
+/// No `kid` gives `None`, and one only in the unprotected header is not offered.
+#[test]
+fn the_unverified_kid_is_absent_without_a_protected_one() {
+    let protected = map(&[(uint(1), nint(P256_ALG))]);
+    let bare = message(&signer(), &protected, &no_unprotected(), b"payload");
+    assert_eq!(unverified_protected_kid(&bare), Ok(None));
+
+    let unprotected = map(&[(uint(4), bstr(b"unsigned"))]);
+    let message = message(&signer(), &protected, &unprotected, b"payload");
+    assert_eq!(unverified_protected_kid(&message), Ok(None));
+}
+
+/// The rules that need no key are the ones `verify_sign1` applies, and break the hint too.
+#[test]
+fn the_unverified_kid_applies_the_rules_that_need_no_key() {
+    let both = message(
+        &signer(),
+        &protected_with(&[]),
+        &map(&[(uint(4), bstr(b"key-2"))]),
+        b"payload",
+    );
+    assert_eq!(
+        unverified_protected_kid(&both),
+        Err(CoseError::LabelInBothBuckets)
+    );
+
+    let crit = message(
+        &signer(),
+        &protected_with(&[]),
+        &map(&[(uint(2), array(&[uint(1)]))]),
+        b"payload",
+    );
+    assert_eq!(unverified_protected_kid(&crit), Err(CoseError::Critical));
+
+    let not_a_message = [0x01];
+    assert!(unverified_protected_kid(&not_a_message).is_err());
+
+    // That an `alg` is in the protected header needs no key either.
+    let kid_only = map(&[(uint(4), bstr(b"key-1"))]);
+    let no_alg = message(&signer(), &kid_only, &no_unprotected(), b"payload");
+    assert_eq!(
+        unverified_protected_kid(&no_alg),
+        Err(CoseError::MissingAlgorithm)
+    );
+    let alg_unprotected = message(
+        &signer(),
+        &kid_only,
+        &map(&[(uint(1), nint(P256_ALG))]),
+        b"payload",
+    );
+    assert_eq!(
+        unverified_protected_kid(&alg_unprotected),
+        Err(CoseError::AlgorithmNotProtected)
+    );
+}
+
+/// That the `alg` is the key's needs the key, so a message whose `alg` is another key's still
+/// gives its `kid`, and verification refuses it.
+#[test]
+fn the_unverified_kid_does_not_judge_the_alg_against_a_key() {
+    // Signed by the P-256 key, but saying EdDSA.
+    let protected = map(&[(uint(1), nint(-8)), (uint(4), bstr(b"key-1"))]);
+    let other = message(&signer(), &protected, &no_unprotected(), b"payload");
+    assert_eq!(verify(&other), Err(CoseError::AlgorithmMismatch));
+    assert_eq!(
+        unverified_protected_kid(&other),
+        Ok(Some(b"key-1".to_vec()))
     );
 }

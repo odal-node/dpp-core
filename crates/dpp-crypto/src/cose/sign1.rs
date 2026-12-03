@@ -205,27 +205,13 @@ pub(super) fn to_be_signed(protected: &[u8], payload: &[u8]) -> Result<Vec<u8>, 
 /// # Errors
 /// [`CoseError`], naming the first rule the message breaks.
 pub fn verify_sign1(message: &[u8], key: &PublicKey) -> Result<VerifiedSign1, CoseError> {
-    let mut reader: Reader<'_> = SliceReader::new(message);
-
-    if cbor::next_is_tag(&mut reader)? && cbor::read_tag(&mut reader)? != SIGN1_TAG {
-        return Err(CoseError::WrongTag);
-    }
-    if cbor::read_array_len(&mut reader, "the COSE_Sign1 array")? != 4 {
-        return Err(CoseError::ArrayLength);
-    }
-    let protected_bytes = cbor::read_bytes(&mut reader, "the protected header")?;
-    let unprotected = header::read_bucket(&mut reader)?;
-    if cbor::next_is_null(&mut reader)? {
-        return Err(CoseError::DetachedPayload);
-    }
-    let payload = cbor::read_bytes(&mut reader, "the payload")?;
-    let signature = cbor::read_bytes(&mut reader, "the signature")?;
-    if !cbor::finished(&mut reader) {
-        return Err(CoseError::TrailingBytes);
-    }
-
-    let protected = read_protected(protected_bytes)?;
-    check_headers(&protected, &unprotected, key)?;
+    let Sign1Parts {
+        protected_bytes,
+        protected,
+        payload,
+        signature,
+    } = read_parts(message)?;
+    check_algorithm(&protected, key)?;
 
     let expected = key.algorithm().signature_len();
     if signature.len() != expected {
@@ -249,6 +235,68 @@ pub fn verify_sign1(message: &[u8], key: &PublicKey) -> Result<VerifiedSign1, Co
     })
 }
 
+/// Reads the `kid` (label 4) of a `COSE_Sign1` message's **protected** header, **without
+/// verifying anything**: no signature is checked and no key is involved, so the result
+/// is a hint for finding the key and proves nothing.
+///
+/// The message is read by the code [`verify_sign1`] reads it with, and held to every rule of
+/// it that needs no key: the structure, the rules of each header map (a label twice, `crit`,
+/// the types of the parameters read), no label in both maps, `typ` and the CWT Claims
+/// parameter not in the unprotected header, and an `alg` in the protected header. What needs
+/// the key (that `alg` is the key's, and the signature) is not checked, so a message whose
+/// `alg` is not the key's still gives its `kid`. A `kid` in the unprotected header is not
+/// returned, as [`verify_sign1`] does not
+/// return one: nothing authenticates it, and a verified message never reports it.
+///
+/// `Ok(None)` when the protected header has no `kid`.
+///
+/// # Errors
+/// [`CoseError`], naming the first rule the message breaks.
+pub fn unverified_protected_kid(message: &[u8]) -> Result<Option<Vec<u8>>, CoseError> {
+    let parts = read_parts(message)?;
+    Ok(parts.protected.kid.map(<[u8]>::to_vec))
+}
+
+/// What verifying a `COSE_Sign1` needs of it, its protected header read.
+struct Sign1Parts<'a> {
+    protected_bytes: &'a [u8],
+    protected: Bucket<'a>,
+    payload: &'a [u8],
+    signature: &'a [u8],
+}
+
+/// Reads the message and applies every rule that needs no key: the structure, each
+/// header map, and what the two maps must satisfy together.
+fn read_parts(message: &[u8]) -> Result<Sign1Parts<'_>, CoseError> {
+    let mut reader: Reader<'_> = SliceReader::new(message);
+
+    if cbor::next_is_tag(&mut reader)? && cbor::read_tag(&mut reader)? != SIGN1_TAG {
+        return Err(CoseError::WrongTag);
+    }
+    if cbor::read_array_len(&mut reader, "the COSE_Sign1 array")? != 4 {
+        return Err(CoseError::ArrayLength);
+    }
+    let protected_bytes = cbor::read_bytes(&mut reader, "the protected header")?;
+    let unprotected = header::read_bucket(&mut reader)?;
+    if cbor::next_is_null(&mut reader)? {
+        return Err(CoseError::DetachedPayload);
+    }
+    let payload = cbor::read_bytes(&mut reader, "the payload")?;
+    let signature = cbor::read_bytes(&mut reader, "the signature")?;
+    if !cbor::finished(&mut reader) {
+        return Err(CoseError::TrailingBytes);
+    }
+
+    let protected = read_protected(protected_bytes)?;
+    check_buckets(&protected, &unprotected)?;
+    Ok(Sign1Parts {
+        protected_bytes,
+        protected,
+        payload,
+        signature,
+    })
+}
+
 /// The protected header map held in the byte string. A zero-length byte string is the
 /// empty header (RFC 9052 §3, which also has a recipient accept the empty map).
 fn read_protected(bytes: &[u8]) -> Result<Bucket<'_>, CoseError> {
@@ -264,12 +312,9 @@ fn read_protected(bytes: &[u8]) -> Result<Bucket<'_>, CoseError> {
     }
 }
 
-/// The rules that need both buckets and the key.
-fn check_headers(
-    protected: &Bucket<'_>,
-    unprotected: &Bucket<'_>,
-    key: &PublicKey,
-) -> Result<(), CoseError> {
+/// The rules that need both buckets and no key, the last of them that `alg` is in the
+/// protected header.
+fn check_buckets(protected: &Bucket<'_>, unprotected: &Bucket<'_>) -> Result<(), CoseError> {
     if unprotected.typ.is_some() {
         return Err(CoseError::TypeNotProtected);
     }
@@ -284,10 +329,21 @@ fn check_headers(
     {
         return Err(CoseError::LabelInBothBuckets);
     }
+    if protected.alg.is_none() {
+        return Err(if unprotected.alg.is_some() {
+            CoseError::AlgorithmNotProtected
+        } else {
+            CoseError::MissingAlgorithm
+        });
+    }
+    Ok(())
+}
+
+/// The rule that needs the key: the protected `alg`, which [`check_buckets`] has found, is
+/// the key's.
+fn check_algorithm(protected: &Bucket<'_>, key: &PublicKey) -> Result<(), CoseError> {
     match protected.alg {
-        None if unprotected.alg.is_some() => Err(CoseError::AlgorithmNotProtected),
-        None => Err(CoseError::MissingAlgorithm),
         Some(Alg::Integer(alg)) if accepts_cose_alg(key.algorithm(), alg) => Ok(()),
-        Some(_) => Err(CoseError::AlgorithmMismatch),
+        _ => Err(CoseError::AlgorithmMismatch),
     }
 }

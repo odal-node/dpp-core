@@ -18,6 +18,7 @@ use super::super::super::{
 use super::super::cose::common::{
     ALGORITHMS, AUDIENCE, claim, cwt, forged_credential, holder, issuer, tstr, uint,
 };
+use super::super::cose::common::{Header, array, bstr, forge_with_unprotected, map};
 use crate::test_support::{
     KID, NOT_REQUIRED, cose_envelope, credential, presentation, public_key, signing_key,
 };
@@ -71,7 +72,7 @@ fn a_vc_cose_envelope_verifies_inside_every_kind_of_presentation() {
             .iter()
             .map(|e| (e.index, e.media_type.as_str(), e.kid.as_deref()))
             .collect();
-        assert_eq!(listed, [(0, "application/vc+cose", None)], "{outer}");
+        assert_eq!(listed, [(0, "application/vc+cose", Some(KID))], "{outer}");
         assert_eq!(
             verified.envelopes()[0].verify(
                 &public_key("p256"),
@@ -348,5 +349,117 @@ fn an_envelope_verifies_under_each_algorithms_key_and_no_other() {
                 "{algorithm} under {other}"
             );
         }
+    }
+}
+
+// ── the kid, offered before verification ─────────────────────────────────────
+
+const KID_A: &str = "https://issuer.example/keys#a";
+const KID_B: &str = "https://issuer.example/keys#b";
+
+/// A credential signed under `key` with `header`, as an envelope.
+fn forged_envelope(key: &dpp_crypto::keystore::KeyEntry, header: &Header) -> Value {
+    cose_envelope(&forge_with_unprotected(
+        key,
+        header,
+        &map(&[]),
+        &serde_json::to_vec(&credential()).expect("serialises"),
+    ))
+}
+
+fn kid_of(member: Value) -> Option<String> {
+    let verified = present_jwt(vec![member]).expect("the presentation verifies");
+    verified.envelopes()[0].kid.clone()
+}
+
+/// A presentation of COSE envelopes from two keys is verified by the `kid` each names, with
+/// one key looked up per envelope and none tried.
+#[test]
+fn envelopes_from_two_keys_verify_by_their_kid() {
+    let from_a = sign_credential_cose(&credential(), &issuer(), KID_A, &[]).expect("signs");
+    let from_b = sign_credential_cose(&credential(), &holder(), KID_B, &[]).expect("signs");
+    let verified = present_jwt(vec![cose_envelope(&from_a), cose_envelope(&from_b)])
+        .expect("the presentation verifies");
+
+    let mut lookups = Vec::new();
+    let credentials = verified
+        .verify_credentials(VerifyOptions::new(), &NOT_REQUIRED, |envelope| {
+            lookups.push(envelope.index);
+            match envelope.kid.as_deref() {
+                Some(KID_A) => Some(public_key("p256")),
+                Some(KID_B) => Some(public_key("p384")),
+                other => panic!("an unexpected kid: {other:?}"),
+            }
+        })
+        .expect("each credential verifies under the key its kid names");
+    assert_eq!(credentials, [credential(), credential()]);
+    assert_eq!(lookups, [0, 1]);
+}
+
+/// The `kid` is a hint: an envelope whose `kid` names the wrong key fails at verification.
+#[test]
+fn an_envelope_whose_kid_names_the_wrong_key_is_refused() {
+    let from_a = sign_credential_cose(&credential(), &issuer(), KID_A, &[]).expect("signs");
+    let verified = present_jwt(vec![cose_envelope(&from_a)]).expect("verifies");
+    assert_eq!(verified.envelopes()[0].kid.as_deref(), Some(KID_A));
+
+    // A key of the same algorithm, so the refusal is the signature and not the algorithm.
+    let wrong =
+        crate::test_support::generated(dpp_crypto::jws::KeyAlgorithm::EcdsaP256).public_key();
+    assert_eq!(
+        verified.verify_credentials(VerifyOptions::new(), &NOT_REQUIRED, |_| Some(wrong.clone())),
+        Err(JoseError::CredentialRefused {
+            index: 0,
+            source: Box::new(JoseError::Cose(CoseError::Signature)),
+        })
+    );
+}
+
+/// A message with no `kid` offers none.
+#[test]
+fn an_envelope_with_no_kid_offers_none() {
+    let mut header = Header::credential(KID);
+    header.kid = None;
+    assert_eq!(kid_of(forged_envelope(&issuer(), &header)), None);
+}
+
+/// Only the protected header's `kid` is offered: one in the unprotected header is not,
+/// because a verified message does not report it and nothing authenticates it.
+#[test]
+fn a_kid_in_the_unprotected_header_is_not_offered() {
+    let mut header = Header::credential(KID);
+    header.kid = None;
+    let unprotected = map(&[(uint(4), bstr(b"https://issuer.example/keys#unprotected"))]);
+    let message = forge_with_unprotected(&issuer(), &header, &unprotected, b"{}");
+    assert_eq!(kid_of(cose_envelope(&message)), None);
+
+    // With one in the protected header too, the label is in both and the message is refused.
+    let message = forge_with_unprotected(&issuer(), &Header::credential(KID), &unprotected, b"{}");
+    assert_eq!(kid_of(cose_envelope(&message)), None);
+}
+
+/// The key-free rules of the verifier apply to the hint: `crit` in either header and a
+/// label twice in the unprotected header give none, as does a `kid` that is not UTF-8.
+#[test]
+fn a_message_its_verifier_would_refuse_offers_no_kid() {
+    let crit = map(&[(uint(2), array(&[uint(1)]))]);
+    // A map of two pairs, both with label 9.
+    let repeated = [vec![0xa2], uint(9), uint(1), uint(9), uint(2)].concat();
+    for unprotected in [crit, repeated] {
+        let message =
+            forge_with_unprotected(&issuer(), &Header::credential(KID), &unprotected, b"{}");
+        assert_eq!(kid_of(cose_envelope(&message)), None);
+    }
+
+    let mut header = Header::credential(KID);
+    header.kid = Some(bstr(&[0xff, 0xfe]));
+    assert_eq!(kid_of(forged_envelope(&issuer(), &header)), None);
+}
+
+/// Data that is no `COSE_Sign1` offers no `kid`, and the presentation still verifies.
+#[test]
+fn unreadable_vc_cose_data_offers_no_kid() {
+    for message in [&b"not cose"[..], &[][..], &[0xd2, 0x84][..]] {
+        assert_eq!(kid_of(cose_envelope(message)), None);
     }
 }
