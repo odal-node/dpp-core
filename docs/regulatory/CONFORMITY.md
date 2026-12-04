@@ -314,7 +314,8 @@ oracle suites in their own workflows.
 1. **DID resolution.** `dpp_crypto::jws` verifies a JWS signature under its supported
    algorithm against a public key the caller supplies. Fetching a `did:web` document to
    obtain that key needs an HTTP client, which the library does not have, so your
-   application does it.
+   application does it. `dpp_vc::did_web_document_url` gives the URL, and the rules for
+   the fetch are in [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,
    failing closed on an index the list cannot answer. Fetching the status list credential
