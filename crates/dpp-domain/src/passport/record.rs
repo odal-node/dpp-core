@@ -928,7 +928,7 @@ impl Passport {
         // drive the Art. 8 phase determination, which is why promoting it here
         // costs no Annex XIII coverage.
         if let Some(ProductGroupData::Battery(battery)) = &self.product_group_data
-            && let Err(disagreement) = self.declared_placing_date(battery)
+            && let Err(disagreement) = battery.declared_placing_date(self.placed_on_market_date)
         {
             errors.push(disagreement);
         }
@@ -1277,7 +1277,7 @@ impl Passport {
         // Fail closed instead: disagreement is not an exemption. The record is
         // still refused by `validate` wherever that runs, and until it does, the
         // strict content check is the safe side to be on.
-        let Ok(placed) = self.declared_placing_date(battery) else {
+        let Ok(placed) = battery.declared_placing_date(self.placed_on_market_date) else {
             return false;
         };
         let placed = placed.map_or(PASSPORT_REQUIRED_FROM, |d| {
@@ -1425,80 +1425,27 @@ impl Passport {
         }
     }
 
-    /// The placing date a determination may use: whichever of the envelope's
-    /// and the battery's own was given, or `Err` when both were given and
-    /// disagree, since neither can then be trusted to be the one meant.
-    fn declared_placing_date(
-        &self,
-        battery: &crate::product_group::BatteryData,
-    ) -> Result<Option<NaiveDate>, crate::field_error::FieldError> {
-        match (self.placed_on_market_date, battery.placed_on_market_date) {
-            (Some(envelope), Some(product_group)) if envelope != product_group => {
-                Err(placing_date_disagreement(envelope, product_group))
-            }
-            (envelope, product_group) => Ok(envelope.or(product_group)),
-        }
-    }
-
     /// The facts about this battery that a scheduled content rule reads.
     ///
-    /// The second-life limb is read from `batteryStatus` exactly as the battery
-    /// plugin reads it for Art. 8(4): a repurposed, re-used or remanufactured
-    /// battery is taken to have been on the market before that operation.
+    /// The mapping lives in [`BatteryData::content_facts`](crate::product_group::BatteryData::content_facts),
+    /// so the gate and a caller holding a battery before it is a passport read one rule.
     fn content_facts(
         &self,
         data: &ProductGroupData,
     ) -> Result<dpp_rules::batteries::battery_facts::BatteryFacts, crate::field_error::FieldError>
     {
-        use crate::product_group::{BatteryStatus, ProductGroupData};
         use chrono::Datelike;
         use dpp_rules::batteries::battery_facts::BatteryFacts;
-        use dpp_rules::batteries::due_diligence::DueDiligenceSecondLife;
         use dpp_rules::common::date::CalendarDate;
 
-        let (placed, second_life, operator_scope) = match data {
-            ProductGroupData::Battery(battery) => {
-                let second_life = match battery.battery_status {
-                    Some(
-                        BatteryStatus::Repurposed
-                        | BatteryStatus::ReUsed
-                        | BatteryStatus::Remanufactured,
-                    ) => DueDiligenceSecondLife::PlacedBeforeOperations,
-                    _ => DueDiligenceSecondLife::None,
-                };
-                (
-                    self.declared_placing_date(battery)?,
-                    second_life,
-                    battery.due_diligence_operator_scope.map(Into::into),
-                )
-            }
-            _ => (
-                self.placed_on_market_date,
-                DueDiligenceSecondLife::None,
-                None,
-            ),
-        };
-        Ok(BatteryFacts {
-            placed_on_market: placed
-                .map(|d| CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)),
-            second_life,
-            operator_scope,
-        })
-    }
-}
-
-/// The refusal for a record carrying two different placing dates: one home for
-/// the sentence, because [`Passport::validate`] and the publish gate both say it.
-fn placing_date_disagreement(
-    envelope: NaiveDate,
-    product_group: NaiveDate,
-) -> crate::field_error::FieldError {
-    crate::field_error::FieldError {
-        field: "/productGroupData/placedOnMarketDate".to_owned(),
-        message: format!(
-            "placed_on_market_date disagrees with the passport's own \
-             ({product_group} vs {envelope}); the date fixes which law governs \
-             this battery, so it cannot have two values"
-        ),
+        match data {
+            ProductGroupData::Battery(battery) => battery.content_facts(self.placed_on_market_date),
+            _ => Ok(BatteryFacts {
+                placed_on_market: self
+                    .placed_on_market_date
+                    .map(|d| CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)),
+                ..BatteryFacts::default()
+            }),
+        }
     }
 }
