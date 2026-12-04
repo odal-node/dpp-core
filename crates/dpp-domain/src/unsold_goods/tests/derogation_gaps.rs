@@ -33,8 +33,9 @@ fn indices(gap: &UndocumentedDerogation) -> Vec<usize> {
 }
 
 /// Annex III: a derogation is presumed applicable when its documentation is made
-/// available. A line citing one whose record holds none of it is listed, with what
-/// is missing.
+/// available and complies with the act's requirements. The view checks only which
+/// document kinds a record holds. A line citing a derogation whose record holds none
+/// of its documentation is listed, with what is missing.
 #[test]
 fn a_line_citing_a_derogation_is_listed_when_a_record_lacks_its_documents() {
     let gaps = view(&[record()], &[&BASE]);
@@ -227,4 +228,35 @@ fn a_record_with_no_held_entry_holds_nothing() {
 
     assert_eq!(gaps.len(), 1);
     assert_eq!(indices(&gaps[0]), [1]);
+}
+
+/// Records whose labels differ only by whitespace, or that have an empty or no label,
+/// make the same line in `aggregate` and in the view, so the view lists each record
+/// in the line `aggregate` files it under.
+#[test]
+fn labels_differing_only_in_whitespace_share_a_line_in_both_views() {
+    let labelled = |label: Option<&str>| DiscardRecord {
+        reason_label: label.map(str::to_owned),
+        ..record()
+    };
+    let records = [
+        labelled(None),
+        labelled(Some("")),
+        labelled(Some("   ")),
+        labelled(Some("Water damage")),
+        labelled(Some("  Water damage\t")),
+    ];
+    let held: Vec<&[EvidenceKind]> = records.iter().map(|_| &BASE[..]).collect();
+
+    let gaps = view(&records, &held);
+    let table = aggregate(&records, &year(), &LineDescriptions::new()).lines;
+
+    assert_eq!(table.len(), 2, "no label, and the label `Water damage`");
+    assert_eq!(
+        gaps.iter().map(|g| &g.line).collect::<Vec<_>>(),
+        table.iter().collect::<Vec<_>>(),
+        "the same lines, in the table's order"
+    );
+    assert_eq!(indices(&gaps[0]), [0, 1, 2]);
+    assert_eq!(indices(&gaps[1]), [3, 4]);
 }

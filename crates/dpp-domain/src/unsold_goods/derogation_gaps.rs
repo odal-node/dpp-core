@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use super::aggregation::{LineDescriptions, aggregate};
+use super::aggregation::{LineDescriptions, aggregate_indexed};
 use super::evidence::{EvidenceKind, EvidenceRequirement, derogation_evidence};
 use super::exemption::EnterpriseSize;
 use super::financial_year::FinancialYear;
@@ -39,9 +39,14 @@ pub struct UndocumentedDerogation {
 /// Impl. Reg. (EU) 2026/2 Annex III, "Verification of disclosed derogations":
 /// "Derogations are presumed to be applicable when documentation required under
 /// delegated acts adopted pursuant to Article 25(5) of Regulation (EU) 2024/1781 is
-/// made available by the economic operator". That documentation is Del. Reg. (EU)
-/// 2026/296 Art. 3. A discloser can run the check before publishing: a line listed
-/// here is one whose derogation an authority could not presume.
+/// made available by the economic operator and complies with the requirements set out
+/// in therein." That documentation is Del. Reg. (EU) 2026/296 Art. 3. A discloser can
+/// run the check before publishing. A line listed here is one whose derogation an
+/// authority could not presume on the records as held, since a document that Art. 3
+/// lists is missing. The check covers only the document kinds a record does not hold.
+/// It does not judge whether a held document complies with the act's requirements, so
+/// an empty result means no listed kind is missing, not that an authority must presume
+/// the derogation.
 ///
 /// - **No new data.** `held[i]` is the kinds of document held for `records[i]`, as
 ///   [`DiscardRecord::missing_evidence`] takes them, which this reuses. A record
@@ -69,7 +74,8 @@ pub fn derogations_missing_documents<H: AsRef<[EvidenceKind]>>(
     size: EnterpriseSize,
     descriptions: &LineDescriptions,
 ) -> Vec<UndocumentedDerogation> {
-    let lines = aggregate(records, year, descriptions).lines;
+    let (table, line_index) = aggregate_indexed(records, year, descriptions);
+    let lines = table.lines;
     let mut gaps: Vec<Vec<MissingDocuments>> = lines.iter().map(|_| Vec::new()).collect();
 
     for (index, record) in records.iter().enumerate() {
@@ -87,15 +93,8 @@ pub fn derogations_missing_documents<H: AsRef<[EvidenceKind]>>(
             continue;
         }
 
-        // The line the record is filed under is the one `aggregate` makes of it alone;
-        // the whole year's line is the one with the same key.
-        let Some(own) = aggregate(std::slice::from_ref(record), year, &LineDescriptions::new())
-            .lines
-            .pop()
-        else {
-            continue;
-        };
-        if let Some(position) = lines.iter().position(|line| same_line(line, &own)) {
+        // A record `aggregate` leaves out has no position and belongs to no line.
+        if let Some(position) = line_index.position_of(record, year) {
             gaps[position].push(MissingDocuments { index, missing });
         }
     }
@@ -106,13 +105,4 @@ pub fn derogations_missing_documents<H: AsRef<[EvidenceKind]>>(
         .filter(|(_, records)| !records.is_empty())
         .map(|(line, records)| UndocumentedDerogation { line, records })
         .collect()
-}
-
-/// Whether two lines have the key `aggregate` files records under: categories,
-/// derogation, label (the line's `reason_detail`) and packaging answer.
-fn same_line(a: &DiscardedProductLine, b: &DiscardedProductLine) -> bool {
-    a.cn_categories == b.cn_categories
-        && a.reason == b.reason
-        && a.reason_detail == b.reason_detail
-        && a.packaging_included == b.packaging_included
 }

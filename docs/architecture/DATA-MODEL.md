@@ -475,10 +475,12 @@ Annex III. Two of its checks can be run before publishing, and both report and n
 refuse:
 
 - *Derogations.* Annex III presumes a derogation applicable when the documentation Del. Reg.
-  (EU) 2026/296 Art. 3 lists is made available. `derogations_missing_documents` takes a
-  year's records and the kinds of document each holds, and lists the lines of the table, as
-  `aggregate` makes them, that cite a derogation while some record lacks one of those
-  documents. It reuses `DiscardRecord::missing_evidence` and adds nothing to the record.
+  (EU) 2026/296 Art. 3 lists is made available and complies with its requirements. The
+  check covers the kinds of document a record holds, not whether each held document
+  complies. `derogations_missing_documents` takes a year's records and the kinds of
+  document each holds, and lists the lines of the table, as `aggregate` makes them, that
+  cite a derogation while some record lacks one of those documents. It reuses
+  `DiscardRecord::missing_evidence` and adds nothing to the record.
 - *Number and weight.* Annex III compares the disclosed number or weight with the number
   calculated from the delivery documentation, and treats a difference of less than 10 % of
   the disclosed number as compliance. `DeliveryFigure` is what one such document states, a
@@ -493,9 +495,11 @@ refuse:
   keeps the files should use one); a document that states no figure is counted apart and is
   never added as zero.
 
-The third check, of the treatment, is the `TreatmentStatement` document the record already
-requires. Annex III's risk criteria, a high share of unknown treatment and numbers unusually
-low against peers or earlier years, set no threshold, so neither is a rule here.
+The third check compares the disclosed waste treatment operation with the operations the
+receiving waste treatment operator carried out. The `TreatmentStatement` document the record
+already requires is evidence for that comparison; this module does not make the comparison.
+Annex III's risk criteria, a high share of unknown treatment and numbers unusually low
+against peers or earlier years, set no threshold, so neither is a rule here.
 
 **There is no v1.0.0.** It predated both acts and nothing could carry a document forward
 from it: a financial year cannot be derived from `"2026-Q2"`, a CN code cannot be
