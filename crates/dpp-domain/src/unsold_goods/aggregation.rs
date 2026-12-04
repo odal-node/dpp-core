@@ -108,6 +108,58 @@ fn categories_of(record: &DiscardRecord) -> Result<Vec<CnCategory>, ExclusionRea
     Ok(categories.into_iter().collect())
 }
 
+/// The key a record is filed under, or why `aggregate` leaves the record out.
+///
+/// The admission rules and the line key are written here once, so `aggregate` and the
+/// per-line view in `derogation_gaps` cannot disagree about which records make a line.
+fn line_key(record: &DiscardRecord, year: &FinancialYear) -> Result<LineKey, ExclusionReason> {
+    if record.discarded_on < year.start || record.discarded_on > year.end {
+        return Err(ExclusionReason::OutsideFinancialYear);
+    }
+    let categories = categories_of(record)?;
+    if record.weight.grams == 0 {
+        return Err(ExclusionReason::NoWeight);
+    }
+    Ok(LineKey {
+        categories,
+        reason_rank: LineKey::rank_of(record.reason),
+        label: record
+            .reason_label
+            .as_deref()
+            .map(str::trim)
+            .filter(|label| !label.is_empty())
+            .map(str::to_owned),
+        packaging_included: record.packaging_included,
+    })
+}
+
+/// Where each line of a year's table sits, found by the key `aggregate` files records
+/// under. Built by [`aggregate_indexed`] beside the table it indexes.
+pub(super) struct LineIndex {
+    positions: BTreeMap<LineKey, usize>,
+}
+
+impl LineIndex {
+    /// The position, in the table's lines, of the line `record` is filed under, or
+    /// `None` where `aggregate` leaves the record out. `year` must be the year the
+    /// index was built for.
+    pub(super) fn position_of(
+        &self,
+        record: &DiscardRecord,
+        year: &FinancialYear,
+    ) -> Option<usize> {
+        let key = line_key(record, year).ok()?;
+        let position = self.positions.get(&key).copied();
+        // `aggregate_indexed` made a line for every key `line_key` admits, and the index
+        // was made from those lines, so an admitted record is always found.
+        debug_assert!(
+            position.is_some(),
+            "an admitted record has a line in the table"
+        );
+        position
+    }
+}
+
 /// Aggregate discard records into the lines of one financial year's disclosure.
 ///
 /// - A record counts toward the year its `discarded_on` falls in, both ends
@@ -135,39 +187,26 @@ pub fn aggregate(
     year: &FinancialYear,
     descriptions: &LineDescriptions,
 ) -> Aggregation {
+    aggregate_indexed(records, year, descriptions).0
+}
+
+/// [`aggregate`], with the [`LineIndex`] of the lines it makes, so a caller can find
+/// the line of a record without building the key itself.
+pub(super) fn aggregate_indexed(
+    records: &[DiscardRecord],
+    year: &FinancialYear,
+    descriptions: &LineDescriptions,
+) -> (Aggregation, LineIndex) {
     let mut lines: BTreeMap<LineKey, Totals> = BTreeMap::new();
     let mut excluded = Vec::new();
 
     for (index, record) in records.iter().enumerate() {
-        let admitted = if record.discarded_on < year.start || record.discarded_on > year.end {
-            Err(ExclusionReason::OutsideFinancialYear)
-        } else {
-            categories_of(record).and_then(|categories| {
-                if record.weight.grams == 0 {
-                    Err(ExclusionReason::NoWeight)
-                } else {
-                    Ok(categories)
-                }
-            })
-        };
-        let categories = match admitted {
-            Ok(categories) => categories,
+        let key = match line_key(record, year) {
+            Ok(key) => key,
             Err(why) => {
                 excluded.push(ExcludedRecord { index, why });
                 continue;
             }
-        };
-
-        let key = LineKey {
-            categories,
-            reason_rank: LineKey::rank_of(record.reason),
-            label: record
-                .reason_label
-                .as_deref()
-                .map(str::trim)
-                .filter(|label| !label.is_empty())
-                .map(str::to_owned),
-            packaging_included: record.packaging_included,
         };
         let totals = lines.entry(key).or_default();
         totals.units = totals.units.saturating_add(record.units.value);
@@ -179,12 +218,17 @@ pub fn aggregate(
             totals.grams_by_operation[column].saturating_add(record.weight.grams);
     }
 
+    let positions = lines
+        .keys()
+        .enumerate()
+        .map(|(position, key)| (key.clone(), position))
+        .collect();
     let lines = lines
         .into_iter()
         .map(|(key, totals)| line_of(key, totals, descriptions))
         .collect();
 
-    Aggregation { lines, excluded }
+    (Aggregation { lines, excluded }, LineIndex { positions })
 }
 
 /// The wording of a line: the discloser's if it gave one, else the categories.

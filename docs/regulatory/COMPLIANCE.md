@@ -61,7 +61,7 @@ so stored passports remain valid against the version they declare.
 | `detergent` | v1.2.0 | Regulation (EU) 2026/405 | provisional | Surfactant bands per its Annex VII |
 | `toy` | v1.2.0 | Regulation (EU) 2025/2509 | provisional | |
 
-The unsold-goods disclosure (ESPR Arts. 24 and 25) is not a product group. It is a yearly disclosure, not a passport, that binds an operator over every product group; its schema (v2.1.0, and v2.0.0 before it) is held apart from the product groups' in `dpp_domain::unsold_goods`, beside the `discard-record` schema (v1.0.0) of the records it is computed from.
+The unsold-goods disclosure (ESPR Arts. 24 and 25) is not a product group. It is a yearly disclosure, not a passport, that binds an operator over every product group; its schema (v2.1.0, and v2.0.0 before it) is held apart from the product groups' in `dpp_domain::unsold_goods`, beside the `discard-record` schema (v1.0.0) of the records it is computed from and the `delivery-figure` schema (v1.0.0) of the figure a delivery or reception document states.
 
 Its two acts are in force but apply from different dates. Implementing Regulation (EU) 2026/2, which sets the disclosure's format, applies from 2 March 2027 and to products discarded from the first full financial year after that date (its Art. 1). Delegated Regulation (EU) 2026/296, which lists the derogations from the destruction ban, applies from 19 July 2026. ESPR Art. 24(1) itself can reach earlier years, for which the Implementing Regulation's format is not yet in application, so neither version of the schema is a claim about those.
 
