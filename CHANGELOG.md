@@ -303,14 +303,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   the protected header `typ`, `alg` and `kid` (the key's thumbprint URI, as
   `sd_jwt_vc::issue` writes it) over the claims `sub`, `iat` and `status_list`, with `exp`
   and `ttl` only where they are set. It signs under whatever algorithm the key has
-  (Ed25519, P-256, P-384 or P-521), reads no clock, and refuses an empty `uri`, an `exp`
-  that is not after `iat`, and a zero `ttl`, which `StatusListToken::verify` would refuse
-  or no credential could name. A signed token passes `StatusListToken::verify` and reads
-  back each entry as set, for 1, 2, 4 and 8 bits under each algorithm, on the draft's own
-  example list and its Appendix C lists. `TokenStatusListError` gains `Signing` and
-  `EmptyValidityWindow`. The accepted tokens of the `status-list-oracle.yml` corpus are
-  now signed this way, so `@owf/token-status-list` reads what this crate writes. Hosting
-  the token stays the host's, and no conformance is claimed to the draft. (#728)
+  (Ed25519, P-256, P-384 or P-521), reads no clock, and refuses an empty `uri`, which no
+  credential could name; an `exp` that is not after `iat`, so the token is expired when it
+  is issued (`EmptyValidityWindow`); and a zero `ttl`, which `StatusListToken::verify`
+  refuses. A signed token passes `StatusListToken::verify` and reads back each entry as
+  set, for 1, 2, 4 and 8 bits under each algorithm, on the draft's own example list and its
+  Appendix C lists. `TokenStatusListError` gains `Signing` and `EmptyValidityWindow`.
+  `TokenStatusList::from_bytes` refuses a list larger than `MAX_DECODED_BYTES`, as `new`
+  does. The accepted tokens of the `status-list-oracle.yml` corpus are now signed this way,
+  so `@owf/token-status-list` reads what this crate writes. Hosting the token stays the
+  host's, and no conformance is claimed to the draft. (#728)
 
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a

@@ -9,8 +9,8 @@ use dpp_crypto::jws::KeyAlgorithm;
 use dpp_crypto::keystore::{KeyBackend, MemoryKeyStore};
 
 use super::super::{
-    Status, StatusListIssuance, StatusListToken, TYP, TokenStatusList, TokenStatusListError,
-    sign_status_list_token,
+    MAX_DECODED_BYTES, Status, StatusListIssuance, StatusListToken, TYP, TokenStatusList,
+    TokenStatusListError, sign_status_list_token,
 };
 use super::common::{EXPIRES_AT, ISSUED_AT, URI, list, now, reference};
 use super::draft_vectors::vectors;
@@ -292,6 +292,19 @@ fn the_drafts_appendix_c_lists_signed_here_read_back_as_the_draft_lists() {
             vector.name
         );
     }
+}
+
+/// A list of the largest size a constructor accepts signs, and the token reads back
+/// its last entry: the signer and the verifier share one budget.
+#[test]
+fn a_list_of_the_largest_size_accepted_signs_and_reads_back() {
+    let store = store(KeyAlgorithm::Ed25519);
+    let mut list = TokenStatusList::from_bytes(8, vec![0; MAX_DECODED_BYTES]).unwrap();
+    let last = list.entries() - 1;
+    list.set(last, 1).unwrap();
+    let (_, read) = signed_and_read(&store, &list, &issuance());
+    let token = read.expect("verifies");
+    assert_eq!(token.status(&reference(last), now()), Status::from_value(1));
 }
 
 /// What a caller gets wrong is refused before anything is signed, and a token the

@@ -60,9 +60,14 @@ impl TokenStatusList {
     ///
     /// # Errors
     ///
-    /// [`TokenStatusListError::UnsupportedBits`] for a `bits` other than 1, 2, 4 or 8.
+    /// [`TokenStatusListError::UnsupportedBits`] for a `bits` other than 1, 2, 4 or 8,
+    /// and [`TokenStatusListError::TooLarge`] when `bytes` is longer than
+    /// [`MAX_DECODED_BYTES`].
     pub fn from_bytes(bits: u8, bytes: Vec<u8>) -> Result<Self, TokenStatusListError> {
         check_bits(bits)?;
+        if bytes.len() > MAX_DECODED_BYTES {
+            return Err(TokenStatusListError::TooLarge(MAX_DECODED_BYTES));
+        }
         Ok(Self { bits, bytes })
     }
 
@@ -78,7 +83,8 @@ impl TokenStatusList {
 
     /// As [`Self::from_encoded`], refusing a list that decompresses to more than
     /// `max_bytes`. A caller that knows how large its lists are passes a smaller
-    /// budget than the default.
+    /// budget than the default. A larger one is read as [`MAX_DECODED_BYTES`], since
+    /// no list may be larger than that.
     ///
     /// The budget is enforced while decompressing: the reader stops one byte past
     /// it, so the memory taken is bounded by the budget and not by the expansion.
@@ -92,6 +98,7 @@ impl TokenStatusList {
         max_bytes: usize,
     ) -> Result<Self, TokenStatusListError> {
         check_bits(bits)?;
+        let max_bytes = max_bytes.min(MAX_DECODED_BYTES);
         let compressed = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(lst)
             .map_err(|_| TokenStatusListError::NotBase64Url)?;

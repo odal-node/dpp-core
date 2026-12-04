@@ -51,7 +51,10 @@ pub struct StatusListIssuance<'a> {
 ///
 /// The result passes [`StatusListToken::verify`](super::StatusListToken::verify)
 /// under the key's [`public_key`](dpp_crypto::keystore::KeyEntry::public_key) while
-/// it is before its `exp`. Publishing it at `issuance.uri` is the caller's.
+/// it is before its `exp`. The list always fits
+/// [`MAX_DECODED_BYTES`](super::MAX_DECODED_BYTES), because every constructor of
+/// [`TokenStatusList`] refuses a larger one, so the token reads back. Publishing it
+/// at `issuance.uri` is the caller's.
 ///
 /// # Errors
 ///
