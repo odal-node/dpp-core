@@ -250,7 +250,7 @@ fn credential_concealing(store: &KeyStore, conceal_if: &[&str], nested: bool) ->
     SdJwt::new(jwt, disclosures)
 }
 
-/// Draft-19 clause 2.2.2.3: these claims, and their sub-claims, MUST NOT be
+/// Draft-28 clause 2.2.2.3: these claims, and their sub-claims, MUST NOT be
 /// included in Disclosures. RFC 9901 clause 9.7 only advises an Issuer against
 /// it, so the profile is the stricter of the two, and `verify` holds a credential
 /// to it.

@@ -15,7 +15,7 @@ const TAG_AUTHORITY: &str = "odal-node.io,2026";
 ///
 /// # Why a `tag:` URI and not an HTTPS URL
 ///
-/// `vct` must be a Collision-Resistant Name (draft-ietf-oauth-sd-jwt-vc-19
+/// `vct` must be a Collision-Resistant Name (draft-ietf-oauth-sd-jwt-vc-28
 /// clause 2.2.2.1, referring to RFC 7515 clause 2). An HTTPS URL is one, and the
 /// profile then permits a consumer to fetch Type Metadata from it. Three facts
 /// make that the wrong trade here:

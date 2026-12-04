@@ -1,7 +1,7 @@
 //! SD-JWT VC issuance and holder presentation.
 //!
 //! The properties asserted here are the merge gate for this feature, restated
-//! against RFC 9901 and draft-ietf-oauth-sd-jwt-vc-19 as read on 2026-09-16.
+//! against RFC 9901 and revision 19 of the SD-JWT VC draft as read on 2026-09-16.
 //! Where the two differ from what was originally sketched, the specification
 //! wins and the deviation is named in the test that proves it.
 //!
