@@ -65,6 +65,15 @@
 //!   disclosure; [`exclusion`] is what it leaves out and why; `apportion` is how
 //!   the treatment shares come to exactly 100.
 //!
+//! Checking a disclosure the way an authority verifies it (Impl. Reg. (EU) 2026/2
+//! Art. 5(1) and Annex III):
+//!
+//! - [`derogation_gaps`] — [`derogations_missing_documents`], the lines that cite a
+//!   derogation while some record lacks a document Del. Reg. 2026/296 Art. 3 lists.
+//! - [`delivery`] — [`DeliveryFigure`], what a delivery or reception document
+//!   states, and [`compare_deliveries`], a year's figures against the disclosed
+//!   totals, within the 10 % Annex III allows. Both are reported, never refused.
+//!
 //! The CN category a line is filed under is
 //! [`CnCategory`], which lives in the
 //! identifier leaf: it is vocabulary, not unsold-goods data.
@@ -81,6 +90,8 @@ pub mod aggregation;
 pub mod annex_i;
 mod apportion;
 pub mod ban;
+pub mod delivery;
+pub mod derogation_gaps;
 pub mod entity;
 pub mod evidence;
 pub mod exclusion;
@@ -106,6 +117,13 @@ pub use crate::identifier::{CnCategory, CnCategoryError};
 pub use aggregation::{Aggregation, LineDescriptions, aggregate};
 pub use annex_i::{AnnexITable, annex_i_table};
 pub use ban::{DESTRUCTION_BAN_FROM, destruction_ban_applies};
+pub use delivery::{
+    CitedDocument, DeliveryComparison, DeliveryFigure, DisclosedTotals, FigureComparison,
+    TOLERANCE_PERCENT, compare_deliveries,
+};
+pub use derogation_gaps::{
+    MissingDocuments, UndocumentedDerogation, derogations_missing_documents,
+};
 pub use entity::DisclosingEntity;
 pub use evidence::{EvidenceKind, EvidenceRequirement, derogation_evidence};
 pub use exclusion::{ExcludedRecord, ExclusionReason};
@@ -119,7 +137,9 @@ pub use receiver::ReceivingOperator;
 pub use record::DiscardRecord;
 pub use report::UnsoldGoodsReport;
 pub use retention::{Disclosure, KeepUntil, keep_until};
-pub use schemas::{DISCLOSURE_SCHEMA_KEY, RECORD_SCHEMA_KEY, document_schemas};
+pub use schemas::{
+    DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, RECORD_SCHEMA_KEY, document_schemas,
+};
 pub use scope::DisclosureScope;
 pub use treatment::WasteTreatmentSplit;
 pub use weight::DiscardedWeight;

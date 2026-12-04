@@ -1,11 +1,14 @@
-//! The versioned JSON Schemas of the unsold-goods disclosure and of the discard
-//! record it is computed from.
+//! The versioned JSON Schemas of the unsold-goods disclosure, of the discard
+//! record it is computed from, and of the figure a delivery document states.
 //!
-//! Two families: [`DISCLOSURE_SCHEMA_KEY`], the published document, and
-//! [`RECORD_SCHEMA_KEY`], the contract for a record offered for storage. A record
-//! is read back more leniently than its schema admits (a malformed CN code stays
-//! readable and is reported), so the schema is where a new record is held to the
-//! shape and a stored one never is.
+//! Three families: [`DISCLOSURE_SCHEMA_KEY`], the published document;
+//! [`RECORD_SCHEMA_KEY`], the contract for a record offered for storage; and
+//! [`DELIVERY_FIGURE_SCHEMA_KEY`], the contract for the figure a host takes in for a
+//! delivery or reception document (see
+//! [`DeliveryFigure`](super::delivery::DeliveryFigure)). A record is read back
+//! more leniently than its schema admits (a malformed CN code stays readable and is
+//! reported), so the schema is where a new record is held to the shape and a stored
+//! one never is.
 //!
 //! # A schema family of its own
 //!
@@ -52,6 +55,9 @@ pub const DISCLOSURE_SCHEMA_KEY: &str = "unsold-goods";
 /// The key the discard record's schema versions are held under.
 pub const RECORD_SCHEMA_KEY: &str = "discard-record";
 
+/// The key the delivery figure's schema versions are held under.
+pub const DELIVERY_FIGURE_SCHEMA_KEY: &str = "delivery-figure";
+
 /// Every version of every schema in the module, as (key, version, schema),
 /// compiled into the crate so that a published crate carries its own schemas.
 const EMBEDDED: &[(&str, &str, &str)] = &[
@@ -70,10 +76,15 @@ const EMBEDDED: &[(&str, &str, &str)] = &[
         "1.0.0",
         include_str!("../../document-schemas/discard-record/v1.0.0.json"),
     ),
+    (
+        DELIVERY_FIGURE_SCHEMA_KEY,
+        "1.0.0",
+        include_str!("../../document-schemas/delivery-figure/v1.0.0.json"),
+    ),
 ];
 
-/// A registry holding the module's schema versions — the disclosure's and the
-/// discard record's — and nothing else.
+/// A registry holding the module's schema versions — the disclosure's, the
+/// discard record's and the delivery figure's — and nothing else.
 #[must_use]
 pub fn document_schemas() -> VersionedSchemaRegistry {
     VersionedSchemaRegistry::from_entries(

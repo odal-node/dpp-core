@@ -197,6 +197,10 @@ No property or requirement changed.
 
 **No longer required:** `gtin`
 
+## delivery-figure
+
+Only one version (v1.0.0), so there is nothing to compare against yet.
+
 ## detergent
 
 

@@ -295,6 +295,28 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **A disclosure can be checked the way an authority verifies it (Impl. Reg. (EU) 2026/2
+  Art. 5(1), Annex III).** Two checks run before publishing, and both report, never refuse.
+  `unsold_goods::derogations_missing_documents` takes a year's records and the kinds of
+  document each holds, and lists the lines of the table, keyed as `aggregate` keys them,
+  that cite a derogation while some record lacks a document Del. Reg. (EU) 2026/296 Art. 3
+  lists; it reuses `DiscardRecord::missing_evidence`, is empty when nothing is missing, and
+  leaves the record as it was. `DeliveryFigure` is what one delivery or reception document
+  states, a number of units, a weight in grams, or both, each optional. It sits beside the
+  document and not in the record, since one note can cover several discards and one discard
+  can rest on several notes, and it has its own schema, `delivery-figure` v1.0.0
+  (`DELIVERY_FIGURE_SCHEMA_KEY`, in `document_schemas()`), so a host can check the figure it
+  takes in. The `discard-record` schema is unchanged. `compare_deliveries` takes the
+  disclosed totals (`DisclosedTotals::from_lines`) and a year's documents, each with an
+  identifier the caller chooses, and reports the units difference and the weight difference
+  separately, each as a share of the disclosed figure and against the 10 % Annex III allows
+  (strictly under it, as the act says "less than"), because the act does not say how weight
+  is measured against it. Each document counts once however many records cite it; one given
+  twice with different figures is named in `conflicting_documents`; a document that states no
+  figure is counted in `without_figure` and never added as zero. Annex III's risk criteria, a
+  high share of unknown treatment and numbers unusually low, set no threshold and are not
+  rules. (#629)
+
 - **An unsold-goods report is presented in the Annex I format.** Commission Implementing
   Regulation (EU) 2026/2 Art. 2(1) binds the presentation of a disclosure, as well as its
   content, to Annex I, and nothing here wrote that presentation, so each host restated its

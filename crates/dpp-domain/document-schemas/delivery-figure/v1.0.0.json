@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.odal-node.io/dpp/delivery-figure-v1.0.0.json",
+  "title": "Odal Node — Figure Stated by a Delivery or Reception Document (v1.0.0)",
+  "description": "What one document showing the delivery of discarded unsold consumer products to a waste treatment operator, or their reception by it, states: a number of units, a weight, or both. Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002) Annex III has a competent national authority verify the disclosed number or weight against the number calculated from that documentation, and Article 4 has the operator keep it. The figure belongs to the document and not to a discard: one delivery note can cover several discards, and one discard can rest on several notes. A document that states neither figure is valid and says nothing, and is counted as stating none, not as stating zero.",
+  "type": "object",
+  "properties": {
+    "units": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The number of units the document states, as written on it."
+    },
+    "grams": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The weight the document states, in grams, so that a figure written in kilograms with decimals is kept exactly. The comparison with a disclosed weight, which is in whole kilogrammes, is made on this figure and is not rounded."
+    }
+  },
+  "additionalProperties": false,
+  "$comment": "NOT PUBLISHED. A figure is kept by the operator beside the document it was read from and handed to a competent authority on request; nothing serves it to an audience, so no property declares an x-disclosure class. The document the figure belongs to is the host's own, and is not named here: a host that keeps figures against its own document identifiers keeps the identifier outside this object."
+}

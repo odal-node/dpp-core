@@ -8,7 +8,8 @@ use crate::catalog::ProductGroupCatalog;
 use crate::schemas::VersionedSchemaRegistry;
 use crate::test_support::sample_discard_record;
 use crate::unsold_goods::{
-    DISCLOSURE_SCHEMA_KEY, DiscardRecord, RECORD_SCHEMA_KEY, UnsoldGoodsReport, document_schemas,
+    DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, DeliveryFigure, DiscardRecord,
+    RECORD_SCHEMA_KEY, UnsoldGoodsReport, document_schemas,
 };
 
 /// The first version of the disclosure schema.
@@ -161,14 +162,22 @@ fn the_disclosure_is_not_a_product_group() {
     );
 }
 
-/// The two families of the module under their own keys, every version of each, and
+/// The three families of the module under their own keys, every version of each, and
 /// nothing else in the registry.
 #[test]
-fn the_registry_holds_the_modules_two_families_and_nothing_else() {
+fn the_registry_holds_the_modules_three_families_and_nothing_else() {
     let schemas = document_schemas();
     assert_eq!(
         schemas.product_groups(),
-        [RECORD_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY]
+        [
+            DELIVERY_FIGURE_SCHEMA_KEY,
+            RECORD_SCHEMA_KEY,
+            DISCLOSURE_SCHEMA_KEY
+        ]
+    );
+    assert_eq!(
+        schemas.versions_for(DELIVERY_FIGURE_SCHEMA_KEY),
+        ["1.0.0".parse::<Version>().as_ref().unwrap()]
     );
     assert_eq!(
         schemas.versions_for(DISCLOSURE_SCHEMA_KEY),
@@ -235,6 +244,7 @@ where
 fn every_declared_version_has_a_frozen_document_that_still_validates_and_reads() {
     frozen_documents_still_validate_and_read::<UnsoldGoodsReport>(DISCLOSURE_SCHEMA_KEY);
     frozen_documents_still_validate_and_read::<DiscardRecord>(RECORD_SCHEMA_KEY);
+    frozen_documents_still_validate_and_read::<DeliveryFigure>(DELIVERY_FIGURE_SCHEMA_KEY);
 }
 
 /// Whether `body` validates against the discard-record schema v1.0.0.
