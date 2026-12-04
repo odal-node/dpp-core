@@ -4,7 +4,7 @@
 //! Status List Token, and the check a verifier makes, of
 //! **draft-ietf-oauth-status-list-21** (Token Status List), read on 2026-11-23. It
 //! is what the SD-JWT VC profile names for its `status` claim
-//! (draft-ietf-oauth-sd-jwt-vc-19 clause 2.2.2.3), and
+//! (draft-ietf-oauth-sd-jwt-vc-28 clause 2.2.2.3), and
 //! [`sd_jwt_vc::issue`](crate::sd_jwt_vc::issue) writes the reference.
 //!
 //! **No conformance is claimed.** The document is an Internet-Draft, not an RFC, and

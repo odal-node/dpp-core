@@ -50,7 +50,7 @@ private class Case(
     val selection: Selection? = null,
 )
 
-/** A claim path in the form of draft-ietf-oauth-sd-jwt-vc-19 clause 5.6.1: names and positions. */
+/** A claim path in the form of draft-ietf-oauth-sd-jwt-vc-28 clause 5.6.1: names and positions. */
 private fun path(vararg segments: Any) =
     JsonArray(segments.map { if (it is Int) JsonPrimitive(it) else JsonPrimitive(it as String) })
 

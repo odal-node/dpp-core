@@ -10,10 +10,12 @@
 //!
 //! # The path
 //!
-//! The syntax of draft-ietf-oauth-sd-jwt-vc-19 clause 5.6.1, which is also the
+//! The syntax of draft-ietf-oauth-sd-jwt-vc-28 clause 5.6.1, which is also the
 //! claims path of OpenID for Verifiable Presentations: a sequence of an object
 //! member's name, a non-negative integer for one array element, and `null` for
-//! every element. No conformance to the draft is claimed.
+//! every element. No conformance to the draft is claimed. Where the draft reads a
+//! path that selects nothing as an empty selection (clause 5.6.1.2), this module
+//! refuses it, as "It fails closed" below says.
 //!
 //! # What a path reveals
 //!
@@ -27,8 +29,8 @@
 //! # Where an array element is
 //!
 //! At its position in the array as the Issuer made it. A hidden element counts, and
-//! so does one in the clear; the draft's text is that a path is read as if every
-//! selectively disclosable claim were disclosed. So with `[a, b, c, d]` and `a` and
+//! so does one in the clear; the draft's text (clause 5.6.1.2) is that a path is read
+//! as if every selectively disclosable claim were disclosed. So with `[a, b, c, d]` and `a` and
 //! `c` hidden, `2` is `c`. It is not the second element a Verifier would see, which
 //! is `d`. A digest placeholder with no Disclosure behind it does not count, because
 //! it is a decoy (clause 4.2.5), and a decoy is not an element of the array.

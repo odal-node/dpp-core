@@ -15,7 +15,7 @@ use crate::test_support::temp_store;
 
 /// The claim names a reader gives a meaning to at the root of a credential: the
 /// JWT registrations of RFC 7519 clause 4.1, `cnf` (RFC 7800), and the profile's
-/// own (draft-ietf-oauth-sd-jwt-vc-19 clause 2.2.2).
+/// own (draft-ietf-oauth-sd-jwt-vc-28 clause 2.2.2).
 const REGISTERED: [&str; 12] = [
     "iss",
     "sub",

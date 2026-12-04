@@ -6,8 +6,12 @@ use serde_json::{Value, json};
 use dpp_crypto::keystore::{KeyBackend, PublicKeyInfo};
 
 /// The well-known path a verifier fetches, from
-/// draft-ietf-oauth-sd-jwt-vc-19 clause 4: inserted between the host and path
+/// draft-ietf-oauth-sd-jwt-vc-28 clause 4: inserted between the host and path
 /// components of the `iss` value.
+///
+/// Clause 4 asks for an `iss` that is an HTTPS URL with no query or fragment and,
+/// in revision 28 but not in revision 19, a path with no dot-segments. This crate
+/// does not check the `iss` it is given for any of that.
 pub const WELL_KNOWN_PATH: &str = "/.well-known/jwt-vc-issuer";
 
 /// Build the JWT VC Issuer Metadata configuration for this node.
@@ -90,8 +94,9 @@ pub(super) fn metadata_for_keys(
 /// One JWK, carrying the `kid` the Issuer-signed JWT's header names.
 ///
 /// Clause 4.2: *"It is RECOMMENDED that the Issuer-signed JWT contains a `kid`
-/// JWT header parameter that can be used to look up the public key in the JWK
-/// Set."* [`super::issue`] writes the key's thumbprint URI as `kid`, and
+/// JWT header parameter that can be used to look up the public key in the JWK Set
+/// included by value or referenced in the JWT VC Issuer Metadata."*
+/// [`super::issue`] writes the key's thumbprint URI as `kid`, and
 /// [`PublicKey::published_jwk`] puts the same value in the JWK, or the
 /// recommendation is met in name only — a verifier holding two keys would have no
 /// way to pick.
