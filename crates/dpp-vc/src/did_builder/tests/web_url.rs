@@ -68,6 +68,18 @@ fn it_inverts_did_for_for_the_host_and_port_forms() {
     }
 }
 
+/// URI port syntax sets no limit on leading zeros, and `did_for` keeps the digits as
+/// written, so a zero-padded port still resolves to the same port in decimal.
+#[test]
+fn a_zero_padded_port_resolves_to_its_decimal_port() {
+    let did = did_for("https://example.com:000080");
+    assert_eq!(did, "did:web:example.com%3A000080");
+    assert_eq!(
+        did_web_document_url(&did).as_deref(),
+        Ok("https://example.com:80/.well-known/did.json")
+    );
+}
+
 /// `did_for` drops the scheme, so an `http://` base URL gets the URL of an HTTPS
 /// document. This pins what `did_for` does today, which is the open question of
 /// whether it should refuse such a base URL, and it shows the DID is the same.
@@ -264,6 +276,7 @@ fn a_port_that_is_not_1_to_65535_is_refused() {
         "did:web:example.com%3A0",
         "did:web:example.com%3A00000",
         "did:web:example.com%3A65536",
+        "did:web:example.com%3A0000065536",
         "did:web:example.com%3A123456",
         "did:web:example.com%3A-1",
         "did:web:example.com%3A80%3A81",

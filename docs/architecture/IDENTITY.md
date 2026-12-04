@@ -92,12 +92,11 @@ repository's.
    at another scheme. A TLS failure is a failed fetch. The certificate must be valid
    for the host name in the DID, and the TLS settings follow the specification's in-transit
    security section, which this document does not restate.
-2. **A redirect is a failed fetch.** Do not follow any 3xx response. A redirect would
-   take the fetch to a host the DID does not name, where the certificate checked is that
-   host's and the address rules below would have to be applied again. An operator serves
-   the document at the URL the DID gives. A verifier that follows redirects anyway applies
-   every rule in this list to each hop, refuses any hop that is not HTTPS, and still
-   compares the document's `id` with the DID it began with.
+2. **A redirect is a failed fetch.** Do not follow any 3xx response. A redirect can take
+   the fetch to a host the DID does not name, and the `id` check in rule 4 cannot catch
+   that: the other host can write any `id` it likes in the document it serves, so an open
+   redirect on the DID's host would be enough to replace the DID's keys. An operator
+   serves the document at the URL the DID gives.
 3. **Refuse private and loopback addresses, after DNS resolution.** Resolve the host,
    then refuse the fetch if any returned address, IPv4 or IPv6, is one the IANA IPv4 and
    IPv6 special-purpose address registries mark as not globally reachable (read
@@ -115,13 +114,18 @@ repository's.
 4. **Check the document.** Only a 200 response is a document. Its `id` must equal, as text, the DID the fetch was made for
    (the specification's resolution step 7). `resolve_verification_key` then checks that
    the `kid` names that same `id`. Bound the size of the body and the time of the fetch.
-5. **Cache for at most one hour.** Keep a document only after a fetch that passed every
-   rule above, for no longer than 60 minutes from the fetch, and for less if the response
-   says so (`Cache-Control: no-store`, or a shorter `max-age`). A longer `max-age` does not
-   extend it. The bound is the longest a key can verify after the issuer has removed it
-   from the document. When the time is up, fetch again; if that fails, verification
-   fails, and the expired copy is not used instead. A failed fetch is never kept as an
-   answer to which keys a DID has.
+5. **Cache for at most one hour, counted from the origin.** Send the request with
+   `Cache-Control: no-cache`, so that a cache on the way checks with the origin server
+   instead of answering from its own copy. Keep a document only after a fetch that passed
+   every rule above, and only while its age is under 60 minutes. Its age is the response's
+   current age as RFC 9111 §4.2.3 computes it from the `Age` and `Date` headers, not the
+   time since this fetch, so a response a cache had already held for 50 minutes can be kept
+   for 10 more. Keep it for less if the response says so (`Cache-Control: no-store`, or a
+   freshness lifetime that ends sooner, RFC 9111 §4.2.1). A longer `max-age` does not extend
+   it. A response whose age is already 60 minutes or more is a failed fetch. The bound is the
+   longest a key can verify after the issuer has removed it from the document. When the time
+   is up, fetch again; if that fails, verification fails, and the expired copy is not used
+   instead. A failed fetch is never kept as an answer to which keys a DID has.
 6. **A document that no longer lists the key is the answer.** A passport verifies against
    the document as it stands at the fetch. `resolve_verification_key` returns `None`
    for a key the document does not list, so the passport does not verify, and that is

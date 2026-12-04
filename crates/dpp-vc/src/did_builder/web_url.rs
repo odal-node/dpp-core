@@ -105,7 +105,7 @@ pub fn did_web_document_url(did: &str) -> Result<String, DidWebUrlError> {
 
 /// A port from the digits after its escaped colon.
 fn parse_port(digits: &str) -> Result<u16, DidWebUrlError> {
-    if digits.is_empty() || digits.len() > 5 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(DidWebUrlError::InvalidPort);
     }
     digits
