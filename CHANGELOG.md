@@ -313,6 +313,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `unsold_goods/annex_i/headings.rs`. A report whose treatment split does not total 100 is
   presented as disclosed; `lint_unsold_goods_report` reports it. (#628)
 
+- **`OperatorRole` names a producer responsibility organisation and a waste management
+  operator.** `OperatorRole::ProducerResponsibilityOrganisation` and
+  `OperatorRole::WasteManagementOperator` are the two receivers of a waste battery's
+  responsibility under Regulation (EU) 2023/1542, Art. 77(7), second subparagraph, besides
+  the producer. They serialise as `producerResponsibilityOrganisation` and
+  `wasteManagementOperator`, and are in `OperatorRole::ALL`. Neither can be the Art. 4(2)
+  operator. A waste handover can now record its receiver's role, where before it had to
+  leave the role unstated or name a role that is not true of the receiver. A reader built
+  before this release refuses either value. (#729)
+
+- **`BatteryData::content_facts` returns the facts the publish gate reads for a battery.** It takes
+  the placing date the caller holds (`None` when it holds none, and the battery's own
+  `placedOnMarketDate` is then used) and returns the `BatteryFacts` the gate builds, so a caller
+  that checks a battery before it is a `Passport` reads the same second-life limb and placing
+  date. A battery whose `batteryStatus` is repurposed, re-used or remanufactured takes the
+  second-life limb; no other status does. Two placing dates that differ are refused with the
+  gate's own error. The gate builds its facts through this method. (#611)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
