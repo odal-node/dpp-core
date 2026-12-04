@@ -39,6 +39,7 @@
 //! says, so an ordinary `just check` gets that coverage without producing files.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
@@ -46,7 +47,8 @@ use chrono::{DateTime, TimeZone, Utc};
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
 use dpp_crypto::keystore::KeyStore;
 use dpp_vc::token_status_list::{
-    Status, StatusListToken, StatusReference, TYP, TokenStatusList, TokenStatusListError,
+    Status, StatusListIssuance, StatusListToken, StatusReference, TYP, TokenStatusList,
+    TokenStatusListError, sign_status_list_token,
 };
 use serde_json::{Value, json};
 
@@ -103,6 +105,19 @@ impl Signers {
     fn token(&self, id: &str, typ: Option<&str>, claims: &Value) -> String {
         let kid = self.public_key(id).thumbprint_uri();
         dpp_crypto::jws::sign_typed(&self.store, id, claims, &kid, typ, None).expect("signs")
+    }
+
+    /// A Status List Token of `list`, signed by `id` as this crate signs one. The
+    /// tokens this crate accepts are all made this way; `token` makes the ones it
+    /// refuses, since only a hand-written header or claim can be wrong.
+    fn sign(&self, id: &str, list: &TokenStatusList, expires_at: i64) -> String {
+        let issuance = StatusListIssuance {
+            uri: URI,
+            issued_at: ISSUED_AT,
+            expires_at: Some(expires_at),
+            ttl: Some(Duration::from_secs(43_200)),
+        };
+        sign_status_list_token(&self.store, id, list, &issuance).expect("signs")
     }
 }
 
@@ -171,7 +186,7 @@ fn corpus(signers: &Signers) -> Vec<Value> {
             for (idx, value) in (0u64..).zip(&values) {
                 list.set(idx, *value).unwrap();
             }
-            let token = signers.token(id, Some(TYP), &claims(&list));
+            let token = signers.sign(id, &list, ISSUED_AT + 86_400);
             cases.push(case(
                 &format!("{id} {bits}-bit, every value"),
                 (id, token, URI),
@@ -182,14 +197,11 @@ fn corpus(signers: &Signers) -> Vec<Value> {
         }
     }
 
-    // The claims and the list of section 5.1's and 4.2's examples, signed by our key.
-    let draft = json!({
-        "sub": URI, "iat": ISSUED_AT, "exp": 2_291_720_170u64, "ttl": 43_200,
-        "status_list": { "bits": 1, "lst": "eNrbuRgAAhcBXQ" },
-    });
+    // The list of section 4.2's example, in the claims of section 5.1's, signed by our key.
+    let draft = TokenStatusList::from_encoded(1, "eNrbuRgAAhcBXQ").expect("the draft's list");
     cases.push(case(
         "the draft's example list",
-        ("es256", signers.token("es256", Some(TYP), &draft), URI),
+        ("es256", signers.sign("es256", &draft, 2_291_720_170), URI),
         signers,
         (0..16).collect(),
         vec![1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1],

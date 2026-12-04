@@ -12,15 +12,15 @@ const VECTORS: &str = include_str!("../draft_21_appendix_c.txt");
 /// 2^20, the size the draft gives every list of the appendix.
 const ENTRIES: u64 = 1 << 20;
 
-struct Vector {
-    name: String,
-    bits: u8,
+pub(super) struct Vector {
+    pub(super) name: String,
+    pub(super) bits: u8,
     /// The entries the draft lists; every other one is zero.
-    statuses: Vec<(u64, u8)>,
-    lst: String,
+    pub(super) statuses: Vec<(u64, u8)>,
+    pub(super) lst: String,
 }
 
-fn vectors() -> Vec<Vector> {
+pub(super) fn vectors() -> Vec<Vector> {
     let mut found: Vec<Vector> = Vec::new();
     for line in VECTORS.lines().filter(|line| !line.starts_with('#')) {
         let words: Vec<&str> = line.split(' ').collect();

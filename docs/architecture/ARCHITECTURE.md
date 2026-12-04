@@ -294,6 +294,9 @@ Builds `did:web` documents from a `KeyBackend`, commonly the local `KeyStore`:
   non-revoked archived key are in `assertionMethod`. A revoked key is listed nowhere, the
   current one included: with no current key there is no `authentication`, and with no key
   at all no `verificationMethod` or `assertionMethod`, never an empty one.
+- `did_web_document_url(did)`: the HTTPS URL a `did:web` DID's document is served from, by the
+  method specification's resolution rule, refusing a DID the method does not allow
+  (`DidWebUrlError`). It does no I/O; the fetch contract is in [IDENTITY.md](IDENTITY.md).
 
 ### LocalIdentityService
 

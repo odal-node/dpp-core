@@ -281,3 +281,77 @@ fn placing_dates_that_agree_before_the_date_still_exempt() {
     p.transition_to(PassportStatus::Published)
         .expect("Art. 77(1) does not reach a battery placed before 18 February 2027");
 }
+
+// ── The gate and the public mapping read one set of facts ───────────────────
+//
+// A caller holding a battery before it is a passport asks
+// `BatteryData::content_facts`, and the gate builds its facts from the passport
+// through the same method. Whatever the public mapping leaves undetermined, the
+// gate must ask for, and nothing more.
+
+/// Every battery status, and no status at all. The match has no wildcard, so a
+/// status added later fails to compile here until it is listed.
+fn every_battery_status() -> Vec<Option<crate::product_group::BatteryStatus>> {
+    use crate::product_group::BatteryStatus::{
+        Original, ReUsed, Remanufactured, Repurposed, Waste,
+    };
+    let all = [Original, Repurposed, ReUsed, Remanufactured, Waste];
+    for status in all {
+        match status {
+            Original | Repurposed | ReUsed | Remanufactured | Waste => {}
+        }
+    }
+    all.into_iter().map(Some).chain([None]).collect()
+}
+
+/// The JSON pointer the gate names for a fact it is waiting on.
+fn fact_path(fact: dpp_rules::batteries::passport_content::MissingFact) -> String {
+    use dpp_rules::batteries::passport_content::MissingFact;
+    match fact {
+        MissingFact::PlacingDate => "/placedOnMarketDate".to_owned(),
+        MissingFact::OperatorScope => format!("/productGroupData/{}", fact.field()),
+    }
+}
+
+#[test]
+fn the_gate_asks_for_exactly_the_facts_the_public_mapping_leaves_undetermined() {
+    use crate::product_group::ProductGroupData;
+    use dpp_rules::batteries::passport_content::{MissingFact, undetermined_fields};
+
+    // Past the Art. 48(1) date, so the operator's declaration is the open question
+    // for every status that is not second-life.
+    let after_due_diligence = chrono::NaiveDate::from_ymd_opt(2028, 1, 1).unwrap();
+    for placed in [None, Some(after_due_diligence)] {
+        for status in every_battery_status() {
+            let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
+            battery_field(&mut p, |b| {
+                b.battery_status = status;
+                b.due_diligence_operator_scope = None;
+            });
+            p.placed_on_market_date = placed;
+
+            let Some(ProductGroupData::Battery(battery)) = p.product_group_data.as_ref() else {
+                panic!("the fixture is a battery passport");
+            };
+            let facts = battery
+                .content_facts(p.placed_on_market_date)
+                .expect("the envelope and the battery never both state different dates here");
+            let expected: Vec<String> = undetermined_fields(battery.battery_type.wire_str(), facts)
+                .map(|(_, fact)| fact_path(fact))
+                .collect();
+
+            // An unstated status is also missing mandatory content, and that refusal
+            // is not a fact's, so only the fact refusals are compared.
+            let fact_paths = [MissingFact::PlacingDate, MissingFact::OperatorScope].map(fact_path);
+            let gate_facts: Vec<String> = refusal_paths(&p)
+                .into_iter()
+                .filter(|path| fact_paths.contains(path))
+                .collect();
+
+            assert_eq!(
+                gate_facts, expected,
+                "status {status:?}, placing date {placed:?}"
+            );
+        }
+    }
+}

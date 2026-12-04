@@ -19,6 +19,16 @@ pub enum TokenStatusListError {
     /// The compressor failed writing a list.
     #[error("the list could not be compressed: {0}")]
     Compression(String),
+    /// The key could not be loaded, or could not sign a Status List Token.
+    #[error("the status list token could not be signed: {0}")]
+    Signing(String),
+    /// The token to sign would expire when it is issued, or before.
+    ///
+    /// `exp` has to be after `iat`: a token that expires as it is issued is never
+    /// accepted anywhere, which is a mistake of the status issuer's and is found here
+    /// and not at the first verifier.
+    #[error("exp is not after iat")]
+    EmptyValidityWindow,
     /// The list decompresses to more bytes than the caller allows.
     ///
     /// DEFLATE expands a small input by about three orders of magnitude, and the

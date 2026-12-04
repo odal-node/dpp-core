@@ -19,6 +19,8 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 - You check whether a credential has been revoked against a Bitstring Status List.
 - You check whether an SD-JWT VC has been revoked or suspended against a Token Status List
   (`dpp_vc::token_status_list`), a draft that is not yet an RFC.
+- You sign the Status List Token you publish for such a list, with your own key
+  (`dpp_vc::token_status_list::sign_status_list_token`). Putting it at its `uri` is yours.
 - You build the JSON-LD envelope for a passport or a credential.
 - You read a *copy* of a passport's public view and need to know whether its time
   bound still holds. See `snapshot`.
