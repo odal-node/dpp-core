@@ -314,6 +314,80 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   so `@owf/token-status-list` reads what this crate writes. Hosting the token stays the
   host's, and no conformance is claimed to the draft. (#728)
 
+- **`did_web_document_url` turns a `did:web` DID into the URL of its DID document.** It is
+  pure, and applies the resolution steps of the W3C Credentials Community Group's
+  *did:web Method Specification*: `did:web:example.com%3A3000:user:alice` gives
+  `https://example.com:3000/user/alice/did.json`, and a DID with no path gives
+  `/.well-known/did.json`. For the host and port forms it inverts `did_for`. It returns
+  the new `DidWebUrlError` for a DID the method does not allow: not `did:web`, no host, a
+  character outside the DID identifier alphabet, a `%` escape other than the port's colon,
+  a host that is not a domain name, an IP address (which the specification forbids, and
+  which includes `127.1` and `2130706433`, spellings a URL parser reads as IPv4), a port
+  outside 1 to 65535, and an empty, `.` or `..` path segment. A domain name that resolves
+  to a private or loopback address is not refused, since only DNS can say. `did_for` is
+  unchanged. `docs/architecture/IDENTITY.md` now states the contract for the fetch the
+  caller performs: HTTPS only, no redirects, refusing private and loopback addresses after
+  DNS resolution, caching for at most one hour, and treating a document that no longer
+  lists a key as the answer, so a passport a revoked key signed no longer verifies. (#696)
+
+- **A disclosure can be checked the way an authority verifies it (Impl. Reg. (EU) 2026/2
+  Art. 5(1), Annex III).** Two checks run before publishing, and both report, never refuse.
+  `unsold_goods::derogations_missing_documents` takes a year's records and the kinds of
+  document each holds, and lists the lines of the table, keyed as `aggregate` keys them,
+  that cite a derogation while some record lacks a document Del. Reg. (EU) 2026/296 Art. 3
+  lists; it reuses `DiscardRecord::missing_evidence`, is empty when nothing is missing, and
+  leaves the record as it was. `DeliveryFigure` is what one delivery or reception document
+  states, a number of units, a weight in grams, or both, each optional. It sits beside the
+  document and not in the record, since one note can cover several discards and one discard
+  can rest on several notes, and it has its own schema, `delivery-figure` v1.0.0
+  (`DELIVERY_FIGURE_SCHEMA_KEY`, in `document_schemas()`), so a host can check the figure it
+  takes in. The `discard-record` schema is unchanged. `compare_deliveries` takes the
+  disclosed totals (`DisclosedTotals::from_lines`) and a year's documents, each with an
+  identifier the caller chooses, and reports the units difference and the weight difference
+  separately, each as a share of the disclosed figure and against the 10 % Annex III allows
+  (strictly under it, as the act says "less than"), because the act does not say how weight
+  is measured against it. Each document counts once however many records cite it; one given
+  twice with different figures is named in `conflicting_documents`; a document that states no
+  figure is counted in `without_figure` and never added as zero. Annex III's risk criteria, a
+  high share of unknown treatment and numbers unusually low, set no threshold and are not
+  rules. (#629)
+
+- **An unsold-goods report is presented in the Annex I format.** Commission Implementing
+  Regulation (EU) 2026/2 Art. 2(1) binds the presentation of a disclosure, as well as its
+  content, to Annex I, and nothing here wrote that presentation, so each host restated its
+  layout and formatting rules. `dpp_domain::unsold_goods::annex_i_table` turns an
+  `UnsoldGoodsReport` into an `AnnexITable`: the header block, the twelve columns with
+  the "Waste treatment operations" and "Destruction" groups each sits under, one row per
+  line, and the two narrative rows, with every cell already text. A host draws it as HTML,
+  PDF or anything else and formats nothing; the table serialises as JSON. One function
+  per rule writes a value, each citing its provision: `format_whole_number` (no
+  separators, Section 2), `format_quantity` (`±` on an estimate, notes (f) and (g)),
+  `format_date` (dd/mm/yyyy), `format_packaging` (Yes or No), `format_percentage`,
+  `format_total_destruction` (the sum note (i) defines, computed and never stored),
+  `format_cn_codes` and `format_reason`. A reason cell is the point of Delegated
+  Regulation (EU) 2026/296 Art. 2 the line cites, then its own detail, or the detail alone
+  where no point is cited. The act's English wording is in the one file
+  `unsold_goods/annex_i/headings.rs`. A report whose treatment split does not total 100 is
+  presented as disclosed; `lint_unsold_goods_report` reports it. (#628)
+
+- **`OperatorRole` names a producer responsibility organisation and a waste management
+  operator.** `OperatorRole::ProducerResponsibilityOrganisation` and
+  `OperatorRole::WasteManagementOperator` are the two receivers of a waste battery's
+  responsibility under Regulation (EU) 2023/1542, Art. 77(7), second subparagraph, besides
+  the producer. They serialise as `producerResponsibilityOrganisation` and
+  `wasteManagementOperator`, and are in `OperatorRole::ALL`. Neither can be the Art. 4(2)
+  operator. A waste handover can now record its receiver's role, where before it had to
+  leave the role unstated or name a role that is not true of the receiver. A reader built
+  before this release refuses either value. (#729)
+
+- **`BatteryData::content_facts` returns the facts the publish gate reads for a battery.** It takes
+  the placing date the caller holds (`None` when it holds none, and the battery's own
+  `placedOnMarketDate` is then used) and returns the `BatteryFacts` the gate builds, so a caller
+  that checks a battery before it is a `Passport` reads the same second-life limb and placing
+  date. A battery whose `batteryStatus` is repurposed, re-used or remanufactured takes the
+  second-life limb; no other status does. Two placing dates that differ are refused with the
+  gate's own error. The gate builds its facts through this method. (#611)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
