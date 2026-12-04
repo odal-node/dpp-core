@@ -295,6 +295,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`dpp_vc::token_status_list::sign_status_list_token` signs a Status List Token.** A
+  status issuer that publishes its own list, the one an SD-JWT VC from `sd_jwt_vc::issue`
+  refers to, no longer assembles the JWT of draft-ietf-oauth-status-list-21 section 5.1
+  itself. It takes a `&dyn KeyBackend`, a key id, a `TokenStatusList` and a
+  `StatusListIssuance` (`uri`, `issued_at`, and `exp` and `ttl` as options), and writes
+  the protected header `typ`, `alg` and `kid` (the key's thumbprint URI, as
+  `sd_jwt_vc::issue` writes it) over the claims `sub`, `iat` and `status_list`, with `exp`
+  and `ttl` only where they are set. It signs under whatever algorithm the key has
+  (Ed25519, P-256, P-384 or P-521), reads no clock, and refuses an empty `uri`, which no
+  credential could name; an `exp` that is not after `iat`, so the token is expired when it
+  is issued (`EmptyValidityWindow`); and a zero `ttl`, which `StatusListToken::verify`
+  refuses. A signed token passes `StatusListToken::verify` and reads back each entry as
+  set, for 1, 2, 4 and 8 bits under each algorithm, on the draft's own example list and its
+  Appendix C lists. `TokenStatusListError` gains `Signing` and `EmptyValidityWindow`.
+  `TokenStatusList::from_bytes` refuses a list larger than `MAX_DECODED_BYTES`, as `new`
+  does. The accepted tokens of the `status-list-oracle.yml` corpus are now signed this way,
+  so `@owf/token-status-list` reads what this crate writes. Hosting the token stays the
+  host's, and no conformance is claimed to the draft. (#728)
+
 - **`did_web_document_url` turns a `did:web` DID into the URL of its DID document.** It is
   pure, and applies the resolution steps of the W3C Credentials Community Group's
   *did:web Method Specification*: `did:web:example.com%3A3000:user:alice` gives

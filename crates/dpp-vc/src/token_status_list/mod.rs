@@ -1,8 +1,9 @@
 //! Token Status List: how a credential is withdrawn after it has been issued.
 //!
-//! Implements the list, the reference a credential carries to it, and the check a
-//! verifier makes, of **draft-ietf-oauth-status-list-21** (Token Status List), read
-//! on 2026-11-23. It is what the SD-JWT VC profile names for its `status` claim
+//! Implements the list, the reference a credential carries to it, the signing of a
+//! Status List Token, and the check a verifier makes, of
+//! **draft-ietf-oauth-status-list-21** (Token Status List), read on 2026-11-23. It
+//! is what the SD-JWT VC profile names for its `status` claim
 //! (draft-ietf-oauth-sd-jwt-vc-19 clause 2.2.2.3), and
 //! [`sd_jwt_vc::issue`](crate::sd_jwt_vc::issue) writes the reference.
 //!
@@ -19,7 +20,8 @@
 //!    `uri` of a list.
 //! 2. The status issuer publishes a Status List Token at that `uri`: a JWT, typed
 //!    [`TYP`], whose `sub` is the `uri` and whose `status_list` holds a
-//!    [`TokenStatusList`], compressed.
+//!    [`TokenStatusList`], compressed. [`sign_status_list_token`] writes it, with
+//!    the status issuer's key.
 //! 3. A verifier fetches it, checks it with [`StatusListToken::verify`], and reads
 //!    the credential's entry with [`StatusListToken::status`]: [`Status::Valid`],
 //!    [`Status::Revoked`] or [`Status::Suspended`].
@@ -27,18 +29,18 @@
 //! # Not here
 //!
 //! - **Fetching, caching and publishing.** Each needs the network or a host, and
-//!   this crate has neither. [`StatusListToken::ttl`] hands the verifier the cache
-//!   rule of section 8.3 step 4d.
-//! - **Signing a Status List Token.** A status issuer signs the JWT with the
-//!   [`TokenStatusList::encode`] output as `lst`.
+//!   this crate has neither. A signed token is a string, and putting it at its `uri`
+//!   is the host's. [`StatusListToken::ttl`] hands the verifier the cache rule of
+//!   section 8.3 step 4d.
 //! - **The CBOR and COSE form**, and **MAC-secured tokens.** Only the JWT form,
-//!   secured by a signature, is read.
+//!   secured by a signature, is read and written.
 //! - **Which key may speak for a credential.** The draft leaves key resolution out
 //!   of scope; the caller passes the key.
 
 mod error;
 mod list;
 mod reference;
+mod sign;
 mod status;
 mod token;
 
@@ -48,6 +50,7 @@ mod tests;
 pub use error::TokenStatusListError;
 pub use list::{MAX_DECODED_BYTES, TokenStatusList};
 pub use reference::StatusReference;
+pub use sign::{StatusListIssuance, sign_status_list_token};
 pub use status::Status;
 pub use token::StatusListToken;
 

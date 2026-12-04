@@ -4,7 +4,7 @@ use std::io::Write;
 
 use base64::Engine;
 use flate2::Compression;
-use flate2::write::GzEncoder;
+use flate2::write::{GzEncoder, ZlibEncoder};
 
 use super::super::{MAX_DECODED_BYTES, TokenStatusList, TokenStatusListError};
 
@@ -164,6 +164,20 @@ fn a_list_too_large_to_hold_is_refused() {
 }
 
 #[test]
+fn from_bytes_refuses_a_list_past_the_budget() {
+    assert_eq!(
+        TokenStatusList::from_bytes(8, vec![0; MAX_DECODED_BYTES + 1]),
+        Err(TokenStatusListError::TooLarge(MAX_DECODED_BYTES))
+    );
+}
+
+#[test]
+fn from_bytes_accepts_a_list_of_exactly_the_budget() {
+    let list = TokenStatusList::from_bytes(8, vec![0; MAX_DECODED_BYTES]).unwrap();
+    assert_eq!(list.entries(), MAX_DECODED_BYTES as u64);
+}
+
+#[test]
 fn a_list_that_expands_past_the_budget_is_refused() {
     let lst = TokenStatusList::from_bytes(8, vec![0; 4096])
         .unwrap()
@@ -178,16 +192,19 @@ fn a_list_that_expands_past_the_budget_is_refused() {
 }
 
 /// A few kilobytes of input that ask for more memory than the default budget: the
-/// shape the budget is for.
+/// shape the budget is for. A caller's larger budget does not lift the default.
 #[test]
 fn a_small_input_that_expands_past_the_default_budget_is_refused() {
-    let lst = TokenStatusList::from_bytes(8, vec![0; MAX_DECODED_BYTES + 1])
-        .unwrap()
-        .encode()
-        .unwrap();
+    let mut zlib = ZlibEncoder::new(Vec::new(), Compression::best());
+    zlib.write_all(&vec![0; MAX_DECODED_BYTES + 1]).unwrap();
+    let lst = unpadded(&zlib.finish().unwrap());
     assert!(lst.len() < 64 * 1024, "the fixture should compress well");
     assert_eq!(
         TokenStatusList::from_encoded(8, &lst),
+        Err(TokenStatusListError::TooLarge(MAX_DECODED_BYTES))
+    );
+    assert_eq!(
+        TokenStatusList::from_encoded_within(8, &lst, usize::MAX),
         Err(TokenStatusListError::TooLarge(MAX_DECODED_BYTES))
     );
 }
