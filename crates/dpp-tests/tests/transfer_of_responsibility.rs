@@ -255,3 +255,35 @@ fn transfer_provenance_audit_trail() {
         assert!(t.completed_at.is_some());
     }
 }
+
+// ─── Waste handover (Art. 77(7), second subparagraph) ─────────────────────
+
+#[test]
+fn waste_handover_to_each_waste_role_builds_and_verifies() {
+    for role in [
+        OperatorRole::ProducerResponsibilityOrganisation,
+        OperatorRole::WasteManagementOperator,
+    ] {
+        let pid = PassportId::new();
+        let manufacturer = make_operator(
+            "did:web:ecotextile.example.com",
+            "EcoTextile GmbH",
+            OperatorRole::Manufacturer,
+            "DE",
+        );
+        let receiver = make_operator("did:web:waste.example.com", "Waste Co", role.clone(), "DE");
+        let mut chain = TransferChain::new(pid, manufacturer.clone());
+
+        let mut transfer =
+            make_transfer(pid, &manufacturer, &receiver, TransferReason::WasteHandover);
+        complete_transfer(&mut transfer);
+        chain.initiate_transfer(transfer).unwrap();
+        assert_eq!(chain.current_operator().role, role);
+
+        // Reading the chain back runs the same check that refuses a bad one.
+        let json = serde_json::to_value(&chain).unwrap();
+        let back = TransferChain::from_value(&json).expect("the chain verifies on read");
+        assert_eq!(back.current_operator().role, role);
+        assert_eq!(back.current_operator().did, "did:web:waste.example.com");
+    }
+}
