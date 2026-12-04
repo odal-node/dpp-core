@@ -6,6 +6,7 @@ mod data;
 mod dynamic_performance;
 mod environmental_reading;
 mod expected_lifetime;
+mod facts;
 mod harmful_events;
 mod hazardous_substance;
 mod material_composition;

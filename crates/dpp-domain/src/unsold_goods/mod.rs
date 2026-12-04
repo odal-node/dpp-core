@@ -49,6 +49,8 @@
 //! - [`treatment`] — the six-way percentage split, and the derived total.
 //! - [`schemas`] — the disclosure's versioned JSON Schemas, in a registry of their
 //!   own.
+//! - [`annex_i`] — [`annex_i_table`], the disclosure as Annex I presents it, every
+//!   cell formatted as the act requires, and one function for each formatting rule.
 //!
 //! The records:
 //!
@@ -85,6 +87,7 @@
 //! its turnover, so the host says.
 
 pub mod aggregation;
+pub mod annex_i;
 mod apportion;
 pub mod ban;
 pub mod delivery;
@@ -112,6 +115,7 @@ mod tests;
 
 pub use crate::identifier::{CnCategory, CnCategoryError};
 pub use aggregation::{Aggregation, LineDescriptions, aggregate};
+pub use annex_i::{AnnexITable, annex_i_table};
 pub use ban::{DESTRUCTION_BAN_FROM, destruction_ban_applies};
 pub use delivery::{
     CitedDocument, DeliveryComparison, DeliveryFigure, DisclosedTotals, FigureComparison,
