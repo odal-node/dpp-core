@@ -295,6 +295,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`BatteryData::content_facts` returns the facts the publish gate reads for a battery.** It takes
+  the placing date the caller holds (`None` when it holds none, and the battery's own
+  `placedOnMarketDate` is then used) and returns the `BatteryFacts` the gate builds, so a caller
+  that checks a battery before it is a `Passport` reads the same second-life limb and placing
+  date. A battery whose `batteryStatus` is repurposed, re-used or remanufactured takes the
+  second-life limb; no other status does. Two placing dates that differ are refused with the
+  gate's own error. The gate builds its facts through this method. (#611)
+
 - **`UnverifiedEnvelope::kid` is offered for a `vc+cose` envelope.** It is the `kid` (label 4)
   of the protected header of the envelope's `COSE_Sign1`, as UTF-8 text: a hint for choosing a
   key, and not verified, as for a `vc+jwt` or `vc+sd-jwt`. A `kid` in the unprotected header
