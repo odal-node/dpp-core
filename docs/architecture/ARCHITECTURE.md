@@ -272,8 +272,10 @@ HTTP client and these types.
 <a id="vc-trust"></a>
 ## dpp-vc: trust
 
-Who may read a passport, and how that is proven: W3C Verifiable Credentials, `did:web`
-documents, Bitstring Status List revocation, `LocalIdentityService` (the `IdentityPort`
+Who may read a passport, and how that is proven: W3C Verifiable Credentials and
+presentations secured as VC-JOSE-COSE (`jose`: JWT, SD-JWT or COSE), SD-JWT VCs
+(`sd_jwt_vc`), `did:web` documents, revocation through a Bitstring Status List or a Token
+Status List (`token_status_list`), `LocalIdentityService` (the `IdentityPort`
 implementation), and the JSON-LD context these are expressed in. Depends on
 `dpp-crypto` for JWS, COSE, SD-JWT and key-backend interfaces; JAdES construction remains
 a separate API in `dpp-crypto`.

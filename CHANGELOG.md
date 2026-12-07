@@ -869,6 +869,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   depends on `flate2` or `async-trait`, `dpp-domain` on `serde_with`, and `dpp-registry` on
   `thiserror`. (#663)
 
+- The workspace requires at least `serde_json` 1.0.157, where it required 1.0.145. That
+  release fixes two RustSec advisories against `serde_json`: RUSTSEC-2026-0649, "Deserializing
+  RawValue from Map skips JSON validation", and RUSTSEC-2026-0650, "Parsing Value from untrusted
+  input can overflow stack". A consumer of the published crates now resolves `serde_json`
+  1.0.157 or later. The minimum is a lowest version, not an exact pin, so a consumer still
+  resolves the newest compatible release. (#740)
+
 ### Fixed
 
 - **The key store file is written readable by its owner alone on Unix.** Each save wrote a
