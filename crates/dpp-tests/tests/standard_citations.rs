@@ -581,8 +581,8 @@ fn the_detector_catches_what_it_is_for() {
         ("RFC10007", vec!["RFC 10007"]),
         ("RFC 99999", vec!["RFC 99999"]),
         (
-            "profile draft-ietf-oauth-sd-jwt-vc-19, read",
-            vec!["draft-ietf-oauth-sd-jwt-vc-19"],
+            "profile draft-ietf-oauth-sd-jwt-vc-28, read",
+            vec!["draft-ietf-oauth-sd-jwt-vc-28"],
         ),
         (
             "see https://datatracker.ietf.org/doc/draft-ietf-oauth-sd-jwt-vc/",
@@ -592,7 +592,7 @@ fn the_detector_catches_what_it_is_for() {
         assert_eq!(citations(line), expected, "in: {line}");
     }
 
-    assert!(has_revision("draft-ietf-oauth-sd-jwt-vc-19"));
+    assert!(has_revision("draft-ietf-oauth-sd-jwt-vc-28"));
     assert!(!has_revision("draft-ietf-oauth-sd-jwt-vc"));
 
     // None of these is a citation, and treating any as one would fail the gate

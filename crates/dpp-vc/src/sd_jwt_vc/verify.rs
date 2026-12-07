@@ -12,7 +12,7 @@ use super::TYP;
 use super::error::SdJwtVcError;
 use crate::jose::{VerifyOptions, check_audience};
 
-/// The temporal claims of draft-ietf-oauth-sd-jwt-vc-19 clause 2.2.2, each
+/// The temporal claims of draft-ietf-oauth-sd-jwt-vc-28 clause 2.2.2, each
 /// OPTIONAL, each a JWT `NumericDate` (RFC 7519 clause 2) when present.
 const TEMPORAL_CLAIMS: [&str; 3] = ["iat", "nbf", "exp"];
 
@@ -43,6 +43,11 @@ const NEVER_DISCLOSED: [&str; 8] = [
 /// Disclosures arrived in one; that a `status`, if present, is an object and any
 /// `status_list` in it is an index and a URI; the presence of `iss` and `vct`; `vct` against
 /// what the caller expected; `aud` against the audience in `options`; and the validity window.
+///
+/// Two things the draft treats otherwise. It makes `iss` OPTIONAL (clause 2.2.2.3),
+/// and this refuses a credential without one. It counts a credential as being of
+/// any type in its `aka_vcts` as well as its `vct` (clause 2.2.2.2), and this
+/// compares `vct` alone.
 ///
 /// **The status itself is not looked up.** That needs the list, which is fetched.
 /// Read the reference with

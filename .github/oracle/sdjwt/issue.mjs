@@ -98,7 +98,7 @@ function checkIssued(id, frame, issued) {
 
 /**
  * The claim paths a presentation frame stands for, in the form of
- * draft-ietf-oauth-sd-jwt-vc-19 clause 5.6.1: names for object members, numbers for
+ * draft-ietf-oauth-sd-jwt-vc-28 clause 5.6.1: names for object members, numbers for
  * array elements, as `claims` says each level is. A `true` names a claim, and so
  * does an empty frame, which the library reads the same way (it reveals that claim's
  * own Disclosure and none of what is hidden inside it). A frame with entries names

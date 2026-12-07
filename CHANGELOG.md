@@ -39,13 +39,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `&KeyStore` or `&Arc<KeyStore>` compiles as before. The one exception is
   `Arc::clone(&store)` handed straight to `LocalIdentityService::new`, whose type is now
   inferred from the parameter: write `Arc::<KeyStore>::clone(&store)`. `KeyEntry::sign`
-  returns `SignError`, which is `Revoked(KeyRevoked)`, the error it returned before, or
-  `Backend(String)`, a signer that failed. `CoseError` and `SdJwtError` gain
-  `Signing(String)` for the second, and `jws::sign_typed_with` still returns a revoked
-  key's own `KeyRevoked`, so `downcast_ref::<KeyRevoked>()` keeps working.
-  `KeyStore::generate_key_with` and the rotations now refuse a key id that contains
-  `#archived-`, which is how an archived key is named: a current key by that name was left
-  out of the listing and read as an archive of another key. (#646)
+  returns `SignError`. Its `Revoked(KeyRevoked)` is the error it returned before, and
+  `Backend(String)` is a signer that failed; the `Removed` and `StoreClosed` it also has are
+  in the entry on `KeyEntry::is_revoked`. `CoseError` and `SdJwtError` gain
+  `Signing(String)` for `Backend`, and `jws::sign_typed_with` still returns a revoked key's
+  own `KeyRevoked`, so `downcast_ref::<KeyRevoked>()` keeps working. `KeyEntry` and
+  `LocalIdentityService` now hold a trait object, so neither is `UnwindSafe` or
+  `RefUnwindSafe` any more, and a caller that moves one into `catch_unwind` has to wrap it in
+  `AssertUnwindSafe`. `KeyStore::generate_key_with` and the rotations now refuse a key id
+  that contains `#archived-`, which is how an archived key is named: a current key by that
+  name was left out of the listing and read as an archive of another key. (#646)
 
 - **`build_did_document` no longer creates a missing signing key.** It now returns an
   error when `key_id` is absent. During application startup, before constructing the
@@ -83,10 +86,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   Before, such a token resolved to the key and was refused by `verify_jws`. Treat
   `None` as the answer for those tokens. (#586)
 
-- **Invalid keys are refused where they are read.** `PublicKeyInfo::thumbprint_uri`,
-  `build_did_document` and the SD-JWT VC issuer metadata now refuse a recorded public
-  key that is not an Ed25519 point, with an error, where they derived an identifier
-  from its bytes before. A Holder key in `cnf` that is not a point is refused as
+- **Invalid keys are refused where they are read.** `PublicKeyInfo::thumbprint_uri` and
+  `build_did_document` now refuse a recorded public key that is not a point on its curve,
+  with an error, where they derived an identifier from its bytes before, and
+  `build_issuer_metadata` leaves such a key out of the set it publishes, and returns
+  `None` when the current key is one. A Holder key in `cnf` that is not a point is refused as
   `SdJwtError::UnsupportedHolderKey`, where it was refused as `HolderKeyMismatch` or
   as a bad signature before. Keys a store generates are always points, so no stored
   key is affected unless the store was edited by hand. Migration: none. (#586)
@@ -111,8 +115,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`KeyEntry` no longer exposes its key material.** The public `signing_key` and
   `verifying_key` fields are removed. Migration: `entry.public_key()` for the public
-  half and `entry.sign(message)` for a signature. `fingerprint` and `revoked` stay
-  public. (#586)
+  half and `entry.sign(message)` for a signature. `fingerprint` stays public; `revoked` is
+  `is_revoked()`, as the entry on loaded keys says. (#586)
 
 - **`KeyEntry::algorithm` is a method, not a field**, since a writable copy could
   disagree with the key material it describes. Migration: read `entry.algorithm()` where
@@ -200,12 +204,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   the CWT claims, whose times are floating-point numbers, so it is `PartialEq` and no longer
   `Eq`. (#633)
 
-- **A revoked key signs nothing.** `KeyEntry::sign` returns `Result<Vec<u8>, KeyRevoked>`
-  and refuses a key whose `revoked` flag is set, with an error that names its fingerprint and
-  `KeyStore::revoke_and_rotate`. Every signature `dpp-crypto` makes passes through it, so
-  `jws::sign`, `jws::sign_typed`, `jws::sign_typed_with`, `cose::sign_sign1`
-  (`CoseError::KeyRevoked`) and `SdJwt::present_with_key_binding` (`SdJwtError::KeyRevoked`)
-  refuse one too, and so do the `dpp-vc` signers built on them; `jws::verify` refuses to
+- **A revoked key signs nothing.** `KeyEntry::sign` refuses a key whose `revoked` flag is
+  set, with a `KeyRevoked` that names its fingerprint and `KeyStore::revoke_and_rotate`,
+  returned as `SignError::Revoked` (see the entry on `KeyBackend`). Every signature
+  `dpp-crypto` makes passes through it, so `jws::sign`, `jws::sign_typed`,
+  `jws::sign_typed_with`, `cose::sign_sign1` (`CoseError::KeyRevoked`) and
+  `SdJwt::present_with_key_binding` (`SdJwtError::KeyRevoked`) refuse one too, and so do
+  the `dpp-vc` signers built on them; `jws::verify` refuses to
   verify under one. Before, a revoked current key went on signing, whatever the published
   documents said. Migration: handle the `Result` where `KeyEntry::sign` is called, with `?`,
   or with `expect` for a key that is not revoked, such as one from `from_private_jwk`. A
@@ -251,6 +256,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   older than this one takes no lock, so it can still open the file beside a newer build and
   save over it: never run one against a file a newer build has open. (#624)
 
+- **`dpp_registry::EuRegistryErrorKind` is `Copy`.** It derives `Copy` beside `Clone`, so a
+  non-`move` closure that used a value of it now captures it by reference where it moved
+  it. Migration: none for code that does not depend on the move. (#663)
+
 - **`VerificationResult` gains `RevocationIndeterminate` and `NotYetValid`.** A credential
   that declares a revocation status the check cannot answer is `RevocationIndeterminate`,
   where it was `Revoked`: no status list was supplied, or the list cannot answer for its
@@ -284,14 +293,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   with the new `KeyRemoved` (`SignError::Removed`). An entry of a key that could still sign
   when its `KeyStore` was dropped refuses with the new `KeyStoreClosed`
   (`SignError::StoreClosed`), because the store's lock no longer stops another handle from
-  revoking the key; a `MemoryKeyStore`'s entries keep their state when it is dropped. A hygiene `rotate_key` or `archive_key` keeps the key
-  published, so its entries keep signing. `CoseError` and `SdJwtError` gain `KeyRemoved` and
-  `KeyStoreClosed` variants. The public `revoked` field, which any holder could set back to
-  `false`, is gone. **Migration:** replace `entry.revoked` with `entry.is_revoked()`; handle
-  the new variants where you match `SignError`, `CoseError` or `SdJwtError`; and keep a
-  `KeyStore` open for as long as its entries sign. A `KeyBackend` that builds its entries with
-  `KeyEntry::from_signer` refuses a revoked or replaced key where the key is kept, since such
-  an entry carries the flag it was given. (#720)
+  revoking the key; a `MemoryKeyStore`'s entries keep their state when it is dropped. A
+  hygiene `rotate_key` or `archive_key` keeps the key published, so its entries keep signing.
+  `CoseError` and `SdJwtError` gain `KeyRemoved` and `KeyStoreClosed` variants. The public
+  `revoked` field, which any holder could set back to `false`, is gone. **Migration:**
+  replace `entry.revoked` with `entry.is_revoked()`; handle the new variants where you match
+  `SignError`, `CoseError` or `SdJwtError`; and keep a `KeyStore` open for as long as its
+  entries sign. A `KeyBackend` that builds its entries with `KeyEntry::from_signer` refuses a
+  revoked or replaced key where the key is kept, since such an entry carries the flag it was
+  given. (#720)
+
+- **A `JadesError` variant can no longer be cast to an integer.** The enum gains
+  `NotADigitalSignatureAlgorithm` and `InvalidCertificateEncoding`, which carry fields, so a
+  cast such as `JadesError::EmptyCertificateChain as u8` no longer compiles. New variants
+  also come before `EmptyCertificateChain` and `EmptyThumbprint`, so the values such a cast
+  gave would have moved. **Migration:** match on the variant. (#711)
 
 ### Added
 
@@ -299,18 +315,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   status issuer that publishes its own list, the one an SD-JWT VC from `sd_jwt_vc::issue`
   refers to, no longer assembles the JWT of draft-ietf-oauth-status-list-21 section 5.1
   itself. It takes a `&dyn KeyBackend`, a key id, a `TokenStatusList` and a
-  `StatusListIssuance` (`uri`, `issued_at`, and `exp` and `ttl` as options), and writes
-  the protected header `typ`, `alg` and `kid` (the key's thumbprint URI, as
+  `StatusListIssuance` (`uri`, `issued_at`, and `expires_at` and `ttl` as options), and
+  writes the protected header `typ`, `alg` and `kid` (the key's thumbprint URI, as
   `sd_jwt_vc::issue` writes it) over the claims `sub`, `iat` and `status_list`, with `exp`
   and `ttl` only where they are set. It signs under whatever algorithm the key has
   (Ed25519, P-256, P-384 or P-521), reads no clock, and refuses an empty `uri`, which no
   credential could name; an `exp` that is not after `iat`, so the token is expired when it
   is issued (`EmptyValidityWindow`); and a zero `ttl`, which `StatusListToken::verify`
   refuses. A signed token passes `StatusListToken::verify` and reads back each entry as
-  set, for 1, 2, 4 and 8 bits under each algorithm, on the draft's own example list and its
-  Appendix C lists. `TokenStatusListError` gains `Signing` and `EmptyValidityWindow`.
+  set, for 1, 2, 4 and 8 bits under each algorithm. The draft's own example list, signed
+  under ES256, and its Appendix C lists, signed under Ed25519, read back as the draft
+  gives them. `TokenStatusListError` gains `Signing` and `EmptyValidityWindow`.
   `TokenStatusList::from_bytes` refuses a list larger than `MAX_DECODED_BYTES`, as `new`
-  does. The accepted tokens of the `status-list-oracle.yml` corpus are now signed this way,
+  does, and `from_encoded_within` reads a budget above it as `MAX_DECODED_BYTES`. The
+  accepted tokens of the `status-list-oracle.yml` corpus are now signed this way,
   so `@owf/token-status-list` reads what this crate writes. Hosting the token stays the
   host's, and no conformance is claimed to the draft. (#728)
 
@@ -377,8 +395,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   the producer. They serialise as `producerResponsibilityOrganisation` and
   `wasteManagementOperator`, and are in `OperatorRole::ALL`. Neither can be the Art. 4(2)
   operator. A waste handover can now record its receiver's role, where before it had to
-  leave the role unstated or name a role that is not true of the receiver. A reader built
-  before this release refuses either value. (#729)
+  name a role that is not true of the receiver. A reader built before this release refuses
+  either value. (#729)
 
 - **`BatteryData::content_facts` returns the facts the publish gate reads for a battery.** It takes
   the placing date the caller holds (`None` when it holds none, and the battery's own
@@ -468,7 +486,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   signature algorithm (`none`, `HS256`, `RSA-OAEP` and the like) as
   `NotADigitalSignatureAlgorithm`: a JAdES signature is a digital signature a signing
   certificate backs (clauses 5.1.2 and 5.1.7), and neither an unsecured JWS, a MAC nor an
-  encryption algorithm is one.
+  encryption algorithm is one. (#711)
 
 - **Configurable clock-skew leeway for JWT, COSE, and SD-JWT temporal verification.**
   `VerifyOptions::with_leeway(seconds)` defaults to zero, is capped at five minutes, and
@@ -728,7 +746,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `cose-oracle.yml`. No conformance is claimed. (#633)
 
 - **`dpp_crypto::cose` reads the CWT Claims header parameter** (label 15, RFC 9597) from the
-  protected header, and `VerifiedSign1::cwt_claims` returns `iss`, `sub`, `aud`, `exp`, `nbf`
+  protected header, and `VerifiedSign1::cwt_claims` carries `iss`, `sub`, `aud`, `exp`, `nbf`
   and `iat` as `CwtClaims` (RFC 8392 §4). The parameter is refused in the unprotected header
   (`CoseError::CwtClaimsNotProtected`), since RFC 9597 §1 says a recipient "MUST NOT use the
   information in the CWT Claims header parameter beyond the integrity protection or
@@ -806,7 +824,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   repository builds and tests with moves to 1.100.0, the latest stable release,
   and `rust-version` follows it, so CI still enforces the floor every crate's
   README states. The W3C `vc-jose-cose` harness is a binary of the unpublished
-  `dpp-tests` crate, so it builds with the same toolchain as the workspace.
+  `dpp-tests` crate, so it builds with the same toolchain as the workspace. (#667)
 
 - **dpp-registry no longer enables uuid's `v4` feature.** It never generated a version 4
   UUID, so a dependent that called `Uuid::new_v4` while relying on dpp-registry to switch the
@@ -844,6 +862,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   suite's own presentation (row 7) envelops a `vc+cose` whose base64 has no padding and ends in
   a line feed, and expects success. A `vc+jwt` or `vc+sd-jwt` envelope in `;base64` form is
   read the same way. (#633)
+
+- **The dependencies of the published crates moved, and some were removed.** `serde_jcs`, the
+  RFC 8785 canonicalisation under `jws::canonicalize`, moves from 0.2 to 0.4, and
+  `jsonschema`, which no public item names, from 0.61 to 0.63. `dpp-crypto` no longer
+  depends on `flate2` or `async-trait`, `dpp-domain` on `serde_with`, and `dpp-registry` on
+  `thiserror`. (#663)
 
 - The workspace requires at least `serde_json` 1.0.157, where it required 1.0.145. That
   release fixes two RustSec advisories against `serde_json`: RUSTSEC-2026-0649, "Deserializing
