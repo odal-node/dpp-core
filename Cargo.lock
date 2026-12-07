@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-aas"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "chrono",
  "dpp-domain",
@@ -710,7 +710,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-calc"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "base64",
  "chrono",
@@ -726,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-crypto"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -759,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-digital-link"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "dpp-domain",
  "dpp-rules",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-domain"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "async-trait",
  "base64",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-plugin-sdk"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "dpp-plugin-traits",
  "dpp-rules",
@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-plugin-traits"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "semver",
  "serde",
@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-registry"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "chrono",
  "dpp-domain",
@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-rules"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "base64",
  "chrono",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-tests"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "async-trait",
  "base64",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-vc"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-vocab"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "serde",
  "serde_json",
