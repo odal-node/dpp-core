@@ -18,7 +18,7 @@ dpp-domain = { path = "../crates/dpp-domain" }
 dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
 dpp-rules = { path = "../crates/dpp-rules" }
 dpp-vc = { path = "../crates/dpp-vc" }
-serde_json = "1"
+serde_json = "1.0.157"
 
 [[bin]]
 name = "digital_link_parse"
