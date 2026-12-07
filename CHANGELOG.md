@@ -13,6 +13,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-07
+
 ### Breaking
 
 - **`KeyStore::open` and `KeyStore::open_and_migrate` no longer make a store.** A path with
@@ -90,10 +92,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `build_did_document` now refuse a recorded public key that is not a point on its curve,
   with an error, where they derived an identifier from its bytes before, and
   `build_issuer_metadata` leaves such a key out of the set it publishes, and returns
-  `None` when the current key is one. A Holder key in `cnf` that is not a point is refused as
-  `SdJwtError::UnsupportedHolderKey`, where it was refused as `HolderKeyMismatch` or
-  as a bad signature before. Keys a store generates are always points, so no stored
-  key is affected unless the store was edited by hand. Migration: none. (#586)
+  `None` when the current key is one and is not revoked. A Holder key in `cnf` that is
+  not a point is refused as `SdJwtError::UnsupportedHolderKey`, where it was refused as
+  `HolderKeyMismatch` or as a bad signature before. Keys a store generates are always
+  points, so no stored key is affected unless the store was edited by hand. Migration:
+  none. (#586)
 
 - **`DigitalLink::parse` returns `MissingPrimaryKey` for a path with no primary key.**
   A URI whose path names no GS1 primary key returned `MissingGtin`, with the message "URI is
