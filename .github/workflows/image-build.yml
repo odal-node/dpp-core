@@ -1,0 +1,84 @@
+# Builds the dpp-vc harness into a container image, from the commit just pushed to
+# `main`, and runs the W3C VC-JOSE-COSE suite against that image, strictly.
+#
+# Why it exists. A release publishes the crates first and tags them after, so a check
+# that runs on the tag comes too late to stop anything. `just pre-release` therefore
+# refuses a release unless the latest run of this workflow on the commit being released
+# concluded `success` (`scripts/release-image-check.sh`). It is the one place that
+# builds the harness as an image, which no other workflow here does: the suite workflow
+# builds the binary on the runner, and an image can fail where the binary does not (a
+# path the build reads that a published checkout lacks, a toolchain that differs from
+# the one pinned here).
+#
+# What it uses. The sibling repository `odal-node/dpp-interop`, at its `main`, holds the
+# image recipe and the run procedure. This workflow checks it out at the workspace root,
+# because the run procedure reads its scripts from there, and this repository beside it
+# at `core/`, at the commit that was pushed. The harness, the checker, the feature
+# manifest and the suite pin stay here and are read from that checkout. Because the
+# sibling is read at its `main` and not at a pinned commit, a change there can turn
+# this red with no commit here, and a run says which commit it read (the summary).
+#
+# Nothing here publishes anything. The token is read-only, no secret is used, and it is
+# deliberately not a required pull-request check: it runs on `main` only, so a pull
+# request is never blocked by a change in another repository. It carries no `concurrency`
+# group, so that the run on a release commit is never cancelled by a later push: a
+# cancelled run is not a pass, and would refuse the release.
+name: Image build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: The harness image builds and gets the expected verdict on every row
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # The sibling first, at the workspace root: its run procedure reads its own
+      # scripts and recipe from `$GITHUB_WORKSPACE`. Public, so no token is needed, and
+      # none is kept.
+      - name: Check out the image recipe and run procedure
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-interop
+          ref: main
+          persist-credentials: false
+
+      # The commit that triggered this run, which is the one the release gate looks up.
+      - name: Check out this commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: core
+          persist-credentials: false
+
+      - name: Name what is being built
+        run: |
+          {
+            echo "dpp-core $(git -C core rev-parse HEAD)"
+            echo "recipe  $(git rev-parse HEAD)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Node 24, as the run procedure uses.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # The image is built with one pinned Rust version, and `rust-toolchain.toml` pins
+      # the version the release is built with everywhere else. They must be the same.
+      - name: The image recipe builds with this checkout's toolchain
+        run: node scripts/toolchain-guard.mjs core
+
+      # Builds the image over `core/`, registers the harness with the suite at the
+      # commit `SUITE_COMMIT` pins here, runs it, and holds the run to what
+      # `localConfig.cjs` declares with `check-run.mjs`: every row of every enabled
+      # feature ran and got the expected verdict. A local action, which is the recipe
+      # checkout's, read at the workspace root once it exists.
+      - name: Build the image and run the suite
+        uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint pinned in workflow-lint.yml, and this action is the recipe checkout's, not this repository's
+        with:
+          core-path: core

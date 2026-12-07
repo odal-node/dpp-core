@@ -14,7 +14,8 @@ publish = false
 # (`plugin_version_lockstep.rs`, `just lock-check`): move the plugins' version, then
 # re-resolve every lockfile against it. It is one crate so each runs once.
 # The hook first refuses a checkout that is not origin's main
-# (`scripts/release-head-check.sh`), before anything is published.
+# (`scripts/release-head-check.sh`), then one whose image build did not pass
+# (`scripts/release-image-check.sh`), before anything is published.
 [package.metadata.release]
 pre-release-replacements = [
     { file = "../../plugins/Cargo.toml", search = '(?m)^version = "[^"]*"', replace = 'version = "{{version}}"', exactly = 1 },
