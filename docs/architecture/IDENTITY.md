@@ -322,7 +322,8 @@ is refused, as it was before.
 `dpp_crypto::jws::verifier` is the single place JWS verification lives:
 
 ```rust
-let key = resolve_verification_key(&did_document, jws_compact)?;
+let key = resolve_verification_key(&did_document, jws_compact)
+    .ok_or("no verification method in the DID document fits this token")?;
 verify_jws(jws_compact, &key)?;
 ```
 
