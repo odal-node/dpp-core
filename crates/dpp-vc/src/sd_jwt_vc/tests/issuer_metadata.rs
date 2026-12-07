@@ -6,7 +6,9 @@ use serde_json::{Value, json};
 use super::super::build_issuer_metadata;
 use super::super::issuer_metadata::metadata_for_keys;
 use super::common::*;
-use crate::test_support::temp_store;
+use crate::test_support::{
+    EVERY_ALGORITHM, EditedRecords, not_a_point_hex, temp_store, temp_store_with,
+};
 
 #[test]
 fn issuer_metadata_carries_the_issuer_and_exactly_one_key_source() {
@@ -137,5 +139,87 @@ fn issuer_metadata_carries_no_private_key_material() {
             !serialised.contains(private_member),
             "{private_member} in published metadata"
         );
+    }
+}
+
+/// An archived key that names no point is left out of the published set, and the current key is
+/// still served. The control is the same store, publishing both keys.
+#[test]
+fn an_archived_key_that_is_not_a_point_is_left_out_of_the_published_set() {
+    for algorithm in EVERY_ALGORITHM {
+        let store = temp_store_with("sdjwtvc-off-curve-archived", KEY_ID, algorithm);
+        let archived = store
+            .public_key(KEY_ID)
+            .expect("current key")
+            .verifying_key_hex;
+        store.rotate_key(KEY_ID).expect("rotate");
+        let current = current_kid(&store);
+
+        let control = build_issuer_metadata(&store, ISSUER, KEY_ID).expect("metadata");
+        assert_eq!(
+            kids(&control).len(),
+            2,
+            "{algorithm:?}: the control publishes both keys"
+        );
+
+        let edited = EditedRecords {
+            store: &store,
+            current_hex: None,
+            archived_hex: Some(not_a_point_hex(algorithm, &archived)),
+        };
+        let metadata = build_issuer_metadata(&edited, ISSUER, KEY_ID)
+            .expect("the current key is still served");
+        assert_eq!(kids(&metadata), [current], "{algorithm:?}");
+    }
+}
+
+/// A current key that names no point leaves the metadata `None`, even with a valid archived key
+/// still recorded. The control is the same store, which publishes both keys.
+#[test]
+fn a_current_key_that_is_not_a_point_makes_the_issuer_metadata_none() {
+    for algorithm in EVERY_ALGORITHM {
+        let store = temp_store_with("sdjwtvc-off-curve-current", KEY_ID, algorithm);
+        store.rotate_key(KEY_ID).expect("rotate");
+        let current = store
+            .public_key(KEY_ID)
+            .expect("current key")
+            .verifying_key_hex;
+
+        let control = build_issuer_metadata(&store, ISSUER, KEY_ID).expect("metadata");
+        assert_eq!(
+            kids(&control).len(),
+            2,
+            "{algorithm:?}: the control publishes both keys"
+        );
+
+        let edited = EditedRecords {
+            store: &store,
+            current_hex: Some(not_a_point_hex(algorithm, &current)),
+            archived_hex: None,
+        };
+        assert!(
+            build_issuer_metadata(&edited, ISSUER, KEY_ID).is_none(),
+            "{algorithm:?}"
+        );
+    }
+}
+
+/// A revoked current key that names no point is left out without being parsed, so it does not make
+/// the metadata `None`: the valid archived key is still served. The archived key's `kid` is the one
+/// the store published before the rotation.
+#[test]
+fn a_revoked_current_key_that_is_not_a_point_is_left_out_without_making_the_metadata_none() {
+    for algorithm in EVERY_ALGORITHM {
+        let store = temp_store_with("sdjwtvc-revoked-off-curve", KEY_ID, algorithm);
+        let archived_kid = current_kid(&store);
+        store.rotate_key(KEY_ID).expect("rotate");
+        let mut current = store.public_key(KEY_ID).expect("current key");
+        let archived = store.archived_public_keys(KEY_ID);
+        current.verifying_key_hex = not_a_point_hex(algorithm, &current.verifying_key_hex);
+        current.revoked = true;
+
+        let metadata = metadata_for_keys(ISSUER, &current, &archived)
+            .expect("the archived key is still served");
+        assert_eq!(kids(&metadata), [archived_kid], "{algorithm:?}");
     }
 }

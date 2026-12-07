@@ -99,6 +99,15 @@ Before running `cargo release`:
     commit, through a `[patch.crates-io]`, and runs its persisted-data and upgrade tests,
     including an upgrade from a database its own previous release wrote. A red run stops
     the release, and the fix lands here first.
+11. **The image build passed on this commit.** `.github/workflows/image-build.yml` runs on
+    every push to `main`. It builds the `vc-jose-cose-suite` harness into a container image
+    from that commit, with an image recipe and run procedure kept outside this repository,
+    and runs the W3C VC-JOSE-COSE suite against the image. A pass means every row of every
+    enabled feature ran and got the verdict the suite expects, the same standard
+    [`vc-jose-cose-suite.yml`](../../.github/workflows/vc-jose-cose-suite.yml) holds the
+    binary to. The image can fail where the binary does not, so this is the one place that
+    builds it, and a tag is pushed too late to be that place: crates are published before
+    they are tagged. `just pre-release` enforces the step, below.
 
 ## Publishing order
 
@@ -165,6 +174,22 @@ pre-release`) then fetches and refuses a `main` that is behind `origin/main` or 
 commits it does not (`scripts/release-head-check.sh`). `allow-branch` binds every
 step, but the hook runs only in a full release: `cargo release publish` run as a single
 step skips it, so release with the full command above.
+
+**And from a commit whose image build passed.** The next step of the hook refuses a
+release unless the most recent run of `image-build.yml` on `HEAD`, which the step above
+has just shown is `origin/main`, has finished and concluded `success`
+(`scripts/release-image-check.sh`). It asks GitHub through `gh`, so it needs `gh` signed in
+(`gh auth login`) and a network. It refuses whenever it cannot be sure: no run on the
+commit yet, a run still queued or in progress, a failed, cancelled or timed-out run, no
+`gh`, no network, or an answer it cannot read. Nothing passes by default, and there is no
+override: a release waits for the run, or the run is fixed or dispatched again
+(`gh workflow run image-build.yml`) and passes. The latest run decides, so a commit whose
+run was dispatched again and failed is refused even if an earlier run passed. It runs in the
+dry run too, and a dry run on a commit the build has not passed on fails there, by design.
+A release that moves the version is checked at the commit before the bump, because the
+hook runs before cargo-release commits it; the run speaks for that commit and not for the
+version line, which is why the usual case, a bump that already arrived on a pull request,
+needs no care.
 
 Read the dry run's output rather than skimming it: it names the exact version each crate
 will be published at, which tells you which of the two cases you are in.

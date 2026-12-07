@@ -308,6 +308,7 @@ jobs:
       - name: Release checks self-test
         run: |
           bash scripts/release-head-check.test.sh
+          bash scripts/release-image-check.test.sh
           bash scripts/release-tag-check.test.sh
           bash scripts/release-crates-check.test.sh
 

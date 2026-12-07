@@ -119,15 +119,23 @@ lock-regen:
 
 # The `pre-release-hook` in `crates/dpp-tests/Cargo.toml`, run by cargo-release
 # before it commits or publishes anything: refuse a checkout that is not
-# origin's main, relock the two workspaces beside this one, then package every
-# publishable crate. Packaging is last, and it is the step that stops a crate that
-# cannot be packaged before the first crate is published.
-pre-release: release-head-check relock package-check
+# origin's main, refuse a commit whose image build did not pass, relock the two
+# workspaces beside this one, then package every publishable crate. Packaging is
+# last, and it is the step that stops a crate that cannot be packaged before the
+# first crate is published.
+pre-release: release-head-check release-image-check relock package-check
 
 # Refuse a release from anything but main as origin has it. Runs in a dry run
 # too, so the dry run shows the refusal. The reasons are in the script.
 release-head-check:
     bash scripts/release-head-check.sh
+
+# Refuse a release unless `.github/workflows/image-build.yml` passed on HEAD, which
+# `release-head-check` has just shown is origin's main. Asks GitHub, so it needs `gh`
+# signed in and a network, and refuses when it cannot ask. Runs in a dry run too, so
+# the dry run shows the refusal. The reasons are in the script.
+release-image-check:
+    bash scripts/release-image-check.sh
 
 # Re-resolve the lockfiles of the two workspaces beside this one, after a version
 # moved. `plugins/` and `fuzz/` record the version of the workspace crates they take by
@@ -298,6 +306,7 @@ changelog-check-self-test:
 # refuse here, on every pull request, before a release depends on it.
 release-checks-self-test:
     bash scripts/release-head-check.test.sh
+    bash scripts/release-image-check.test.sh
     bash scripts/release-tag-check.test.sh
     bash scripts/release-crates-check.test.sh
 
