@@ -70,7 +70,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-dpp-plugin-sdk = "0.24"
+dpp-plugin-sdk = "0.25"
 serde_json     = "1"
 ```
 

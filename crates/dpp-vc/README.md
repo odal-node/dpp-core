@@ -4,8 +4,10 @@
 [![docs.rs](https://img.shields.io/docsrs/dpp-vc)](https://docs.rs/dpp-vc)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](../../LICENSE)
 
-W3C Verifiable Credentials, `did:web` documents, Bitstring Status List revocation, and
-the JSON-LD context they are expressed in, for EU Digital Product Passports. Part of
+W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or
+COSE), SD-JWT VCs, `did:web` documents, revocation through a Bitstring Status List or a
+Token Status List, and the JSON-LD context they are expressed in, for EU Digital Product
+Passports. Part of
 [dpp-core](https://github.com/odal-node/dpp-core) by [Odal Node](https://odal-node.io).
 
 Pure Rust, no I/O, no network calls. It does not build for `wasm32-unknown-unknown`,
