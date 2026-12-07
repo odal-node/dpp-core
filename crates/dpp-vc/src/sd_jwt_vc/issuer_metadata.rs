@@ -40,7 +40,11 @@ pub const WELL_KNOWN_PATH: &str = "/.well-known/jwt-vc-issuer";
 /// current one** — exactly as the DID document does it: a credential signed
 /// before a rotation must keep verifying, and one signed with a revoked key must
 /// stop. Returns `None` when nothing usable is left, rather than an empty key
-/// set, which would assert that this issuer signs nothing.
+/// set, which would assert that this issuer signs nothing. It also returns `None`
+/// when the current key is not revoked and its recorded public key is not a key
+/// of its algorithm: an archived key that is not one is left out, but publishing
+/// the archived keys without the current one would hide the fault, so the
+/// document fails closed, as the DID document does.
 pub fn build_issuer_metadata(store: &dyn KeyBackend, issuer: &str, key_id: &str) -> Option<Value> {
     let current = store.public_key(key_id)?;
     metadata_for_keys(issuer, &current, &store.archived_public_keys(key_id))

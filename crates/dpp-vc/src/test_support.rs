@@ -11,7 +11,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
-use dpp_crypto::keystore::{KeyBackend, KeyEntry, KeyStore};
+use dpp_crypto::keystore::{KeyBackend, KeyEntry, KeyStore, PublicKeyInfo};
 
 use crate::jose::{KeyBindingRequirement, VerifyOptions};
 
@@ -50,6 +50,77 @@ pub(crate) fn memory_key(key_id: &str, algorithm: KeyAlgorithm) -> KeyEntry {
     dpp_crypto::keystore::MemoryKeyStore::new()
         .generate_key_with(key_id, algorithm)
         .expect("generate key")
+}
+
+/// The RFC 8032 test 1 Ed25519 public key with its first bit flipped. The encoding is 32 bytes of
+/// valid hex and names no point of the curve; `dpp-crypto`'s keystore tests refuse the same bytes.
+const ED25519_NOT_A_POINT: &str =
+    "d65a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
+/// Recorded hex that names no point of `algorithm`, for a key of that algorithm whose valid
+/// recorded hex is `valid_hex`.
+///
+/// An EC key takes the low bit of its last byte flipped: that is the low byte of y, and the
+/// point leaves its curve. An Ed25519 encoding is not reliably off the curve when one bit moves
+/// (about half of all 32-byte strings decode), so Ed25519 takes a fixed encoding instead.
+pub(crate) fn not_a_point_hex(algorithm: KeyAlgorithm, valid_hex: &str) -> String {
+    if algorithm == KeyAlgorithm::Ed25519 {
+        return ED25519_NOT_A_POINT.to_owned();
+    }
+    let mut bytes = hex::decode(valid_hex).expect("a recorded key is hex");
+    *bytes.last_mut().expect("a key has bytes") ^= 1;
+    hex::encode(bytes)
+}
+
+/// A key backend that answers as `store` does, except for the public keys it reads back. When
+/// given, `current_hex` replaces the current key's recorded `verifying_key_hex`, and
+/// `archived_hex` replaces each archived key's. That is a store file whose recorded keys were
+/// edited, read the way the store reads them.
+pub(crate) struct EditedRecords<'a> {
+    pub(crate) store: &'a KeyStore,
+    pub(crate) current_hex: Option<String>,
+    pub(crate) archived_hex: Option<String>,
+}
+
+impl KeyBackend for EditedRecords<'_> {
+    fn load_key(&self, key_id: &str) -> anyhow::Result<KeyEntry> {
+        self.store.load_key(key_id)
+    }
+
+    fn public_key(&self, key_id: &str) -> Option<PublicKeyInfo> {
+        let mut info = self.store.public_key(key_id)?;
+        if let Some(hex) = &self.current_hex {
+            info.verifying_key_hex = hex.clone();
+        }
+        Some(info)
+    }
+
+    fn archived_public_keys(&self, key_id: &str) -> Vec<PublicKeyInfo> {
+        let mut keys = self.store.archived_public_keys(key_id);
+        if let Some(hex) = &self.archived_hex {
+            for key in &mut keys {
+                key.verifying_key_hex = hex.clone();
+            }
+        }
+        keys
+    }
+
+    fn list(&self) -> anyhow::Result<Vec<(String, PublicKeyInfo)>> {
+        self.store.list()
+    }
+
+    fn generate_key_with(&self, key_id: &str, algorithm: KeyAlgorithm) -> anyhow::Result<KeyEntry> {
+        self.store.generate_key_with(key_id, algorithm)
+    }
+
+    fn rotate(
+        &self,
+        key_id: &str,
+        revoke_old: bool,
+        algorithm: Option<KeyAlgorithm>,
+    ) -> anyhow::Result<KeyEntry> {
+        self.store.rotate(key_id, revoke_old, algorithm)
+    }
 }
 
 // ── Signing while the key rotates ─────────────────────────────────────────────
