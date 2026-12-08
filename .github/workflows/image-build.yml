@@ -41,13 +41,15 @@ jobs:
     steps:
       # The sibling first, at the workspace root: its run procedure reads its own
       # scripts and recipe from `$GITHUB_WORKSPACE`. Public, so no token is needed, and
-      # none is kept.
+      # none is kept. With its full history: the image's revision label is the last
+      # commit that changed the recipe, and its build script refuses a shallow checkout.
       - name: Check out the image recipe and run procedure
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: odal-node/dpp-interop
           ref: main
           persist-credentials: false
+          fetch-depth: 0
 
       # The commit that triggered this run, which is the one the release gate looks up.
       - name: Check out this commit
