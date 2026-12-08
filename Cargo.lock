@@ -701,6 +701,7 @@ dependencies = [
  "dpp-crypto",
  "dpp-digital-link",
  "dpp-domain",
+ "dpp-rules",
  "dpp-tests",
  "dpp-vc",
  "flate2",
