@@ -13,6 +13,7 @@ dpp-domain  = { workspace = true }
 dpp-digital-link     = { workspace = true }
 dpp-aas              = { workspace = true }
 dpp-vc      = { workspace = true }
+dpp-rules   = { workspace = true, features = ["bundle"] }
 dpp-tests   = { workspace = true }
 chrono      = { workspace = true }
 serde_json  = { workspace = true }

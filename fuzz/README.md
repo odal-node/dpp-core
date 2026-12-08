@@ -1,27 +1,31 @@
 # dpp-core fuzz targets
 
-libFuzzer targets for the byte-level parsers. They need **nightly Rust on Linux**
+libFuzzer targets for byte-level robustness checks. They need **nightly Rust on Linux**
 (libFuzzer does not support Windows), so they run in the nightly CI job rather than in
 `just check`.
 
 ## Targets
 
-Each one sits where bytes from outside reach the library. Every target holds the same
-property: any input returns `Ok` or `Err` (or `Some` or `None`), never a panic.
+Each target exercises a boundary where untrusted bytes reach the library. The table names
+the property it checks; parser targets must refuse malformed input without panicking.
 
 | Target | Fuzzes | Where the bytes come from |
 |---|---|---|
-| `digital_link_parse` | `DigitalLink::parse` on GS1 Digital Link URI bytes | A scanned QR code |
-| `plugin_abi_envelope` | `AbiResult` and `PluginCapabilities` JSON | A Wasm plugin's output |
+| `digital_link_parse` | Parse-build-parse fixed point for accepted GS1 Digital Link URIs | A scanned QR code |
+| `plugin_abi_envelope` | `AbiResult`, `PluginCapabilities`, and `PluginMeta` JSON | A Wasm plugin's output |
 | `jws_verify` | `verify_jws` and `extract_kid_from_jws` on compact tokens, against a key nobody can sign for, so a token that verifies is a failure too | A passport fetched from another operator, a proof file |
+| `jws_malleability` | Mutated compact and flattened JWS tokens signed under fixture keys; accepted parts must match the signed seed | A signed token |
+| `jades_restore` | Restore and restore-archived behavior for B-T, B-LT, and B-LTA signatures | A serialized signature |
+| `vc_verify` | Credential, presentation, COSE, SD-JWT, snapshot, and status-token verification under keys with unavailable private halves; envelope decoding is gated by a verified presentation | Credential and status-token inputs |
 | `resolve_verification_key` | `resolve_verification_key` on a DID document and a compact token, then `verify_jws` under any key it resolves; the two are split at the first zero byte | A DID document and a token fetched from another operator |
 | `cose_sign1_verify` | `verify_sign1` on `COSE_Sign1` bytes, against a key nobody can sign for, so a message that verifies is a failure too; its unknown header parameters carry any CBOR value, which the target reaches | A credential or presentation secured with COSE |
 | `sd_jwt_parse` | `SdJwt::parse` and `Disclosure::parse` | A holder's selectively disclosed presentation |
-| `status_list_decode` | `StatusList::from_encoded_list` (base64url, then gzip) and `get` | A credential issuer's revocation list |
+| `status_list_decode` | `StatusList::from_encoded_list` and the 1 KiB bounded decoder (base64url, then gzip), plus `get` | A credential issuer's revocation list |
 | `token_status_list_decode` | `TokenStatusList::from_encoded_within` (base64url, then zlib, at each width the draft allows and one it does not), `get` and `set`, and `StatusReference::from_claims` | A status issuer's list and a credential's `status` claim |
 | `passport_from_stored` | `Passport::from_stored`, through the direct shape and the lens chain | A stored or fetched passport document |
 | `identifier_parse` | The GTIN, GLN, commodity code, CN category, ICD, web URL, DID and calendar date parsers, and `ProductIdentifier` from JSON | Spreadsheet rows and API bodies |
 | `schema_validate` | Any JSON against the newest schema of every product group | A create body |
+| `element_string_parse` | `ElementString::parse` on scanner bytes, then `to_digital_link`, `build` and `DigitalLink::parse`: the GTIN, batch and serial must survive the round trip | A scanned GS1-128 or DataMatrix symbol |
 
 Every `[[bin]]` in `Cargo.toml` is also listed in the matrix in
 `.github/workflows/fuzz.yml`, which is the only place the targets run.
@@ -37,11 +41,15 @@ cargo +nightly fuzz run digital_link_parse -- -max_total_time=60   # 60-second s
 
 ## Corpus and regressions
 
-Seed the corpus from known-good vectors:
+Each target has a small committed seed corpus under `seeds/<target>/`. The nightly job
+copies these seeds into the target corpus, restores the matching corpus artifact from the
+last successful run on the default branch when one exists, then minimizes and uploads the
+result after the run. Artifacts are retained for 30 days and are uploaded only from the
+default branch; a first run or an expired artifact starts from the committed seeds.
 
 ```bash
-mkdir -p corpus/digital_link_parse
-printf 'https://id.odal-node.io/01/09506000134352/21/ABC123' > corpus/digital_link_parse/seed1
+cargo +nightly fuzz run digital_link_parse -- -max_total_time=60
+cargo +nightly fuzz coverage digital_link_parse
 ```
 
 When cargo-fuzz finds a crash, it writes a reproducer to `artifacts/`. Minimise it

@@ -133,6 +133,16 @@
       "scope": ["justfile", "scripts/**", ".github/**", "rust-toolchain.toml"]
     },
     {
+      "path": "docs/governance/FUZZ-STUDIES.md",
+      "description": "What the fuzz targets and property tests check, what they found, their limits and how to rerun them.",
+      "scope": ["fuzz/**", ".github/workflows/fuzz.yml"]
+    },
+    {
+      "path": "docs/governance/BENCH-STUDIES.md",
+      "description": "How the benchmark sweeps scale, what each result does and does not show, and how to rerun them.",
+      "scope": ["benches/**", ".github/workflows/bench.yml"]
+    },
+    {
       "path": "docs/governance/GIT-STRATEGY.md",
       "description": "Branches, pull requests and how changes land on main.",
       "scope": [".github/**"]

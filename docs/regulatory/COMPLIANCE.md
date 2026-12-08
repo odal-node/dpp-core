@@ -49,8 +49,8 @@ so stored passports remain valid against the version they declare.
 
 | Product group | Current schema | Act bound in the catalog | Binding status | Notes |
 |---|---|---|---|---|
-| `battery` | v2.10.0 | Regulation (EU) 2023/1542 | in force | Annex XIII points 1 to 4 and Annex VI Part A; per-property `x-disclosure` |
-| `electronics` | v1.5.0 | Regulations (EU) 2023/1670 and 2023/1669 | in force | Phones and tablets. The passport duty is displaced to EPREL |
+| `battery` | v2.11.0 | Regulation (EU) 2023/1542 | in force | Annex XIII points 1 to 4 and Annex VI Part A; per-property `x-disclosure` |
+| `electronics` | v1.6.0 | Regulations (EU) 2023/1670 and 2023/1669 | in force | Phones and tablets. The passport duty is displaced to EPREL |
 | `textile` | v1.4.0 | ESPR | provisional | Fibre composition, durability, microplastics; no delegated act yet |
 | `steel` | v1.2.0 | ESPR | provisional | Production route and embedded emissions, aligned with CBAM |
 | `aluminium` | v1.2.0 | ESPR | provisional | Production route, CO₂e per tonne, recycled content |

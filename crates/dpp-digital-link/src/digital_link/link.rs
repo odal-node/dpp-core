@@ -4,13 +4,11 @@ use std::borrow::Cow;
 
 use dpp_domain::{CarrierQualifier, Gtin};
 
-use super::codec::{
-    is_segment, is_valid_authority, normalize_gtin_to_14, percent_decode, percent_encode,
-};
+use super::codec::{is_segment, is_valid_authority, percent_decode, percent_encode};
 use super::error::DigitalLinkError;
 use super::primary_key::PrimaryKey;
 use super::syntax_dictionary::{ai_spec, qualifier_position, required_qualifier};
-use super::value::check_value;
+use super::value::read_value;
 
 /// A parsed GS1 Digital Link URI.
 ///
@@ -113,8 +111,6 @@ impl DigitalLink {
         let mut primary_key: Option<PrimaryKey> = None;
         let mut primary_ai = "";
         let mut qualifiers: Vec<(String, String)> = Vec::new();
-        // The qualifier last seen: its alternative-sequence index and its AI.
-        let mut last_qualifier: Option<(usize, &str)> = None;
 
         while i + 1 < ai_segments.len() {
             let code = ai_segments[i];
@@ -122,17 +118,7 @@ impl DigitalLink {
                 .ok_or_else(|| DigitalLinkError::UnknownApplicationIdentifier(code.to_owned()))?;
 
             let raw_value = ai_segments[i + 1];
-            let value = percent_decode(raw_value)?;
-            // A GTIN of fewer than 14 digits is the legacy form, which the
-            // grammar no longer has and which this reader still pads. It is
-            // checked by `Gtin::parse` below, in its own words, rather than
-            // here; every other AI is held to its dictionary entry.
-            let value = if code == "01" {
-                normalize_gtin_to_14(&value)?
-            } else {
-                check_value(code, spec, &value)?;
-                value
-            };
+            let value = read_value(code, spec, &percent_decode(raw_value)?)?;
 
             if spec.dl_primary_key {
                 // A second primary key must not silently overwrite the first —
@@ -150,32 +136,11 @@ impl DigitalLink {
                         unvalidated_value: value,
                     }
                 });
-            } else if let Some((seq, order)) = qualifier_position(primary_ai, code) {
-                // Alternatives first: two qualifiers from different sequences
-                // describe no link GS1 defines, and the order check below would
-                // otherwise compare positions that are not comparable.
-                if let Some((last_seq, last_code)) = last_qualifier
-                    && last_seq != seq
-                {
-                    return Err(DigitalLinkError::MixedQualifierSequences {
-                        primary_key: primary_ai.to_owned(),
-                        first: last_code.to_owned(),
-                        second: code.to_owned(),
-                    });
-                }
-                if let Some((_, last_code)) = last_qualifier
-                    && let Some((_, last_ord)) = qualifier_position(primary_ai, last_code)
-                    && order <= last_ord
-                {
-                    return Err(DigitalLinkError::QualifiersOutOfOrder {
-                        before: last_code.to_owned(),
-                        before_ord: last_ord,
-                        after: code.to_owned(),
-                        after_ord: order,
-                    });
-                }
-                last_qualifier = Some((seq, code));
+            } else if qualifier_position(primary_ai, code).is_some() {
                 qualifiers.push((code.to_owned(), value));
+                // Checked as each qualifier is read, so the first refusal on the
+                // path is the one returned, as it always was.
+                check_qualifier_order(primary_ai, &qualifiers)?;
             } else {
                 // Known to the dictionary, but neither this primary key nor one
                 // of its qualifiers. GS1's Digital Link grammar puts only the
@@ -307,4 +272,44 @@ impl DigitalLink {
             (None, None) => CarrierQualifier::Model,
         })
     }
+}
+
+/// Refuse a qualifier list GS1 defines no link for, comparing each qualifier with
+/// the one before it in path order, and returning the first refusal.
+///
+/// Both readers use it: [`DigitalLink::parse`] calls it as each qualifier is read,
+/// and `ElementString::to_digital_link` calls it before it builds a link.
+///
+/// Two qualifiers from different alternative sequences describe no link GS1
+/// defines, and the order check would otherwise compare positions that are not
+/// comparable. So the sequence is checked first.
+pub(super) fn check_qualifier_order(
+    primary_ai: &str,
+    qualifiers: &[(String, String)],
+) -> Result<(), DigitalLinkError> {
+    for pair in qualifiers.windows(2) {
+        let ((last_code, _), (code, _)) = (&pair[0], &pair[1]);
+        let (Some((last_seq, last_ord)), Some((seq, order))) = (
+            qualifier_position(primary_ai, last_code),
+            qualifier_position(primary_ai, code),
+        ) else {
+            continue;
+        };
+        if last_seq != seq {
+            return Err(DigitalLinkError::MixedQualifierSequences {
+                primary_key: primary_ai.to_owned(),
+                first: last_code.to_owned(),
+                second: code.to_owned(),
+            });
+        }
+        if order <= last_ord {
+            return Err(DigitalLinkError::QualifiersOutOfOrder {
+                before: last_code.to_owned(),
+                before_ord: last_ord,
+                after: code.to_owned(),
+                after_ord: order,
+            });
+        }
+    }
+    Ok(())
 }

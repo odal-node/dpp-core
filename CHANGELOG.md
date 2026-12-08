@@ -36,6 +36,31 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   always `Cycle`, at any depth, and otherwise depth is the longest path down from the
   child. The walk still visits each component once, so its cost stays linear in the size of
   the sub-assembly. (#745)
+- **`ElementString::parse` refuses a value its AI does not allow, as `DigitalLink::parse` does.**
+  It checked each AI value's length, but not its characters or check digits, so an element
+  string such as `010950600013435221SN-000000]d01` parsed, and the link it built was then
+  refused by `DigitalLink::parse`: AI 21 allows only CSET 82, and `]` is outside it. Both
+  readers now hold every value to one shared check and refuse it with the same error. An
+  element string whose values GS1 allows parses as before; one with a value it does not
+  allow now returns an error where it parsed. A pre-defined-length value is also counted in
+  characters, as GS1 counts it: one that held a multi-byte character was cut by byte count,
+  and `ElementString::parse` panicked on it. `ElementString::to_digital_link` also refuses a
+  link that carries AI 235 with AI 22, 10 or 21, which GS1 defines no link for and
+  `DigitalLink::parse` already refused, where it built a link that could not be read back.
+  (#776)
+
+- **Battery and electronics schemas declare the format of each date field the typed model
+  reads as a date or a timestamp.** A plain string with no format let `yesterday` and
+  `2026-01-01` through as the `recordedAt` of a battery operating condition or
+  state-of-charge reading, and as electronics `firmwareUpdateUntil`, although the typed
+  model refuses both. The pattern on battery `placedOnMarketDate` and
+  `expectedLifetime.putIntoServiceDate` let through `2026-02-30`, a day that does not
+  exist. A document could therefore pass validation and then fail to deserialise as the
+  typed data. Battery v2.11.0 declares `date` on the two dates and `date-time` on each
+  `recordedAt`; electronics v1.6.0 declares `date-time` on `firmwareUpdateUntil`. No field
+  changes shape. Earlier versions are unchanged, and a pass-through lens reads a document
+  written against v2.10.0 or v1.5.0 forward, since a value the new format refuses could not
+  have been read as the typed data under the earlier version either. (#777)
 
 ## [0.25.0] - 2026-12-07
 

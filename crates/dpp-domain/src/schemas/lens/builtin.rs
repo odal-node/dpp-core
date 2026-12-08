@@ -266,6 +266,18 @@ pub(super) fn builtin_lenses() -> Vec<Lens> {
             pass_through,
         ),
         Lens::new(
+            "battery",
+            Version::new(2, 10, 0),
+            Version::new(2, 11, 0),
+            false,
+            "v2.11.0 declares the format of placedOnMarketDate, putIntoServiceDate and the \
+             recordedAt of each operating condition and state-of-charge reading, as the typed \
+             model reads them. It changes no shape. A value the new format refuses could not \
+             be read as the typed data under v2.10.0 either, so the document passes through \
+             untouched.",
+            pass_through,
+        ),
+        Lens::new(
             "construction",
             Version::new(1, 1, 0),
             Version::new(1, 2, 0),
@@ -310,6 +322,17 @@ pub(super) fn builtin_lenses() -> Vec<Lens> {
              restricted, as the criticalRawMaterials array that holds them is. It \
              changes no shape and no audience's view, because the serving filter \
              already withheld the array whole, so the document passes through untouched.",
+            pass_through,
+        ),
+        Lens::new(
+            "electronics",
+            Version::new(1, 5, 0),
+            Version::new(1, 6, 0),
+            false,
+            "v1.6.0 declares date-time as the format of firmwareUpdateUntil, the field the \
+             typed model reads as a full timestamp. It changes no shape. A value the new \
+             format refuses could not be read as the typed data under v1.5.0 either, so the \
+             document passes through untouched.",
             pass_through,
         ),
         Lens::new(

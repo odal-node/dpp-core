@@ -1,4 +1,5 @@
 //! Bill-of-materials graph construction and traversal.
+// LAYOUT-DEVIATION: The model oracle lives separately from the named BOM examples.
 
 use super::super::bom::*;
 use crate::passport::PassportId;

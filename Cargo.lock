@@ -701,6 +701,7 @@ dependencies = [
  "dpp-crypto",
  "dpp-digital-link",
  "dpp-domain",
+ "dpp-rules",
  "dpp-tests",
  "dpp-vc",
  "flate2",
@@ -716,6 +717,7 @@ dependencies = [
  "chrono",
  "dpp-rules",
  "hex",
+ "proptest",
  "serde",
  "serde_jcs",
  "serde_json",
@@ -805,6 +807,7 @@ dependencies = [
 name = "dpp-plugin-traits"
 version = "0.25.0"
 dependencies = [
+ "proptest",
  "semver",
  "serde",
  "serde_json",
@@ -854,6 +857,7 @@ dependencies = [
  "dpp-vocab",
  "hex",
  "jsonschema",
+ "proptest",
  "semver",
  "serde_json",
  "sha2",
