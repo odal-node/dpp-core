@@ -73,6 +73,7 @@ thousands of generated files, and the artifact already carries it.
 | Target | What it checks | What it does not establish |
 |---|---|---|
 | `cose_sign1_verify` | COSE Sign1 verification refuses every message under public keys whose private halves nobody holds. | Malleability of a known-valid signature. |
+| `did_web_url` | An accepted `did:web` DID's URL parses as HTTPS with a domain host, no userinfo, query or fragment, and the host, port and path the DID names, or the `url` crate refuses it as an invalid international domain name. | Whether the host resolves, or to what: no DNS is done. The Punycode of an `xn--` label, which only the URL parser decodes. Added after the campaign above, so it has no row there. |
 | `digital_link_parse` | An accepted Digital Link reaches a parse, build, parse fixed point; malformed input does not panic. | Complete GS1 conformance. |
 | `element_string_parse` | Element-string parsing never panics, and a parsed element string either is refused as a link or becomes one that `DigitalLink::parse` reads back with the same GTIN, batch and serial. | The dictionary's `ex=` and `req=` rules between AIs, which the element-string parser does not apply. Added after the campaign above, so it has no row there. |
 | `identifier_parse` | The identifier and date parsers, and `ProductIdentifier` from JSON, take arbitrary bytes without panicking. | Agreement with an independent implementation of each parser. |
@@ -129,8 +130,10 @@ thousands of generated files, and the artifact already carries it.
   refuses. The Rust `url` crate refuses the resulting URL as an invalid international domain
   name; Node's WHATWG URL parser accepts it and reads the same host as this function. So the
   URL parsers disagree with each other, not with this function about which host is meant,
-  and a fetch through the refusing parser fails closed. The fuzz target for this is held
-  back until the treatment of such labels is settled.
+  and a fetch through the refusing parser fails closed. Settled for #748: the label stays
+  as written, `did_web_document_url` documents it, and the `did_web_url` target counts the
+  `url` crate's refusal of an international name as fail-closed and any other refusal as a
+  finding. A 5-minute run then found nothing.
 - **The GS1 check digit had two implementations.** It now has one home
   ([#746](https://github.com/odal-node/dpp-core/issues/746), pull request
   [#769](https://github.com/odal-node/dpp-core/pull/769)), so no differential test between
