@@ -26,6 +26,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+env:
+  # The suite, pinned to a commit and moved only by a deliberate edit with a visible
+  # diff. It publishes no tags or releases, so a commit is the only exact name it
+  # has, and its `main` moves whenever an implementer adds a test result. This is the
+  # W3C's judgement about what DID Core requires: an unpinned run would turn its next
+  # change into a red build here on code that did not change. Dependabot does not
+  # watch this line. The run names the suite here and nowhere else, in the same entry
+  # `vc-jose-cose-suite.yml` uses for its own suite.
+  SUITE_COMMIT: 939b31d07d5b1699340ac0702ec0fa46ffcdef0a
+
 jobs:
   documents:
     name: DID documents pass the W3C DID test suite
@@ -37,17 +47,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned to a commit, and moved only by a deliberate edit with a visible
-      # diff. The suite publishes no tags or releases, so a commit is the only
-      # exact name it has, and its `main` moves whenever an implementer adds a
-      # test result. This is the W3C's judgement about what DID Core requires; an
-      # unpinned run would turn their next change into a red build here on code
-      # that did not change. Dependabot does not watch this line.
       - name: Check out the W3C DID test suite
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: w3c/did-test-suite
-          ref: 939b31d07d5b1699340ac0702ec0fa46ffcdef0a
+          ref: ${{ env.SUITE_COMMIT }}
           path: target/did-test-suite
           persist-credentials: false
 
@@ -74,4 +78,10 @@ jobs:
         run: EMIT_DID_SUITE_INPUT=1 cargo test -p dpp-vc --test did_suite_input
 
       - name: Run the suite over them
-        run: node .github/scripts/did_suite_oracle.mjs target/did-oracle/implementation.json target/did-test-suite
+        run: node .github/scripts/did_suite_oracle.mjs target/did-oracle/implementation.json target/did-test-suite target/did-oracle/report.json
+
+      # The checker keeps the suite's own report when it is given a path, for a run
+      # that records its result beside the report. Passing one here exercises that
+      # path on every pull request.
+      - name: The suite's report was kept
+        run: test -s target/did-oracle/report.json
