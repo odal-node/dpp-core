@@ -22,7 +22,7 @@ compares against the previous baseline, so you can see whether a change moved a 
 |---|---|---|
 | `crypto` | [src/crypto.rs](src/crypto.rs) | Ed25519 and JWS: signing and verifying a small payload, then whole passports of 1, 50 and 500 materials; and `KeyStore::open`, whose Argon2id cost is a security parameter, not something to drive down |
 | `canonical` | [src/canonical.rs](src/canonical.rs) | RFC 8785 canonicalisation and shared content hashes for passports, plus ASCII-key, non-BMP-key and float-heavy documents |
-| `validation` | [src/validation.rs](src/validation.rs) | JSON Schema validation: a battery, a textile and a 100-record mixed batch; batches of 10, 100 and 1000; the whole-passport publish gate; current-schema compilation; typed lints; and the publish gate across bill-of-materials sizes |
+| `validation` | [src/validation.rs](src/validation.rs) | JSON Schema validation: a battery, a textile and a 100-record mixed batch; batches of 10, 100 and 1000; the whole-passport publish gate; current-schema compilation; typed lints; and the publish gate on battery passports carrying 1, 50 and 500 material entries (the gate does not iterate the materials list) |
 | `access` | [src/access.rs](src/access.rs) | `redact_passport`, the audience filter every served view goes through: per audience, the fail-closed path, and growth with the bill of materials |
 | `passport_serde` | [src/passport_serde.rs](src/passport_serde.rs) | `Passport` to and from JSON text and `Value`, at 1 and 500 materials |
 | `sd_jwt` | [src/sd_jwt.rs](src/sd_jwt.rs) | SD-JWT concealment by claim count and depth, presentation by reveal ratio, disclosed-payload reconstruction, the wire format, and issuing and verifying a battery passport as an SD-JWT VC |

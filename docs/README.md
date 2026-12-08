@@ -32,6 +32,8 @@ outside its scope. The API reference for each crate is on [docs.rs](https://docs
 | Which RFC, W3C, GS1, IDTA or ETSI text does the code cite, at which revision? | [architecture/STANDARDS.md](architecture/STANDARDS.md): one row per specification, with the date its status was checked. A test holds the IETF rows |
 | Where does code meet regulation formally? | [regulatory/CONFORMITY.md](regulatory/CONFORMITY.md), written for assessment bodies |
 | Which regulations are in scope? | [regulatory/REGULATORY.md](regulatory/REGULATORY.md) |
+| What do the fuzz targets and property tests check, and what did they find? | [governance/FUZZ-STUDIES.md](governance/FUZZ-STUDIES.md) |
+| How do the benchmark sweeps scale? | [governance/BENCH-STUDIES.md](governance/BENCH-STUDIES.md) |
 | What is the project's scope, and what is out of it? | [project/BLUEPRINT.md](project/BLUEPRINT.md) |
 | How are releases, versions and branches managed? | [governance/](governance/): VERSIONING, RELEASE, DEVELOPMENT, GIT-STRATEGY. CONTRIBUTING and CHANGELOG are at the repository root |
 
