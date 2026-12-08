@@ -27,6 +27,8 @@ dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
 dpp-rules = { path = "../crates/dpp-rules" }
 dpp-vc = { path = "../crates/dpp-vc" }
 serde_json = "1.0.157"
+# The WHATWG URL parser a fetching client uses, only to read back `did_web_document_url`'s output in `did_web_url`.
+url = "2.5"
 
 [[bin]]
 name = "digital_link_parse"
@@ -129,6 +131,13 @@ bench = false
 [[bin]]
 name = "element_string_parse"
 path = "fuzz_targets/element_string_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "did_web_url"
+path = "fuzz_targets/did_web_url.rs"
 test = false
 doc = false
 bench = false
