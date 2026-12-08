@@ -19,8 +19,7 @@ use crate::passport::PassportId;
 pub type ComponentEdges = HashMap<PassportId, Vec<PassportId>>;
 
 /// The default maximum BOM depth for a `child` sub-assembly (the child itself is
-/// depth 1). Deep enough for pack → module → cell and then some; small enough
-/// that the reachability check can never be turned into a DoS vector.
+/// depth 1). Deep enough for pack → module → cell and then some.
 pub const DEFAULT_DEPTH_CAP: usize = 6;
 
 /// Why a `parent → child` component edge was refused.
@@ -28,23 +27,34 @@ pub const DEFAULT_DEPTH_CAP: usize = 6;
 pub enum EdgeRejection {
     /// `child` already reaches `parent`, so the edge would close a cycle.
     Cycle,
-    /// `child`'s sub-assembly is already `depth_cap` levels deep; nesting it
-    /// under `parent` would exceed the maximum modelled BOM depth.
+    /// `child`'s sub-assembly is more than `depth_cap` levels deep on its longest
+    /// path (the child itself is level 1); nesting it under `parent` would exceed
+    /// the maximum modelled BOM depth.
     DepthExceeded,
 }
 
 /// Decide whether the edge `parent → child` may be added to the local component
 /// graph `edges` (adjacency: passport id → its direct local component ids).
 ///
-/// Walks only `child`'s reachable subtree, bounded to `depth_cap` levels, and
-/// refuses if it reaches `parent` (a cycle) or if the subtree is already at the
-/// cap (would exceed the maximum depth). A `visited` set makes shared
-/// sub-assemblies (diamonds) and any pre-existing cycle in `edges` safe to walk,
-/// so the check always terminates.
+/// Refuses with [`EdgeRejection::Cycle`] if `parent` is `child` or is reachable
+/// from `child` at any depth, and otherwise with [`EdgeRejection::DepthExceeded`]
+/// if the longest path down from `child` (the child itself is depth 1) is longer
+/// than `depth_cap`. `Cycle` is decided first, so it is the answer whenever both
+/// apply.
 ///
-/// Reachability is exact regardless of `depth_cap`: if `parent` is reachable
-/// from `child`, the walk finds it. The depth bound is a structural cap and DoS
-/// guard, and `Cycle` takes priority over `DepthExceeded` when both would apply.
+/// The answer depends on the graph and not on the order of its adjacency lists.
+/// Depth is the longest path to the bottom of the sub-assembly, not the length of
+/// whichever path a walk happens to take first to a shared component: a
+/// sub-assembly reached both directly and through a deeper branch counts at the
+/// deeper position.
+///
+/// One depth-first walk over `child`'s reachable subgraph decides both. It enters
+/// each node once and reads each edge twice at most, so its cost is linear in the
+/// size of that subgraph whatever `depth_cap` is. A cycle already in `edges` that does not reach
+/// `parent` still terminates: the edge that closes it is not followed. Depth is
+/// exact on an acyclic subgraph, which is what a graph built only from edges this
+/// function accepted is. Through a pre-existing cycle it is the length of one
+/// simple path, and can fall short of the longest.
 pub fn check_edge(
     edges: &ComponentEdges,
     parent: PassportId,
@@ -54,24 +64,38 @@ pub fn check_edge(
     if parent == child {
         return Err(EdgeRejection::Cycle);
     }
-    let mut visited = HashSet::new();
-    // DFS from child; depth 1 = child sitting directly under parent.
-    let mut stack = vec![(child, 1usize)];
-    while let Some((node, depth)) = stack.pop() {
-        if node == parent {
-            return Err(EdgeRejection::Cycle);
-        }
-        if depth > depth_cap {
-            return Err(EdgeRejection::DepthExceeded);
-        }
-        if !visited.insert(node) {
-            continue;
-        }
-        if let Some(children) = edges.get(&node) {
-            for &c in children {
-                stack.push((c, depth + 1));
+    // A post-order walk. `depth` holds, for each finished node, the longest path
+    // down from it with the node itself counted. `walking` holds the nodes on the
+    // current path: an edge back to one of them closes a cycle already in `edges`,
+    // and is not followed. A frame is a node and the index of its next child.
+    let mut depth: HashMap<PassportId, usize> = HashMap::new();
+    let mut walking: HashSet<PassportId> = HashSet::from([child]);
+    let mut stack = vec![(child, 0_usize)];
+    while let Some(frame) = stack.last_mut() {
+        let node = frame.0;
+        let children = edges.get(&node).map_or(&[][..], Vec::as_slice);
+        if let Some(&next) = children.get(frame.1) {
+            frame.1 += 1;
+            if next == parent {
+                return Err(EdgeRejection::Cycle);
             }
+            if !depth.contains_key(&next) && walking.insert(next) {
+                stack.push((next, 0));
+            }
+        } else {
+            let below = children
+                .iter()
+                .filter_map(|c| depth.get(c))
+                .max()
+                .copied()
+                .unwrap_or(0);
+            depth.insert(node, below + 1);
+            walking.remove(&node);
+            stack.pop();
         }
+    }
+    if depth.get(&child).is_some_and(|&levels| levels > depth_cap) {
+        return Err(EdgeRejection::DepthExceeded);
     }
     Ok(())
 }

@@ -13,6 +13,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Fixed
+
+- **`graph::check_edge` measures a sub-assembly on its longest path, whatever the order of
+  its components.** The walk marked each component visited the first time it met it, so a
+  component reached first by a short path was never measured again through a longer one:
+  the same graph was refused or accepted depending on the order of an adjacency list, and a
+  sub-assembly deeper than the cap could be nested. A reachable `parent` was also reported
+  as `DepthExceeded` when a deeper branch was walked first or when it sat past the cap,
+  although the documentation said `Cycle` takes priority. A reachable `parent` is now
+  always `Cycle`, at any depth, and otherwise depth is the longest path down from the
+  child. The walk still visits each component once, so its cost stays linear in the size of
+  the sub-assembly. (#745)
+
 ## [0.25.0] - 2026-12-07
 
 ### Breaking
