@@ -264,9 +264,10 @@ where the sharing happens (rule 15). Beyond those names each directory carries w
 its subject needs; the fixed names exist so that the *rest* of the listing is the subject.
 
 **The rule applies at every depth.** `identifier/` is not a folder of loose files:
-`gtin/`, `gln/` and `commodity_code/` are each their own module in this shape. What sits
-*beside* them is `check_digit.rs`: `Gtin` and `Gln` both use it, so rule 15 puts it at
-their nearest common parent, not in either.
+`gtin/`, `gln/` and `commodity_code/` are each their own module in this shape. A part
+two of them share sits at their nearest common parent, not in either (rule 15). The GS1
+check digit `Gtin` and `Gln` both use went further out still, to
+`dpp_rules::common::identifier`, because the plugin SDK uses it too.
 
 **A module that has a directory keeps all of itself inside it.** `foo.rs` never sits
 beside `foo/`, at any depth under any `src/`, the `tests/` trees and the binaries'

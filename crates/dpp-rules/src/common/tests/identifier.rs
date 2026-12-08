@@ -286,3 +286,65 @@ fn cset_82_has_eighty_two_members() {
     let members = (0u8..=127).filter(|b| is_cset_82(char::from(*b))).count();
     assert_eq!(members, 82);
 }
+
+/// The GS1 check digit, against a GTIN-14 and a GLN whose check digits are known.
+#[test]
+fn the_gs1_check_digit_matches_known_keys() {
+    assert_eq!(gs1_check_digit(&[0, 9, 5, 0, 6, 0, 0, 0, 1, 3, 4, 3, 5]), 2);
+    assert_eq!(gs1_check_digit(&[4, 0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 0]), 9);
+    assert_eq!(check_gs1_key("09506000134352", 14), Ok(()));
+    assert_eq!(check_gs1_key("4012345000009", 13), Ok(()));
+}
+
+/// A wrong check digit names both digits, and of the ten digits a key can end in,
+/// only the one its data calls for is accepted.
+#[test]
+fn a_gs1_key_with_the_wrong_check_digit_names_both_digits() {
+    assert_eq!(
+        check_gs1_key("09506000134353", 14),
+        Err(Gs1KeyRejection::InvalidCheckDigit {
+            expected: 2,
+            actual: 3
+        })
+    );
+    let accepted: alloc::vec::Vec<u8> = (0..=9u8)
+        .filter(|d| check_gs1_key(&format!("0950600013435{d}"), 14).is_ok())
+        .collect();
+    assert_eq!(accepted, [2]);
+}
+
+/// A wrong length, a character that is not an ASCII digit, and a length with no
+/// digit to check are all the format, and none of them is a panic.
+#[test]
+fn a_gs1_key_of_the_wrong_shape_is_a_format_refusal() {
+    for (value, len) in [
+        ("0950600013435", 14),
+        ("095060001343520", 14),
+        ("0950600013435A", 14),
+        ("09506000134 52", 14),
+        ("0950600013435\u{0662}", 14),
+        ("", 14),
+        ("", 0),
+        ("5", 0),
+    ] {
+        assert_eq!(
+            check_gs1_key(value, len),
+            Err(Gs1KeyRejection::InvalidFormat),
+            "{value:?} at length {len}"
+        );
+    }
+}
+
+/// The length is the caller's: an SSCC's eighteen digits are checked like a
+/// GTIN's fourteen.
+#[test]
+fn a_gs1_key_longer_than_a_gtin_is_checked() {
+    let data = [0, 0, 9, 5, 0, 6, 0, 0, 0, 1, 3, 4, 0, 0, 0, 0, 1];
+    let check = gs1_check_digit(&data);
+    let sscc: alloc::string::String = data
+        .iter()
+        .chain([check].iter())
+        .map(|d| char::from(b'0' + d))
+        .collect();
+    assert_eq!(check_gs1_key(&sscc, 18), Ok(()));
+}

@@ -1,5 +1,6 @@
 //! EN 18219:2026 clause 5 identifier syntax, for the two tiers that check it,
-//! and the GS1 AI 10 batch and AI 21 serial a passport's data carrier prints.
+//! the GS1 modulo-10 check digit of the fixed-length GS1 keys, and the GS1 AI 10
+//! batch and AI 21 serial a passport's data carrier prints.
 //!
 //! 🚨 **One home on purpose.** These predicates lived only in
 //! `dpp_domain::identifier::ProductIdentifier`, and the plugin SDK grew its own
@@ -190,6 +191,79 @@ pub fn is_valid_lei(s: &str) -> bool {
 #[must_use]
 pub fn is_duns(s: &str) -> bool {
     s.len() == 9 && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The GS1 modulo-10 check digit of the *data* digits of a GS1 key.
+///
+/// Shared by GTIN-14, GLN-13 and the other fixed-length numeric GS1 keys. The
+/// rightmost data digit carries weight 3, then alternating 1, 3, … leftward (the
+/// canonical GS1 rule). `data_digits` holds values 0–9 and excludes the trailing
+/// check digit.
+#[must_use]
+pub fn gs1_check_digit(data_digits: &[u8]) -> u8 {
+    weighted_check_digit(data_digits.iter().copied())
+}
+
+/// Why a candidate fixed-length GS1 key is refused.
+///
+/// Two variants rather than a `bool` because the callers report differently: the
+/// domain has an error per key type that carries both digits, and a plugin turns
+/// the two cases into two field messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gs1KeyRejection {
+    /// Not exactly the key's length in ASCII digits.
+    InvalidFormat,
+    /// The right length and all digits, but the last digit is not the check digit
+    /// of the others.
+    InvalidCheckDigit {
+        /// The check digit the data digits call for.
+        expected: u8,
+        /// The last digit the value carries.
+        actual: u8,
+    },
+}
+
+/// A fixed-length numeric GS1 key: exactly `len` ASCII digits, the last of which
+/// is the [`gs1_check_digit`] of the others. A GTIN-14 is `len = 14`, a GLN is
+/// `len = 13`.
+///
+/// One home on purpose, like the checks above. `dpp-domain`'s `Gtin` and `Gln`
+/// and the plugin SDK's GTIN checks all call this; the SDK used to carry its own
+/// copy of the arithmetic, which agreed with this one with nothing to keep it so.
+///
+/// Nothing is padded here: a caller that accepts GTIN-8, -12 or -13 pads the value
+/// to 14 digits before it asks.
+///
+/// # Errors
+///
+/// [`Gs1KeyRejection::InvalidFormat`] for any other length, `len = 0` included,
+/// or a character that is not an ASCII digit, decided before the check digit is
+/// computed; otherwise [`Gs1KeyRejection::InvalidCheckDigit`].
+pub fn check_gs1_key(value: &str, len: usize) -> Result<(), Gs1KeyRejection> {
+    let bytes = value.as_bytes();
+    if bytes.len() != len || !bytes.iter().all(u8::is_ascii_digit) {
+        return Err(Gs1KeyRejection::InvalidFormat);
+    }
+    let Some((&last, data)) = bytes.split_last() else {
+        return Err(Gs1KeyRejection::InvalidFormat);
+    };
+    let expected = weighted_check_digit(data.iter().map(|b| b - b'0'));
+    let actual = last - b'0';
+    if actual != expected {
+        return Err(Gs1KeyRejection::InvalidCheckDigit { expected, actual });
+    }
+    Ok(())
+}
+
+/// `(10 − Σ wᵢ·dᵢ mod 10) mod 10`, with weights 3, 1, 3, … from the rightmost
+/// digit leftward.
+fn weighted_check_digit(digits: impl DoubleEndedIterator<Item = u8>) -> u8 {
+    let sum: u32 = digits
+        .rev()
+        .enumerate()
+        .map(|(i, d)| u32::from(d) * if i % 2 == 0 { 3 } else { 1 })
+        .sum();
+    ((10 - (sum % 10)) % 10) as u8
 }
 
 /// The most characters a GS1 AI 21 serial number may carry.
