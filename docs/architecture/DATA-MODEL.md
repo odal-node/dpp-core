@@ -3,7 +3,7 @@
 The canonical data structures for every Digital Product Passport: the reference for the
 domain types in `dpp-domain`, the JSON Schema fields, and the signed payload.
 
-> **Last updated:** 2026-10-28 for §4.1, re-read against `BatteryData` v2.10.0, and
+> **Last updated:** 2026-12-08 for §4.1, re-read against `BatteryData` v2.11.0, and
 > 2026-10-21 for §4.2 and §4.3, re-read against `TextileData` v1.4.0 and the current
 > catalog. The rest of the document was last
 > aligned on 2026-08-13 (to `BatteryData` v2.6.0, `TextileData` v1.2.0,
@@ -274,7 +274,7 @@ has its own struct and a JSON Schema at `schemas/{product-group}/v{version}.json
 **Serde:** `ProductGroupData` uses `rename_all = "camelCase"` with the internally tagged
 format.
 
-### 4.1 Battery product group (`BatteryData`), schema v2.10.0
+### 4.1 Battery product group (`BatteryData`), schema v2.11.0
 
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
@@ -286,7 +286,7 @@ The authoritative pair is:
 
 - `crates/dpp-domain/src/product_group/data/battery/data.rs`: the type, with a
   regulatory citation on each field's doc comment.
-- `crates/dpp-domain/schemas/battery/v2.10.0.json`: the wire contract, with an
+- `crates/dpp-domain/schemas/battery/v2.11.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
   69 fields today; no test asserts that the two sets are equal.
@@ -339,7 +339,7 @@ deletion is reserved for cases where keeping the field is itself the defect.
 - `HazardousSubstance { name, cas_number, concentration_pct }`
 - `TemperatureRange { min_c, max_c }`
 
-Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.10.0}.json`. Older versions stay registered
+Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.11.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own
 disclosure classes, which stops a reclassification from changing the bytes served for an
 already-published passport.
@@ -386,7 +386,7 @@ Every product group has a typed variant and at least one schema. Only `battery` 
 | `aluminium` | `AluminiumData` | v1.2.0 | Carbon intensity, CBAM-aligned. Intermediate product |
 | `construction` | `ConstructionData` | v1.2.0 | CPR (EU) 2024/3110. **Wrong axis:** the CPR defines product *family*, *category* and *type*, and never uses "product group". Re-homing needs CPR Annex VII read first |
 | `detergent` | `DetergentData` | v1.2.0 | Reg. (EU) 2026/405. Surfactant bands per its Annex VII |
-| `electronics` | `ElectronicsData` | v1.5.0 | Narrowed to the four device types Reg. (EU) 2023/1670 Art. 1(1) lists. **No passport obligation:** its instruments are displaced to EPREL |
+| `electronics` | `ElectronicsData` | v1.6.0 | Narrowed to the four device types Reg. (EU) 2023/1670 Art. 1(1) lists. **No passport obligation:** its instruments are displaced to EPREL |
 | `furniture` | `FurnitureData` | v1.3.0 | v1.2.0 drops `mattress` from `productType`; v1.1.0 is kept for stored documents |
 | `mattress` | `MattressData` | v1.1.0 | Split out of furniture: the working plan makes mattresses a **separate** product group. Fields are furniture's minus `productType`, with **nothing added**: no delegated act exists, so any mattress-specific field would be invented. No Wasm plugin |
 | `steel` | `SteelData` | v1.2.0 | CBAM-aligned. Intermediate product; the earliest indicative act of any group |

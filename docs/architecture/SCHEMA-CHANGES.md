@@ -172,6 +172,15 @@ No property or requirement changed.
 |---|---|---|---|
 | `dueDiligenceOperatorScope` | added | absent | `string\|null` |
 
+### v2.10.0 → v2.11.0
+
+| Property | Change | Before | After |
+|---|---|---|---|
+| `expectedLifetime/putIntoServiceDate` | constraint changed | none | `format="date"` |
+| `placedOnMarketDate` | constraint changed | none | `format="date"` |
+| `usageHistory/operatingConditions/[]/recordedAt` | constraint changed | none | `format="date-time"` |
+| `usageHistory/stateOfCharge/[]/recordedAt` | constraint changed | none | `format="date-time"` |
+
 ## construction
 
 
@@ -272,6 +281,12 @@ Only one version (v1.0.0), so there is nothing to compare against yet.
 ### v1.4.0 → v1.5.0 · additive
 
 No property or requirement changed.
+
+### v1.5.0 → v1.6.0
+
+| Property | Change | Before | After |
+|---|---|---|---|
+| `firmwareUpdateUntil` | constraint changed | none | `format="date-time"` |
 
 ## furniture
 

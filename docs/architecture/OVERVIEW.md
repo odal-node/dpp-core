@@ -162,7 +162,7 @@ Schemas follow semver. `VersionedSchemaRegistry` holds every version listed in
 
 ```text
 crates/dpp-domain/schemas/
-  battery/v1.0.0.json … v2.10.0.json
+  battery/v1.0.0.json … v2.11.0.json
   textile/v1.0.0.json … v1.4.0.json
   …
 crates/dpp-domain/document-schemas/
