@@ -74,6 +74,7 @@ thousands of generated files, and the artifact already carries it.
 |---|---|---|
 | `cose_sign1_verify` | COSE Sign1 verification refuses every message under public keys whose private halves nobody holds. | Malleability of a known-valid signature. |
 | `digital_link_parse` | An accepted Digital Link reaches a parse, build, parse fixed point; malformed input does not panic. | Complete GS1 conformance. |
+| `element_string_parse` | Element-string parsing never panics, and a parsed element string either is refused as a link or becomes one that `DigitalLink::parse` reads back with the same GTIN, batch and serial. | The dictionary's `ex=` and `req=` rules between AIs, which the element-string parser does not apply. Added after the campaign above, so it has no row there. |
 | `identifier_parse` | The identifier and date parsers, and `ProductIdentifier` from JSON, take arbitrary bytes without panicking. | Agreement with an independent implementation of each parser. |
 | `jades_restore` | Stored and archived JAdES signatures (B-T, B-LT, B-LTA) restore without panicking, restore again to the same text, and whatever restores as archived also restores the ordinary way. The fixtures pin that the archived entry point refuses B-T and B-LT and accepts B-LTA. | Forms beyond those three, and anything the fixed test tokens do not contain. Whether a fuzzed input carries an archive time-stamp is not checked independently; that refusal is held by the three fixtures and the crate's unit tests. |
 | `jws_malleability` | A mutated compact or flattened JWS, signed under fixture keys (Ed25519, P-256, P-384, P-521), verifies only if its three parts equal the signed original, or, for an ECDSA key, if only its signature has changed, to the original's `(R, n − S)` form. Verification accepts that form by design (a high-`S` signature is lawful ECDSA); the seeds assert that it verifies, because random edits never produce it. | Other keys, or a signature implementation other than this crate's. |
@@ -114,9 +115,12 @@ thousands of generated files, and the artifact already carries it.
   ([#750](https://github.com/odal-node/dpp-core/issues/750)). `ElementString::parse` accepts
   `010950600013435221SN-000000]d01`: it stores the AI 21 serial `SN-000000]d01` without
   checking it against the AI's character set, and `to_digital_link` builds a URI that
-  `DigitalLink::parse` then refuses, because `]` is outside GS1 CSET 82. The URI parser
-  checks each AI value against its character set; the element-string parser does not. The
-  fuzz target for this is held back until the parser is fixed.
+  `DigitalLink::parse` then refuses, because `]` is outside GS1 CSET 82. Fixed for
+  [#776](https://github.com/odal-node/dpp-core/issues/776): both parsers now hold each value
+  to one check. Once added, the target found two more defects, fixed in the same change.
+  `ElementString::parse` panicked on a pre-defined-length value holding a multi-byte
+  character, and `to_digital_link` built a link carrying AI 235 with AI 21, 10 or 22, which
+  `DigitalLink::parse` refuses. A 5-minute run then found nothing.
 - **URL parsers disagree on one malformed internationalised label**
   ([#748](https://github.com/odal-node/dpp-core/issues/748)). `did_web_document_url` accepts
   `did:web:XN---Xde7c3i.h.o.i.o.cdb.i3d27`. Every label is letters, digits and hyphens, but

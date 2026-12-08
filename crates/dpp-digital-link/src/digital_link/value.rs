@@ -22,9 +22,31 @@
 use dpp_domain::gs1_check_digit;
 use dpp_rules::common::identifier::is_cset_82;
 
+use super::codec::normalize_gtin_to_14;
 use super::component::{CharKind, Component};
 use super::error::DigitalLinkError;
 use super::syntax_dictionary::AiSpec;
+
+/// The value a reader takes from one decoded AI. `DigitalLink::parse` and
+/// `ElementString::parse` both call it, so the two readers hold every value to
+/// the same rule and refuse it with the same error.
+///
+/// A GTIN of fewer than 14 digits is the legacy form, which the grammar no longer
+/// has and which the readers still pad, so AI `01` is normalised to 14 digits here
+/// and then checked by `Gtin::parse`, in its own words, by the caller. Every other
+/// AI is held to its dictionary entry by [`check_value`], and its value is returned
+/// unchanged.
+pub(super) fn read_value(
+    code: &str,
+    spec: &AiSpec,
+    value: &str,
+) -> Result<String, DigitalLinkError> {
+    if code == "01" {
+        return normalize_gtin_to_14(value);
+    }
+    check_value(code, spec, value)?;
+    Ok(value.to_owned())
+}
 
 /// Hold one decoded AI value to what the dictionary says about that AI.
 ///
@@ -34,8 +56,9 @@ use super::syntax_dictionary::AiSpec;
 /// in turn: its characters against its set, and the check digit or filler digit
 /// its linters name.
 ///
-/// One function for reading and for building, so the carrier this crate prints
-/// is held to exactly the rule its own parser applies.
+/// Called by [`read_value`], which both readers use, and by `build_qr_url` when it
+/// prints a carrier, so the carrier this crate prints is held to exactly the rule
+/// its own parsers apply.
 pub(super) fn check_value(code: &str, spec: &AiSpec, value: &str) -> Result<(), DigitalLinkError> {
     // Dots are unreserved, so the encoder leaves them bare, and a value that is
     // only dots is a dot segment under URI normalization: `..` takes away the

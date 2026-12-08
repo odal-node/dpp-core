@@ -25,6 +25,7 @@ the property it checks; parser targets must refuse malformed input without panic
 | `passport_from_stored` | `Passport::from_stored`, through the direct shape and the lens chain | A stored or fetched passport document |
 | `identifier_parse` | The GTIN, GLN, commodity code, CN category, ICD, web URL, DID and calendar date parsers, and `ProductIdentifier` from JSON | Spreadsheet rows and API bodies |
 | `schema_validate` | Any JSON against the newest schema of every product group | A create body |
+| `element_string_parse` | `ElementString::parse` on scanner bytes, then `to_digital_link`, `build` and `DigitalLink::parse`: the GTIN, batch and serial must survive the round trip | A scanned GS1-128 or DataMatrix symbol |
 
 Every `[[bin]]` in `Cargo.toml` is also listed in the matrix in
 `.github/workflows/fuzz.yml`, which is the only place the targets run.

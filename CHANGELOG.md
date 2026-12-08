@@ -25,6 +25,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   always `Cycle`, at any depth, and otherwise depth is the longest path down from the
   child. The walk still visits each component once, so its cost stays linear in the size of
   the sub-assembly. (#745)
+- **`ElementString::parse` refuses a value its AI does not allow, as `DigitalLink::parse` does.**
+  It checked each AI value's length, but not its characters or check digits, so an element
+  string such as `010950600013435221SN-000000]d01` parsed, and the link it built was then
+  refused by `DigitalLink::parse`: AI 21 allows only CSET 82, and `]` is outside it. Both
+  readers now hold every value to one shared check and refuse it with the same error. An
+  element string whose values GS1 allows parses as before; one with a value it does not
+  allow now returns an error where it parsed. A pre-defined-length value is also counted in
+  characters, as GS1 counts it: one that held a multi-byte character was cut by byte count,
+  and `ElementString::parse` panicked on it. `ElementString::to_digital_link` also refuses a
+  link that carries AI 235 with AI 22, 10 or 21, which GS1 defines no link for and
+  `DigitalLink::parse` already refused, where it built a link that could not be read back.
+  (#776)
 
 - **Battery and electronics schemas declare the format of each date field the typed model
   reads as a date or a timestamp.** A plain string with no format let `yesterday` and
