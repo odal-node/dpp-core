@@ -12,7 +12,6 @@
 //! are neighbours.
 
 pub mod actor;
-mod check_digit;
 pub mod cn_category;
 pub mod commodity_code;
 pub mod gln;
@@ -22,9 +21,9 @@ pub mod product_identifier;
 mod tests;
 
 pub use actor::{ActorIdentifier, ActorIdentifierError, ActorPosition, GlnAi, Icd};
-pub use check_digit::gs1_check_digit;
 pub use cn_category::{CnCategory, CnCategoryError};
 pub use commodity_code::{CommodityCode, CommodityCodeError, DeclaredCommodityCode};
+pub use dpp_rules::common::identifier::gs1_check_digit;
 pub use gln::{Gln, GlnError};
 pub use gtin::{Gtin, GtinError};
 pub use product_identifier::{ProductIdentifier, ProductIdentifierError};

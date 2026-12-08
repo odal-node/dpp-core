@@ -1,8 +1,8 @@
 //! [`Gln`] — a validated GS1 Global Location Number.
 
+use dpp_rules::common::identifier::{Gs1KeyRejection, check_gs1_key};
 use serde::{Deserialize, Serialize};
 
-use super::super::check_digit::{Gs1KeyCheck, check_gs1_key};
 use super::error::GlnError;
 
 /// A validated GS1 GLN (13-digit Global Location Number) with its GS1 mod-10
@@ -20,8 +20,8 @@ impl Gln {
     pub fn parse(s: &str) -> Result<Self, GlnError> {
         match check_gs1_key(s, 13) {
             Ok(()) => Ok(Self(s.to_owned())),
-            Err(Gs1KeyCheck::InvalidFormat) => Err(GlnError::InvalidFormat(s.to_owned())),
-            Err(Gs1KeyCheck::InvalidCheckDigit { expected, actual }) => {
+            Err(Gs1KeyRejection::InvalidFormat) => Err(GlnError::InvalidFormat(s.to_owned())),
+            Err(Gs1KeyRejection::InvalidCheckDigit { expected, actual }) => {
                 Err(GlnError::InvalidCheckDigit {
                     gln: s.to_owned(),
                     expected,
