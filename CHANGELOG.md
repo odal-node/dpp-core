@@ -13,6 +13,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Added
+
+- **The GS1 check digit has one implementation, in `dpp-rules`.**
+  `dpp_rules::common::identifier` gains `gs1_check_digit`, `check_gs1_key` and
+  `Gs1KeyRejection`. `dpp-domain`'s `Gtin` and `Gln` and the plugin SDK's `require_gtin`
+  and `require_product_identifier` all call it; the SDK carried its own copy of the
+  arithmetic, which agreed with the domain's with nothing to keep it so, and that copy is
+  gone. The SDK's field codes and messages are unchanged. `dpp_domain::gs1_check_digit`
+  keeps its path as a re-export. `check_gs1_key` takes any key length and refuses a length
+  of zero as a format error. (#746)
+
 ### Fixed
 
 - **`graph::check_edge` measures a sub-assembly on its longest path, whatever the order of

@@ -1,8 +1,8 @@
 //! [`Gtin`] — a validated GS1 GTIN-14 trade item number.
 
+use dpp_rules::common::identifier::{Gs1KeyRejection, check_gs1_key};
 use serde::{Deserialize, Serialize};
 
-use super::super::check_digit::{Gs1KeyCheck, check_gs1_key};
 use super::error::GtinError;
 
 /// A validated GS1 GTIN-14 (14-digit trade item number, GS1 mod-10 check digit verified).
@@ -39,8 +39,8 @@ impl Gtin {
         let canonical = format!("{s:0>14}");
         match check_gs1_key(&canonical, 14) {
             Ok(()) => Ok(Self(canonical)),
-            Err(Gs1KeyCheck::InvalidFormat) => Err(GtinError::InvalidFormat(s.to_owned())),
-            Err(Gs1KeyCheck::InvalidCheckDigit { expected, actual }) => {
+            Err(Gs1KeyRejection::InvalidFormat) => Err(GtinError::InvalidFormat(s.to_owned())),
+            Err(Gs1KeyRejection::InvalidCheckDigit { expected, actual }) => {
                 Err(GtinError::InvalidCheckDigit {
                     gtin: s.to_owned(),
                     expected,

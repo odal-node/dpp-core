@@ -1,7 +1,9 @@
 //! The validator a plugin builds its checks from.
 
 use dpp_plugin_traits::{PluginComplianceStatus, PluginError, PluginFieldError, PluginInput};
-use dpp_rules::common::identifier::{DidRejection, WebUrlRejection, check_did, check_web_url};
+use dpp_rules::common::identifier::{
+    DidRejection, Gs1KeyRejection, WebUrlRejection, check_did, check_gs1_key, check_web_url,
+};
 use serde_json::Value;
 
 /// A present, non-null value for `key`, or `None` if absent/null.
@@ -106,14 +108,15 @@ impl<'a> Validator<'a> {
     pub fn require_gtin(&mut self, key: &str) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_str) {
             None => Some(("missing", format!("{key} is required"))),
-            Some(g) if g.len() == 14 && g.bytes().all(|b| b.is_ascii_digit()) => {
-                if gs1_check_digit_valid(g) {
-                    None
-                } else {
+            Some(g) => match check_gs1_key(g, 14) {
+                Ok(()) => None,
+                Err(Gs1KeyRejection::InvalidCheckDigit { .. }) => {
                     Some(("checksum", format!("{key} has an invalid GS1 check digit")))
                 }
-            }
-            Some(_) => Some(("format", format!("{key} must be 14 digits"))),
+                Err(Gs1KeyRejection::InvalidFormat) => {
+                    Some(("format", format!("{key} must be 14 digits")))
+                }
+            },
         };
         self.push_opt(key, err);
         self
@@ -169,17 +172,16 @@ impl<'a> Validator<'a> {
                 "gtin",
                 match object.get("gtin").and_then(Value::as_str) {
                     None => Some(("missing", format!("{key}.gtin is required for scheme gs1"))),
-                    Some(g) if g.len() == 14 && g.bytes().all(|b| b.is_ascii_digit()) => {
-                        if gs1_check_digit_valid(g) {
-                            None
-                        } else {
-                            Some((
-                                "checksum",
-                                format!("{key}.gtin has an invalid GS1 check digit"),
-                            ))
+                    Some(g) => match check_gs1_key(g, 14) {
+                        Ok(()) => None,
+                        Err(Gs1KeyRejection::InvalidCheckDigit { .. }) => Some((
+                            "checksum",
+                            format!("{key}.gtin has an invalid GS1 check digit"),
+                        )),
+                        Err(Gs1KeyRejection::InvalidFormat) => {
+                            Some(("format", format!("{key}.gtin must be 14 digits")))
                         }
-                    }
-                    Some(_) => Some(("format", format!("{key}.gtin must be 14 digits"))),
+                    },
                 },
             ),
             "identificationLink" => (
@@ -461,23 +463,4 @@ impl<'a> Validator<'a> {
             )))
         }
     }
-}
-
-/// GS1 check-digit validation for GTIN-14.
-///
-/// Even-indexed positions (0, 2, 4, … 12) are weighted ×3; odd-indexed ×1.
-/// The check digit at position 13 must equal `(10 − sum mod 10) mod 10`.
-fn gs1_check_digit_valid(gtin: &str) -> bool {
-    let bytes = gtin.as_bytes();
-    debug_assert_eq!(bytes.len(), 14, "caller must check length == 14 first");
-    let sum: u32 = bytes[..13]
-        .iter()
-        .enumerate()
-        .map(|(i, &b)| {
-            let d = (b - b'0') as u32;
-            if i % 2 == 0 { d * 3 } else { d }
-        })
-        .sum();
-    let expected = (10 - sum % 10) % 10;
-    expected == (bytes[13] - b'0') as u32
 }
