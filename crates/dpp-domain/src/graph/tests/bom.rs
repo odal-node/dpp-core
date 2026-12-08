@@ -88,3 +88,83 @@ fn pre_existing_cycle_in_edges_still_terminates() {
     edges.insert(y, vec![x]);
     assert_eq!(check_edge(&edges, parent, x, 32), Ok(()));
 }
+
+/// A sub-assembly six levels deep on its longest path, whose deepest component is
+/// also reached by a shorter one: `child` holds `x` directly and through
+/// `y → z`, and `x` holds `l1 → l2`. The longest path is child, y, z, x, l1, l2.
+/// `direct_first` lists `x` before `y` under `child`.
+fn diamond_with_unequal_paths(direct_first: bool) -> (ComponentEdges, PassportId) {
+    let (child, x, y, z, l1, l2) = (id(), id(), id(), id(), id(), id());
+    let mut edges = ComponentEdges::new();
+    edges.insert(child, if direct_first { vec![x, y] } else { vec![y, x] });
+    edges.insert(y, vec![z]);
+    edges.insert(z, vec![x]);
+    edges.insert(x, vec![l1]);
+    edges.insert(l1, vec![l2]);
+    (edges, child)
+}
+
+#[test]
+fn depth_is_the_longest_path_whatever_the_order() {
+    // A walk that marks `x` visited when it first meets it by the short path never
+    // measures the long one: such a walk accepts this sub-assembly when it takes `x`
+    // first and refuses it when it takes `y` first.
+    for direct_first in [true, false] {
+        let (edges, child) = diamond_with_unequal_paths(direct_first);
+        assert_eq!(
+            check_edge(&edges, id(), child, 5),
+            Err(EdgeRejection::DepthExceeded),
+            "six levels exceed a cap of five, direct_first = {direct_first}"
+        );
+        assert_eq!(
+            check_edge(&edges, id(), child, 6),
+            Ok(()),
+            "six levels fit a cap of six, direct_first = {direct_first}"
+        );
+    }
+}
+
+#[test]
+fn a_reachable_parent_is_a_cycle_beside_a_chain_deeper_than_the_cap() {
+    // `child` holds `parent` directly and, beside it, a chain deeper than the cap.
+    // Both reasons apply, and the cycle is the one reported, in either order.
+    let (parent, child) = (id(), id());
+    let chain: Vec<PassportId> = (0..6).map(|_| id()).collect();
+    for parent_first in [true, false] {
+        let mut edges = ComponentEdges::new();
+        edges.insert(
+            child,
+            if parent_first {
+                vec![parent, chain[0]]
+            } else {
+                vec![chain[0], parent]
+            },
+        );
+        for pair in chain.windows(2) {
+            edges.insert(pair[0], vec![pair[1]]);
+        }
+        assert_eq!(
+            check_edge(&edges, parent, child, 3),
+            Err(EdgeRejection::Cycle),
+            "parent_first = {parent_first}"
+        );
+    }
+}
+
+#[test]
+fn a_parent_deeper_than_the_cap_is_still_a_cycle() {
+    // child → n1 → … → n7 → parent, with a cap of 3: `parent` is reachable, so the
+    // edge would close a cycle, however far past the cap it sits.
+    let (parent, child) = (id(), id());
+    let mut path = vec![child];
+    path.extend((0..7).map(|_| id()));
+    path.push(parent);
+    let mut edges = ComponentEdges::new();
+    for pair in path.windows(2) {
+        edges.insert(pair[0], vec![pair[1]]);
+    }
+    assert_eq!(
+        check_edge(&edges, parent, child, 3),
+        Err(EdgeRejection::Cycle)
+    );
+}
