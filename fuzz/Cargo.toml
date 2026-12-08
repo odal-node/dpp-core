@@ -126,4 +126,11 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "element_string_parse"
+path = "fuzz_targets/element_string_parse.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]

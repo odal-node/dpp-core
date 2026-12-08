@@ -85,6 +85,47 @@ fn rejects_an_over_long_variable_value() {
     );
 }
 
+/// `]` is outside CSET 82, so the URI reader refuses AI 21 whose value holds it.
+/// The element string must refuse the same serial, and with the same error, or
+/// it would build a link that the URI reader then rejects.
+#[test]
+fn refuses_a_serial_outside_cset_82() {
+    let err =
+        ElementString::parse("010950600013435221SN-000000]d01").expect_err("] is outside CSET 82");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::OutsideCset82 { code, character: ']' } if code == "21"
+        ),
+        "got {err:?}"
+    );
+
+    let err = DigitalLink::parse("https://id.example/01/09506000134352/21/SN-000000%5Dd01")
+        .expect_err("the same serial, as a URI");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::OutsideCset82 { code, character: ']' } if code == "21"
+        ),
+        "got {err:?}"
+    );
+}
+
+/// GS1 counts a pre-defined-length value in characters. Counting bytes cut AI 00
+/// here at byte 18, inside the two-byte `é`, and panicked; now the eighteenth
+/// character ends the value, and the digit set refuses the `é`.
+#[test]
+fn counts_a_pre_defined_length_value_in_characters_not_bytes() {
+    let err = ElementString::parse("0012345678901234567é").expect_err("é is not a digit");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::OutsideCharset { code, character: 'é', .. } if code == "00"
+        ),
+        "got {err:?}"
+    );
+}
+
 /// A bad check digit is caught here, not carried forward.
 #[test]
 fn validates_the_gtin_check_digit() {
@@ -110,6 +151,42 @@ fn converts_to_a_digital_link_and_round_trips() {
     assert_eq!(reparsed.gtin().unwrap().to_string(), GTIN);
     assert_eq!(reparsed.serial(), Some("12345"));
     assert_eq!(reparsed.batch(), Some("BATCH01"));
+}
+
+/// AI 235 is an alternative to AI 22, 10 and 21 on AI 01, and GS1 defines no link
+/// with both. The element string refuses to build such a link, with the error the
+/// URI reader gives for the same qualifiers.
+#[test]
+fn refuses_a_link_mixing_qualifier_sequences() {
+    let cases = [
+        (
+            format!("01{GTIN}21SN1\u{1D}235T1"),
+            "https://id.example.com/01/09506000134352/21/SN1/235/T1",
+            "21",
+        ),
+        (
+            format!("01{GTIN}10BATCH01\u{1D}235T1"),
+            "https://id.example.com/01/09506000134352/10/BATCH01/235/T1",
+            "10",
+        ),
+    ];
+    for (element_string, uri, expected_first) in cases {
+        let parsed = ElementString::parse(&element_string).expect("parses");
+        let from_element = parsed
+            .to_digital_link("https://id.example.com")
+            .expect_err("mixes qualifier sequences");
+        let from_uri = DigitalLink::parse(uri).expect_err("mixes qualifier sequences");
+
+        assert!(
+            matches!(
+                &from_element,
+                DigitalLinkError::MixedQualifierSequences { primary_key, first, second }
+                    if primary_key == "01" && first == expected_first && second == "235"
+            ),
+            "got {from_element:?}"
+        );
+        assert_eq!(from_element.to_string(), from_uri.to_string());
+    }
 }
 
 /// GS1 defines sixteen Digital Link primary keys and this crate builds
