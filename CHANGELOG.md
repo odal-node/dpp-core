@@ -38,6 +38,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `DigitalLink::parse` already refused, where it built a link that could not be read back.
   (#776)
 
+- **Battery and electronics schemas declare the format of each date field the typed model
+  reads as a date or a timestamp.** A plain string with no format let `yesterday` and
+  `2026-01-01` through as the `recordedAt` of a battery operating condition or
+  state-of-charge reading, and as electronics `firmwareUpdateUntil`, although the typed
+  model refuses both. The pattern on battery `placedOnMarketDate` and
+  `expectedLifetime.putIntoServiceDate` let through `2026-02-30`, a day that does not
+  exist. A document could therefore pass validation and then fail to deserialise as the
+  typed data. Battery v2.11.0 declares `date` on the two dates and `date-time` on each
+  `recordedAt`; electronics v1.6.0 declares `date-time` on `firmwareUpdateUntil`. No field
+  changes shape. Earlier versions are unchanged, and a pass-through lens reads a document
+  written against v2.10.0 or v1.5.0 forward, since a value the new format refuses could not
+  have been read as the typed data under the earlier version either. (#777)
+
 ## [0.25.0] - 2026-12-07
 
 ### Breaking
