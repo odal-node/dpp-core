@@ -73,12 +73,22 @@ jobs:
       - name: The image recipe builds with this checkout's toolchain
         run: node scripts/toolchain-guard.mjs core
 
-      # Builds the image over `core/`, registers the harness with the suite at the
-      # commit `SUITE_COMMIT` pins here, runs it, and holds the run to what
-      # `localConfig.cjs` declares with `check-run.mjs`: every row of every enabled
-      # feature ran and got the expected verdict. A local action, which is the recipe
-      # checkout's, read at the workspace root once it exists.
-      - name: Build the image and run the suite
+      # The build and the run are two actions of the recipe checkout, both read at the
+      # workspace root once it exists. The image is built over `core/` first, before
+      # any code of the suite is fetched, and the run is given the ID the build output:
+      # it refuses an image under the tag that is not that one.
+      - name: Build the image
+        id: build
+        uses: ./.github/actions/vc-jose-cose-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint pinned in workflow-lint.yml, and this action is the recipe checkout's, not this repository's
+        with:
+          core-path: core
+
+      # Registers the harness with the suite at the commit `SUITE_COMMIT` pins here,
+      # runs it against that image, and holds the run to what `localConfig.cjs`
+      # declares with `check-run.mjs`: every row of every enabled feature ran and got
+      # the expected verdict.
+      - name: Run the suite
         uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint pinned in workflow-lint.yml, and this action is the recipe checkout's, not this repository's
         with:
           core-path: core
+          image-id: ${{ steps.build.outputs.image-id }}
