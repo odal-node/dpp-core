@@ -51,6 +51,16 @@ const MAX_LABEL_LEN: usize = 63;
 /// function does no DNS: the fetch contract has the caller refuse those addresses
 /// after resolution. `localhost` is such a name and is not refused here.
 ///
+/// **A host label is checked for its shape, not decoded.** Each label is letters,
+/// digits and inner hyphens, so a label beginning `xn--`, the mark of an encoded
+/// internationalised name, passes without its Punycode being decoded. A malformed
+/// one, such as the first label of `XN---Xde7c3i.example`, is returned in the URL
+/// as written. URL parsers differ on such a label: the Rust `url` crate refuses the
+/// URL as an invalid international domain name, so a fetch through it fails closed,
+/// and a parser that accepts it reads the host this function wrote. The
+/// `did_web_url` fuzz target holds this: an accepted DID's URL either parses with
+/// the host, port and path the DID names, or is refused for its international name.
+///
 /// The host is returned as written. DNS ignores case, but a DID is compared as
 /// text, so `did:web:Example.com` and `did:web:example.com` are two DIDs with one
 /// URL, and a document is accepted only if its `id` is the DID that was asked for.
