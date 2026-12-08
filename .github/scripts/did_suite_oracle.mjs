@@ -29,19 +29,24 @@
  * `toBeInfraMap`, which is an `instanceof Object` check and so rejects every
  * object created outside the test sandbox.
  *
- * Usage: node did_suite_oracle.mjs <implementation.json> <did-test-suite checkout>
+ * Usage: node did_suite_oracle.mjs <implementation.json> <did-test-suite checkout> [<report.json>]
+ *
+ * With a third argument, the suite's own jest report of the documents as produced
+ * is copied there unchanged, for a run that keeps the report beside its result.
+ * It is written before the run is judged, so a failing run keeps its report too.
+ * The canary's report is not kept: it is a report on documents nobody produced.
  *
  * Exits non-zero listing every problem, not just the first.
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const [inputPath, suiteRoot] = process.argv.slice(2);
+const [inputPath, suiteRoot, reportPath] = process.argv.slice(2);
 if (!inputPath || !suiteRoot) {
-  console.error("usage: did_suite_oracle.mjs <implementation.json> <did-test-suite checkout>");
+  console.error("usage: did_suite_oracle.mjs <implementation.json> <did-test-suite checkout> [<report.json>]");
   process.exit(2);
 }
 
@@ -127,7 +132,7 @@ function run(implementation, label) {
     console.error(`${label}: jest wrote no results (exit ${jest.status})\n${jest.stderr}`);
     process.exit(1);
   }
-  return { results, stderr: jest.stderr };
+  return { results, stderr: jest.stderr, out };
 }
 
 const assertions = (results) =>
@@ -139,6 +144,7 @@ const problems = [];
 
 // ── The documents as produced ────────────────────────────────────────────
 const control = run(input, "control");
+if (reportPath) copyFileSync(control.out, reportPath);
 const all = assertions(control.results);
 const failed = all.filter((a) => a.status === "failed");
 const skipped = all.filter((a) => a.status !== "passed" && a.status !== "failed");

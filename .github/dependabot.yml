@@ -62,8 +62,8 @@ updates:
   #     is regenerated from `target/lib` in the same commit as the version. A pull
   #     request that bumped only the `pom.xml` would fail the jar check by design,
   #     every week.
-  #   - the commit of the W3C DID test suite in `did-oracle.yml`: no ecosystem
-  #     reads a `ref:` in a workflow. Moving it is a deliberate edit.
+  #   - the commit of the W3C DID test suite, `SUITE_COMMIT` in `did-oracle.yml`:
+  #     no ecosystem reads a workflow's `env`. Moving it is a deliberate edit.
   #   - the pinned `actionlint` release in `workflow-lint.yml`, downloaded by URL
   #     and checked against a recorded SHA-256. Moving it is a deliberate edit.
   - package-ecosystem: npm
