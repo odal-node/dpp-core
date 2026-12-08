@@ -1,9 +1,12 @@
-use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
+use chrono::{TimeZone, Utc};
+use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use dpp_domain::ProductGroupCatalog;
 use dpp_domain::identifier::{Gtin, ProductIdentifier};
+use dpp_domain::lint::lint_product_group_data;
 use dpp_domain::product_group::{
     BatteryChemistry, BatteryData, BatteryType, FibreEntry, ProductGroupData, TextileData,
 };
+use dpp_domain::schemas::VersionedSchemaRegistry;
 use dpp_domain::validation::{
     ProductGroupValidatorRegistry, validate_passport, validate_product_group_data,
     validate_product_group_data_batch, validate_raw_product_group_data,
@@ -206,6 +209,38 @@ fn validation_benchmarks(c: &mut Criterion) {
     c.bench_function("validate_passport_battery", |b| {
         b.iter(|| validate_passport(&passport).unwrap());
     });
+
+    let as_of = Utc.timestamp_opt(1_789_000_000, 0).unwrap();
+    let mut lint = c.benchmark_group("lint_by_product_group");
+    for (key, data) in [("battery", &battery), ("textile", &textile)] {
+        assert!(matches!(
+            (key, data),
+            ("battery", ProductGroupData::Battery(_)) | ("textile", ProductGroupData::Textile(_))
+        ));
+        lint.bench_function(key, |b| {
+            b.iter(|| std::hint::black_box(lint_product_group_data(data, as_of)));
+        });
+    }
+    lint.finish();
+
+    let mut material_gate = c.benchmark_group("validate_passport_by_materials");
+    for materials in [1_usize, 50, 500] {
+        let mut passport = fixtures::battery_passport_with_materials(materials);
+        if let Some(ProductGroupData::Battery(data)) = &mut passport.product_group_data {
+            data.recycled_content_cobalt_pct = None;
+            data.recycled_content_nickel_pct = None;
+        }
+        validate_passport(&passport).unwrap_or_else(|error| {
+            panic!("the {materials}-material passport should pass the gate: {error:?}")
+        });
+        material_gate.throughput(Throughput::Elements(materials as u64));
+        material_gate.bench_with_input(
+            BenchmarkId::from_parameter(materials),
+            &passport,
+            |b, passport| b.iter(|| validate_passport(passport).unwrap()),
+        );
+    }
+    material_gate.finish();
 }
 
 /// A frozen, schema-valid document for `product_group` at `version`. These are
@@ -264,5 +299,39 @@ fn validation_by_product_group(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, validation_benchmarks, validation_by_product_group);
+/// First-use schema compilation on a fresh registry, whose cache starts empty.
+fn schema_cold_compile(c: &mut Criterion) {
+    let catalog = ProductGroupCatalog::new();
+    let mut group = c.benchmark_group("schema_cold_compile");
+    for key in catalog.keys() {
+        let version = catalog
+            .current_schema_version(key)
+            .expect("a catalog key has a current version");
+        let document = frozen_fixture(key, version);
+        VersionedSchemaRegistry::new()
+            .validate_strict(key, version, &document)
+            .unwrap_or_else(|error| panic!("{key} v{version} fixture should validate: {error:?}"));
+        group.bench_function(key, |b| {
+            b.iter_batched(
+                VersionedSchemaRegistry::new,
+                |registry| {
+                    registry
+                        .validate_strict(key, version, &document)
+                        .unwrap_or_else(|error| {
+                            panic!("{key} v{version} fixture should validate: {error:?}")
+                        })
+                },
+                BatchSize::SmallInput,
+            );
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    validation_benchmarks,
+    validation_by_product_group,
+    schema_cold_compile
+);
 criterion_main!(benches);
