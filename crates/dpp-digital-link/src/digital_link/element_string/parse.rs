@@ -2,10 +2,10 @@
 
 use dpp_domain::Gtin;
 
-use super::super::codec::normalize_gtin_to_14;
 use super::super::error::DigitalLinkError;
-use super::super::link::DigitalLink;
+use super::super::link::{DigitalLink, check_qualifier_order};
 use super::super::syntax_dictionary::{ai_len_for_prefix, ai_spec};
+use super::super::value::read_value;
 
 /// The FNC1 separator, as a scanner transmits it.
 const FNC1: char = '\u{1D}';
@@ -45,8 +45,18 @@ impl ElementString {
     /// - [`DigitalLinkError::UnknownApplicationIdentifier`] — no AI in GS1's
     ///   dictionary matches at this position. Parsing stops rather than
     ///   guessing, because a mis-split shifts every subsequent value.
-    /// - [`DigitalLinkError::TrailingUnpairedSegment`] — an AI with no value.
-    /// - [`DigitalLinkError::ValueTooLong`] — a value longer than the AI permits.
+    /// - [`DigitalLinkError::TrailingUnpairedSegment`] — an AI with no value, or
+    ///   a pre-defined-length AI with fewer characters left than its length.
+    /// - A value its AI does not allow. Each value is held to the rule
+    ///   [`DigitalLink::parse`] applies to the same AI in a URI, and refused with
+    ///   the same error: [`DigitalLinkError::ValueTooLong`] or
+    ///   [`DigitalLinkError::ValueTooShort`] for its length,
+    ///   [`DigitalLinkError::OutsideCset82`] or [`DigitalLinkError::OutsideCharset`]
+    ///   for a character outside its set, [`DigitalLinkError::DotSegmentValue`] for
+    ///   `.` or `..`, and [`DigitalLinkError::InvalidCheckDigit`],
+    ///   [`DigitalLinkError::InvalidCheckPair`], [`DigitalLinkError::NonZeroFiller`]
+    ///   or [`DigitalLinkError::InvalidCompanyPrefix`] for the linters its entry
+    ///   names.
     /// - GTIN errors, when AI 01 is present and malformed.
     pub fn parse(input: &str) -> Result<Self, DigitalLinkError> {
         let (symbology, mut rest) = split_symbology(input);
@@ -67,10 +77,8 @@ impl ElementString {
             rest = &rest[ai.len()..];
 
             let value_len = if spec.predefined_length {
-                if rest.len() < spec.max_len {
-                    return Err(DigitalLinkError::TrailingUnpairedSegment(ai.to_owned()));
-                }
-                spec.max_len
+                byte_len_of_chars(rest, spec.max_len)
+                    .ok_or_else(|| DigitalLinkError::TrailingUnpairedSegment(ai.to_owned()))?
             } else {
                 rest.find(FNC1).unwrap_or(rest.len())
             };
@@ -81,24 +89,19 @@ impl ElementString {
             if value.is_empty() {
                 return Err(DigitalLinkError::TrailingUnpairedSegment(ai.to_owned()));
             }
-            if value.len() > spec.max_len {
-                return Err(DigitalLinkError::ValueTooLong {
-                    code: ai.to_owned(),
-                    max_len: spec.max_len,
-                    actual: value.len(),
-                });
-            }
+            let value = read_value(ai, spec, value)?;
 
-            out.assign(ai, value)?;
+            out.assign(ai, &value)?;
         }
 
         Ok(out)
     }
 
-    /// Route one decoded AI to its typed field, or to `other`.
+    /// Route one decoded AI to its typed field, or to `other`. `value` is what
+    /// [`read_value`] returned for it, so AI 01 is already 14 digits.
     fn assign(&mut self, ai: &str, value: &str) -> Result<(), DigitalLinkError> {
         match ai {
-            "01" => self.gtin = Some(Gtin::parse(&normalize_gtin_to_14(value)?)?),
+            "01" => self.gtin = Some(Gtin::parse(value)?),
             "22" => self.variant = Some(value.to_owned()),
             "10" => self.batch = Some(value.to_owned()),
             "21" => self.serial = Some(value.to_owned()),
@@ -113,6 +116,10 @@ impl ElementString {
     /// # Errors
     ///
     /// [`DigitalLinkError::MissingGtin`] when no AI 01 was present.
+    ///
+    /// [`DigitalLinkError::MixedQualifierSequences`] when AI 235 is present with
+    /// AI 22, 10 or 21: GS1 defines no link using both, so the link is refused
+    /// here, as [`DigitalLink::parse`] would refuse the URI it prints.
     ///
     /// GS1 defines sixteen Digital Link primary keys and [`DigitalLink`] now
     /// reads all of them, but this type models the GTIN family of AIs as typed
@@ -136,12 +143,25 @@ impl ElementString {
             }
         }
 
-        Ok(DigitalLink {
+        let link = DigitalLink {
             resolver_base: resolver_base.trim_end_matches('/').to_owned(),
             primary_key: super::super::primary_key::PrimaryKey::Gtin(gtin),
             qualifiers,
-        })
+        };
+        // Refused here rather than printed: a link `DigitalLink::parse` would reject.
+        check_qualifier_order(link.primary_key.ai(), &link.qualifiers)?;
+        Ok(link)
     }
+}
+
+/// The byte length of the first `chars` characters of `text`, or `None` when
+/// `text` holds fewer. A pre-defined length counts characters, as GS1 does, so a
+/// value holding a multi-byte character is cut after that character, never in it.
+fn byte_len_of_chars(text: &str, chars: usize) -> Option<usize> {
+    text.char_indices()
+        .map(|(at, _)| at)
+        .chain(std::iter::once(text.len()))
+        .nth(chars)
 }
 
 /// Split a leading symbology identifier (`]` plus two characters) from the data.
