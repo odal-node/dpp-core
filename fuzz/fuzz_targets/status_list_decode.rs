@@ -16,4 +16,9 @@ fuzz_target!(|data: &[u8]| {
             let _ = list.get(index);
         }
     }
+    if let Ok(encoded) = std::str::from_utf8(data)
+        && let Ok(list) = StatusList::from_encoded_list_within(encoded, 1024)
+    {
+        assert!(list.len_bits() <= 8 * 1024);
+    }
 });

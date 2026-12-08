@@ -19,3 +19,4 @@ mod revocation;
 mod rfc9106_vector;
 mod rotation;
 mod signer;
+mod tamper;
