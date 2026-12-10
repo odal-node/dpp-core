@@ -373,6 +373,8 @@ fn make_initiated_transfer(
         from_signature: Some("sig-from".into()),
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
+        effective_at: None,
+        evidence_refs: None,
         completed_at: None,
         rejected_at: None,
         cancelled_at: None,

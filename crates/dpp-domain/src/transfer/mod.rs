@@ -15,9 +15,11 @@
 //! - [`status`] — [`TransferStatus`], the transfer state machine's states.
 //! - [`chain`] — [`TransferChain`], the append-only transfer history.
 //! - [`error`] — [`TransferError`].
+//! - [`evidence_ref`] — [`TransferEvidenceRef`], a typed reference to supporting evidence.
 
 pub mod chain;
 pub mod error;
+pub mod evidence_ref;
 pub mod record;
 pub mod status;
 
@@ -26,5 +28,6 @@ mod tests;
 
 pub use chain::TransferChain;
 pub use error::{ChainReadError, TransferError};
+pub use evidence_ref::TransferEvidenceRef;
 pub use record::{TransferReason, TransferRecord};
 pub use status::TransferStatus;

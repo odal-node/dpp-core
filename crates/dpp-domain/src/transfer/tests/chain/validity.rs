@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::super::super::{
-    TransferChain, TransferError, TransferReason, TransferRecord, TransferStatus,
+    TransferChain, TransferError, TransferEvidenceRef, TransferReason, TransferRecord,
+    TransferStatus,
 };
 use crate::operator::{OperatorRole, ResponsibleOperator};
 use crate::passport::PassportId;
@@ -42,6 +43,8 @@ pub(super) fn record(
         from_signature: Some("eyJhbGciOiJFZERTQSJ9.from".into()),
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
+        effective_at: None,
+        evidence_refs: None,
         completed_at: None,
         rejected_at: None,
         cancelled_at: None,
@@ -66,6 +69,33 @@ pub(super) fn append_completed(chain: &mut TransferChain, to: &ResponsibleOperat
 
 pub(super) fn to_json(chain: &TransferChain) -> Value {
     serde_json::to_value(chain).unwrap()
+}
+
+#[test]
+fn a_chain_accepts_legacy_and_extended_transfer_records() {
+    let pid = PassportId::new();
+    let (a, b, c) = (
+        operator("did:web:a.example"),
+        operator("did:web:b.example"),
+        operator("did:web:c.example"),
+    );
+    let mut chain = TransferChain::new(pid, a);
+    append_completed(&mut chain, &b);
+
+    let mut extended = record(pid, chain.current_operator(), &c);
+    extended.effective_at = Some(Utc::now());
+    extended.evidence_refs = Some(vec![TransferEvidenceRef {
+        document_type: "urn:example:waste-acceptance".into(),
+        sha256: "a".repeat(64),
+    }]);
+    chain.initiate_transfer(extended).unwrap();
+
+    let stored = to_json(&chain);
+    let read = TransferChain::from_value(&stored).expect("both record shapes read");
+    assert_eq!(read.records().len(), 2);
+    assert_eq!(read.records()[0].effective_at, None);
+    assert!(read.records()[1].effective_at.is_some());
+    assert_eq!(read.records()[1].evidence_refs.as_ref().unwrap().len(), 1);
 }
 
 /// Reads a chain that must be refused, and returns the error text.

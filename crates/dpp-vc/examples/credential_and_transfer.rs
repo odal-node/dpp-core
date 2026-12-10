@@ -98,6 +98,8 @@ fn main() {
         from_signature: Some("eyJhbGciOiJFZERTQSJ9.from-sig-placeholder".into()),
         node_acceptance_attestation: Some("eyJhbGciOiJFZERTQSJ9.to-sig-placeholder".into()),
         initiated_at: Utc::now(),
+        effective_at: None,
+        evidence_refs: None,
         completed_at: Some(Utc::now()),
         rejected_at: None,
         cancelled_at: None,

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::error::TransferError;
+use super::evidence_ref::TransferEvidenceRef;
 use super::status::TransferStatus;
 use crate::operator::ResponsibleOperator;
 use crate::passport::PassportId;
@@ -161,6 +162,13 @@ pub struct TransferRecord {
     pub node_acceptance_attestation: Option<String>,
     /// Timestamp when the transfer was initiated.
     pub initiated_at: DateTime<Utc>,
+    /// Timestamp when the handover takes effect, which may differ from when it
+    /// was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_at: Option<DateTime<Utc>>,
+    /// Typed SHA-256 references to documents supporting the handover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_refs: Option<Vec<TransferEvidenceRef>>,
     /// Timestamp when the transfer was completed — the outgoing operator had
     /// authorised it and the acceptance step had run.
     /// `None` if the transfer is still pending acceptance.
@@ -179,8 +187,9 @@ pub struct TransferRecord {
 
 impl TransferRecord {
     /// The canonical content signed over at both steps: the immutable core
-    /// of the transfer, excluding the signatures themselves and the lifecycle
-    /// timestamps set *after* signing (`completed_at`/`rejected_at`/`cancelled_at`).
+    /// of the transfer, including the effective date and supporting document
+    /// references when present, but excluding the signatures themselves and the
+    /// lifecycle timestamps set *after* signing (`completed_at`/`rejected_at`/`cancelled_at`).
     ///
     /// [`Self::from_signature`] and [`Self::node_acceptance_attestation`] are
     /// both JWS over the JCS canonicalisation of this value, so both bind the
@@ -193,14 +202,21 @@ impl TransferRecord {
     /// the second records that the acceptance step ran, and nothing more.
     #[must_use]
     pub fn signing_payload(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut payload = serde_json::json!({
             "transferId": self.transfer_id,
             "passportId": self.passport_id,
             "fromOperator": self.from_operator,
             "toOperator": self.to_operator,
             "reason": self.reason,
             "initiatedAt": self.initiated_at,
-        })
+        });
+        if let Some(effective_at) = &self.effective_at {
+            payload["effectiveAt"] = serde_json::json!(effective_at);
+        }
+        if let Some(evidence_refs) = &self.evidence_refs {
+            payload["evidenceRefs"] = serde_json::json!(evidence_refs);
+        }
+        payload
     }
 
     /// Determine the current status of this transfer.

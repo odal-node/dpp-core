@@ -34,7 +34,7 @@ earlier model fell short, and the model adopted instead.
 | `derived_from: Vec<DerivationRef>` | `dpp-domain::passport::record` | Upward second-life links, each typed with its Art. 77(7) operation. Plural since Phase 2; was `parent_passport_ref: Option<PassportRef>`, at most one. |
 | `component_refs: Vec<ComponentRef>` | `dpp-domain::passport::record` | Downward bill-of-materials links, each with an optional quantity and role. Objects since Phase 3; was `Vec<PassportRef>`. |
 | `life_status: Option<LifeStatus>` | `dpp-domain::passport::record` | The Annex XIII point 4(c) product-life status. Phase 5. |
-| `TransferRecord` / `TransferChain` | `dpp-domain::transfer` | Responsibility handover on **one** passport, with a typed `TransferReason`. Carries the **outgoing** operator's authorisation plus the hosting node's attestation that acceptance ran, *not* a signature by the incoming operator. See §5.1. |
+| `TransferRecord` / `TransferChain` | `dpp-domain::transfer` | Responsibility handover on **one** passport, with a typed `TransferReason`. Carries the **outgoing** operator's authorisation plus the hosting node's attestation that acceptance ran, *not* a signature by the incoming operator. Optional `effective_at` and typed SHA-256 evidence references are also bound when present. See §5.1. |
 | Bill-of-materials walk | your application | Not in this library, because a walk fetches. A walk checks each node's pin, caps the depth and the node count, detects cycles by path, and fails closed. |
 
 The primitives are sound. `PassportRef`'s hash pin is the right idea, and bounding the
@@ -507,10 +507,12 @@ Two things are deliberately left out:
   between digital product passport attributes and underlying evidence communicated through
   the product value chain". A document's type is an identifier the caller chooses, so that
   specification can be consumed when it is published rather than anticipated here.
-- **Evidence on the passport.** `DerivationRef` carries no evidence field. An envelope field
-  is signed, and in a fetched passport it can never be rewritten, so it waits for the same
-  specification. The operator keeps the evidence and shows it on request, as Art. 10(4)
-  already has it demonstrate the original battery's placing on the market.
+- **Evidence bytes on the passport.** `DerivationRef` carries no evidence field. A
+  `TransferRecord` can bind optional `effective_at` and `evidence_refs` in its signing
+  payload. Each reference has an open `document_type` identifier and a SHA-256 digest; the
+  referenced document itself remains with the operator to show on request, as Art. 10(4)
+  already has it demonstrate the original battery's placing on the market. Absent optional
+  fields are omitted from the payload, so earlier signatures retain their original bytes.
 
 A record from the EU registry is not a kind yet: the registry's interface for transfers is
 unpublished. `Evidence` is non-exhaustive, so it can be added without a breaking change.
