@@ -13,6 +13,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Breaking
+
+- **`Gs1LinkType` gains `DefaultLink`.** It parses `gs1:defaultLink` and
+  `https://ref.gs1.org/voc/defaultLink`, writes the canonical URI, and serializes as
+  `defaultLink`. Exhaustive matches must handle the new variant. With no requested link
+  type, `negotiate` now prefers an accessible default link over an earlier candidate when
+  one is present. **Migration:** add a `DefaultLink` arm to exhaustive matches. (#790)
+
 ### Added
 
 - **The GS1 check digit has one implementation, in `dpp-rules`.**
