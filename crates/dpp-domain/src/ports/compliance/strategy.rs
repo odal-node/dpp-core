@@ -55,8 +55,8 @@ pub trait ComplianceStrategy: Send + Sync {
     /// Compute a `ComplianceResult` from raw product group data, under the law in
     /// force on `law_in_force_on`.
     ///
-    /// The passthrough implementation returns manufacturer-supplied values verbatim.
-    /// A premium implementation runs calculations against EU methodology databases.
+    /// The passthrough implementation returns manufacturer-supplied values verbatim;
+    /// an implementation that makes a determination computes it from `data`.
     fn compute(
         &self,
         data: &ProductGroupData,
