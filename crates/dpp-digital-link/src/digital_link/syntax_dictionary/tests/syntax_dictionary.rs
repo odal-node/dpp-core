@@ -1,6 +1,7 @@
 //! Tests of the `syntax_dictionary` module.
 
 use super::super::super::component::{CharKind, Component};
+use super::super::ai_spec::{DICTIONARY, expand_ai_field};
 use super::super::*;
 use std::collections::HashMap;
 
@@ -191,6 +192,41 @@ fn components_account_for_the_reported_lengths() {
             spec.ai
         );
     }
+}
+
+#[test]
+fn parses_requisite_groups_and_exclusion_patterns() {
+    let serial = ai_pairing_rules("21");
+    assert_eq!(
+        serial.requirements,
+        vec![vec![
+            vec!["01".to_owned()],
+            vec!["03".to_owned()],
+            vec!["8006".to_owned()],
+        ]]
+    );
+    assert_eq!(serial.exclusions, vec!["235"]);
+
+    let active_potency = ai_pairing_rules("7004");
+    assert_eq!(
+        active_potency.requirements,
+        vec![vec![vec!["01".to_owned(), "10".to_owned()]]]
+    );
+
+    let count = ai_pairing_rules("37");
+    assert_eq!(
+        count.requirements,
+        vec![
+            vec![vec!["00".to_owned()]],
+            vec![vec!["02".to_owned()], vec!["8026".to_owned()]],
+        ]
+    );
+
+    let price = ai_pairing_rules("3920");
+    assert!(price.requirements[1].contains(&vec!["35nn".to_owned()]));
+
+    let percentage_off = ai_pairing_rules("3940");
+    assert_eq!(percentage_off.exclusions, vec!["394n", "8111"]);
 }
 
 /// Only AI 415 depends on one of its own qualifiers: it declares
