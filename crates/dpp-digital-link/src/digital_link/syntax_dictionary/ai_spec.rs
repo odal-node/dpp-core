@@ -55,22 +55,41 @@ pub struct AiSpec {
     /// can be held to each component's own length and character set, which a
     /// whole-value summary cannot do for an AI that mixes types.
     pub components: Vec<Component>,
-    /// The tokens of the entry's `req=` attribute, as written. For a primary
-    /// key whose only requisite is one of its own qualifiers, that qualifier is
-    /// mandatory: AI 415 declares `req=8020 dlpkey=8020`.
+    /// The comma-separated tokens of the last `req=` attribute, as written.
+    /// Used to identify a primary key's mandatory qualifier: AI 415 declares
+    /// `req=8020 dlpkey=8020`.
     pub requisites: Vec<String>,
+}
+
+/// Pairing constraints parsed from one dictionary entry.
+pub(crate) struct AiPairingRules {
+    pub(crate) requirements: Vec<Vec<Vec<String>>>,
+    pub(crate) exclusions: Vec<String>,
+}
+
+struct ParsedDictionary {
+    specs: HashMap<String, AiSpec>,
+    pairing_rules: HashMap<String, AiPairingRules>,
+}
+
+fn parsed_dictionary() -> &'static ParsedDictionary {
+    static TABLE: OnceLock<ParsedDictionary> = OnceLock::new();
+    TABLE.get_or_init(|| parse_dictionary(DICTIONARY))
 }
 
 /// The parsed dictionary, keyed by AI. Built once on first use.
 pub fn dictionary() -> &'static HashMap<String, AiSpec> {
-    static TABLE: OnceLock<HashMap<String, AiSpec>> = OnceLock::new();
-    TABLE.get_or_init(|| parse_dictionary(DICTIONARY))
+    &parsed_dictionary().specs
 }
 
 /// Look up one AI.
 #[must_use]
 pub fn ai_spec(ai: &str) -> Option<&'static AiSpec> {
     dictionary().get(ai)
+}
+
+pub(crate) fn ai_pairing_rules(ai: &str) -> &'static AiPairingRules {
+    &parsed_dictionary().pairing_rules[ai]
 }
 
 /// Where `qualifier` sits among `primary_key`'s qualifier sequences.
@@ -148,8 +167,9 @@ pub fn ai_len_for_prefix(prefix: &str) -> Option<usize> {
 /// introducing syntax this parser does not know should degrade to not
 /// recognising those AIs, not take the process down. `every_entry_parses` is
 /// what turns such a skip into a failing test.
-fn parse_dictionary(text: &str) -> HashMap<String, AiSpec> {
+fn parse_dictionary(text: &str) -> ParsedDictionary {
     let mut table = HashMap::new();
+    let mut pairing_rules = HashMap::new();
 
     for line in text.lines() {
         let line = line.trim_end();
@@ -193,6 +213,8 @@ fn parse_dictionary(text: &str) -> HashMap<String, AiSpec> {
         let mut dl_qualifiers: Vec<Vec<String>> = Vec::new();
         let mut components: Vec<Component> = Vec::new();
         let mut requisites: Vec<String> = Vec::new();
+        let mut requirements: Vec<Vec<Vec<String>>> = Vec::new();
+        let mut exclusions: Vec<String> = Vec::new();
         for field in &rest[spec_start..] {
             if field.starts_with(COMPONENT_START) {
                 let optional = field.starts_with('[');
@@ -215,6 +237,14 @@ fn parse_dictionary(text: &str) -> HashMap<String, AiSpec> {
                 }
             } else if let Some(value) = field.strip_prefix("req=") {
                 requisites = value.split(',').map(str::to_owned).collect();
+                requirements.push(
+                    value
+                        .split(',')
+                        .map(|group| group.split('+').map(str::to_owned).collect())
+                        .collect(),
+                );
+            } else if let Some(value) = field.strip_prefix("ex=") {
+                exclusions.extend(value.split(',').map(str::to_owned));
             } else if *field == "dlpkey" {
                 dl_primary_key = true;
             } else if let Some(value) = field.strip_prefix("dlpkey=") {
@@ -233,26 +263,34 @@ fn parse_dictionary(text: &str) -> HashMap<String, AiSpec> {
         }
 
         for ai in expand_ai_field(ai_field) {
-            table.insert(
-                ai.clone(),
-                AiSpec {
-                    ai,
-                    predefined_length,
-                    dl_attribute,
-                    dl_primary_key,
-                    dl_qualifiers: dl_qualifiers.clone(),
-                    min_len,
-                    max_len,
-                    cset_82,
-                    title: title.clone(),
-                    components: components.clone(),
-                    requisites: requisites.clone(),
+            let ai_spec = AiSpec {
+                ai: ai.clone(),
+                predefined_length,
+                dl_attribute,
+                dl_primary_key,
+                dl_qualifiers: dl_qualifiers.clone(),
+                min_len,
+                max_len,
+                cset_82,
+                title: title.clone(),
+                components: components.clone(),
+                requisites: requisites.clone(),
+            };
+            table.insert(ai.clone(), ai_spec);
+            pairing_rules.insert(
+                ai,
+                AiPairingRules {
+                    requirements: requirements.clone(),
+                    exclusions: exclusions.clone(),
                 },
             );
         }
     }
 
-    table
+    ParsedDictionary {
+        specs: table,
+        pairing_rules,
+    }
 }
 
 /// Minimum and maximum length of one specification component.

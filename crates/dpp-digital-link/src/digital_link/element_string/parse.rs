@@ -1,10 +1,12 @@
 //! Parsing of a GS1 element string into its application identifiers.
 
+use std::collections::HashSet;
+
 use dpp_domain::Gtin;
 
 use super::super::error::DigitalLinkError;
 use super::super::link::{DigitalLink, check_qualifier_order};
-use super::super::syntax_dictionary::{ai_len_for_prefix, ai_spec};
+use super::super::syntax_dictionary::{AiSpec, ai_len_for_prefix, ai_pairing_rules, ai_spec};
 use super::super::value::read_value;
 
 /// The FNC1 separator, as a scanner transmits it.
@@ -58,12 +60,18 @@ impl ElementString {
     ///   or [`DigitalLinkError::InvalidCompanyPrefix`] for the linters its entry
     ///   names.
     /// - GTIN errors, when AI 01 is present and malformed.
+    /// - [`DigitalLinkError::MissingRequiredApplicationIdentifier`] when a
+    ///   `req=` rule from the dictionary is not satisfied.
+    /// - [`DigitalLinkError::MutuallyExclusiveApplicationIdentifiers`] when an
+    ///   `ex=` rule from the dictionary is broken.
     pub fn parse(input: &str) -> Result<Self, DigitalLinkError> {
         let (symbology, mut rest) = split_symbology(input);
         let mut out = ElementString {
             symbology: symbology.map(str::to_owned),
             ..Default::default()
         };
+        let mut parsed_ais = Vec::new();
+        let mut parsed_ai_codes = HashSet::new();
 
         while !rest.is_empty() {
             // A separator may precede the next AI when the previous value was
@@ -92,8 +100,12 @@ impl ElementString {
             let value = read_value(ai, spec, value)?;
 
             out.assign(ai, &value)?;
+            if parsed_ai_codes.insert(spec.ai.as_str()) {
+                parsed_ais.push(spec);
+            }
         }
 
+        validate_pairings(&parsed_ais)?;
         Ok(out)
     }
 
@@ -152,6 +164,51 @@ impl ElementString {
         check_qualifier_order(link.primary_key.ai(), &link.qualifiers)?;
         Ok(link)
     }
+}
+
+fn validate_pairings(ais: &[&'static AiSpec]) -> Result<(), DigitalLinkError> {
+    for spec in ais {
+        let rules = ai_pairing_rules(&spec.ai);
+        for alternatives in &rules.requirements {
+            let satisfied = alternatives.iter().any(|group| {
+                group.iter().all(|required| {
+                    ais.iter()
+                        .any(|candidate| ai_pattern_matches(required, &candidate.ai))
+                })
+            });
+            if !satisfied {
+                let required = alternatives
+                    .iter()
+                    .map(|group| group.join("+"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                return Err(DigitalLinkError::MissingRequiredApplicationIdentifier {
+                    ai: spec.ai.clone(),
+                    required,
+                });
+            }
+        }
+
+        for pattern in &rules.exclusions {
+            if let Some(excluded) = ais.iter().find(|candidate| {
+                candidate.ai != spec.ai && ai_pattern_matches(pattern, &candidate.ai)
+            }) {
+                return Err(DigitalLinkError::MutuallyExclusiveApplicationIdentifiers {
+                    ai: spec.ai.clone(),
+                    excluded: excluded.ai.clone(),
+                });
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn ai_pattern_matches(pattern: &str, ai: &str) -> bool {
+    pattern.len() == ai.len()
+        && pattern.bytes().zip(ai.bytes()).all(|(expected, actual)| {
+            expected == actual || (expected == b'n' && actual.is_ascii_digit())
+        })
 }
 
 /// The byte length of the first `chars` characters of `text`, or `None` when
