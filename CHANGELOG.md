@@ -32,6 +32,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   keeps its path as a re-export. `check_gs1_key` takes any key length and refuses a length
   of zero as a format error. (#746)
 
+- **`dpp-vocab` records the Commission's DPP registry semantic artifacts.** The new
+  record `ec-registry-semantic-artifacts` is the model the EU registry checks a passport
+  against: core and batteries 1.0.0, read from the Commission's own ZIP and its *Semantic
+  Data Guide*, both pinned by SHA-256. It is `tracked` and a `conformance-bridge`. It is
+  what a battery passport is to be judged by, not a vocabulary this crate speaks, so every
+  IRI under `https://repository.product-passport.ec.europa.eu/` is refused, now with that
+  record named as the reason, where before the verdict was `Unknown`. (#796)
+
 ### Fixed
 
 - **`graph::check_edge` measures a sub-assembly on its longest path, whatever the order of

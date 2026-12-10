@@ -7,8 +7,8 @@ use crate::product_group::ProductGroupData;
 
 /// Registry that dispatches to the correct `ComplianceStrategy` by product group.
 ///
-/// The open-source default is `PassthroughRegistry`.
-/// A proprietary binary can wire `PremiumComplianceRegistry` instead.
+/// The Apache-2.0 default is `PassthroughRegistry`. A host that computes
+/// determinations wires its own implementation instead.
 ///
 /// No `dpp-domain` code changes are required to swap implementations —
 /// simply wire a different `Arc<dyn ComplianceRegistry>` at startup.

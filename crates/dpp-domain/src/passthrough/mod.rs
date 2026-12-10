@@ -3,7 +3,7 @@
 //! The canonical compliance seam is the [`ComplianceRegistry`] /
 //! [`ComplianceStrategy`](crate::ports::compliance::ComplianceStrategy) pair in
 //! [`ports::compliance`](crate::ports::compliance); [`PassthroughRegistry`]
-//! is the open-source default implementation wired by the OSS binary.
+//! is the Apache-2.0 default implementation.
 //!
 //! [`PassthroughRegistry`] dispatches **through** the strategy trait rather than
 //! around it: [`strategies`] holds the two Apache-2.0 strategies it

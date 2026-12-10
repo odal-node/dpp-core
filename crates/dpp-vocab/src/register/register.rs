@@ -94,6 +94,10 @@ const EMBEDDED: &[Embedded] = &[
         key: "w3c-dpv",
         json: include_str!("../../vocabularies/w3c-dpv.json"),
     },
+    Embedded {
+        key: "ec-registry-semantic-artifacts",
+        json: include_str!("../../vocabularies/ec-registry-semantic-artifacts.json"),
+    },
 ];
 
 /// The upstream vocabularies this project has recorded.
