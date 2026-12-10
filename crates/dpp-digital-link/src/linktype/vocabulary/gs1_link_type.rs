@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Gs1LinkType {
+    /// `gs1:defaultLink` — the default destination for a resolution request, as defined by the
+    /// GS1 Conformant Resolver Standard (sections 1.2.1 and 2.5.8).
+    DefaultLink,
     /// `gs1:pip` — Product Information Page (default for consumers).
     ProductInformationPage,
     /// `gs1:epil` — Electronic Product Information Leaflet.
@@ -51,6 +54,7 @@ impl Gs1LinkType {
     /// Parse a link type from a GS1 vocabulary URI or shorthand.
     pub fn parse(s: &str) -> Self {
         match s {
+            "gs1:defaultLink" | "https://ref.gs1.org/voc/defaultLink" => Self::DefaultLink,
             "gs1:pip" | "https://ref.gs1.org/voc/pip" => Self::ProductInformationPage,
             "gs1:epil" | "https://ref.gs1.org/voc/epil" => Self::ElectronicLeaflet,
             "gs1:sustainabilityInfo" | "https://ref.gs1.org/voc/sustainabilityInfo" => {
@@ -78,6 +82,7 @@ impl Gs1LinkType {
     /// Return the canonical GS1 vocabulary URI for this link type.
     pub fn as_gs1_uri(&self) -> &str {
         match self {
+            Self::DefaultLink => "https://ref.gs1.org/voc/defaultLink",
             Self::ProductInformationPage => "https://ref.gs1.org/voc/pip",
             Self::ElectronicLeaflet => "https://ref.gs1.org/voc/epil",
             Self::SustainabilityInfo => "https://ref.gs1.org/voc/sustainabilityInfo",

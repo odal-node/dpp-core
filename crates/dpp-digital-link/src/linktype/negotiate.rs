@@ -33,9 +33,9 @@ pub struct LinkDescriptor {
 /// Negotiate the best link descriptor for a given request.
 ///
 /// Priority:
-/// 1. Match link type exactly (if specified).
-/// 2. Among matches, prefer the requested media type.
-/// 3. Filter by audience (return only resources the caller may see).
+/// 1. Filter by audience (return only resources the caller may see).
+/// 2. Match the requested link type exactly, or prefer `DefaultLink` when none was requested.
+/// 3. Among matches, prefer the requested media type.
 /// 4. If nothing matches, return `None`.
 pub fn negotiate<'a>(
     available: &'a [LinkDescriptor],
@@ -65,7 +65,16 @@ pub fn negotiate<'a>(
         }
         matched
     } else {
-        accessible
+        let defaults: Vec<_> = accessible
+            .iter()
+            .filter(|d| d.link_type == Gs1LinkType::DefaultLink)
+            .copied()
+            .collect();
+        if defaults.is_empty() {
+            accessible
+        } else {
+            defaults
+        }
     };
 
     let candidates = &by_link_type;

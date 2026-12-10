@@ -45,11 +45,19 @@ fn sample_descriptors() -> Vec<LinkDescriptor> {
             title: Some("Full Compliance Report".into()),
             language: None,
         },
+        LinkDescriptor {
+            href: "https://id.example.com/dpp/12345/default".into(),
+            link_type: Gs1LinkType::DefaultLink,
+            media_type: DppMediaType::Html,
+            disclosure: Disclosure::Public,
+            title: Some("Default resource".into()),
+            language: None,
+        },
     ]
 }
 
 #[test]
-fn negotiate_default_returns_first_public() {
+fn negotiate_without_link_type_prefers_default_link() {
     let descs = sample_descriptors();
     let req = ResolutionRequest {
         link_type: None,
@@ -57,7 +65,19 @@ fn negotiate_default_returns_first_public() {
         audience: None,
     };
     let result = negotiate(&descs, &req).unwrap();
-    assert_eq!(result.link_type, Gs1LinkType::ProductInformationPage);
+    assert_eq!(result.link_type, Gs1LinkType::DefaultLink);
+}
+
+#[test]
+fn negotiate_by_default_link_type() {
+    let descs = sample_descriptors();
+    let req = ResolutionRequest {
+        link_type: Some(Gs1LinkType::DefaultLink),
+        media_type: None,
+        audience: None,
+    };
+    let result = negotiate(&descs, &req).unwrap();
+    assert_eq!(result.link_type, Gs1LinkType::DefaultLink);
 }
 
 #[test]
