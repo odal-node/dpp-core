@@ -1,0 +1,28 @@
+{
+  "transferId": "01a260f6-876a-73f8-b2db-5a60323dcdae",
+  "passportId": "01a260f6-876a-73f8-b2db-5a5fd3a23d7f",
+  "fromOperator": {
+    "did": "did:web:legacy-from.example",
+    "name": "Legacy From",
+    "role": "manufacturer",
+    "euOperatorId": null,
+    "country": "DE",
+    "postalAddress": "Hauptstraße 1, 10115 Berlin",
+    "electronicAddress": "compliance@acme.example.com"
+  },
+  "toOperator": {
+    "did": "did:web:legacy-to.example",
+    "name": "Legacy To",
+    "role": "wasteManagementOperator",
+    "euOperatorId": null,
+    "country": "DE",
+    "postalAddress": "Hauptstraße 1, 10115 Berlin",
+    "electronicAddress": "compliance@acme.example.com"
+  },
+  "reason": "wasteHandover",
+  "fromSignature": "eyJhbGciOiJFZERTQSIsImtpZCI6InRyYW5zZmVyLWxlZ2FjeS1maXh0dXJlIn0.eyJmcm9tT3BlcmF0b3IiOnsiY291bnRyeSI6IkRFIiwiZGlkIjoiZGlkOndlYjpsZWdhY3ktZnJvbS5leGFtcGxlIiwiZWxlY3Ryb25pY0FkZHJlc3MiOiJjb21wbGlhbmNlQGFjbWUuZXhhbXBsZS5jb20iLCJldU9wZXJhdG9ySWQiOm51bGwsIm5hbWUiOiJMZWdhY3kgRnJvbSIsInBvc3RhbEFkZHJlc3MiOiJIYXVwdHN0cmHDn2UgMSwgMTAxMTUgQmVybGluIiwicm9sZSI6Im1hbnVmYWN0dXJlciJ9LCJpbml0aWF0ZWRBdCI6IjIwMjYtMTItMTBUMTc6MTg6MTguOTg2NTMxNzg0WiIsInBhc3Nwb3J0SWQiOiIwMWEyNjBmNi04NzZhLTczZjgtYjJkYi01YTVmZDNhMjNkN2YiLCJyZWFzb24iOiJ3YXN0ZUhhbmRvdmVyIiwidG9PcGVyYXRvciI6eyJjb3VudHJ5IjoiREUiLCJkaWQiOiJkaWQ6d2ViOmxlZ2FjeS10by5leGFtcGxlIiwiZWxlY3Ryb25pY0FkZHJlc3MiOiJjb21wbGlhbmNlQGFjbWUuZXhhbXBsZS5jb20iLCJldU9wZXJhdG9ySWQiOm51bGwsIm5hbWUiOiJMZWdhY3kgVG8iLCJwb3N0YWxBZGRyZXNzIjoiSGF1cHRzdHJhw59lIDEsIDEwMTE1IEJlcmxpbiIsInJvbGUiOiJ3YXN0ZU1hbmFnZW1lbnRPcGVyYXRvciJ9LCJ0cmFuc2ZlcklkIjoiMDFhMjYwZjYtODc2YS03M2Y4LWIyZGItNWE2MDMyM2RjZGFlIn0.liT6iPgE2KAXKTigbyfCTqqjgWSghDC5qoHBaSMiwGwhCZDMEcBz7Or7-W-M8MLqae_jYeEkyA1cgK2NVIQ3CA",
+  "nodeAcceptanceAttestation": "eyJhbGciOiJFZERTQSIsImtpZCI6InRyYW5zZmVyLWxlZ2FjeS1maXh0dXJlIn0.eyJmcm9tT3BlcmF0b3IiOnsiY291bnRyeSI6IkRFIiwiZGlkIjoiZGlkOndlYjpsZWdhY3ktZnJvbS5leGFtcGxlIiwiZWxlY3Ryb25pY0FkZHJlc3MiOiJjb21wbGlhbmNlQGFjbWUuZXhhbXBsZS5jb20iLCJldU9wZXJhdG9ySWQiOm51bGwsIm5hbWUiOiJMZWdhY3kgRnJvbSIsInBvc3RhbEFkZHJlc3MiOiJIYXVwdHN0cmHDn2UgMSwgMTAxMTUgQmVybGluIiwicm9sZSI6Im1hbnVmYWN0dXJlciJ9LCJpbml0aWF0ZWRBdCI6IjIwMjYtMTItMTBUMTc6MTg6MTguOTg2NTMxNzg0WiIsInBhc3Nwb3J0SWQiOiIwMWEyNjBmNi04NzZhLTczZjgtYjJkYi01YTVmZDNhMjNkN2YiLCJyZWFzb24iOiJ3YXN0ZUhhbmRvdmVyIiwidG9PcGVyYXRvciI6eyJjb3VudHJ5IjoiREUiLCJkaWQiOiJkaWQ6d2ViOmxlZ2FjeS10by5leGFtcGxlIiwiZWxlY3Ryb25pY0FkZHJlc3MiOiJjb21wbGlhbmNlQGFjbWUuZXhhbXBsZS5jb20iLCJldU9wZXJhdG9ySWQiOm51bGwsIm5hbWUiOiJMZWdhY3kgVG8iLCJwb3N0YWxBZGRyZXNzIjoiSGF1cHRzdHJhw59lIDEsIDEwMTE1IEJlcmxpbiIsInJvbGUiOiJ3YXN0ZU1hbmFnZW1lbnRPcGVyYXRvciJ9LCJ0cmFuc2ZlcklkIjoiMDFhMjYwZjYtODc2YS03M2Y4LWIyZGItNWE2MDMyM2RjZGFlIn0.liT6iPgE2KAXKTigbyfCTqqjgWSghDC5qoHBaSMiwGwhCZDMEcBz7Or7-W-M8MLqae_jYeEkyA1cgK2NVIQ3CA",
+  "initiatedAt": "2026-12-10T17:18:18.986531784Z",
+  "completedAt": "2026-12-10T17:18:18.986986599Z",
+  "notes": null
+}

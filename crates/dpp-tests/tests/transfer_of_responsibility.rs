@@ -33,6 +33,8 @@ fn make_transfer(
         from_signature: Some("eyJhbGciOiJFZERTQSJ9.from-sig".into()),
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
+        effective_at: None,
+        evidence_refs: None,
         completed_at: None,
         rejected_at: None,
         cancelled_at: None,

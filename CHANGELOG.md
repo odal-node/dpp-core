@@ -15,6 +15,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`TransferRecord` gains optional `effective_at` and `evidence_refs` fields.** The
+  effective date and typed SHA-256 document references are included in both transfer
+  signatures when present; when absent, the signing payload is unchanged, so pre-existing
+  signatures remain verifiable. **Migration:** add `effective_at: None` and
+  `evidence_refs: None` to existing `TransferRecord` struct literals. (#730)
+
 - **`Gs1LinkType` gains `DefaultLink`.** It parses `gs1:defaultLink` and
   `https://ref.gs1.org/voc/defaultLink`, writes the canonical URI, and serializes as
   `defaultLink`. Exhaustive matches must handle the new variant. With no requested link

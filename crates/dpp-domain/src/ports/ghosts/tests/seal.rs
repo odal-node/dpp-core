@@ -185,6 +185,8 @@ async fn ghost_notify_transfer_returns_not_found() {
         from_signature: None,
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
+        effective_at: None,
+        evidence_refs: None,
         completed_at: None,
         rejected_at: None,
         cancelled_at: None,
