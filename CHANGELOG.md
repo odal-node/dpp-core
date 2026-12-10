@@ -56,7 +56,6 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   link that carries AI 235 with AI 22, 10 or 21, which GS1 defines no link for and
   `DigitalLink::parse` already refused, where it built a link that could not be read back.
   (#776)
-
 - **Battery and electronics schemas declare the format of each date field the typed model
   reads as a date or a timestamp.** A plain string with no format let `yesterday` and
   `2026-01-01` through as the `recordedAt` of a battery operating condition or
@@ -69,6 +68,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   changes shape. Earlier versions are unchanged, and a pass-through lens reads a document
   written against v2.10.0 or v1.5.0 forward, since a value the new format refuses could not
   have been read as the typed data under the earlier version either. (#777)
+- **`ElementString::parse` enforces the dictionary's `req=` and `ex=` AI pairing rules.**
+  Missing required AI groups and mutually exclusive AIs are refused with errors naming the
+  involved identifiers; `+` groups, repeated `req=` attributes and digit-wildcard patterns
+  are read from the vendored GS1 dictionary. (#780)
 
 ## [0.25.0] - 2026-12-07
 

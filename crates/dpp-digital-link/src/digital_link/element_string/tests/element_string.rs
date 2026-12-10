@@ -85,6 +85,73 @@ fn rejects_an_over_long_variable_value() {
     );
 }
 
+#[test]
+fn rejects_ai_21_without_a_requisite() {
+    let err = ElementString::parse("21SN1").expect_err("AI 21 requires an associated AI");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::MissingRequiredApplicationIdentifier { ai, required }
+                if ai == "21" && required == "01, 03, 8006"
+        ),
+        "got {err:?}"
+    );
+}
+
+#[test]
+fn rejects_ai_21_with_excluded_ai_235() {
+    let err = ElementString::parse(&format!("01{GTIN}21SN1\u{1D}235T1"))
+        .expect_err("AI 21 excludes AI 235");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::MutuallyExclusiveApplicationIdentifiers { ai, excluded }
+                if ai == "21" && excluded == "235"
+        ),
+        "got {err:?}"
+    );
+}
+
+#[test]
+fn requires_every_ai_in_a_plus_group() {
+    let err = ElementString::parse(&format!("01{GTIN}70041"))
+        .expect_err("AI 7004 requires both 01 and 10");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::MissingRequiredApplicationIdentifier { ai, required }
+                if ai == "7004" && required == "01+10"
+        ),
+        "got {err:?}"
+    );
+
+    ElementString::parse(&format!("01{GTIN}10LOT\u{1D}70041"))
+        .expect("both members of the required group are present");
+}
+
+#[test]
+fn requisite_patterns_match_ai_digits() {
+    ElementString::parse(&format!("01{GTIN}350000000139201"))
+        .expect("AI 3500 satisfies the 35nn requisite pattern for AI 3920");
+}
+
+#[test]
+fn exclusion_patterns_match_other_ais_but_not_themselves() {
+    ElementString::parse(&format!("01{GTIN}3500000001"))
+        .expect("an AI does not exclude itself by matching 350n");
+
+    let err = ElementString::parse(&format!("01{GTIN}35000000013501000001"))
+        .expect_err("AI 3500 excludes AI 3501 via 350n");
+    assert!(
+        matches!(
+            &err,
+            DigitalLinkError::MutuallyExclusiveApplicationIdentifiers { ai, excluded }
+                if ai == "3500" && excluded == "3501"
+        ),
+        "got {err:?}"
+    );
+}
+
 /// `]` is outside CSET 82, so the URI reader refuses AI 21 whose value holds it.
 /// The element string must refuse the same serial, and with the same error, or
 /// it would build a link that the URI reader then rejects.
@@ -153,23 +220,16 @@ fn converts_to_a_digital_link_and_round_trips() {
     assert_eq!(reparsed.batch(), Some("BATCH01"));
 }
 
-/// AI 235 is an alternative to AI 22, 10 and 21 on AI 01, and GS1 defines no link
-/// with both. The element string refuses to build such a link, with the error the
-/// URI reader gives for the same qualifiers.
+/// AI 235 is an alternative to AI 22, 10 and 21 on AI 01. AI 10 may appear with
+/// AI 235 in the element string, but GS1 defines no link with both, so the link
+/// builder and URI reader refuse the mixed qualifier sequences.
 #[test]
 fn refuses_a_link_mixing_qualifier_sequences() {
-    let cases = [
-        (
-            format!("01{GTIN}21SN1\u{1D}235T1"),
-            "https://id.example.com/01/09506000134352/21/SN1/235/T1",
-            "21",
-        ),
-        (
-            format!("01{GTIN}10BATCH01\u{1D}235T1"),
-            "https://id.example.com/01/09506000134352/10/BATCH01/235/T1",
-            "10",
-        ),
-    ];
+    let cases = [(
+        format!("01{GTIN}10BATCH01\u{1D}235T1"),
+        "https://id.example.com/01/09506000134352/10/BATCH01/235/T1",
+        "10",
+    )];
     for (element_string, uri, expected_first) in cases {
         let parsed = ElementString::parse(&element_string).expect("parses");
         let from_element = parsed
@@ -217,7 +277,7 @@ fn decodes_a_non_gtin_primary_key_but_cannot_build_a_link() {
 /// `MissingPrimaryKey` does not apply.
 #[test]
 fn an_element_string_without_ai_01_still_names_the_missing_gtin() {
-    let parsed = ElementString::parse("21SN-1").expect("parses");
+    let parsed = ElementString::parse(&format!("00{}", "0".repeat(18))).expect("AI 00 is valid");
     assert!(parsed.gtin.is_none());
 
     let err = parsed

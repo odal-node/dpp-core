@@ -123,6 +123,14 @@ pub enum DigitalLinkError {
     EmptyValue(String),
     #[error("Application Identifier '{code}' is a dot segment, which URI normalization removes")]
     DotSegmentValue { code: String },
+    #[error(
+        "Application Identifier '{ai}' requires one of [{required}] to appear in the element string"
+    )]
+    MissingRequiredApplicationIdentifier { ai: String, required: String },
+    #[error(
+        "Application Identifier '{ai}' must not be paired with Application Identifier '{excluded}'"
+    )]
+    MutuallyExclusiveApplicationIdentifiers { ai: String, excluded: String },
 }
 
 impl From<GtinError> for DigitalLinkError {
