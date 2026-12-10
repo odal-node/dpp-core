@@ -11,7 +11,7 @@
 //! # Why these exist rather than a single product group-agnostic passthrough
 //!
 //! [`ComplianceRegistry`](crate::ports::compliance::ComplianceRegistry) is the
-//! seam a proprietary binary swaps out wholesale;
+//! seam a host swaps out wholesale;
 //! [`ComplianceStrategy`] is the
 //! seam it swaps out **one product group at a time**, which is the useful granularity:
 //! a tier that computes a real battery determination still wants the passthrough
