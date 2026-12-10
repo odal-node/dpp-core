@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Gs1LinkType {
-    /// `gs1:defaultLink` — the resolver's default destination.
+    /// `gs1:defaultLink` — the default destination for a resolution request, as defined by the
+    /// GS1 Conformant Resolver Standard (sections 1.2.1 and 2.5.8).
     DefaultLink,
     /// `gs1:pip` — Product Information Page (default for consumers).
     ProductInformationPage,
