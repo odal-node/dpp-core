@@ -38,7 +38,7 @@
 //!
 //! # Current state
 //!
-//! Six of the twenty records in `vocabularies/` are verified (`batterypass-samm`,
+//! Six of the twenty-one records in `vocabularies/` are verified (`batterypass-samm`,
 //! `catena-x-battery-pass`, `ec-battery-guidance`, `gs1`, `idta`, `semic`): each
 //! because a person read the authority's own publication and recorded what it said.
 //! Everything else stays refused. Each record carries the finding that got it to its

@@ -1,0 +1,29 @@
+{
+  "key": "ec-registry-semantic-artifacts",
+  "title": "DPP Registry – Semantic Data Artifacts",
+  "authority": "European Commission (DG GROW)",
+  "layer": "conformance-bridge",
+  "namespaceIri": "https://repository.product-passport.ec.europa.eu/",
+  "usedFor": "The model the EU digital product passport registry checks a passport against: SKOS vocabularies, SHACL shapes, and the JSON Schemas and JSON-LD contexts generated from them, for the core passport and for batteries, with electric-vehicle, LMT and industrial sub-groups, each split into access views. A battery passport is to be projected into this model and judged by its shapes. Its identifiers are not adopted into this crate's own serialisations.",
+  "licence": "EUPL-1.2, read 2026-12-10 from the `dct:license` statement in the core and battery vocabulary files themselves.",
+  "status": "tracked",
+  "checkedOn": "2026-12-10",
+  "source": "The Commission's Digital Product Passport page, Resources & documentation, DPP Registry technical guidelines (https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/resources-documentation_en). Two documents, both read directly from the Commission's site: the 'DPP Registry – Semantic Data Artifacts' ZIP (core 1.0.0 and batteries 1.0.0 with the evb, ind and lmt sub-groups, 78 files), and the companion 'DPP Registry Semantic Data Guide', v1.0 of 30 October 2026, 24 pages.",
+  "finding": "The guide makes SKOS concepts and SHACL shapes the master data. The XSD, JSON Schema and JSON-LD artifacts are generated from them. It says registration will request JSON, the only mandatory data format under EN 18216:2026, so a passport is judged as plain JSON whose keys are the concepts' `skos:notation` values and whose code-list values are concept IRIs. Each battery concept records its per-category obligation in `skos:scopeNote` and its access view in `dct:accessRights`. Every identifier sits under https://repository.product-passport.ec.europa.eu/, which had no DNS record on 2026-12-08 or on 2026-12-10, so the ZIP is the only copy. Vocabulary namespaces carry no version; releases and schemas carry it in the path, for example https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0. The material disagrees with itself in two places, and the shapes are what a validator applies. On `contentSpecificationIds`, the guide's prose gives a `core/releases/{SemVer}` pattern, but the core shape (`SEM-MSG-009`) and every test passport use https://repository.product-passport.ec.europa.eu/core/1.0.0. On granularity, the guide says its samples carry model, but seven of the eight test passports carry item, and the battery public shape requires item (`SEM-MSG-003`). The JSON Schemas refer to each other by absolute IRIs on the host that does not resolve, so a validator has to load them from the pinned files. The guide never names Article 12 of Implementing Regulation (EU) 2026/1778. The core vocabulary cites that Regulation as its source, and the repository is to publish a DCAT-AP catalogue. Whether this ZIP is the content of the Article 12 semantic repository is therefore not established here. On 2026-12-08 this workspace's battery passports were run against these shapes. None was matched by any shape, because none produced a focus node. The data gaps found are #786, #787 and #788.",
+  "nextStep": "Verified once a term-by-term table of a battery projection into this model has been checked against these files at the pinned hashes. Whatever the status, its identifiers stay out of this crate's own JSON-LD: as a conformance bridge it is what a battery passport is judged by, not a vocabulary this crate speaks. Read again when the Commission publishes a new release, or when the repository host answers.",
+  "terms": [],
+  "pins": [
+    {
+      "kind": "url-sha256",
+      "target": "https://single-market-economy.ec.europa.eu/document/download/5fad8a3a-9c18-486d-be02-01eb540e91e8_en?filename=DPP%20Registry%20%E2%80%93%20Semantic%20Data%20Artifacts.zip",
+      "value": "46b753cdcdf11d3dba9d045c2c8410eabe41125c741e5240499c0ca0fccd2ddd",
+      "observedOn": "2026-12-08"
+    },
+    {
+      "kind": "url-sha256",
+      "target": "https://single-market-economy.ec.europa.eu/document/download/fb9dd217-74ae-4d31-b25a-38a68df87c2d_en?filename=DPP%20Registry%20%E2%80%93%20Semantic%20Data%20Guide.pdf",
+      "value": "d638e90831bb52e24b24176342a393287964d2d134d8d369503fb330aedf4d15",
+      "observedOn": "2026-12-10"
+    }
+  ]
+}

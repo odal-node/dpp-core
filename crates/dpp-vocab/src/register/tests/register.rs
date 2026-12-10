@@ -112,6 +112,31 @@ fn a_conformance_bridge_is_never_speakable_even_when_verified() {
 }
 
 #[test]
+fn the_commission_registry_model_is_judged_by_not_spoken() {
+    // The EU registry checks a passport against this model, so a battery
+    // passport is to be projected into it. Its concept IRIs still never enter
+    // our own serialisations: our values differ in unit and shape for many of
+    // them (a monthly rate against a yearly one, one text against ten items),
+    // and emitting their IRI would tell a machine they are the same thing.
+    let r = register();
+    for iri in [
+        "https://repository.product-passport.ec.europa.eu/core/vocabs/core-vocabulary#granularity",
+        "https://repository.product-passport.ec.europa.eu/product/batteries/vocabs/battery-vocabulary#batteryCategory",
+        "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0",
+    ] {
+        let v = r.verdict(iri);
+        assert_eq!(
+            v,
+            Verdict::BridgeNotSpeakable {
+                vocabulary: "ec-registry-semantic-artifacts".to_owned()
+            },
+            "{iri}"
+        );
+        assert!(!v.is_permitted());
+    }
+}
+
+#[test]
 fn batterypass_consortium_bridge_is_never_speakable_even_when_verified() {
     // Read 2026-08-11: the model files' own SPDX headers confirm CC-BY-4.0
     // (the surveyed `licence: null` was wrong), and the field-by-field

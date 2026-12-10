@@ -34,7 +34,7 @@ them. A test in this crate keeps all six refused.
 
 ## Current state
 
-Six of the twenty records in `vocabularies/` are verified (`batterypass-samm`,
+Six of the twenty-one records in `vocabularies/` are verified (`batterypass-samm`,
 `catena-x-battery-pass`, `ec-battery-guidance`, `gs1`, `idta`, `semic`): for each, a
 person read the authority's own publication and recorded what it said. Every other
 record is refused. Each record carries the finding behind its status, the step that

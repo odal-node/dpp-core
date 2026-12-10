@@ -54,7 +54,7 @@ not a directory of generated artefacts), and only state that was actually read.
   notes. **No term has been read.** Refused, and the weakest state: a survey can be wrong
   about the IRI, the version, the licence and the scope at once.
 
-Six of the twenty records are `verified`; the crate README names them. The rest are
+Six of the twenty-one records are `verified`; the crate README names them. The rest are
 refused.
 
 ## No term counts
