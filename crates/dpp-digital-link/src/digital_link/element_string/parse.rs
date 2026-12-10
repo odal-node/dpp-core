@@ -1,5 +1,7 @@
 //! Parsing of a GS1 element string into its application identifiers.
 
+use std::collections::HashSet;
+
 use dpp_domain::Gtin;
 
 use super::super::error::DigitalLinkError;
@@ -69,6 +71,7 @@ impl ElementString {
             ..Default::default()
         };
         let mut parsed_ais = Vec::new();
+        let mut parsed_ai_codes = HashSet::new();
 
         while !rest.is_empty() {
             // A separator may precede the next AI when the previous value was
@@ -97,7 +100,9 @@ impl ElementString {
             let value = read_value(ai, spec, value)?;
 
             out.assign(ai, &value)?;
-            parsed_ais.push(spec);
+            if parsed_ai_codes.insert(spec.ai.as_str()) {
+                parsed_ais.push(spec);
+            }
         }
 
         validate_pairings(&parsed_ais)?;
