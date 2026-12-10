@@ -1,12 +1,15 @@
 //! Open-core compliance boundary — strategy and registry traits.
 //!
-//! This module defines the extension seam used by proprietary compliance tiers.
+//! This module defines the seam through which a host supplies compliance
+//! determinations, whether its implementation is open or proprietary.
 //!
-//! The open-source (Apache-2.0) binary wires `PassthroughRegistry`, which stores
-//! manufacturer-supplied values verbatim without computing any scores.
+//! The Apache-2.0 default is `PassthroughRegistry`, which returns
+//! manufacturer-supplied values verbatim without computing any scores. It is the
+//! only implementation this crate ships.
 //!
-//! A proprietary binary can wire its own `PremiumComplianceRegistry`
-//! implementation in a separate Cargo workspace without forking this crate.
+//! A host can wire its own `ComplianceRegistry`, or register its own
+//! `ComplianceStrategy` for a single product group, from a separate Cargo
+//! workspace without forking this crate.
 //!
 //!
 //! The value objects these traits produce — `ComplianceResult` and friends —

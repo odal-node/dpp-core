@@ -623,7 +623,7 @@ const TIERS: &[(&str, u8)] = &[
     ("validation", 6),
     // 7 boundary — traits the outside implements. Nothing may import it.
     ("ports", 7),
-    // 8 adapter — an implementation of a port, shipped for the OSS binary.
+    // 8 adapter — an implementation of a port, shipped as a default for hosts.
     ("passthrough", 8),
 ];
 
