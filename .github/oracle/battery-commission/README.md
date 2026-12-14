@@ -24,8 +24,8 @@ together (`all`).
 
 - **A "valid" over zero focus nodes is "not applicable", never valid.** Every SHACL result reports
   its focus-node count: the distinct nodes of the submitted data that some shape targeted. The
-  Commission's shapes target only the passport node, so a conformant passport counts 1; the
-  earlier probe of 12 December counted shape and node pairs and so reported 10.
+  Commission's shapes target only the passport node, so a conformant passport counts 1. Shape and
+  node pairs are not counted.
 - **Positive controls must pass**: the Commission's own `tests/conforms/*.json` for each subgroup and
   level (and for `core` and the subgroup-less `batteries` level), with focus nodes above zero; and
   CIRPASS-2's three worked examples under V3.
@@ -37,7 +37,7 @@ together (`all`).
   |---|---|---|
   | `no-content-specification-ids`: remove `contentSpecificationIds` | `pub` of each subgroup | V1 and V2 `SEM-MSG-009` |
   | `no-content-specification-ids-restricted`: the same | `res1` of `ind` | V2 `SEM-MSG-009`; **V1 does not catch it** (see below) |
-  | `waste-information-one-item`: keep one of the ten items of `wasteBatteryPreventionManagementInfo` | `pub` of each subgroup | V1 the nine missing items' ids (`SEM-BAT-MSG-048` to `058`); V2 `SEM-BAT-MSG-046` |
+  | `waste-information-one-item`: keep one of the ten items of `wasteBatteryPreventionManagementInfo` | `pub` of each subgroup | V1 each missing item's own id (nine of them); V2 `SEM-BAT-MSG-046` |
   | `waste-information-as-text`: replace the block by one text, as core stores it | `pub` of `ind` | V1 and V2 `SEM-BAT-MSG-046` |
   | `no-self-discharging-rate`: remove `selfDischargingRateSet` | `res3` and the whole passport of `lmt` | V1 and V2 `SEM-BAT-MSG-078` |
   | `no-unique-product-identifier` (V3): remove every `hasUniqueProductIdentifier` | CIRPASS-2 industrial example | attributes 6, 7 and 8 |
@@ -74,6 +74,8 @@ java -cp ... io.odalnode.oracle.BatteryCommissionOracle ... --record
 
 `--record` rewrites only `observations`. The `controls` section is rules, not recorded outcomes, and the
 run fails a control whatever `observations` says, so re-recording cannot hide a control that has gone wrong.
+It also fails when a rule matches no observation (a control renamed or dropped), and when the corpus holds
+no battery passport, so neither can quietly fall out of the run.
 
 ## Running it
 
@@ -101,7 +103,7 @@ Only the fetch needs the network. `results.json` in `--out` holds every outcome 
 - **CIRPASS-2**: `cirpass2-pins.txt` names the full commits of `ontologies-battery` and `ontologies-docs`;
   the fetch proves the checked-out tree is that commit.
 - **Jena 6.3.0** (SHACL): the latest release on Maven Central on 14 December 2026. The SHACL engine
-  is the judge, and the probe of 12 December used Jena 5.6.0 through CIRPASS-2's validator image.
+  is the judge.
 - **networknt json-schema-validator 3.0.9** (JSON Schema): the Commission's schemas declare draft 2020-12 and
   `$ref` each other by absolute IRIs on a host with no DNS record. This validator implements 2020-12 and
   resolves references through a registry the caller fills, so each schema is registered under its own `$id`
@@ -109,8 +111,9 @@ Only the fetch needs the network. `results.json` in `--out` holds every outcome 
   there is one build, one manifest and one workflow.
 - **Every resolved jar** is in `jars.sha256` with its sha256, and the workflow fails on any difference, as the
   SD-JWT oracle does. Move a pin by editing `pom.xml`, rebuilding, and regenerating the manifest from
-  `target/lib` (`sha256sum -b *.jar | LC_ALL=C sort -k2`) in the same commit. Maven plugins are held by
-  `mvn -C`, which fails on a checksum the repository does not match.
+  `target/lib` (`sha256sum -b *.jar | LC_ALL=C sort -k2`) in the same commit. Maven plugins are pinned by
+  version only. `mvn -C` fails on a download that does not match the checksum the repository itself
+  publishes, which catches a corrupted transfer but not a repository serving a different artefact.
 
 ## How the gates read their input
 
@@ -122,8 +125,8 @@ Only the fetch needs the network. `results.json` in `--out` holds every outcome 
   context and setting the root `@type` the context file carries. The data graph is the passport plus the shapes
   plus the core and battery vocabularies, because the shapes check values against the code lists. A restricted level
   is judged by that level's shapes alone, since the Commission's restricted-level test passports are fragments
-  that carry no core data points; the public level adds the core shapes. Run with and without RDFS closure, every
-  outcome was the same (checked once, on the 12 December corpus and on this one), so V2 runs without.
+  that carry no core data points; the public level adds the core shapes. V2 runs without RDFS closure: every
+  outcome was the same with and without it when this oracle was written.
 - **V3**: shapes, ontology modules, CORE ontology and data under RDFS, as CIRPASS-2's own validator judges.
 
 ## The Commission's and CIRPASS-2's material disagrees with itself: recorded, never fixed

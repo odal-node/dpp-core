@@ -37,6 +37,9 @@ import tools.jackson.databind.node.ObjectNode;
  * </pre>
  */
 public final class BatteryCommissionOracle {
+    /** How the corpus labels this workspace's battery passports, one per embedded schema and the fixture. */
+    private static final String BATTERY_LABEL = "a framed battery passport";
+
     private final Commission commission;
     private final SchemaGate schemas;
     private final ShaclGate shacl = new ShaclGate();
@@ -162,14 +165,22 @@ public final class BatteryCommissionOracle {
 
     private void baseline(Path corpus) {
         JsonNode documents = Commission.read(corpus).get("documents");
+        int found = 0;
         for (JsonNode entry : documents) {
             String label = entry.get("label").asString();
-            if (!label.startsWith("a framed battery passport")) continue;
+            if (!label.startsWith(BATTERY_LABEL)) continue;
+            found++;
             String slug = label.toLowerCase().replaceAll("[^a-z0-9.]+", "-").replaceAll("^-|-$", "");
             JsonNode doc = entry.get("document");
             baselineV1(slug, doc);
             baselineV2(slug, doc);
             cirpass2.baseline(slug, doc, this::add);
+        }
+        // Without this, a renamed label would select nothing, and `--record` would then write an
+        // empty baseline as if it were the truth.
+        if (found == 0) {
+            throw new IllegalStateException("no document in " + corpus + " is labelled \"" + BATTERY_LABEL
+                + "…\": the corpus has changed how it names battery passports");
         }
     }
 

@@ -87,8 +87,9 @@ jobs:
       - name: Fetch the pinned inputs
         run: bash .github/oracle/battery-commission/fetch-inputs.sh target/battery-commission/inputs
 
-      # `-C` fails the build on an artefact whose checksum is not the repository's, which covers the
-      # build-time artefacts the manifest below does not.
+      # `-C` fails the build on a download that does not match the checksum the repository publishes:
+      # a corrupted transfer, not a substituted artefact. The plugins are pinned by version only; the
+      # jars the oracle runs with are held to the manifest below.
       - name: Build the oracle
         run: mvn -q -B -C -f .github/oracle/battery-commission/pom.xml package
 

@@ -2,6 +2,7 @@ package io.odalnode.oracle;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -30,7 +31,9 @@ final class Controls {
         List<String> failures = new ArrayList<>();
         int minFocus = rules.get("positive").get("minFocusNodes").asInt();
         int seen = 0;
+        Set<String> observed = new HashSet<>();
         for (Observation o : observations) {
+            observed.add(key(o.kind(), o.control(), o.gate()));
             switch (o.kind()) {
                 case "positive" -> {
                     seen++;
@@ -79,7 +82,30 @@ final class Controls {
             }
         }
         if (seen == 0) failures.add("no control was run");
+
+        // The other direction: every rule must have been exercised. A rule that matches no
+        // observation (a control renamed or dropped, a key misspelled) would otherwise stop
+        // being checked without a word, and re-recording would not notice.
+        for (String gate : rules.get("positive").propertyNames()) {
+            if (gate.startsWith("v") && !observed.contains(key("positive", "", gate))) {
+                failures.add("positive rule for " + gate + " has no positive control to judge");
+            }
+        }
+        for (String kind : List.of("negative", "vacuous", "assumption")) {
+            JsonNode section = rules.path(kind);
+            for (String control : section.propertyNames()) {
+                for (String gate : section.get(control).propertyNames()) {
+                    if (!observed.contains(key(kind, control, gate))) {
+                        failures.add(kind + " rule " + control + "/" + gate + " matches no observation");
+                    }
+                }
+            }
+        }
         return failures;
+    }
+
+    private static String key(String kind, String control, String gate) {
+        return kind + "|" + control + "|" + gate;
     }
 
     private Controls() {}

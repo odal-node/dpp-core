@@ -41,7 +41,7 @@ final class Cirpass2 {
     private static final String EUDPP = "https://w3id.org/eudpp#";
     private static final List<String> EXAMPLES = List.of("ev", "industrial", "lmt");
 
-    /** The three CIRPASS-2 planted defects: name, kind, the predicate whose every triple is removed. */
+    /** The CIRPASS-2 planted defects: name, kind, the predicate whose every triple is removed. */
     private record Planted(String name, String kind, String predicate) {}
 
     private static final List<Planted> PLANTED = List.of(
