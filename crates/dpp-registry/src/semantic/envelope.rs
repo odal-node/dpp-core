@@ -1,0 +1,152 @@
+//! The core keys and the registrant and manufacturer blocks of the public document.
+
+use dpp_domain::{BatteryData, InstrumentCatalog, Passport, ProductIdentifier};
+use serde_json::{Map, Value, json};
+
+use super::draft::Draft;
+use super::{AccessLevel, ProjectionError, values, vocabulary};
+
+const PUB: AccessLevel = AccessLevel::Pub;
+
+/// Emit the core keys, the registrant and the manufacturer into the public document.
+pub(super) fn emit(
+    draft: &mut Draft,
+    passport: &Passport,
+    battery: &BatteryData,
+) -> Result<(), ProjectionError> {
+    draft.emit(
+        PUB,
+        "digitalProductPassportId",
+        json!(passport.id.to_string()),
+    );
+    draft.put(
+        PUB,
+        "uniqueProductIdentifier",
+        unique_identifier(&battery.product_identifier).map(Value::from),
+        "the product identifier is in a scheme this build does not model",
+    );
+    granularity(draft, passport)?;
+    draft.emit(
+        PUB,
+        "dppStatus",
+        json!(vocabulary::instance_status(&passport.status)),
+    );
+    draft.emit(
+        PUB,
+        "lastUpdate",
+        json!(values::date_time(passport.updated_at)),
+    );
+    draft.omit(
+        PUB,
+        "contentSpecificationIds",
+        "core stores no identifier of a Commission content specification, and the model requires one per level",
+    );
+
+    draft.put(
+        PUB,
+        "registrantIdentity",
+        passport
+            .responsible_operator
+            .as_ref()
+            .map(|snapshot| snapshot.operator.did.trim())
+            .filter(|did| !did.is_empty())
+            .map(|did| json!(did)),
+        "no responsible operator is recorded for the passport",
+    );
+    manufacturer(draft, passport);
+    Ok(())
+}
+
+/// The product identifier as the model states it. A GS1 GTIN is its 14-digit
+/// form; an identification link or a decentralised identifier is its own text.
+fn unique_identifier(identifier: &ProductIdentifier) -> Option<String> {
+    match identifier {
+        ProductIdentifier::Gs1 { gtin } => Some(gtin.as_str().to_owned()),
+        ProductIdentifier::IdentificationLink { url } => Some(url.clone()),
+        ProductIdentifier::Did { did } => Some(did.clone()),
+        _ => None,
+    }
+}
+
+/// The passport's own level, or else the level the instrument catalog fixes. The
+/// level is never defaulted: when neither names one, the element is left out.
+fn granularity(draft: &mut Draft, passport: &Passport) -> Result<(), ProjectionError> {
+    let level = passport
+        .granularity
+        .or_else(|| InstrumentCatalog::new().granularity_for("battery"));
+    let value = level
+        .map(vocabulary::granularity)
+        .transpose()?
+        .map(Value::from);
+    draft.put(
+        PUB,
+        "granularity",
+        value,
+        "neither the passport nor the instrument catalog fixes a level for batteries",
+    );
+    Ok(())
+}
+
+fn manufacturer(draft: &mut Draft, passport: &Passport) {
+    let info = &passport.manufacturer;
+    let name = info.name.trim();
+    let identification = (!name.is_empty()).then(|| {
+        let mut object = Map::new();
+        object.insert("manufacturerName".to_owned(), json!(name));
+        if let Some(trade) = info
+            .registered_trade_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|trade| !trade.is_empty())
+        {
+            object.insert("manufacturerTradeName".to_owned(), json!(trade));
+        }
+        Value::Object(object)
+    });
+    draft.put(
+        PUB,
+        "manufacturerIdentification",
+        identification,
+        "the manufacturer's name is empty",
+    );
+    draft.omit(
+        PUB,
+        "manufacturerIdentification.manufacturerTrademark",
+        "core records no trade mark separately from the registered trade name",
+    );
+
+    let address = info.address.trim();
+    draft.put(
+        PUB,
+        "manufacturerPostalAddress",
+        (!address.is_empty()).then(|| json!(address)),
+        "the manufacturer's postal address is empty",
+    );
+
+    draft.put(
+        PUB,
+        "manufacturerContactDetails",
+        contact_details(info.electronic_address.as_deref()),
+        "no electronic address is recorded, or it is neither a web address nor an e-mail address",
+    );
+}
+
+/// The manufacturer's contact as the model's website or e-mail member. A web
+/// address becomes the website; an e-mail address becomes a `mailto:` URI.
+fn contact_details(address: Option<&str>) -> Option<Value> {
+    let address = address?.trim();
+    let mut object = Map::new();
+    if address.starts_with("https://") || address.starts_with("http://") {
+        object.insert("manufacturerWebsite".to_owned(), json!(address));
+    } else if address.starts_with("mailto:") {
+        object.insert("manufacturerEmail".to_owned(), json!(address));
+    } else if address.contains('@') {
+        object.insert(
+            "manufacturerEmail".to_owned(),
+            json!(format!("mailto:{address}")),
+        );
+    } else {
+        return None;
+    }
+    Some(Value::Object(object))
+}

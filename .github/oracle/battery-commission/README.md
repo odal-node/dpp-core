@@ -63,10 +63,32 @@ the fixture, as `jsonld_oracle_corpus` emits them) are judged as emitted and rec
   the Commission's model alone would. The passport node is judged (focus nodes > 0) and fails.
 - **V3**: as emitted, against CIRPASS-2's shapes: `NOT_APPLICABLE`.
 
+The corpus also holds the Commission projection of each battery subgroup (`projections`, one document per
+access level, from `dpp-registry`'s `project_battery`). Each is judged as the subgroup and level it was
+projected for: V1 against that level's schema and V2 against that level's shapes, framed through the subgroup's
+context chain as the baseline's `commission-context` check is. The
+projection is not in `expected.json` yet and it is not recorded, so the run fails on its twelve documents
+(V1 and V2, each subgroup at four levels). The message ids that remain are of three kinds:
+
+- **Known gaps**, which the projection omits on purpose: `SEM-MSG-009` (content specification identifiers),
+  `SEM-BAT-MSG-046` (waste information as ten items), `SEM-BAT-MSG-078` (the self-discharge rate set of LMT
+  batteries) and `SEM-MSG-003` (granularity, which no source fixes for a battery yet).
+- **Language-keyed text**, which core does not hold with a language: `SEM-BAT-MSG-025` (extinguishing agent),
+  `SEM-BAT-MSG-032` (cycle-life reference test), `SEM-BAT-MSG-034` (the not-in-use range's test, which the
+  model requires with its range) and `SEM-BAT-MSG-059` (detailed composition).
+- **Typed related resources**, which core holds only as a reference: `SEM-BAT-MSG-045` (EU declaration of
+  conformity) and `SEM-BAT-MSG-060` to `063` (spare-part details, dismantling information, safety measures and
+  compliance test report results).
+
+Two more are mapping gaps on LMT only: `SEM-BAT-MSG-075` and `SEM-BAT-MSG-076`, the remaining capacity and
+power, which the model states in ampere hours and watts where core holds percentages. They are optional for
+the industrial subgroup, which passes V1, and mandatory for LMT.
+
 The run fails when a control misbehaves, when an outcome differs from `expected.json`, when an outcome
 is not in the file, and when the file holds one that was not made. A baseline entry records the verdict,
 the focus nodes and the message ids, not how many results there were, which grows with every field core
-adds. When the projection lands, the baseline entries flip, and the file is edited on purpose:
+adds. A baseline entry flips only when core's own output comes to conform, and the projection is kept apart
+from it above. The file is then edited on purpose:
 
 ```sh
 java -cp ... io.odalnode.oracle.BatteryCommissionOracle ... --record

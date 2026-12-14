@@ -1,0 +1,244 @@
+//! The elements left out, and the reason each one is.
+
+use dpp_domain::{InstrumentCatalog, Passport};
+use serde_json::{Value, json};
+
+use super::common::{passport, passport_with, with_field};
+use crate::semantic::{AccessLevel, BatteryProjection, Omitted, Subgroup, project_battery};
+
+fn project(passport: &Passport) -> BatteryProjection {
+    project_battery(passport).expect("the battery projects")
+}
+
+fn omitted<'a>(
+    projection: &'a BatteryProjection,
+    level: AccessLevel,
+    element: &str,
+) -> &'a Omitted {
+    projection
+        .omitted
+        .iter()
+        .find(|o| o.level == level && o.element == element)
+        .unwrap_or_else(|| panic!("`{element}` is not listed as omitted at {}", level.key()))
+}
+
+fn is_emitted(projection: &BatteryProjection, level: AccessLevel, element: &str) -> bool {
+    projection.documents[&level]
+        .as_object()
+        .is_some_and(|object| object.contains_key(element))
+}
+
+#[test]
+fn the_content_specifications_are_left_out_for_every_subgroup() {
+    for category in ["ev", "industrial", "lmt"] {
+        let projection = project(&passport(category));
+        let reason = omitted(&projection, AccessLevel::Pub, "contentSpecificationIds").reason;
+        assert!(reason.contains("content specification"), "{reason}");
+        assert!(!is_emitted(
+            &projection,
+            AccessLevel::Pub,
+            "contentSpecificationIds"
+        ));
+    }
+}
+
+#[test]
+fn the_waste_information_is_left_out_as_one_text_the_model_does_not_take() {
+    for category in ["ev", "industrial", "lmt"] {
+        let projection = project(&passport(category));
+        let reason = omitted(
+            &projection,
+            AccessLevel::Pub,
+            "wasteBatteryPreventionManagementInfo",
+        )
+        .reason;
+        assert!(reason.contains("ten separate items"), "{reason}");
+        assert!(!is_emitted(
+            &projection,
+            AccessLevel::Pub,
+            "wasteBatteryPreventionManagementInfo"
+        ));
+    }
+}
+
+#[test]
+fn the_self_discharge_set_is_left_out_for_lmt_and_industrial() {
+    for category in ["lmt", "industrial"] {
+        let projection = project(&passport(category));
+        let reason = omitted(&projection, AccessLevel::Res3, "selfDischargingRateSet").reason;
+        assert!(reason.contains("dated set"), "{reason}");
+        assert!(!is_emitted(
+            &projection,
+            AccessLevel::Res3,
+            "selfDischargingRateSet"
+        ));
+    }
+}
+
+#[test]
+fn a_language_keyed_text_is_left_out_until_core_holds_a_language() {
+    let projection = project(&passport("ev"));
+    for (level, element) in [
+        (AccessLevel::Pub, "extinguishingAgent"),
+        (AccessLevel::Pub, "notInUseTemperatureRange"),
+        (AccessLevel::Pub, "cycleLifeReferenceTest"),
+        (AccessLevel::Res1, "detailedComposition"),
+        (AccessLevel::Res3, "negativeEvents"),
+    ] {
+        let reason = omitted(&projection, level, element).reason;
+        assert!(reason.contains("language"), "{element}: {reason}");
+        assert!(!is_emitted(&projection, level, element), "{element}");
+    }
+}
+
+#[test]
+fn a_typed_resource_is_left_out_where_core_holds_only_a_reference() {
+    let projection = project(&passport("ev"));
+    for (level, element) in [
+        (AccessLevel::Pub, "euDeclarationOfConformity"),
+        (AccessLevel::Res1, "sparePartReplacementDetails"),
+        (AccessLevel::Res1, "dismantlingInformation"),
+        (AccessLevel::Res1, "safetyMeasures"),
+        (AccessLevel::Res2, "complianceTestReportResults"),
+    ] {
+        omitted(&projection, level, element);
+        assert!(!is_emitted(&projection, level, element), "{element}");
+    }
+}
+
+#[test]
+fn a_cycle_count_and_histograms_are_left_out_at_res3() {
+    let projection = project(&passport("ev"));
+    for element in [
+        "numberOfChargingCycles",
+        "numberOfDischargingCycles",
+        "environmentalConditionHistogramSet",
+        "stateOfChargeHistogram",
+    ] {
+        omitted(&projection, AccessLevel::Res3, element);
+        assert!(
+            !is_emitted(&projection, AccessLevel::Res3, element),
+            "{element}"
+        );
+    }
+}
+
+#[test]
+fn the_cycle_life_discharge_rate_is_left_out_because_core_has_no_field() {
+    let projection = project(&passport("ev"));
+    let reason = omitted(&projection, AccessLevel::Pub, "cycleLifeDischargeCRate").reason;
+    assert!(reason.contains("no field"), "{reason}");
+}
+
+#[test]
+fn a_restricted_document_carries_no_core_keys() {
+    let projection = project(&passport("ev"));
+    for level in [AccessLevel::Res1, AccessLevel::Res2, AccessLevel::Res3] {
+        let object = projection.documents[&level].as_object().expect("an object");
+        for key in [
+            "digitalProductPassportId",
+            "uniqueProductIdentifier",
+            "dppStatus",
+            "lastUpdate",
+        ] {
+            assert!(!object.contains_key(key), "{key} at {}", level.key());
+        }
+    }
+}
+
+#[test]
+fn granularity_is_left_out_when_neither_the_passport_nor_the_catalog_fixes_it() {
+    let mut passport = passport("ev");
+    passport.granularity = None;
+    let projection = project(&passport);
+    if InstrumentCatalog::new()
+        .granularity_for("battery")
+        .is_none()
+    {
+        let reason = omitted(&projection, AccessLevel::Pub, "granularity").reason;
+        assert!(reason.contains("fixes a level"), "{reason}");
+    } else {
+        assert!(is_emitted(&projection, AccessLevel::Pub, "granularity"));
+    }
+}
+
+#[test]
+fn a_responsible_operator_left_out_is_listed_as_the_registrant() {
+    let mut passport = passport("ev");
+    passport.responsible_operator = None;
+    let projection = project(&passport);
+    omitted(&projection, AccessLevel::Pub, "registrantIdentity");
+    assert!(!is_emitted(
+        &projection,
+        AccessLevel::Pub,
+        "registrantIdentity"
+    ));
+}
+
+#[test]
+fn a_battery_identification_without_a_serial_or_a_model_and_batch_pair_is_left_out() {
+    let mut passport = passport("ev");
+    passport.serial_number = None;
+    passport.batch_id = None;
+    let projection = project(&passport);
+    omitted(&projection, AccessLevel::Pub, "batteryIdentification");
+    assert!(!is_emitted(
+        &projection,
+        AccessLevel::Pub,
+        "batteryIdentification"
+    ));
+}
+
+#[test]
+fn a_state_of_health_set_of_the_other_subgroup_is_left_out() {
+    // An electric-vehicle battery holding the stationary set states no certified energy.
+    let projection = project(&passport_with(with_field(
+        "ev",
+        "stateOfHealth",
+        json!({
+            "parameterSet": "stationaryOrLmt",
+            "remainingCapacityPct": 90.0,
+            "selfDischargeRatePctPerMonth": 1.0
+        }),
+    )));
+    assert_eq!(projection.subgroup, Subgroup::Evb);
+    omitted(&projection, AccessLevel::Res3, "stateOfCertifiedEnergy");
+    assert!(!is_emitted(
+        &projection,
+        AccessLevel::Res3,
+        "stateOfCertifiedEnergy"
+    ));
+}
+
+#[test]
+fn an_optional_element_core_does_not_hold_is_listed_not_invented() {
+    let projection = project(&passport_with(with_field(
+        "ev",
+        "commercialWarrantyPeriodMonths",
+        Value::Null,
+    )));
+    let reason = omitted(&projection, AccessLevel::Pub, "commercialWarrantyPeriod").reason;
+    assert!(reason.contains("warranty"), "{reason}");
+    assert!(!is_emitted(
+        &projection,
+        AccessLevel::Pub,
+        "commercialWarrantyPeriod"
+    ));
+}
+
+#[test]
+fn the_remaining_capacity_and_power_are_left_out_because_core_states_them_as_percentages() {
+    // The model asks for these two in ampere hours and in watts. Core holds percentages, and
+    // the projection does not turn a percentage into either unit.
+    for category in ["industrial", "lmt"] {
+        let projection = project(&passport(category));
+        for element in ["remainingCapacity", "remainingPowerCapability"] {
+            let reason = omitted(&projection, AccessLevel::Res3, element).reason;
+            assert!(reason.contains("percentage"), "{element}: {reason}");
+            assert!(
+                !is_emitted(&projection, AccessLevel::Res3, element),
+                "{element}"
+            );
+        }
+    }
+}
