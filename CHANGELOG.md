@@ -46,6 +46,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   IRI under `https://repository.product-passport.ec.europa.eu/` is refused, now with that
   record named as the reason, where before the verdict was `Unknown`. (#796)
 
+- **A product group's Rust type and its current schema are checked against each other.**
+  The `schema_parity` tests build one fully populated sample per typed product group,
+  serialise it, and compare its keys with the schema's properties, recursively and in both
+  directions. A key the type emits that the schema does not declare fails, as does a
+  property the schema declares that the type does not emit. Before, a sample checked only
+  the fields it happened to set, so a property the type lacked passed every test. No new
+  dependency. (#502)
+
 ### Fixed
 
 - **`graph::check_edge` measures a sub-assembly on its longest path, whatever the order of
