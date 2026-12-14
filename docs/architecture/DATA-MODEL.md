@@ -3,7 +3,7 @@
 The canonical data structures for every Digital Product Passport: the reference for the
 domain types in `dpp-domain`, the JSON Schema fields, and the signed payload.
 
-> **Last updated:** 2026-12-08 for §4.1, re-read against `BatteryData` v2.11.0, and
+> **Last updated:** 2026-12-14 for §4.1, re-read against `BatteryData` v2.11.0, and
 > 2026-10-21 for §4.2 and §4.3, re-read against `TextileData` v1.4.0 and the current
 > catalog. The rest of the document was last
 > aligned on 2026-08-13 (to `BatteryData` v2.6.0, `TextileData` v1.2.0,
@@ -289,7 +289,11 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.11.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  69 fields today; no test asserts that the two sets are equal.
+  69 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  that the two sets are equal, in both directions and at every depth, for every typed
+  product group: a sample with every `Option` set is serialised and its keys are compared
+  with the current schema's properties. A schema alternative the sample does not select
+  is compared through a value listed beside the sample.
 
 **Required** (5, the only fields a passport cannot omit in any category):
 `productIdentifier`, `batteryChemistry`, `nominalVoltageV`, `nominalCapacityAh`,
