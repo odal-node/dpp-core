@@ -1,0 +1,7 @@
+# CIRPASS-2 repositories the third gate reads, by full commit. Fetched at CI time by
+# fetch-inputs.sh and never committed: this file holds references, not their content.
+# Both repositories are Apache-2.0 (their LICENSE files, read 2026-12-14).
+#
+# <repository under github.com/CIRPASS-2> <commit>
+ontologies-battery da01d1cb35920ac0bf503f3071735211c43db2e4
+ontologies-docs 45d9a60f03528fd1f30b09eb71c16ac2817eb4f8
