@@ -1,0 +1,129 @@
+# Judges this workspace's battery passports, and a set of controls, against the European
+# Commission's published battery model and against CIRPASS-2's battery shapes.
+#
+# Three gates:
+#
+#   V1  the Commission's JSON Schemas (draft 2020-12), per subgroup and access level;
+#   V2  the Commission's SHACL shapes with its vocabularies, over the same JSON turned into RDF
+#       by the Commission's own JSON-LD contexts;
+#   V3  CIRPASS-2's battery shapes 0.4.1 and carbon-footprint shapes.
+#
+# Deliberately its own workflow rather than a job in `ci.yml`, for the same reason the AAS,
+# JAdES and SD-JWT oracles are: this needs a JVM, and `cargo build --workspace` succeeding with
+# no Java, no Maven and no services is a property this project states publicly. Keeping the
+# dependency here means the main gate never acquires it.
+#
+# Nothing the Commission or CIRPASS-2 publishes is committed. The Commission's ZIP is EUPL-1.2
+# and this repository is Apache-2.0, and the Commission replaces its documents under the same
+# link, so the job downloads the ZIP and refuses it unless its sha256 is the one recorded in the
+# vocabulary record. CIRPASS-2's repositories are fetched at the commits in `cirpass2-pins.txt`.
+# The host the Commission's schemas name has no DNS record: they are loaded from the fetched files,
+# and the oracle itself needs no network.
+#
+# What the job asserts is in `.github/oracle/battery-commission/expected.json`:
+#
+#   - the controls. The Commission's own conformant test passports must pass with at least one
+#     focus node (a judgement of nothing is "not applicable", never valid); planted defects, derived
+#     from them at run time, must fail with the expected message ids; an input that matches no
+#     shape must come out "not applicable".
+#   - the baseline. This workspace's own battery passports are run as emitted and the outcome is
+#     recorded. They are known not to be in the Commission's model, so a red baseline is expected
+#     and stays green; the job fails when the recorded baseline changes, so a change that moves it
+#     (the projection, a new schema version) edits the file on purpose.
+#
+# It states results. It does not claim conformance to anything: see the README beside the oracle.
+#
+# Deliberately **not** path-filtered. A filtered check never reports on a PR that does not touch
+# its paths, so it could never be made a required check without blocking every other PR forever.
+name: Battery gates oracle
+
+# See ci.yml for why `push` is main-only and `pull_request` carries no branch
+# filter (a filter excludes stacked PRs from CI entirely).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  judge:
+    name: Battery passports are judged against the Commission's battery model
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The token is not kept. This job installs third-party code and nothing here ever pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Temurin 25 is the latest LTS, and what the JAdES and SD-JWT oracles use.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # Every battery passport the workspace emits, as the JSON-LD documents the real
+      # serialiser writes: one for each embedded schema version and the group's fixture.
+      - name: Build the corpus from our own serialiser
+        run: EMIT_JSONLD_CORPUS=1 cargo test -p dpp-tests --test jsonld_oracle_corpus
+
+      # The Commission's ZIP, held to the sha256 in the vocabulary record, and CIRPASS-2's two
+      # repositories at their pinned commits. A mismatch fails the job here.
+      - name: Fetch the pinned inputs
+        run: bash .github/oracle/battery-commission/fetch-inputs.sh target/battery-commission/inputs
+
+      # `-C` fails the build on an artefact whose checksum is not the repository's, which covers the
+      # build-time artefacts the manifest below does not.
+      - name: Build the oracle
+        run: mvn -q -B -C -f .github/oracle/battery-commission/pom.xml package
+
+      # Maven does not lock. The jars the oracle runs with are the ones in the manifest, byte for
+      # byte, and no others. A changed artifact, or one more jar on the classpath, fails here and
+      # not as a different verdict later. Moving a pin is a deliberate edit: change the version in
+      # `pom.xml`, rebuild, and regenerate `jars.sha256` from `target/lib` in the same commit.
+      - name: Check the resolved jars against the manifest
+        working-directory: .github/oracle/battery-commission
+        run: |
+          (cd target/lib && sha256sum --check ../../jars.sha256)
+          # shellcheck disable=SC2012 # jar file names come from Maven coordinates, so `ls` is exact here
+          diff <(ls target/lib | LC_ALL=C sort) <(sed 's/^[0-9a-f]* \*//' jars.sha256 | LC_ALL=C sort)
+
+      - name: Record what is actually being run
+        run: |
+          java -version
+          sed -n 's/.*\*\(jena-shacl-.*\)\.jar$/\1/p; s/.*\*\(json-schema-validator-.*\)\.jar$/\1/p' .github/oracle/battery-commission/jars.sha256
+          sha256sum target/battery-commission/inputs/artifacts.zip
+
+      - name: Judge the controls and the baseline
+        run: >-
+          java -cp ".github/oracle/battery-commission/target/classes:.github/oracle/battery-commission/target/lib/*"
+          io.odalnode.oracle.BatteryCommissionOracle
+          --inputs target/battery-commission/inputs
+          --corpus target/jsonld-oracle/corpus.json
+          --expected .github/oracle/battery-commission/expected.json
+          --out target/battery-commission/results
+
+      # Kept so a failure can be read without re-running locally: every outcome with the detail
+      # behind it, which the expected file does not hold.
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: battery-commission-results
+          path: target/battery-commission/results/
+          if-no-files-found: warn
