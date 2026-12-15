@@ -1,6 +1,6 @@
 //! The core keys and the registrant and manufacturer blocks of the public document.
 
-use dpp_domain::{BatteryData, InstrumentCatalog, Passport, ProductIdentifier};
+use dpp_domain::{BatteryData, Granularity, InstrumentCatalog, Passport, ProductIdentifier};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
@@ -68,12 +68,12 @@ fn unique_identifier(identifier: &ProductIdentifier) -> Option<String> {
     }
 }
 
-/// The passport's own level, or else the level the instrument catalog fixes. The
-/// level is never defaulted: when neither names one, the element is left out.
+/// The level the document states. See [`settle_granularity`].
 fn granularity(draft: &mut Draft, passport: &Passport) -> Result<(), ProjectionError> {
-    let level = passport
-        .granularity
-        .or_else(|| InstrumentCatalog::new().granularity_for("battery"));
+    let level = settle_granularity(
+        passport.granularity,
+        InstrumentCatalog::new().granularity_for("battery"),
+    )?;
     let value = level
         .map(vocabulary::granularity)
         .transpose()?
@@ -85,6 +85,30 @@ fn granularity(draft: &mut Draft, passport: &Passport) -> Result<(), ProjectionE
         "neither the passport nor the instrument catalog fixes a level for batteries",
     );
     Ok(())
+}
+
+/// The level the document states, given the level the passport states and the one
+/// the instrument catalog fixes for batteries.
+///
+/// **The act wins.** Where the catalog fixes a level (Regulation (EU) 2023/1542
+/// Art. 77 fixes item level for batteries), that is the level, and a passport that
+/// states another is refused: the registry holds the registration to the act's
+/// level, so the projection must not state a different one. Where the catalog
+/// fixes none, the passport's own level stands. The level is never defaulted: when
+/// neither names one, the element is left out.
+pub(super) fn settle_granularity(
+    stated: Option<Granularity>,
+    fixed: Option<Granularity>,
+) -> Result<Option<Granularity>, ProjectionError> {
+    match (stated, fixed) {
+        (Some(stated), Some(fixed)) if stated != fixed => {
+            Err(ProjectionError::GranularityContradictsAct {
+                stated: vocabulary::granularity_notation(stated)?,
+                fixed: vocabulary::granularity_notation(fixed)?,
+            })
+        }
+        (stated, fixed) => Ok(fixed.or(stated)),
+    }
 }
 
 fn manufacturer(draft: &mut Draft, passport: &Passport) {

@@ -59,11 +59,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   level (`pub`, `res1`, `res2`, `res3`) of the battery's subgroup (`evb`, `ind` or `lmt`),
   as the Commission's battery model names them. The projection is read-only, and the
   passport is not changed. Every element the model names is either emitted or listed with
-  the reason it is not, so a value the passport does not hold is never filled in and the
-  granularity is never defaulted. Portable and starting-lighting-ignition batteries have no
-  subgroup and are refused, as is a chemistry, country or critical raw material that has no
-  concept in the Commission's code lists. Language-keyed text and typed resources are left
-  out until core holds them in a form the model accepts. (#803)
+  the reason it is not, so a value the passport does not hold is never filled in. The
+  granularity is the level the act fixes for batteries, item level under Art. 77 of
+  Regulation (EU) 2023/1542, and a passport that states another level is refused. Portable
+  and starting-lighting-ignition batteries have no subgroup and are refused, as is a
+  chemistry, country or critical raw material that has no concept in the Commission's code
+  lists. Language-keyed text and typed resources are left out until core holds them in a
+  form the model accepts. (#803)
 
 ### Fixed
 

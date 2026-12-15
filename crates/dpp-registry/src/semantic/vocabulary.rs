@@ -144,20 +144,24 @@ pub(super) fn critical_raw_material(name: &str) -> Result<String, ProjectionErro
     Ok(format!("{CORE_VOCABS}critical-raw-material#{notation}"))
 }
 
-/// The granularity concept. A level the passport holds that this build does not
-/// name is refused.
+/// The granularity concept's notation. A level this build does not name is refused.
+pub(super) fn granularity_notation(level: Granularity) -> Result<&'static str, ProjectionError> {
+    match level {
+        Granularity::Model => Ok("model"),
+        Granularity::Batch => Ok("batch"),
+        Granularity::Item => Ok("item"),
+        _ => Err(ProjectionError::UnmappedValue {
+            element: "granularity",
+        }),
+    }
+}
+
+/// The granularity concept.
 pub(super) fn granularity(level: Granularity) -> Result<String, ProjectionError> {
-    let notation = match level {
-        Granularity::Model => "model",
-        Granularity::Batch => "batch",
-        Granularity::Item => "item",
-        _ => {
-            return Err(ProjectionError::UnmappedValue {
-                element: "granularity",
-            });
-        }
-    };
-    Ok(format!("{CORE_VOCABS}granularity-level#{notation}"))
+    Ok(format!(
+        "{CORE_VOCABS}granularity-level#{}",
+        granularity_notation(level)?
+    ))
 }
 
 /// The model's two instance statuses. Only a published passport is valid; every

@@ -102,31 +102,29 @@ fn only_a_published_passport_is_valid() {
     }
 }
 
+/// The act fixes batteries at item level (Regulation (EU) 2023/1542 Art. 77), so a
+/// passport that states item, or states nothing, is projected as item.
 #[test]
-fn granularity_is_the_passports_own_or_the_catalogs_never_a_default() {
+fn granularity_is_the_acts_item_level_when_the_passport_agrees_or_states_none() {
+    assert_eq!(
+        InstrumentCatalog::new().granularity_for("battery"),
+        Some(Granularity::Item),
+        "the act fixes the level for batteries"
+    );
+    let item = json!(format!("{CORE}granularity-level#item"));
+
     let mut passport = passport("ev");
-    passport.granularity = Some(Granularity::Batch);
+    passport.granularity = Some(Granularity::Item);
     assert_eq!(
         element(&project(&passport), AccessLevel::Pub, "granularity"),
-        &json!(format!("{CORE}granularity-level#batch"))
+        &item
     );
 
-    // Neither the passport nor the catalog naming a level leaves it out. When the
-    // catalog names one, the projection states that one.
     passport.granularity = None;
-    let catalog = InstrumentCatalog::new().granularity_for("battery");
-    let projection = project(&passport);
-    match catalog {
-        Some(Granularity::Item) => assert_eq!(
-            element(&projection, AccessLevel::Pub, "granularity"),
-            &json!(format!("{CORE}granularity-level#item"))
-        ),
-        Some(_) => panic!("the catalog names a battery level this test does not expect"),
-        None => assert!(
-            !document(&projection, AccessLevel::Pub).contains_key("granularity"),
-            "a level no source names must not be defaulted"
-        ),
-    }
+    assert_eq!(
+        element(&project(&passport), AccessLevel::Pub, "granularity"),
+        &item
+    );
 }
 
 #[test]

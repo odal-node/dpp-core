@@ -1,9 +1,10 @@
 //! The passports the projection refuses, and the error each one gets.
 
-use dpp_domain::Passport;
+use dpp_domain::{Granularity, Passport};
 use serde_json::json;
 
 use super::common::{passport, passport_with, with_field};
+use crate::semantic::envelope::settle_granularity;
 use crate::semantic::{ProjectionError, project_battery};
 
 fn refused(passport: &Passport) -> ProjectionError {
@@ -111,4 +112,41 @@ fn a_refusal_names_what_it_refused_in_its_message() {
     )))
     .to_string();
     assert!(message.contains("solid-state"), "{message}");
+}
+
+/// The act's level is the one the registry holds a battery to, so a passport that
+/// states another is refused rather than projected under a level the act denies.
+#[test]
+fn a_level_the_act_contradicts_is_refused() {
+    for (level, stated) in [(Granularity::Batch, "batch"), (Granularity::Model, "model")] {
+        let mut passport = passport("ev");
+        passport.granularity = Some(level);
+        assert_eq!(
+            refused(&passport),
+            ProjectionError::GranularityContradictsAct {
+                stated,
+                fixed: "item"
+            }
+        );
+    }
+}
+
+/// The act's level and the passport's, side by side.
+#[test]
+fn the_act_wins_over_a_level_the_passport_states() {
+    assert_eq!(
+        settle_granularity(Some(Granularity::Batch), Some(Granularity::Item)),
+        Err(ProjectionError::GranularityContradictsAct {
+            stated: "batch",
+            fixed: "item"
+        })
+    );
+    assert_eq!(
+        settle_granularity(Some(Granularity::Item), Some(Granularity::Item)),
+        Ok(Some(Granularity::Item))
+    );
+    assert_eq!(
+        settle_granularity(None, Some(Granularity::Item)),
+        Ok(Some(Granularity::Item))
+    );
 }

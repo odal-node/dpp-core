@@ -33,6 +33,15 @@ pub enum ProjectionError {
         /// The name as written in the passport.
         name: String,
     },
+    /// The passport states a level other than the one the act fixes for batteries.
+    /// The act's level is the one the registry holds the passport to, so the
+    /// projection does not state the passport's instead.
+    GranularityContradictsAct {
+        /// The level the passport states, e.g. `batch`.
+        stated: &'static str,
+        /// The level the act fixes for batteries, e.g. `item`.
+        fixed: &'static str,
+    },
     /// A value of a non-exhaustive type this build has no mapping for.
     UnmappedValue {
         /// The passport field the value came from.
@@ -59,6 +68,10 @@ impl fmt::Display for ProjectionError {
             Self::UnmappedMaterial { name } => write!(
                 f,
                 "critical raw material `{name}` has no concept in the Commission code list"
+            ),
+            Self::GranularityContradictsAct { stated, fixed } => write!(
+                f,
+                "the passport states `{stated}` granularity, but the act fixes `{fixed}` for batteries"
             ),
             Self::UnmappedValue { element } => {
                 write!(f, "`{element}` holds a value this build does not map")

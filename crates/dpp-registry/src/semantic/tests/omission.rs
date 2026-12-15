@@ -1,9 +1,10 @@
 //! The elements left out, and the reason each one is.
 
-use dpp_domain::{InstrumentCatalog, Passport};
+use dpp_domain::{Granularity, Passport};
 use serde_json::{Value, json};
 
 use super::common::{passport, passport_with, with_field};
+use crate::semantic::envelope::settle_granularity;
 use crate::semantic::{AccessLevel, BatteryProjection, Omitted, Subgroup, project_battery};
 
 fn project(passport: &Passport) -> BatteryProjection {
@@ -146,20 +147,15 @@ fn a_restricted_document_carries_no_core_keys() {
     }
 }
 
+/// The path for a catalog that fixes no level, kept for robustness: today's
+/// catalog always fixes one for batteries, so the rule is checked on its own.
 #[test]
-fn granularity_is_left_out_when_neither_the_passport_nor_the_catalog_fixes_it() {
-    let mut passport = passport("ev");
-    passport.granularity = None;
-    let projection = project(&passport);
-    if InstrumentCatalog::new()
-        .granularity_for("battery")
-        .is_none()
-    {
-        let reason = omitted(&projection, AccessLevel::Pub, "granularity").reason;
-        assert!(reason.contains("fixes a level"), "{reason}");
-    } else {
-        assert!(is_emitted(&projection, AccessLevel::Pub, "granularity"));
-    }
+fn granularity_is_the_passports_own_when_the_act_fixes_none_and_left_out_when_neither_does() {
+    assert_eq!(
+        settle_granularity(Some(Granularity::Batch), None),
+        Ok(Some(Granularity::Batch))
+    );
+    assert_eq!(settle_granularity(None, None), Ok(None));
 }
 
 #[test]
