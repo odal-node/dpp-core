@@ -114,6 +114,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **`Passport::validate` checks the facility's and the responsible operator's country codes.**
+  `facility.country` and `responsibleOperator.operator.country` are documented as ISO 3166-1
+  alpha-2 codes, but nothing checked them, so a passport could be written with `"UK"`, `"de"`,
+  `"DEU"` or `"EU"` and nothing refused it until the battery projection met the code. Each is
+  now checked against the assigned set, as `manufacturer.country` already is, and a failure is
+  reported at its own JSON pointer. The check runs at write time only: a stored record with an
+  unassigned code still reads. (#823)
+
 - **The instrument catalog fixes a battery passport at item level.** Batteries are not
   under ESPR, so Art. 9(2)(d) does not leave the level to a delegated act: Art. 77 of
   Regulation (EU) 2023/1542 gives each LMT battery, each industrial battery with a capacity

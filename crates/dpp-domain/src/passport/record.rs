@@ -842,6 +842,10 @@ impl Passport {
     /// - `manufacturer.name` is non-empty
     /// - `manufacturer.address` is non-empty
     /// - `manufacturer.country`, if present, is an assigned ISO 3166-1 alpha-2 code
+    /// - `facility.country`, if a facility is present, is an assigned ISO 3166-1
+    ///   alpha-2 code
+    /// - `responsible_operator.operator.country`, if a responsible operator is
+    ///   present, is an assigned ISO 3166-1 alpha-2 code
     /// - `schema_version` follows semver pattern (x.y.z)
     /// - `co2e_per_unit` is non-negative if present
     /// - `repairability_score` is in range [0.0, 10.0] if present
@@ -911,6 +915,27 @@ impl Passport {
                 field: "/manufacturer/country".to_owned(),
                 message: format!(
                     "manufacturer.country must be an ISO 3166-1 alpha-2 code, got {code:?}"
+                ),
+            });
+        }
+
+        if let Some(facility) = &self.facility
+            && let Err(code) = facility.validate_country()
+        {
+            errors.push(FieldError {
+                field: "/facility/country".to_owned(),
+                message: format!(
+                    "facility.country must be an ISO 3166-1 alpha-2 code, got {code:?}"
+                ),
+            });
+        }
+        if let Some(snapshot) = &self.responsible_operator
+            && let Err(code) = snapshot.operator.validate_country()
+        {
+            errors.push(FieldError {
+                field: "/responsibleOperator/operator/country".to_owned(),
+                message: format!(
+                    "responsible_operator.operator.country must be an ISO 3166-1 alpha-2 code, got {code:?}"
                 ),
             });
         }

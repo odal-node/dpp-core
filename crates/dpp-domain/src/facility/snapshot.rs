@@ -82,4 +82,15 @@ impl FacilitySnapshot {
             }
         }
     }
+
+    /// `Err` with the offending value when `country` is not an assigned ISO 3166-1
+    /// alpha-2 code, the same membership check `ManufacturerInfo::validate_country`
+    /// makes for the manufacturer.
+    pub fn validate_country(&self) -> Result<(), &str> {
+        if dpp_rules::country_code_valid(&self.country) {
+            Ok(())
+        } else {
+            Err(&self.country)
+        }
+    }
 }

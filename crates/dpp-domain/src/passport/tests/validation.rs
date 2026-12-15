@@ -270,3 +270,104 @@ fn product_group_data_preserved_round_trip() {
         panic!("expected Battery product_group data");
     }
 }
+
+/// The JSON pointers `validate` reports, one per failed field, so a test can name
+/// the field that failed and not only the message it carries.
+fn validation_fields(passport: &Passport) -> Vec<String> {
+    match passport.validate() {
+        Err(crate::error::dpp::DppError::Validation(errors)) => {
+            errors.errors.into_iter().map(|e| e.field).collect()
+        }
+        other => panic!("expected a validation error, got {other:?}"),
+    }
+}
+
+/// The sample passport with the facility and the responsible operator the full
+/// sample carries, so a test varies one country and sees exactly one failure.
+fn passport_with_a_facility_and_operator() -> Passport {
+    let full = crate::test_support::fully_populated_passport();
+    Passport {
+        facility: full.facility,
+        responsible_operator: full.responsible_operator,
+        ..make_passport()
+    }
+}
+
+/// A facility country is checked the way the manufacturer's is: membership in the
+/// assigned ISO 3166-1 alpha-2 set. `UK` and `EU` are assigned-looking but not
+/// assigned; `de` and `DEU` are the right country in the wrong shape.
+#[test]
+fn validate_refuses_an_unassigned_facility_country() {
+    for code in ["UK", "de", "DEU", "EU", ""] {
+        let mut passport = passport_with_a_facility_and_operator();
+        passport
+            .facility
+            .as_mut()
+            .expect("the sample passport has a facility")
+            .country = code.to_owned();
+        let json = serde_json::to_value(&passport).expect("serialise");
+        assert_eq!(
+            json.pointer("/facility/country"),
+            Some(&serde_json::json!(code))
+        );
+        assert_eq!(
+            validation_fields(&passport),
+            ["/facility/country"],
+            "country {code:?}"
+        );
+    }
+}
+
+/// The responsible operator's country sits one level down, under the snapshot's
+/// `operator` key, so the pointer is `/responsibleOperator/operator/country`.
+#[test]
+fn validate_refuses_an_unassigned_responsible_operator_country() {
+    for code in ["UK", "de", "DEU", "EU", ""] {
+        let mut passport = passport_with_a_facility_and_operator();
+        passport
+            .responsible_operator
+            .as_mut()
+            .expect("the sample passport has a responsible operator")
+            .operator
+            .country = code.to_owned();
+        let json = serde_json::to_value(&passport).expect("serialise");
+        assert_eq!(
+            json.pointer("/responsibleOperator/operator/country"),
+            Some(&serde_json::json!(code))
+        );
+        assert_eq!(
+            validation_fields(&passport),
+            ["/responsibleOperator/operator/country"],
+            "country {code:?}"
+        );
+    }
+}
+
+#[test]
+fn validate_accepts_an_assigned_facility_and_operator_country() {
+    let mut passport = passport_with_a_facility_and_operator();
+    passport.facility.as_mut().expect("facility").country = "DE".to_owned();
+    passport
+        .responsible_operator
+        .as_mut()
+        .expect("responsible operator")
+        .operator
+        .country = "DE".to_owned();
+    assert!(passport.validate().is_ok(), "{:?}", passport.validate());
+}
+
+/// Validation runs at write time only. A record stored with an unassigned facility
+/// country was signed before the check existed, and it must still read.
+#[test]
+fn a_stored_passport_with_an_unassigned_facility_country_still_reads() {
+    let mut passport = passport_with_a_facility_and_operator();
+    passport.facility.as_mut().expect("facility").country = "UK".to_owned();
+    let doc = serde_json::to_value(&passport).expect("serialise");
+    let back = Passport::from_stored(
+        doc,
+        &crate::schemas::lens::LensRegistry::new(),
+        &crate::catalog::ProductGroupCatalog::new(),
+    )
+    .expect("a stored record with an unassigned country reads");
+    assert_eq!(back.facility.expect("facility").country, "UK");
+}
