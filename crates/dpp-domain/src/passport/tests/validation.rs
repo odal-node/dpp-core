@@ -371,3 +371,128 @@ fn a_stored_passport_with_an_unassigned_facility_country_still_reads() {
     .expect("a stored record with an unassigned country reads");
     assert_eq!(back.facility.expect("facility").country, "UK");
 }
+
+/// The sample passport with one of the manufacturer's three contact fields set.
+fn passport_with_manufacturer_contact(
+    set: impl FnOnce(&mut crate::manufacturer::ManufacturerInfo),
+) -> Passport {
+    let mut passport = make_passport();
+    set(&mut passport.manufacturer);
+    passport
+}
+
+/// Reg. (EU) 2023/1542 Art. 38(7) asks for a web address, and a relative one is
+/// no address a reader can open: only an absolute `http` or `https` URL is kept.
+#[test]
+fn validate_refuses_a_website_that_is_not_an_absolute_web_url() {
+    for website in [
+        "",
+        "   ",
+        "www.example.com",
+        "/contact",
+        "ftp://example.com",
+        "mailto:info@example.com",
+        "https://",
+    ] {
+        let passport = passport_with_manufacturer_contact(|m| m.website = Some(website.to_owned()));
+        assert_eq!(
+            validation_fields(&passport),
+            ["/manufacturer/website"],
+            "website {website:?}"
+        );
+    }
+}
+
+#[test]
+fn validate_refuses_an_email_without_one_at_sign_with_text_on_each_side() {
+    for email in [
+        "",
+        "   ",
+        "info.example.com",
+        "@example.com",
+        "info@",
+        "@",
+        "a@b@example.com",
+        "info@@example.com",
+    ] {
+        let passport = passport_with_manufacturer_contact(|m| m.email = Some(email.to_owned()));
+        assert_eq!(
+            validation_fields(&passport),
+            ["/manufacturer/email"],
+            "email {email:?}"
+        );
+    }
+}
+
+/// Annex VI Part A(b) of Regulation (EU) 2026/405 names the telephone number and
+/// no format for it, so only a blank one is refused.
+#[test]
+fn validate_refuses_a_blank_telephone_and_no_other() {
+    for telephone in ["", "   ", "\t"] {
+        let passport =
+            passport_with_manufacturer_contact(|m| m.telephone = Some(telephone.to_owned()));
+        assert_eq!(
+            validation_fields(&passport),
+            ["/manufacturer/telephone"],
+            "telephone {telephone:?}"
+        );
+    }
+    for telephone in [
+        "+49 30 1234567",
+        "030/1234567",
+        "ext. 12",
+        "0049-30-1234567",
+    ] {
+        let passport =
+            passport_with_manufacturer_contact(|m| m.telephone = Some(telephone.to_owned()));
+        assert!(passport.validate().is_ok(), "telephone {telephone:?}");
+    }
+}
+
+#[test]
+fn validate_accepts_a_valid_website_email_and_telephone_and_their_absence() {
+    let passport = passport_with_manufacturer_contact(|m| {
+        m.website = Some("https://acme.example.com/contact".to_owned());
+        m.email = Some("info@acme.example.com".to_owned());
+        m.telephone = Some("+49 30 1234567".to_owned());
+    });
+    assert!(passport.validate().is_ok(), "{:?}", passport.validate());
+    assert!(make_passport().validate().is_ok());
+}
+
+/// Each failure is its own error at its own pointer.
+#[test]
+fn validate_reports_all_three_contact_failures_separately() {
+    let passport = passport_with_manufacturer_contact(|m| {
+        m.website = Some("/contact".to_owned());
+        m.email = Some("info.example.com".to_owned());
+        m.telephone = Some(" ".to_owned());
+    });
+    assert_eq!(
+        validation_fields(&passport),
+        [
+            "/manufacturer/website",
+            "/manufacturer/email",
+            "/manufacturer/telephone"
+        ]
+    );
+}
+
+/// Validation runs at write time only. A record stored with a relative website
+/// was signed before the check existed, and it must still read.
+#[test]
+fn a_stored_passport_with_an_invalid_website_still_reads() {
+    let mut passport = make_passport();
+    passport.manufacturer.website = Some("www.example.com".to_owned());
+    let doc = serde_json::to_value(&passport).expect("serialise");
+    let back = Passport::from_stored(
+        doc,
+        &crate::schemas::lens::LensRegistry::new(),
+        &crate::catalog::ProductGroupCatalog::new(),
+    )
+    .expect("a stored record with a relative website reads");
+    assert_eq!(
+        back.manufacturer.website.as_deref(),
+        Some("www.example.com")
+    );
+}

@@ -15,6 +15,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
+  2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
+  and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
+  has the passport include "the name, postal and electronic address and telephone number of the
+  manufacturer"; one `electronic_address` could hold none of the three separately. The fields
+  are optional, serialised `website`, `email` and `telephone`, omitted when absent, and public.
+  They sit beside `electronic_address`, which stays the ESPR Art. 27(6) contact channel.
+  `Passport::validate` refuses a `website` that is not an absolute `http` or `https` URL, an
+  `email` without exactly one `@` with text on each side, and a blank `telephone`, each at its
+  own pointer. The battery projection reads `manufacturerWebsite` and `manufacturerEmail` from
+  `website` and `email`, and classifies `electronic_address` as before only when neither is
+  stated, so a document written before the fields existed still projects. The Commission's
+  battery model has no telephone element, so the number is not projected. **Migration:** add
+  `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
+  literals. (#824)
+
 - **`FacilitySnapshot` gains `locality` and `region`, so a place of manufacture is not a text
   convention.** Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
   manufacture (geographical location of a battery manufacturing plant)", and a facility held

@@ -842,6 +842,9 @@ impl Passport {
     /// - `manufacturer.name` is non-empty
     /// - `manufacturer.address` is non-empty
     /// - `manufacturer.country`, if present, is an assigned ISO 3166-1 alpha-2 code
+    /// - `manufacturer.website`, if present, is an absolute `http` or `https` URL
+    /// - `manufacturer.email`, if present, has exactly one `@` with text on each side
+    /// - `manufacturer.telephone`, if present, is not blank
     /// - `facility.country`, if a facility is present, is an assigned ISO 3166-1
     ///   alpha-2 code
     /// - `responsible_operator.operator.country`, if a responsible operator is
@@ -918,6 +921,7 @@ impl Passport {
                 ),
             });
         }
+        self.manufacturer.check_contact(&mut errors);
 
         if let Some(facility) = &self.facility
             && let Err(code) = facility.validate_country()

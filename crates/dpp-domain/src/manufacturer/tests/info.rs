@@ -13,6 +13,9 @@ fn manufacturer(country: Option<&str>) -> ManufacturerInfo {
         identifier: None,
         registered_trade_name: None,
         electronic_address: None,
+        website: None,
+        email: None,
+        telephone: None,
     }
 }
 
@@ -233,4 +236,76 @@ fn the_public_view_keeps_the_trade_mark_and_the_identifier() {
         json["manufacturer"]["identifier"].is_object(),
         "the identifier is in the public view: {json}"
     );
+}
+
+// ── Web address, e-mail address and telephone ────────────────────────────────
+
+/// The three contact fields sit beside `electronic_address` and do not replace
+/// it, so a record can carry all four and each reads back as written.
+#[test]
+fn a_website_an_email_and_a_telephone_round_trip_beside_the_electronic_address() {
+    let mut info = manufacturer(Some("DE"));
+    info.electronic_address = Some("https://batteries.example/contact".to_owned());
+    info.website = Some("https://batteries.example".to_owned());
+    info.email = Some("info@batteries.example".to_owned());
+    info.telephone = Some("+49 30 1234567".to_owned());
+
+    let json = serde_json::to_value(&info).expect("serialises");
+    assert_eq!(
+        json["electronicAddress"],
+        "https://batteries.example/contact"
+    );
+    assert_eq!(json["website"], "https://batteries.example");
+    assert_eq!(json["email"], "info@batteries.example");
+    assert_eq!(json["telephone"], "+49 30 1234567");
+
+    let back: ManufacturerInfo = serde_json::from_value(json).expect("deserialises");
+    assert_eq!(
+        back.electronic_address.as_deref(),
+        Some("https://batteries.example/contact")
+    );
+    assert_eq!(back.website.as_deref(), Some("https://batteries.example"));
+    assert_eq!(back.email.as_deref(), Some("info@batteries.example"));
+    assert_eq!(back.telephone.as_deref(), Some("+49 30 1234567"));
+}
+
+/// A document written before the three fields existed has no key for them. It
+/// must still read, and an unstated field is omitted rather than written as `null`.
+#[test]
+fn a_document_written_before_the_web_email_and_telephone_reads_with_none_of_them() {
+    let stored = serde_json::json!({
+        "name": "Example Batteries GmbH",
+        "address": "Alexanderplatz 1, Berlin",
+        "country": "DE",
+        "electronicAddress": "contact@batteries.example",
+    });
+    let info: ManufacturerInfo = serde_json::from_value(stored).expect("an old document reads");
+    assert_eq!(info.website, None);
+    assert_eq!(info.email, None);
+    assert_eq!(info.telephone, None);
+    assert_eq!(
+        info.electronic_address.as_deref(),
+        Some("contact@batteries.example")
+    );
+
+    let json = serde_json::to_value(&info).expect("serialises");
+    for key in ["website", "email", "telephone"] {
+        assert!(json.get(key).is_none(), "{key} was written: {json}");
+    }
+}
+
+/// All three are public with the rest of the manufacturer block: Art. 38(7) has
+/// them indicated on the battery, and Annex VI Part A(b) puts them in the passport.
+#[test]
+fn the_public_view_keeps_the_website_the_email_and_the_telephone() {
+    use crate::access::redact_passport;
+    use crate::disclosure::Audience;
+
+    let passport = crate::test_support::fully_populated_passport();
+    let public = redact_passport(&passport, Audience::Public);
+    let json = serde_json::to_value(&public).expect("serialises");
+
+    assert_eq!(json["manufacturer"]["website"], "https://batteries.example");
+    assert_eq!(json["manufacturer"]["email"], "info@batteries.example");
+    assert_eq!(json["manufacturer"]["telephone"], "+49 30 1234567");
 }

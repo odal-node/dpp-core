@@ -48,6 +48,11 @@ pub fn passport(category: &str) -> Passport {
         identifier: None,
     });
     passport.manufacturer.electronic_address = Some("info@example.com".into());
+    // The web and e-mail members are read from their own fields; the electronic
+    // address is only the fallback for a document that states neither.
+    passport.manufacturer.website = Some("https://example.com".into());
+    passport.manufacturer.email = Some("info@example.com".into());
+    passport.manufacturer.telephone = Some("+34 976 000000".into());
     passport.responsible_operator = Some(ResponsibleOperatorSnapshot {
         operator: make_operator(
             "did:web:cells.example.com",

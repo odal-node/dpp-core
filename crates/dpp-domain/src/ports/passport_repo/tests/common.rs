@@ -122,6 +122,9 @@ pub(super) fn draft_passport(name: &str) -> Passport {
             identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         schema_version: "1.1.0".into(),
         ..crate::test_support::sample_passport()

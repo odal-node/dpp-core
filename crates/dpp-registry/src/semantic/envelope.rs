@@ -1,6 +1,8 @@
 //! The core keys and the registrant and manufacturer blocks of the public document.
 
-use dpp_domain::{BatteryData, Granularity, InstrumentCatalog, Passport, ProductIdentifier};
+use dpp_domain::{
+    BatteryData, Granularity, InstrumentCatalog, ManufacturerInfo, Passport, ProductIdentifier,
+};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
@@ -188,27 +190,62 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
     draft.put(
         PUB,
         "manufacturerContactDetails",
-        contact_details(info.electronic_address.as_deref()),
-        "no electronic address is recorded, or it is neither a web address nor an e-mail address",
+        contact_details(info),
+        "no website or e-mail address is recorded, and the electronic address is neither a web address nor an e-mail address",
     );
 }
 
-/// The manufacturer's contact as the model's website or e-mail member. A web
-/// address becomes the website; an e-mail address becomes a `mailto:` URI.
-fn contact_details(address: Option<&str>) -> Option<Value> {
-    let address = address?.trim();
+/// The manufacturer's contact as the model's website and e-mail members.
+///
+/// The passport's own [`website`](dpp_domain::ManufacturerInfo::website) and
+/// [`email`](dpp_domain::ManufacturerInfo::email) are the source: a web address
+/// becomes the website and an e-mail address becomes a `mailto:` URI. A blank one
+/// is not stated.
+///
+/// **Only when neither is stated** is the single
+/// [`electronic_address`](dpp_domain::ManufacturerInfo::electronic_address)
+/// classified by its shape instead, as a web address (the website), a `mailto:` URI or an
+/// address with an `@` (the e-mail). That is the fallback for a document written
+/// before the two fields existed, which states only the electronic address. Once
+/// either field is stated the electronic address is not read, so it can neither
+/// fill the member the other left out nor contradict the one stated.
+fn contact_details(info: &ManufacturerInfo) -> Option<Value> {
     let mut object = Map::new();
-    if address.starts_with("https://") || address.starts_with("http://") {
-        object.insert("manufacturerWebsite".to_owned(), json!(address));
-    } else if address.starts_with("mailto:") {
-        object.insert("manufacturerEmail".to_owned(), json!(address));
-    } else if address.contains('@') {
-        object.insert(
-            "manufacturerEmail".to_owned(),
-            json!(format!("mailto:{address}")),
-        );
+    let (website, email) = (stated(&info.website), stated(&info.email));
+    if website.is_some() || email.is_some() {
+        if let Some(website) = website {
+            object.insert("manufacturerWebsite".to_owned(), json!(website));
+        }
+        if let Some(email) = email {
+            object.insert("manufacturerEmail".to_owned(), json!(mailto(email)));
+        }
     } else {
-        return None;
+        let address = stated(&info.electronic_address)?;
+        if address.starts_with("https://") || address.starts_with("http://") {
+            object.insert("manufacturerWebsite".to_owned(), json!(address));
+        } else if address.starts_with("mailto:") || address.contains('@') {
+            object.insert("manufacturerEmail".to_owned(), json!(mailto(address)));
+        } else {
+            return None;
+        }
     }
     Some(Value::Object(object))
+}
+
+/// What a contact field states: its text without surrounding white space, or nothing
+/// when it is absent or blank.
+fn stated(value: &Option<String>) -> Option<&str> {
+    value
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
+/// An e-mail address as a `mailto:` URI, leaving one that already is.
+fn mailto(address: &str) -> String {
+    if address.starts_with("mailto:") {
+        address.to_owned()
+    } else {
+        format!("mailto:{address}")
+    }
 }

@@ -1,6 +1,7 @@
 //! Tests of the battery projection.
 
 mod common;
+mod contact;
 mod country;
 mod coverage;
 mod figures;

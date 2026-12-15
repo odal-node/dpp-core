@@ -24,6 +24,9 @@ fn base_passport(
             identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         product_group_data,
         ..crate::test_support::sample_passport()

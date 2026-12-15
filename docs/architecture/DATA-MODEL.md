@@ -139,6 +139,9 @@ Nested struct within `Passport.manufacturer`.
 | `registered_trade_name` | `Option<String>` | `"registeredTradeName"` | Registered trade name or trade mark, where it differs from `name` (ESPR Art. 27(6)) |
 | `registered_trade_mark` | `Option<String>` | `"registeredTradeMark"` | Registered trade mark, the third alternative Reg. (EU) 2023/1542 Art. 38(7) offers beside the name and the trade name. Omitted when absent |
 | `electronic_address` | `Option<String>` | `"electronicAddress"` | Electronic means of communication: email or contact URL. **Not** `did_web_url`, which resolves keys and is not a way to reach a person |
+| `website` | `Option<String>` | `"website"` | The manufacturer's web address, an absolute `http` or `https` URL (Reg. (EU) 2023/1542 Art. 38(7)). Beside `electronic_address`, not instead of it. Omitted when absent |
+| `email` | `Option<String>` | `"email"` | The manufacturer's e-mail address: exactly one `@` with text on each side (Reg. (EU) 2023/1542 Art. 38(7)). Omitted when absent |
+| `telephone` | `Option<String>` | `"telephone"` | The manufacturer's telephone number, non-blank, no format imposed (Reg. (EU) 2026/405 Annex VI Part A(b)). Omitted when absent |
 | `did_web_url` | `Option<String>` | `"didWebUrl"` | `did:web` URL for DID document resolution |
 | `identifier` | `Option<ActorIdentifier>` | `"identifier"` | The manufacturer's own unique identifier, EN 18219 clause 6 typed, the type the responsible operator uses. Carried whoever the responsible operator is. Omitted when absent |
 

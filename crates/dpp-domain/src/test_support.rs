@@ -33,6 +33,9 @@ pub(crate) fn sample_passport() -> Passport {
             identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         materials: vec![],
         co2e_per_unit: None,
@@ -251,6 +254,9 @@ pub(crate) fn fully_populated_passport() -> Passport {
         .expect("an LEI"),
     );
     passport.manufacturer.electronic_address = Some("contact@batteries.example".to_owned());
+    passport.manufacturer.website = Some("https://batteries.example".to_owned());
+    passport.manufacturer.email = Some("info@batteries.example".to_owned());
+    passport.manufacturer.telephone = Some("+49 30 1234567".to_owned());
     passport.derived_from = vec![DerivationRef {
         reference: reference.clone(),
         operation: SecondLifeOperation::Repurposing,

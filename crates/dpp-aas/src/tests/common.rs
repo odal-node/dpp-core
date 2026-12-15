@@ -87,6 +87,9 @@ pub(super) fn minimal_passport(product_group: ProductGroup) -> Passport {
             identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         materials: vec![MaterialEntry {
             name: "Aluminium".into(),

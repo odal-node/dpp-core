@@ -40,6 +40,9 @@ fn make_textile_passport() -> Passport {
             identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         materials: vec![
             MaterialEntry {

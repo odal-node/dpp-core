@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::field_error::FieldError;
 use crate::identifier::ActorIdentifier;
 
 /// Manufacturer information embedded in the passport.
@@ -48,6 +49,10 @@ use crate::identifier::ActorIdentifier;
 /// The registered trade mark and the identifier are public with them: the first
 /// is one of Art. 38(7)'s three ways to identify the manufacturer, and the second
 /// identifies the same party.
+/// The web address, e-mail address and telephone number are public with them:
+/// Art. 38(7) of Regulation (EU) 2023/1542 has the first two indicated on the
+/// battery, and Annex VI Part A(b) of Regulation (EU) 2026/405 puts the telephone
+/// number in the passport beside the postal and electronic address.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManufacturerInfo {
@@ -101,6 +106,49 @@ pub struct ManufacturerInfo {
     /// `Option` for the additive reason above; `None` means not stated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub electronic_address: Option<String>,
+    /// The manufacturer's web address.
+    ///
+    /// Art. 38(7) of Regulation (EU) 2023/1542 has the manufacturer indicate its
+    /// "postal address, indicating a single contact point, and, if available, web
+    /// and email address". It sits **beside**
+    /// [`electronic_address`](Self::electronic_address) and does not replace it:
+    /// that field stays the ESPR Art. 27(6) contact channel, and one value cannot
+    /// say which of two things it is.
+    ///
+    /// When present it is an absolute `http` or `https` URL, checked by
+    /// `Passport::validate`.
+    ///
+    /// `Option`, because the envelope is additive-only: a document written before
+    /// this field existed deserialises as `None`, which means **not stated**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+    /// The manufacturer's e-mail address.
+    ///
+    /// Art. 38(7) of Regulation (EU) 2023/1542 has the manufacturer indicate its
+    /// "postal address, indicating a single contact point, and, if available, web
+    /// and email address". It sits **beside**
+    /// [`electronic_address`](Self::electronic_address) and does not replace it:
+    /// that field stays the ESPR Art. 27(6) contact channel.
+    ///
+    /// When present it is non-blank and has exactly one `@` with text on each
+    /// side, checked by `Passport::validate`. That is a shape check and no more;
+    /// whether the mailbox exists is not something a record can say.
+    ///
+    /// `Option`, because the envelope is additive-only: a document written before
+    /// this field existed deserialises as `None`, which means **not stated**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// The manufacturer's telephone number.
+    ///
+    /// Annex VI Part A(b) of Regulation (EU) 2026/405 has the passport include
+    /// "the name, postal and electronic address and telephone number of the
+    /// manufacturer". The Regulation gives no format for the number, and neither
+    /// does this type: `Passport::validate` refuses only a blank one.
+    ///
+    /// `Option`, because the envelope is additive-only: a document written before
+    /// this field existed deserialises as `None`, which means **not stated**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telephone: Option<String>,
     /// ISO 3166-1 alpha-2 country of the manufacturer, e.g. `"DE"`.
     ///
     /// # Why this is its own field
@@ -166,6 +214,49 @@ impl ManufacturerInfo {
         match self.country.as_deref() {
             Some(code) if !dpp_rules::country_code_valid(code) => Err(code),
             _ => Ok(()),
+        }
+    }
+
+    /// Push one error for each of `website`, `email` and `telephone` that is
+    /// present and fails its check; an absent one is not an error.
+    ///
+    /// - `website` is an absolute `http` or `https` URL
+    ///   ([`dpp_rules::common::identifier::is_absolute_web_url`]);
+    /// - `email` is non-blank and has exactly one `@` with text on each side,
+    ///   and nothing more: no mailbox grammar is applied, because a stricter
+    ///   check would refuse addresses the Regulation never excludes;
+    /// - `telephone` is non-blank, because neither Regulation names a format.
+    pub(crate) fn check_contact(&self, errors: &mut Vec<FieldError>) {
+        if let Some(website) = &self.website
+            && !dpp_rules::common::identifier::is_absolute_web_url(website)
+        {
+            errors.push(FieldError {
+                field: "/manufacturer/website".to_owned(),
+                message: format!(
+                    "manufacturer.website must be an absolute http or https URL, got {website:?}"
+                ),
+            });
+        }
+        if let Some(email) = &self.email {
+            let shaped = email.trim().split_once('@').is_some_and(|(local, domain)| {
+                !local.is_empty() && !domain.is_empty() && !domain.contains('@')
+            });
+            if !shaped {
+                errors.push(FieldError {
+                    field: "/manufacturer/email".to_owned(),
+                    message: format!(
+                        "manufacturer.email must have exactly one '@' with text on each side, got {email:?}"
+                    ),
+                });
+            }
+        }
+        if let Some(telephone) = &self.telephone
+            && telephone.trim().is_empty()
+        {
+            errors.push(FieldError {
+                field: "/manufacturer/telephone".to_owned(),
+                message: "manufacturer.telephone must not be blank".to_owned(),
+            });
         }
     }
 }
