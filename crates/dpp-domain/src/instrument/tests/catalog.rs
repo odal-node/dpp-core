@@ -231,8 +231,10 @@ fn granularity_is_unset_for_every_group_but_the_battery() {
 }
 
 /// Batteries are not under ESPR: Reg. (EU) 2023/1542 Art. 77 fixes the level
-/// itself, one passport per battery (77(1)), with a unique identifier for each
-/// (77(3)). The catalog says so, and cites it.
+/// itself. The passport is owed for each LMT battery, each industrial battery
+/// with a capacity greater than 2 kWh and each electric vehicle battery
+/// (77(1)), with a unique identifier for each (77(3)). The catalog says so, and
+/// cites it.
 #[test]
 fn a_battery_passport_is_item_level_by_art_77() {
     let catalog = InstrumentCatalog::new();

@@ -62,8 +62,8 @@ pub struct Passport {
     /// it. Under ESPR Art. 9(2)(d) the level is a delegated-act decision and no
     /// adopted act has fixed one for an ESPR product group we carry, so a hard
     /// publish-time requirement would be enforcing a rule no act has made.
-    /// Batteries are item-level by Art. 77 of Regulation (EU) 2023/1542, but
-    /// whether a serial becomes required for them is not settled by that, and
+    /// A battery passport is item-level by Art. 77 of Regulation (EU) 2023/1542,
+    /// but whether a serial becomes required for it is not settled by that, and
     /// it stays advisory.
     ///
     /// `Option`, because the envelope is additive-only: a document written
@@ -98,8 +98,8 @@ pub struct Passport {
     /// property of the applicable law rather than an implementer's choice, and
     /// `None` is the honest answer while no adopted act has fixed a level —
     /// which is every ESPR product group today. Batteries are not under ESPR:
-    /// Art. 77 of Regulation (EU) 2023/1542 fixes them at item level, and the
-    /// instrument catalog says so. Do not default it from the registry's
+    /// Art. 77 of Regulation (EU) 2023/1542 fixes a battery passport at item
+    /// level, and the instrument catalog says so. Do not default it from the registry's
     /// operational position; read the level from the act.
     ///
     /// It also decides what the data carrier prints after the GTIN — nothing,
