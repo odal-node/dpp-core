@@ -115,8 +115,9 @@ pub struct ManufacturerInfo {
     /// that field stays the ESPR Art. 27(6) contact channel, and one value cannot
     /// say which of two things it is.
     ///
-    /// When present it is an absolute `http` or `https` URL, checked by
-    /// `Passport::validate`.
+    /// When present it is an absolute `http` or `https` URL, the scheme in any
+    /// letter case (RFC 3986 section 3.1), checked by `Passport::validate`. It is
+    /// a locator that is followed and never compared, and it is stored as written.
     ///
     /// `Option`, because the envelope is additive-only: a document written before
     /// this field existed deserialises as `None`, which means **not stated**.
@@ -220,15 +221,15 @@ impl ManufacturerInfo {
     /// Push one error for each of `website`, `email` and `telephone` that is
     /// present and fails its check; an absent one is not an error.
     ///
-    /// - `website` is an absolute `http` or `https` URL
-    ///   ([`dpp_rules::common::identifier::is_absolute_web_url`]);
+    /// - `website` is an absolute `http` or `https` URL, the scheme in any letter
+    ///   case ([`dpp_rules::common::identifier::is_absolute_web_locator`]);
     /// - `email` is non-blank and has exactly one `@` with text on each side,
     ///   and nothing more: no mailbox grammar is applied, because a stricter
     ///   check would refuse addresses the Regulation never excludes;
     /// - `telephone` is non-blank, because neither Regulation names a format.
     pub(crate) fn check_contact(&self, errors: &mut Vec<FieldError>) {
         if let Some(website) = &self.website
-            && !dpp_rules::common::identifier::is_absolute_web_url(website)
+            && !dpp_rules::common::identifier::is_absolute_web_locator(website)
         {
             errors.push(FieldError {
                 field: "/manufacturer/website".to_owned(),

@@ -85,6 +85,11 @@ pub enum WebUrlRejection {
 /// first character outside `!`..=`~` is refused, and the remedy is named. It is
 /// not converted: what is stored must be what is printed.
 ///
+/// The scheme is the canonical lower-case `http` or `https`, because an
+/// identifier is compared as a string by its readers and any other spelling
+/// would never match. A URL that is only followed takes the scheme in any letter
+/// case: see [`check_web_locator`].
+///
 /// This is a shape check, not a conformance claim: scheme 2's format is
 /// specified by EN IEC 61406-1/-2 and those rules are **not** applied here. Nor
 /// is the rest of RFC 3986: an ASCII character that RFC 3986 does not allow
@@ -103,6 +108,51 @@ pub fn check_web_url(url: &str) -> Result<(), WebUrlRejection> {
     else {
         return Err(WebUrlRejection::NotAnAbsoluteWebUrl);
     };
+    check_after_scheme(url, url.len() - rest.len())
+}
+
+/// An absolute `http`/`https` URL that is followed and never compared, with the
+/// scheme in any letter case, written in printable ASCII.
+///
+/// There are two kinds of URL. A *locator* is opened, so RFC 3986 section 3.1
+/// has an implementation accept `HTTPS` as it accepts `https`; this is the check
+/// for one, such as a manufacturer's website. An *identifier* is compared as a
+/// string by its readers, and a scheme spelled any other way would never match,
+/// so it keeps the canonical lower-case form: see [`check_web_url`].
+///
+/// Past the scheme the rules are exactly those of [`check_web_url`], and a
+/// rejection names the same character it would for the lower-cased link. The
+/// value is not converted: a locator is stored as it was written.
+///
+/// # Errors
+///
+/// [`WebUrlRejection`], as for [`check_web_url`].
+pub fn check_web_locator(url: &str) -> Result<(), WebUrlRejection> {
+    let scheme_len = ["https://", "http://"]
+        .into_iter()
+        .find(|scheme| {
+            url.as_bytes()
+                .get(..scheme.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(scheme.as_bytes()))
+        })
+        .ok_or(WebUrlRejection::NotAnAbsoluteWebUrl)?
+        .len();
+    check_after_scheme(url, scheme_len)
+}
+
+/// Whether `url` is an absolute `http`/`https` URL with a host, in printable
+/// ASCII, the scheme in any letter case. See [`check_web_locator`], which says
+/// which rule a value breaks.
+#[must_use]
+pub fn is_absolute_web_locator(url: &str) -> bool {
+    check_web_locator(url).is_ok()
+}
+
+/// Everything [`check_web_url`] and [`check_web_locator`] share: the authority,
+/// the host and the characters, once `scheme_len` bytes of `://`-terminated
+/// ASCII scheme have been read. Kept as one body so the two cannot drift apart.
+fn check_after_scheme(url: &str, scheme_len: usize) -> Result<(), WebUrlRejection> {
+    let rest = &url[scheme_len..];
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     if authority.is_empty() || url.contains(|c: char| c.is_ascii_whitespace()) {
         return Err(WebUrlRejection::NotAnAbsoluteWebUrl);
@@ -110,7 +160,6 @@ pub fn check_web_url(url: &str) -> Result<(), WebUrlRejection> {
 
     // The host is what follows the last `@` of the authority; the user
     // information before it is percent-encoded like the rest, not punycoded.
-    let scheme_len = url.len() - rest.len();
     let host_offset = authority.rfind('@').map_or(0, |at| at + 1);
     let host_start = scheme_len + host_offset;
     let host_end = scheme_len + authority.len();

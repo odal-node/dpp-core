@@ -33,7 +33,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   so `sales#team@example.com` is `mailto:sales%23team@example.com` and not a link to `sales`;
   a value already a `mailto:` URI, in any letter case, is left as it is. The `electronic_address`
   fallback recognises `http://`, `https://` and `mailto:` in any letter case, as URI schemes are
-  case-insensitive, and emits the value as stated.
+  case-insensitive, and emits the value as stated. The `website` takes its scheme in any
+  letter case, as RFC 3986 section 3.1 has an implementation accept it, because it is
+  followed and never compared; identifiers keep the lower-case form. (#829)
   **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
   literals. (#824)
@@ -94,6 +96,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   one is present. **Migration:** add a `DefaultLink` arm to exhaustive matches. (#790)
 
 ### Added
+
+- **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
+  `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
+  They take the `http` or `https` scheme in any letter case, as RFC 3986 section 3.1 has an
+  implementation accept it, and apply every other rule of `check_web_url` unchanged, naming the
+  same character in a rejection. `check_web_url` and `is_absolute_web_url` are unchanged: an
+  identifier is compared as a string, so it keeps the canonical lower-case scheme.
+  `ManufacturerInfo::website` is checked with the new function. (#829)
 
 - **The GS1 check digit has one implementation, in `dpp-rules`.**
   `dpp_rules::common::identifier` gains `gs1_check_digit`, `check_gs1_key` and

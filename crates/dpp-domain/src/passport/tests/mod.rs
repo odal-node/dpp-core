@@ -16,4 +16,5 @@ mod retention_mutable_fields;
 mod rfc9562_vector;
 mod serde;
 mod validation;
+mod website_scheme;
 mod wire_keys;
