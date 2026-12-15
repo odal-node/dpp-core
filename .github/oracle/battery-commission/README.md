@@ -66,23 +66,27 @@ the fixture, as `jsonld_oracle_corpus` emits them) are judged as emitted and rec
 The corpus also holds the Commission projection of each battery subgroup (`projections`, one document per
 access level, from `dpp-registry`'s `project_battery`). Each is judged as the subgroup and level it was
 projected for: V1 against that level's schema and V2 against that level's shapes, framed through the subgroup's
-context chain as the baseline's `commission-context` check is. The
-projection is not in `expected.json` yet and it is not recorded, so the run fails on its twelve documents
-(V1 and V2, each subgroup at four levels). The message ids that remain are of three kinds:
+context chain as the baseline's `commission-context` check is. Its observations are recorded beside the
+baseline, and what is left failing is accounted for in the `tracked` rules of `expected.json`: one rule per gap,
+each naming the open issues that track it and the message ids it accounts for. A projected document that fails on
+an id no rule names fails the run, and so does a rule that names an id no projected document fails on any more,
+so the change that closes an issue deletes its rule and the list can only shrink. The gaps are:
 
-- **Known gaps**, which the projection omits on purpose: `SEM-MSG-009` (content specification identifiers),
-  `SEM-BAT-MSG-046` (waste information as ten items), `SEM-BAT-MSG-078` (the self-discharge rate set of LMT
-  batteries) and `SEM-MSG-003` (granularity, which no source fixes for a battery yet).
-- **Language-keyed text**, which core does not hold with a language: `SEM-BAT-MSG-025` (extinguishing agent),
+- **#786**: `SEM-MSG-009`, content specification identifiers, which core stores nowhere.
+- **#787** and **#814**: `SEM-BAT-MSG-046`, the waste information as ten items.
+- **#788**: `SEM-BAT-MSG-078`, the dated self-discharge set of LMT batteries.
+- **#814**: language-keyed text, which core holds without a language: `SEM-BAT-MSG-025` (extinguishing agent),
   `SEM-BAT-MSG-032` (cycle-life reference test), `SEM-BAT-MSG-034` (the not-in-use range's test, which the
   model requires with its range) and `SEM-BAT-MSG-059` (detailed composition).
-- **Typed related resources**, which core holds only as a reference: `SEM-BAT-MSG-045` (EU declaration of
+- **#810**: typed related resources, which core holds only as a reference: `SEM-BAT-MSG-045` (EU declaration of
   conformity) and `SEM-BAT-MSG-060` to `063` (spare-part details, dismantling information, safety measures and
   compliance test report results).
+- **#811**: `SEM-BAT-MSG-075` and `SEM-BAT-MSG-076`, the remaining capacity and power of LMT batteries, which the
+  model states in ampere hours and watts where core holds percentages. They are optional for the industrial
+  subgroup, which passes V1, and mandatory for LMT.
 
-Two more are mapping gaps on LMT only: `SEM-BAT-MSG-075` and `SEM-BAT-MSG-076`, the remaining capacity and
-power, which the model states in ampere hours and watts where core holds percentages. They are optional for
-the industrial subgroup, which passes V1, and mandatory for LMT.
+`SEM-MSG-003` is not among them: the projection states item level, which Art. 77 of Regulation (EU) 2023/1542
+fixes for a battery.
 
 The run fails when a control misbehaves, when an outcome differs from `expected.json`, when an outcome
 is not in the file, and when the file holds one that was not made. A baseline entry records the verdict,
