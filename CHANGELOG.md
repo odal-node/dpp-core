@@ -56,6 +56,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **The instrument catalog fixes a battery passport at item level.** Batteries are not
+  under ESPR, so Art. 9(2)(d) does not leave the level to a delegated act: Art. 77 of
+  Regulation (EU) 2023/1542 gives each battery its own passport (77(1)) with information
+  specific to the individual battery (77(2)) and a unique identifier (77(3)), a new passport
+  to a battery prepared for re-use, repurposed or remanufactured (77(7)), and ends it when
+  the battery has been recycled (77(8)). `InstrumentCatalog::granularity_for("battery")`
+  now returns `Some(Granularity::Item)` and the binding cites those paragraphs, where it
+  returned `None`. The ESPR product groups still return `None`, and `serial_number` stays
+  advisory. (#802)
+
 - **`graph::check_edge` measures a sub-assembly on its longest path, whatever the order of
   its components.** The walk marked each component visited the first time it met it, so a
   component reached first by a short path was never measured again through a longer one:

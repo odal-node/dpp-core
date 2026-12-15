@@ -59,10 +59,12 @@ pub struct Passport {
     /// # Why it is not required at item level
     ///
     /// [`Granularity::Item`] does not force
-    /// it. `granularity` is a delegated-act decision and no adopted act has
-    /// fixed a level for any product group we carry, so a hard publish-time
-    /// requirement would be enforcing a rule no act has made. It is advisory
-    /// until one does.
+    /// it. Under ESPR Art. 9(2)(d) the level is a delegated-act decision and no
+    /// adopted act has fixed one for an ESPR product group we carry, so a hard
+    /// publish-time requirement would be enforcing a rule no act has made.
+    /// Batteries are item-level by Art. 77 of Regulation (EU) 2023/1542, but
+    /// whether a serial becomes required for them is not settled by that, and
+    /// it stays advisory.
     ///
     /// `Option`, because the envelope is additive-only: a document written
     /// before this field existed reads back as `None`. `None` means "not an
@@ -95,9 +97,10 @@ pub struct Passport {
     /// ESPR Art. 9(2)(d) makes this a **delegated-act decision**, so it is a
     /// property of the applicable law rather than an implementer's choice, and
     /// `None` is the honest answer while no adopted act has fixed a level —
-    /// which is every product group today. Do not default it: the EU registry
-    /// registers batteries at item level, but that is the registry's operational
-    /// position and not a level any act has set.
+    /// which is every ESPR product group today. Batteries are not under ESPR:
+    /// Art. 77 of Regulation (EU) 2023/1542 fixes them at item level, and the
+    /// instrument catalog says so. Do not default it from the registry's
+    /// operational position; read the level from the act.
     ///
     /// It also decides what the data carrier prints after the GTIN — nothing,
     /// a batch, or a serial. See [`Self::carrier_qualifier`].

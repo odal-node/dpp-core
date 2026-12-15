@@ -225,8 +225,8 @@ pub fn build_aas_environment(
 ///
 /// `Batch` and `Item` both describe manufactured things and stay `"Instance"`.
 /// `None` also stays `"Instance"`: granularity is `Option` because the envelope
-/// is additive-only and no adopted act has fixed a level, so absence means "not
-/// stated" and the prior behaviour is the honest default for it.
+/// is additive-only and an act may leave the level unfixed, so absence means
+/// "not stated" and the prior behaviour is the honest default for it.
 const fn asset_kind_for(granularity: Option<Granularity>) -> &'static str {
     match granularity {
         Some(g) if g.describes_a_type() => "Type",

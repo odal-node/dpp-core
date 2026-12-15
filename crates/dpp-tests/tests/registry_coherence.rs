@@ -249,8 +249,8 @@ fn a_value_the_passport_does_not_state_is_not_compared() {
 }
 
 /// Art. 8(7)(c): where the passport states its level, it is the one registered.
-/// Where it states none — every product group today, since no adopted act fixes
-/// one — there is nothing to conform to.
+/// Where it states none — every ESPR product group today, since no adopted act
+/// fixes one — there is nothing to conform to.
 #[test]
 fn a_level_the_passport_states_is_the_level_registered() {
     let mut passport = published_battery();

@@ -210,19 +210,46 @@ fn retention_folds_to_the_maximum_and_assumption_is_contagious() {
     assert_eq!(catalog.retention_for("packaging"), None);
 }
 
-/// No adopted act has fixed a level for anything we carry, and the honest answer
-/// is silence. The registry's own item-level default must not leak in here as if
-/// it were law.
+/// No act has fixed a level for an ESPR product group: under ESPR Art. 9(2)(d)
+/// it is a delegated-act decision, and the honest answer is silence. The
+/// registry's own item-level default must not leak in here as if it were law.
+/// Batteries are the exception, and have their own test below.
 #[test]
-fn granularity_is_unset_because_no_act_has_fixed_one() {
+fn granularity_is_unset_for_every_group_but_the_battery() {
     let catalog = InstrumentCatalog::new();
-    for key in catalog.product_group_keys() {
+    for key in catalog
+        .product_group_keys()
+        .into_iter()
+        .filter(|k| *k != "battery")
+    {
         assert_eq!(
             catalog.granularity_for(key),
             None,
             "product group '{key}' should have no act-fixed granularity yet"
         );
     }
+}
+
+/// Batteries are not under ESPR: Reg. (EU) 2023/1542 Art. 77 fixes the level
+/// itself, one passport per battery (77(1)), with a unique identifier for each
+/// (77(3)). The catalog says so, and cites it.
+#[test]
+fn a_battery_passport_is_item_level_by_art_77() {
+    let catalog = InstrumentCatalog::new();
+    assert_eq!(catalog.granularity_for("battery"), Some(Granularity::Item));
+
+    let act = catalog
+        .get("battery-reg-2023-1542")
+        .expect("the Battery Regulation");
+    let binding = act.binding("battery").expect("a battery binding");
+    assert!(
+        binding
+            .legal_basis
+            .iter()
+            .any(|b| b.contains("Regulation (EU) 2023/1542 Art. 77(3)")),
+        "the level must cite Art. 77(3), got {:?}",
+        binding.legal_basis
+    );
 }
 
 #[test]
