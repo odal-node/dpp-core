@@ -18,6 +18,37 @@ fn an_absolute_web_url_needs_a_host() {
     assert!(!is_absolute_web_url("example.com"));
 }
 
+/// 🚨 A host is what is left of the authority after the user information and
+/// before the port. `https://@/x` has a non-empty authority and no host.
+#[test]
+fn a_host_empty_after_user_information_or_before_a_port_is_refused() {
+    for bad in [
+        "https://@/x",
+        "https://user@/x",
+        "https://@:443/x",
+        "https://user:pw@:8443/x",
+        "https://:443/x",
+    ] {
+        assert_eq!(
+            check_web_url(bad),
+            Err(WebUrlRejection::NotAnAbsoluteWebUrl),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn user_information_and_a_port_around_a_host_are_accepted() {
+    for good in [
+        "https://user@example.com/x",
+        "https://example.com:8443/x",
+        "https://[::1]:8443/x",
+        "http://example.com",
+    ] {
+        assert_eq!(check_web_url(good), Ok(()), "{good:?}");
+    }
+}
+
 /// 🚨 A link is printable ASCII, and it is refused rather than rewritten.
 ///
 /// EN 18219:2026 clause 4.3.2 makes a unique identifier an ISO/IEC 646 string, and

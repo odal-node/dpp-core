@@ -93,8 +93,9 @@ pub enum WebUrlRejection {
 /// # Errors
 ///
 /// [`WebUrlRejection`], naming the first rule the value breaks. Whitespace and a
-/// missing host are [`WebUrlRejection::NotAnAbsoluteWebUrl`], decided before any
-/// character is looked at.
+/// missing host, including one left empty by user information (`https://@/x`) or
+/// by a port (`https://:443/x`), are [`WebUrlRejection::NotAnAbsoluteWebUrl`],
+/// decided before any character is looked at.
 pub fn check_web_url(url: &str) -> Result<(), WebUrlRejection> {
     let Some(rest) = url
         .strip_prefix("https://")
@@ -110,8 +111,26 @@ pub fn check_web_url(url: &str) -> Result<(), WebUrlRejection> {
     // The host is what follows the last `@` of the authority; the user
     // information before it is percent-encoded like the rest, not punycoded.
     let scheme_len = url.len() - rest.len();
-    let host_start = scheme_len + authority.rfind('@').map_or(0, |at| at + 1);
+    let host_offset = authority.rfind('@').map_or(0, |at| at + 1);
+    let host_start = scheme_len + host_offset;
     let host_end = scheme_len + authority.len();
+
+    // 🚨 An authority is not a host: `@` and `:443` each make one with nothing
+    // to resolve. A bracketed IPv6 literal keeps its colons; any other host
+    // loses its trailing `:port`.
+    let host_and_port = &authority[host_offset..];
+    let host = if host_and_port.starts_with('[') {
+        host_and_port
+            .find(']')
+            .map_or(host_and_port, |close| &host_and_port[..=close])
+    } else {
+        host_and_port
+            .rfind(':')
+            .map_or(host_and_port, |colon| &host_and_port[..colon])
+    };
+    if host.is_empty() {
+        return Err(WebUrlRejection::NotAnAbsoluteWebUrl);
+    }
 
     match url.char_indices().find(|(_, c)| !c.is_ascii_graphic()) {
         None => Ok(()),

@@ -132,6 +132,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
+  and `https://user@/x` have user information and no host, and `https://:443/x` has a port and
+  no host, so each named nothing to resolve but passed because the authority was not empty. The
+  host is now taken as the authority after its last `@`, without a trailing `:port`, and an
+  empty one is `WebUrlRejection::NotAnAbsoluteWebUrl`. A stored identification link with such a
+  URL is refused on read like any link without a host. (#829)
+
 - **`Passport::validate` checks the facility's and the responsible operator's country codes.**
   `facility.country` and `responsibleOperator.operator.country` are documented as ISO 3166-1
   alpha-2 codes, but nothing checked them, so a passport could be written with `"UK"`, `"de"`,
