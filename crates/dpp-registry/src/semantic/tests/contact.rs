@@ -231,3 +231,50 @@ fn both_members_are_listed_when_nothing_usable_is_recorded() {
         );
     }
 }
+
+/// 🚨 In a `mailto:` URI a `#` starts a fragment and a `?` starts the header
+/// fields, so an unencoded `sales#team@example.com` names the mailbox `sales`.
+/// RFC 6068 section 2 has every other octet percent-encoded.
+const ENCODED: [(&str, &str); 9] = [
+    ("sales#team@example.com", "mailto:sales%23team@example.com"),
+    ("a?b@example.com", "mailto:a%3Fb@example.com"),
+    ("100%@example.com", "mailto:100%25@example.com"),
+    ("info@example.com", "mailto:info@example.com"),
+    ("o'neil+tag@example.com", "mailto:o'neil+tag@example.com"),
+    ("jörg@example.com", "mailto:j%C3%B6rg@example.com"),
+    // Already a `mailto:` URI: left as it is, never encoded twice.
+    ("mailto:x%23y@example.com", "mailto:x%23y@example.com"),
+    // A URI scheme is case-insensitive (RFC 3986 section 3.1): still formed.
+    ("MAILTO:info@example.com", "MAILTO:info@example.com"),
+    ("Mailto:info@example.com", "Mailto:info@example.com"),
+];
+
+#[test]
+fn the_explicit_email_is_percent_encoded_into_the_mailto_uri() {
+    for (address, uri) in ENCODED {
+        let mut passport = passport("ev");
+        passport.manufacturer.electronic_address = None;
+        passport.manufacturer.website = None;
+        passport.manufacturer.email = Some(address.into());
+        assert_eq!(
+            contact_of(&passport),
+            Some(json!({ "manufacturerEmail": uri })),
+            "{address:?}"
+        );
+    }
+}
+
+#[test]
+fn the_electronic_address_fallback_is_percent_encoded_too() {
+    for (address, uri) in ENCODED {
+        let mut passport = passport("ev");
+        passport.manufacturer.website = None;
+        passport.manufacturer.email = None;
+        passport.manufacturer.electronic_address = Some(address.into());
+        assert_eq!(
+            contact_of(&passport),
+            Some(json!({ "manufacturerEmail": uri })),
+            "{address:?}"
+        );
+    }
+}

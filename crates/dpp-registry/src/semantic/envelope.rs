@@ -274,11 +274,48 @@ fn stated(value: &Option<String>) -> Option<&str> {
         .filter(|value| !value.is_empty())
 }
 
-/// An e-mail address as a `mailto:` URI, leaving one that already is.
+/// An e-mail address as a `mailto:` URI, leaving one that already is, in any letter
+/// case: a URI scheme is case-insensitive (RFC 3986 section 3.1).
+///
+/// RFC 6068 section 2 has the address percent-encoded: the local part and the domain
+/// each keep the unreserved characters, the sub-delimiters `!$'()*+,;` and `:`, and
+/// every other octet of the UTF-8 form becomes `%XX`. The `@` between them stays.
+/// 🚨 `#` and `?` must be among those encoded. In a URI a `#` starts the fragment and
+/// a `?` starts the header fields, so `sales#team@example.com`, which is a valid
+/// RFC 5322 address, written bare would name the mailbox `sales`. `%` is encoded so
+/// that a literal one is not read as an escape.
 fn mailto(address: &str) -> String {
-    if address.starts_with("mailto:") {
-        address.to_owned()
-    } else {
-        format!("mailto:{address}")
+    if has_scheme(address, "mailto:") {
+        return address.to_owned();
+    }
+    let mut uri = String::from("mailto:");
+    match address.split_once('@') {
+        Some((local, domain)) => {
+            encode_mailto_part(local, &mut uri);
+            uri.push('@');
+            encode_mailto_part(domain, &mut uri);
+        }
+        None => encode_mailto_part(address, &mut uri),
+    }
+    uri
+}
+
+/// Whether `value` starts with `scheme`, a lower-case prefix such as `mailto:`, in any
+/// letter case.
+fn has_scheme(value: &str, scheme: &str) -> bool {
+    value
+        .get(..scheme.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+}
+
+/// Append `part` with every octet outside RFC 6068's unreserved and sub-delimiter
+/// sets, and outside `:`, as `%XX` in upper-case hex.
+fn encode_mailto_part(part: &str, out: &mut String) {
+    for byte in part.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~!$'()*+,;:".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
     }
 }

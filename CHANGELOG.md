@@ -29,7 +29,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   stated, so a document written before the fields existed still projects. The Commission's
   battery model has no telephone element, so the number is not projected. Each contact member
   that is absent, `manufacturerWebsite` or `manufacturerEmail`, is listed as omitted with its
-  reason. **Migration:** add
+  reason. The projected `mailto:` URI percent-encodes the address as RFC 6068 section 2 has it,
+  so `sales#team@example.com` is `mailto:sales%23team@example.com` and not a link to `sales`;
+  a value already a `mailto:` URI, in any letter case, is left as it is.
+  **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
   literals. (#824)
 
