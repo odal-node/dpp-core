@@ -115,6 +115,10 @@ fn passport_every_wire_key_is_classified() {
             "Annex III(k) unique operator identifier",
         ),
         ("facility", "Annex III facility snapshot"),
+        (
+            "contentSpecifications",
+            "names the public model the passport follows; identifiers, not content",
+        ),
     ];
 
     let classified: std::collections::BTreeSet<&str> = PASSPORT_FIELD_DISCLOSURE

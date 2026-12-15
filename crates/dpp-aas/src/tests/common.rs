@@ -76,6 +76,7 @@ pub(super) fn minimal_passport(product_group: ProductGroup) -> Passport {
         product_name: "Test Product".into(),
         product_group,
         applicable_instruments: Vec::new(),
+        content_specifications: Vec::new(),
         granularity: None,
         manufacturer: ManufacturerInfo {
             name: "ACME Corp".into(),

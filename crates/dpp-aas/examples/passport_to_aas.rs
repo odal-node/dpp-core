@@ -24,6 +24,7 @@ fn main() {
         product_name: "EcoWear Organic T-Shirt".into(),
         product_group: ProductGroup::Textile,
         applicable_instruments: vec![dpp_domain::InstrumentRef::from_catalog("espr")],
+        content_specifications: Vec::new(),
         granularity: Some(dpp_domain::Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "GreenThread GmbH".into(),

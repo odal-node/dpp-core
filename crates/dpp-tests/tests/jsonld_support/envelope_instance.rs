@@ -62,6 +62,12 @@ pub fn populate_envelope(passport: &mut Passport, basis: ResponsibilityBasis) {
         recorded: RecordedBasis::Catalog,
     }];
 
+    // A list of scalars, so no scope is needed: each entry is a string literal.
+    passport.content_specifications = vec![
+        "https://specifications.example/core/1.0.0".into(),
+        "https://specifications.example/product/1.0.0".into(),
+    ];
+
     passport.manufacturer = ManufacturerInfo {
         name: "Acme Manufacturing GmbH".into(),
         address: "Hauptstraße 1, 10115 Berlin, DE".into(),

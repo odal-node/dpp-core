@@ -14,7 +14,6 @@ const PUB_CORE: &[&str] = &[
     "granularity",
     "dppStatus",
     "lastUpdate",
-    "contentSpecificationIds",
 ];
 
 const PUB_BATTERY: &[&str] = &[
@@ -91,6 +90,9 @@ const RES3_PERFORMANCE: &[&str] = &[
 /// The names the model gives one document, for one subgroup and level.
 fn model_names(subgroup: Subgroup, level: AccessLevel) -> BTreeSet<&'static str> {
     let mut names = BTreeSet::new();
+    // The model's shapes ask every level, the restricted ones included, for the
+    // specification the document follows.
+    names.insert("contentSpecificationIds");
     match level {
         AccessLevel::Pub => {
             names.extend(PUB_CORE);

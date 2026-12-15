@@ -45,6 +45,7 @@ pub fn base_passport(
         product_name: format!("{} reference product", product_group.catalog_key()),
         applicable_instruments: dpp_domain::InstrumentCatalog::new()
             .instrument_refs_for(product_group.catalog_key()),
+        content_specifications: Vec::new(),
         granularity: None,
         product_group,
         manufacturer: ManufacturerInfo {

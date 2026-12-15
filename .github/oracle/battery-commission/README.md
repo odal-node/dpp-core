@@ -72,7 +72,6 @@ each naming the open issues that track it and the message ids it accounts for. A
 an id no rule names fails the run, and so does a rule that names an id no projected document fails on any more,
 so the change that closes an issue deletes its rule and the list can only shrink. The gaps are:
 
-- **#786**: `SEM-MSG-009`, content specification identifiers, which core stores nowhere.
 - **#787** and **#814**: `SEM-BAT-MSG-046`, the waste information as ten items.
 - **#788**: `SEM-BAT-MSG-078`, the dated self-discharge set of LMT batteries.
 - **#814**: language-keyed text, which core holds without a language: `SEM-BAT-MSG-025` (extinguishing agent),

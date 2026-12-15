@@ -15,6 +15,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`Passport` gains `content_specifications`, the content specifications it follows.** It is
+  serialised `contentSpecifications`, omitted when empty, and public. For a battery registered
+  with the EU registry the entries are the Commission's specification IRIs, one per level. The
+  list is recorded and never recomputed, as `applicable_instruments` is: a later specification
+  release must not rewrite what an issued passport claims to follow. The entries are
+  identifiers and are never fetched. `Passport::validate` refuses an entry that is empty, is
+  not an absolute `http` or `https` IRI, or repeats an earlier one, and reading refuses
+  nothing, so a stored or fetched document keeps what it says. The JSON-LD term is a plain
+  term: each entry is a string literal and never a node. The field is protected from
+  patching. The battery projection emits the list unchanged as `contentSpecificationIds` in
+  the document of every level, and leaves the element out, with its reason, when none is
+  recorded. **Migration:** add `content_specifications: Vec::new()` to existing `Passport`
+  struct literals. A document written before the field reads back as empty. (#786)
+
 - **`TransferRecord` gains optional `effective_at` and `evidence_refs` fields.** The
   effective date and typed SHA-256 document references are included in both transfer
   signatures when present; when absent, the signing payload is unchanged, so pre-existing

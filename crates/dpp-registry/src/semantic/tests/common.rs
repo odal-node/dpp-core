@@ -8,6 +8,8 @@ use dpp_domain::{
 };
 use serde_json::{Value, json};
 
+use crate::semantic::Subgroup;
+
 /// A complete battery of `category` (`ev`, `industrial` or `lmt`), with every field
 /// core holds set to a value of its type. The state-of-health set follows the
 /// category: the electric-vehicle set for `ev`, the stationary or light-means set
@@ -133,6 +135,9 @@ pub(super) fn passport(category: &str) -> Passport {
 
 /// [`passport`], around the given battery data.
 pub(super) fn passport_with(data: BatteryData) -> Passport {
+    let content_specifications = Subgroup::of(&data.battery_type)
+        .map(|subgroup| specifications(subgroup.key()))
+        .unwrap_or_default();
     let now = Utc.with_ymd_and_hms(2026, 6, 2, 9, 30, 0).unwrap();
     Passport {
         id: PassportId::new(),
@@ -141,6 +146,7 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
         product_name: "Industrial storage battery".into(),
         product_group: ProductGroup::Battery,
         applicable_instruments: Vec::new(),
+        content_specifications,
         granularity: Some(dpp_domain::Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "Example Cell Works Ltd.".into(),
@@ -182,6 +188,17 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
         facility: None,
         seal: None,
     }
+}
+
+/// The three specification identifiers a battery of `subgroup` (`evb`, `ind` or
+/// `lmt`) follows, one per level, as a passport records them.
+pub(super) fn specifications(subgroup: &str) -> Vec<String> {
+    let root = "https://repository.product-passport.ec.europa.eu";
+    vec![
+        format!("{root}/core/1.0.0"),
+        format!("{root}/product/batteries/1.0.0"),
+        format!("{root}/product/batteries/subgroup/{subgroup}/1.0.0"),
+    ]
 }
 
 fn responsible_operator() -> ResponsibleOperatorSnapshot {

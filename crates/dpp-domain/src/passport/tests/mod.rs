@@ -4,6 +4,7 @@ mod carrier;
 pub(crate) mod common;
 mod compliance_binding;
 mod component;
+mod content_specifications;
 mod derivation;
 mod from_stored;
 mod id;

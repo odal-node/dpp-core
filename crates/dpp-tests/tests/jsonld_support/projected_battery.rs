@@ -20,6 +20,20 @@ pub fn passport(category: &str) -> Passport {
     );
     passport.status = PassportStatus::Published;
     passport.serial_number = Some("SN-0001".into());
+    // The three specifications the subgroup's documents are judged against,
+    // recorded as a passport records them.
+    let subgroup = match category {
+        "ev" => "evb",
+        "industrial" => "ind",
+        _ => "lmt",
+    };
+    passport.content_specifications = vec![
+        "https://repository.product-passport.ec.europa.eu/core/1.0.0".into(),
+        "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0".into(),
+        format!(
+            "https://repository.product-passport.ec.europa.eu/product/batteries/subgroup/{subgroup}/1.0.0"
+        ),
+    ];
     passport.manufacturer.registered_trade_name = Some("ExampleCell".into());
     passport.manufacturer.electronic_address = Some("info@example.com".into());
     passport.responsible_operator = Some(ResponsibleOperatorSnapshot {

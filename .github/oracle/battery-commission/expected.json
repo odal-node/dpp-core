@@ -44,9 +44,6 @@
       }
     },
     "tracked" : [ {
-      "issues" : [ "#786" ],
-      "messages" : [ "SEM-MSG-009" ]
-    }, {
       "issues" : [ "#787", "#814" ],
       "messages" : [ "SEM-BAT-MSG-046" ]
     }, {
@@ -317,8 +314,8 @@
     },
     "v1/projection/evb/pub" : {
       "verdict" : "INVALID",
-      "results" : 6,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 5,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v1/projection/evb/res1" : {
       "verdict" : "INVALID",
@@ -337,8 +334,8 @@
     },
     "v1/projection/ind/pub" : {
       "verdict" : "INVALID",
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 4,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v1/projection/ind/res1" : {
       "verdict" : "INVALID",
@@ -357,8 +354,8 @@
     },
     "v1/projection/lmt/pub" : {
       "verdict" : "INVALID",
-      "results" : 6,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 5,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v1/projection/lmt/res1" : {
       "verdict" : "INVALID",
@@ -770,74 +767,74 @@
     "v2/projection/evb/pub" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 8,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 5,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v2/projection/evb/res1" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 6,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-MSG-009"
+      "results" : 4,
+      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
     },
     "v2/projection/evb/res2" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-063 SEM-MSG-009"
+      "results" : 1,
+      "messages" : "SEM-BAT-MSG-063"
     },
     "v2/projection/evb/res3" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 2,
-      "messages" : "SEM-MSG-009"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/pub" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 7,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 4,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v2/projection/ind/res1" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 6,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-MSG-009"
+      "results" : 4,
+      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
     },
     "v2/projection/ind/res2" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-063 SEM-MSG-009"
+      "results" : 1,
+      "messages" : "SEM-BAT-MSG-063"
     },
     "v2/projection/ind/res3" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 2,
-      "messages" : "SEM-MSG-009"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/pub" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 8,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-MSG-009"
+      "results" : 5,
+      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
     },
     "v2/projection/lmt/res1" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 6,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-MSG-009"
+      "results" : 4,
+      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
     },
     "v2/projection/lmt/res2" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-063 SEM-MSG-009"
+      "results" : 1,
+      "messages" : "SEM-BAT-MSG-063"
     },
     "v2/projection/lmt/res3" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 1,
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078 SEM-MSG-009"
+      "results" : 3,
+      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078"
     },
     "v2/vacuous/no-matching-type/ind-pub" : {
       "verdict" : "NOT_APPLICABLE",

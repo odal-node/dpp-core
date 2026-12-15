@@ -34,16 +34,16 @@ pub(super) fn is_emitted(
 }
 
 #[test]
-fn the_content_specifications_are_left_out_for_every_subgroup() {
+fn the_content_specifications_are_left_out_at_every_level_when_none_is_recorded() {
     for category in ["ev", "industrial", "lmt"] {
-        let projection = project(&passport(category));
-        let reason = omitted(&projection, AccessLevel::Pub, "contentSpecificationIds").reason;
-        assert!(reason.contains("content specification"), "{reason}");
-        assert!(!is_emitted(
-            &projection,
-            AccessLevel::Pub,
-            "contentSpecificationIds"
-        ));
+        let mut passport = passport(category);
+        passport.content_specifications.clear();
+        let projection = project(&passport);
+        for level in AccessLevel::ALL {
+            let reason = omitted(&projection, level, "contentSpecificationIds").reason;
+            assert_eq!(reason, "no content specification is recorded");
+            assert!(!is_emitted(&projection, level, "contentSpecificationIds"));
+        }
     }
 }
 

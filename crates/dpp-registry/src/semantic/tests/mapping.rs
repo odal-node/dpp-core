@@ -3,7 +3,7 @@
 use dpp_domain::{Granularity, InstrumentCatalog, PassportStatus};
 use serde_json::{Map, Value, json};
 
-use super::common::{passport, passport_with, with_field};
+use super::common::{passport, passport_with, specifications, with_field};
 use crate::semantic::{AccessLevel, BatteryProjection, Subgroup, project_battery};
 
 const CORE: &str = "https://repository.product-passport.ec.europa.eu/core/vocabs/";
@@ -475,4 +475,44 @@ fn the_state_of_health_set_of_the_subgroup_is_read() {
         Subgroup::Lmt,
         "the stationary set is the light-means set"
     );
+}
+
+#[test]
+fn the_recorded_content_specifications_are_emitted_unchanged_at_every_level() {
+    for (category, subgroup) in [("ev", "evb"), ("industrial", "ind"), ("lmt", "lmt")] {
+        let projection = project(&passport(category));
+        let recorded = json!(specifications(subgroup));
+        for level in AccessLevel::ALL {
+            assert_eq!(
+                element(&projection, level, "contentSpecificationIds"),
+                &recorded,
+                "{category} at {}",
+                level.key()
+            );
+        }
+    }
+}
+
+/// The value is what the passport records, not what its subgroup would suggest: the
+/// list is passed through in the order and with the entries it was recorded with,
+/// even when they name a different release or subgroup.
+#[test]
+fn the_content_specifications_are_recorded_never_derived_from_the_subgroup() {
+    let mut passport = passport("ev");
+    passport.content_specifications = vec![
+        "https://specifications.example/batteries/2.0.0".to_owned(),
+        "https://specifications.example/core/2.0.0".to_owned(),
+    ];
+    let projection = project(&passport);
+    for level in AccessLevel::ALL {
+        assert_eq!(
+            element(&projection, level, "contentSpecificationIds"),
+            &json!([
+                "https://specifications.example/batteries/2.0.0",
+                "https://specifications.example/core/2.0.0"
+            ]),
+            "at {}",
+            level.key()
+        );
+    }
 }

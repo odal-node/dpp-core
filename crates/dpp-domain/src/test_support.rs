@@ -22,6 +22,7 @@ pub(crate) fn sample_passport() -> Passport {
         product_name: "Test Product".into(),
         product_group: ProductGroup::Textile,
         applicable_instruments: vec![crate::instrument::InstrumentRef::from_catalog("espr")],
+        content_specifications: Vec::new(),
         granularity: Some(crate::catalog::Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "Test Manufacturer".into(),
@@ -234,6 +235,10 @@ pub(crate) fn fully_populated_passport() -> Passport {
     // stop the passport emitting that key at all — and anything reasoning over
     // this instance's JSON would then pass while never having seen the field.
     passport.serial_number = Some("SN-2026-00042".to_owned());
+    passport.content_specifications = vec![
+        "https://specifications.example/core/1.0.0".to_owned(),
+        "https://specifications.example/product/batteries/1.0.0".to_owned(),
+    ];
     passport.manufacturer.registered_trade_name = Some("Example Batteries".to_owned());
     passport.manufacturer.electronic_address = Some("contact@batteries.example".to_owned());
     passport.derived_from = vec![DerivationRef {

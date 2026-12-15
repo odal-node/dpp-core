@@ -92,6 +92,39 @@ pub struct Passport {
     /// that nothing was recorded — not that nothing applies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applicable_instruments: Vec<InstrumentRef>,
+    /// The identifiers of the content specifications this passport follows.
+    ///
+    /// For a battery registered with the EU registry these are the Commission's
+    /// specification IRIs, one per level, for example
+    /// `https://repository.product-passport.ec.europa.eu/core/1.0.0`,
+    /// `https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0`
+    /// and
+    /// `https://repository.product-passport.ec.europa.eu/product/batteries/subgroup/evb/1.0.0`.
+    ///
+    /// **Recorded, never recomputed**, for the reason
+    /// [`applicable_instruments`](Self::applicable_instruments) is: the set
+    /// follows from the product group, the battery category and the specification
+    /// release a passport was written against, and re-deriving it would let a later
+    /// release silently rewrite what an issued passport claims to follow. The
+    /// operator states which specifications the passport was written against; this
+    /// type does not look them up from the product group or the category.
+    ///
+    /// The entries are **identifiers, never fetched**. The Commission's host name
+    /// has no DNS record today, and an entry is a string a reader compares, not an
+    /// address a reader follows. They are also plain string literals in the
+    /// linked-data form, never nodes: a Commission IRI never becomes a node in this
+    /// passport's graph.
+    ///
+    /// Each entry must be a non-empty absolute `http` or `https` IRI in printable
+    /// ASCII, and no entry may repeat; [`Self::validate`] refuses anything else.
+    /// Public: it states which model the public document is written to, and it
+    /// goes in the signed public view.
+    ///
+    /// Empty on a record issued before this field existed, and for a product
+    /// group the registry holds no specification for. Empty means nothing was
+    /// recorded, never that the passport follows no specification.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub content_specifications: Vec<String>,
     /// The level this passport describes: one model, one batch, or one item.
     ///
     /// ESPR Art. 9(2)(d) makes this a **delegated-act decision**, so it is a
@@ -485,6 +518,7 @@ pub const PASSPORT_WIRE_KEYS: &[&str] = &[
     "productName",
     "productGroup",
     "applicableInstruments",
+    "contentSpecifications",
     "granularity",
     "manufacturer",
     "materials",
@@ -799,6 +833,8 @@ impl Passport {
     /// Checks:
     /// - `carrier_serial`, if attributed, is one to twenty CSET 82 characters
     ///   (GS1 AI 21)
+    /// - each of `content_specifications` is a non-empty absolute `http` or
+    ///   `https` IRI in printable ASCII, and none repeats
     /// - a stated `granularity` agrees with the identifiers the record carries:
     ///   a model-level passport has no `batch_id` or `serial_number`, and a
     ///   batch-level one has a `batch_id` its carrier can print in GS1 AI 10
@@ -850,6 +886,7 @@ impl Passport {
             });
         }
 
+        self.check_content_specifications(&mut errors);
         self.check_granularity_carries_its_identifiers(&mut errors);
 
         if self.product_name.trim().is_empty() {
@@ -948,6 +985,45 @@ impl Passport {
             Err(crate::error::dpp::DppError::Validation(ValidationErrors {
                 errors,
             }))
+        }
+    }
+
+    /// The content specifications [`Self::validate`] refuses: an entry that is not
+    /// an absolute `http` or `https` IRI with a host, and an entry that repeats an
+    /// earlier one.
+    ///
+    /// The syntax is the one a web address in an identifier is held to
+    /// ([`dpp_rules::common::identifier::check_web_url`]): the entry is an
+    /// identifier a reader compares, never one it fetches, and a value in that
+    /// shape is one no reader can mistake for something else. A non-ASCII character
+    /// is refused rather than rewritten, because the entry that is stored has to be
+    /// the one that is compared.
+    ///
+    /// Repeats are exact: two spellings of one IRI are two entries here, since
+    /// normalising them would be this type deciding what an identifier means.
+    fn check_content_specifications(&self, errors: &mut Vec<crate::field_error::FieldError>) {
+        use crate::field_error::FieldError;
+
+        for (index, entry) in self.content_specifications.iter().enumerate() {
+            let field = format!("/contentSpecifications/{index}");
+            if entry.is_empty() {
+                errors.push(FieldError {
+                    field,
+                    message: "a content specification must not be empty".to_owned(),
+                });
+            } else if !dpp_rules::common::identifier::is_absolute_web_url(entry) {
+                errors.push(FieldError {
+                    field,
+                    message: format!(
+                        "content specification {entry:?} must be an absolute http or https IRI"
+                    ),
+                });
+            } else if self.content_specifications[..index].contains(entry) {
+                errors.push(FieldError {
+                    field,
+                    message: format!("content specification {entry:?} is recorded twice"),
+                });
+            }
         }
     }
 

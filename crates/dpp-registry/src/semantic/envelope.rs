@@ -36,11 +36,7 @@ pub(super) fn emit(
         "lastUpdate",
         json!(values::date_time(passport.updated_at)),
     );
-    draft.omit(
-        PUB,
-        "contentSpecificationIds",
-        "core stores no identifier of a Commission content specification, and the model requires one per level",
-    );
+    content_specifications(draft, passport);
 
     draft.put(
         PUB,
@@ -55,6 +51,27 @@ pub(super) fn emit(
     );
     manufacturer(draft, passport);
     Ok(())
+}
+
+/// The passport's recorded content specifications, as the model's
+/// `contentSpecificationIds`, in every document.
+///
+/// The value is what the passport records, unchanged and in its order. It is never
+/// derived from the subgroup: which specifications a passport follows depends on the
+/// release it was written against, so the passport records them and the projection
+/// does not compute them. The model's shapes ask for one at every level, the
+/// restricted ones included, so each document carries the list.
+fn content_specifications(draft: &mut Draft, passport: &Passport) {
+    for level in AccessLevel::ALL {
+        let value = (!passport.content_specifications.is_empty())
+            .then(|| json!(passport.content_specifications));
+        draft.put(
+            level,
+            "contentSpecificationIds",
+            value,
+            "no content specification is recorded",
+        );
+    }
 }
 
 /// The product identifier as the model states it. A GS1 GTIN is its 14-digit

@@ -91,6 +91,7 @@ fn main() {
         // Recorded once, from the catalog, at the moment of issuance — never
         // recomputed. See `InstrumentRef`.
         applicable_instruments: dpp_domain::InstrumentCatalog::new().instrument_refs_for("battery"),
+        content_specifications: Vec::new(),
         // Regulation (EU) 2023/1542 Art. 77 fixes a battery passport at item
         // level; this industrial battery is over 2 kWh, so Art. 77(1) covers it.
         granularity: Some(Granularity::Item),
