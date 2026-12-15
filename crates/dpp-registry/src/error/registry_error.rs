@@ -6,18 +6,22 @@ use serde::{Deserialize, Serialize};
 use crate::basis::RegistryBasis;
 
 /// Error returned when a bridge identifier fails structural validation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum RegistryValidationError {
     /// A GTIN value is structurally invalid (wrong length or failed mod-10).
+    #[error("invalid GTIN '{value}': {reason}")]
     InvalidGtin { value: String, reason: String },
     /// A GLN facility value is structurally invalid (wrong length or failed mod-10).
+    #[error("invalid GLN '{value}': {reason}")]
     InvalidGln { value: String, reason: String },
     /// An operator identifier failed the structural/checksum check for its scheme.
+    #[error("invalid {scheme} operator identifier '{value}'")]
     InvalidOperatorId { scheme: String, value: String },
     /// A facility identifier in a scheme other than `gln` failed the
     /// structural/checksum check for its scheme, as a malformed LEI or D-U-N-S
     /// number does. A malformed GLN is [`InvalidGln`](Self::InvalidGln).
+    #[error("invalid {scheme} facility identifier '{value}'")]
     InvalidFacilityId { scheme: String, value: String },
     /// An operator or facility identifier whose scheme has no EN 18219 clause 6
     /// route this build can establish.
@@ -27,6 +31,10 @@ pub enum RegistryValidationError {
     /// `eori` or a `vat` identifier is well-formed and has no ICD, so it passes
     /// [`validate`](crate::OperatorIdentifier::validate) and is refused here, which
     /// is why this is a separate error and not `InvalidOperatorId`.
+    #[error(
+        "the {subject} identifier scheme '{scheme}' has no EN 18219 clause 6 route in \
+         this build: a registration carries an LEI, a D-U-N-S number or a GLN"
+    )]
     NoClause6Route {
         /// What the identifier names: `"operator"` or `"facility"`.
         subject: &'static str,
@@ -34,24 +42,32 @@ pub enum RegistryValidationError {
         scheme: String,
     },
     /// A country code is not a valid ISO 3166-1 alpha-2 code.
+    #[error(
+        "invalid country code '{code}': must be an ISO 3166-1 alpha-2 code (2 uppercase ASCII letters)"
+    )]
     InvalidCountryCode { code: String },
     /// A required payload field is empty.
+    #[error("required field '{0}' is empty")]
     MissingRequiredField(String),
     /// An identifier finer than the declared registration level travels with
     /// the payload — e.g. a batch identifier on a model-level registration.
+    #[error("a '{granularity}'-level registration must not carry a '{identifier}'")]
     GranularityMismatch {
         granularity: &'static str,
         identifier: &'static str,
     },
     /// The commodity code is not structurally a tariff code (HS-6/CN-8/TARIC-10).
+    #[error("invalid commodity code '{value}': expected 6 (HS), 8 (CN) or 10 (TARIC) digits")]
     InvalidCommodityCode { value: String },
     /// A declared back-up URL is not `https://`.
+    #[error("back-up URL '{value}' must be https://")]
     InsecureBackupUrl { value: String },
     /// The unique product identifier is longer than the registry accepts.
     ///
     /// The bound is the registry's, not ours — see
     /// [`MAX_PRODUCT_IDENTIFIER_CHARS`](crate::MAX_PRODUCT_IDENTIFIER_CHARS),
     /// including why it is worth re-checking.
+    #[error("unique product identifier is {chars} characters; the registry accepts {max}")]
     ProductIdentifierTooLong {
         /// How long the identifier actually is.
         chars: usize,
@@ -59,8 +75,10 @@ pub enum RegistryValidationError {
         max: usize,
     },
     /// A submission carries no passports, so it would register nothing.
+    #[error("a submission must carry at least one passport")]
     EmptySubmission,
     /// A submission carries more passports than the registry accepts.
+    #[error("submission carries {count} passports; the registry accepts {max} per submission")]
     SubmissionTooLarge {
         /// How many passports the submission carries.
         count: usize,
@@ -73,11 +91,12 @@ pub enum RegistryValidationError {
     /// a caller holding a hundred passports is told only that one of them is
     /// wrong, and the registry assigns no per-passport record to point at —
     /// there are no records, which is the whole reason the refusal is total.
+    #[error("passport at index {index} is invalid, so the whole submission is refused: {cause}")]
     SubmissionPassportInvalid {
         /// Zero-based position of the offending passport in the submission.
         index: usize,
         /// Why that passport was refused.
-        source: Box<RegistryValidationError>,
+        cause: Box<RegistryValidationError>,
     },
     /// An EN 18219 clause 5 scheme this crate has no registry scheme value for.
     ///
@@ -86,6 +105,9 @@ pub enum RegistryValidationError {
     /// scheme added upstream and not mapped here arrives as a wildcard. Refusing
     /// is the loudest this crate can be — the alternative is labelling it with
     /// whatever string the wildcard arm happened to choose.
+    #[error(
+        "'{identifier}' is under an EN 18219 scheme this crate has no registry scheme value for"
+    )]
     UnmappedIdentifierScheme {
         /// The identifier, as [`as_str`](dpp_domain::identifier::ProductIdentifier::as_str)
         /// renders it — the only thing knowable about a variant this crate does
@@ -97,6 +119,7 @@ pub enum RegistryValidationError {
     /// 👁️ A named refusal in the registry's User Guide (v1.03, chapter 6.2.2):
     /// each passport in a request must be uniquely identifiable. Both positions
     /// are given, because either one may be the mistake.
+    #[error("passports at index {first} and {second} carry the same unique product identifier")]
     DuplicateProductIdentifier {
         /// Zero-based position of the first passport carrying the identifier.
         first: usize,
@@ -104,6 +127,7 @@ pub enum RegistryValidationError {
         second: usize,
     },
     /// The unique product identifier is not a URL the registry accepts.
+    #[error("unique product identifier '{value}' {reason}")]
     InvalidProductIdentifierUrl {
         /// The identifier as given.
         value: String,
@@ -117,6 +141,9 @@ pub enum RegistryValidationError {
     /// latest version *at the time it is generated*, so the order is fixed by
     /// the article, and a proof stating the reverse describes events that did not
     /// happen.
+    #[error(
+        "the proof was generated at {generated_at}, before the registration it reports at {registered_at}"
+    )]
     ProofPredatesRegistration {
         /// When the proof says the passport was registered.
         registered_at: DateTime<Utc>,
@@ -129,6 +156,7 @@ pub enum RegistryValidationError {
     /// IR (EU) 2026/1778 Art. 8(7)(b)–(c): the registry reads the passport on
     /// submission and confirms the registration data against it, and against
     /// the level it is registered at.
+    #[error("{}", incoherent_message(.field, .registered.as_deref(), .in_passport))]
     Incoherent {
         /// The registration field, by its wire name.
         field: &'static str,
@@ -139,125 +167,18 @@ pub enum RegistryValidationError {
     },
 }
 
-impl std::fmt::Display for RegistryValidationError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidGtin { value, reason } => {
-                write!(f, "invalid GTIN '{value}': {reason}")
-            }
-            Self::InvalidGln { value, reason } => {
-                write!(f, "invalid GLN '{value}': {reason}")
-            }
-            Self::InvalidOperatorId { scheme, value } => {
-                write!(f, "invalid {scheme} operator identifier '{value}'")
-            }
-            Self::InvalidFacilityId { scheme, value } => {
-                write!(f, "invalid {scheme} facility identifier '{value}'")
-            }
-            Self::NoClause6Route { subject, scheme } => {
-                write!(
-                    f,
-                    "the {subject} identifier scheme '{scheme}' has no EN 18219 clause 6 route in \
-                     this build: a registration carries an LEI, a D-U-N-S number or a GLN"
-                )
-            }
-            Self::InvalidCountryCode { code } => {
-                write!(
-                    f,
-                    "invalid country code '{code}': must be an ISO 3166-1 alpha-2 code (2 uppercase ASCII letters)"
-                )
-            }
-            Self::MissingRequiredField(field) => {
-                write!(f, "required field '{field}' is empty")
-            }
-            Self::GranularityMismatch {
-                granularity,
-                identifier,
-            } => {
-                write!(
-                    f,
-                    "a '{granularity}'-level registration must not carry a '{identifier}'"
-                )
-            }
-            Self::InvalidCommodityCode { value } => {
-                write!(
-                    f,
-                    "invalid commodity code '{value}': expected 6 (HS), 8 (CN) or 10 (TARIC) digits"
-                )
-            }
-            Self::InsecureBackupUrl { value } => {
-                write!(f, "back-up URL '{value}' must be https://")
-            }
-            Self::ProductIdentifierTooLong { chars, max } => {
-                write!(
-                    f,
-                    "unique product identifier is {chars} characters; the registry accepts {max}"
-                )
-            }
-            Self::EmptySubmission => {
-                write!(f, "a submission must carry at least one passport")
-            }
-            Self::SubmissionTooLarge { count, max } => {
-                write!(
-                    f,
-                    "submission carries {count} passports; the registry accepts {max} per submission"
-                )
-            }
-            Self::SubmissionPassportInvalid { index, source } => {
-                write!(
-                    f,
-                    "passport at index {index} is invalid, so the whole submission is refused: {source}"
-                )
-            }
-            Self::UnmappedIdentifierScheme { identifier } => {
-                write!(
-                    f,
-                    "'{identifier}' is under an EN 18219 scheme this crate has no registry scheme value for"
-                )
-            }
-            Self::DuplicateProductIdentifier { first, second } => {
-                write!(
-                    f,
-                    "passports at index {first} and {second} carry the same unique product identifier"
-                )
-            }
-            Self::InvalidProductIdentifierUrl { value, reason } => {
-                write!(f, "unique product identifier '{value}' {reason}")
-            }
-            Self::ProofPredatesRegistration {
-                registered_at,
-                generated_at,
-            } => {
-                write!(
-                    f,
-                    "the proof was generated at {generated_at}, before the registration it reports at {registered_at}"
-                )
-            }
-            Self::Incoherent {
-                field,
-                registered: Some(registered),
-                in_passport,
-            } => {
-                write!(
-                    f,
-                    "the registration's {field} is '{registered}', and the passport states '{in_passport}'"
-                )
-            }
-            Self::Incoherent {
-                field,
-                registered: None,
-                in_passport,
-            } => {
-                write!(
-                    f,
-                    "the registration leaves out {field}, which the passport states as '{in_passport}'"
-                )
-            }
-        }
+/// The text of [`RegistryValidationError::Incoherent`], which reads differently
+/// where the registration states a value and where it leaves the field out.
+fn incoherent_message(field: &str, registered: Option<&str>, in_passport: &str) -> String {
+    match registered {
+        Some(registered) => format!(
+            "the registration's {field} is '{registered}', and the passport states '{in_passport}'"
+        ),
+        None => format!(
+            "the registration leaves out {field}, which the passport states as '{in_passport}'"
+        ),
     }
 }
-
-impl std::error::Error for RegistryValidationError {}
 
 /// Error categories for EU registry operations.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -318,8 +239,9 @@ impl EuRegistryErrorKind {
 }
 
 /// Error returned by EU registry operations.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, thiserror::Error)]
 #[serde(rename_all = "camelCase")]
+#[error("EU Registry error ({kind:?}): {message}")]
 pub struct EuRegistryError {
     pub kind: EuRegistryErrorKind,
     pub message: String,
@@ -330,14 +252,6 @@ pub struct EuRegistryError {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registry_error_code: Option<String>,
 }
-
-impl std::fmt::Display for EuRegistryError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "EU Registry error ({:?}): {}", self.kind, self.message)
-    }
-}
-
-impl std::error::Error for EuRegistryError {}
 
 /// An error body returned by the registry.
 ///
