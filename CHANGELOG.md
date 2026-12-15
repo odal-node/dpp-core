@@ -65,7 +65,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and starting-lighting-ignition batteries have no subgroup and are refused, as is a
   chemistry, country or critical raw material that has no concept in the Commission's code
   lists. Language-keyed text and typed resources are left out until core holds them in a
-  form the model accepts. (#803)
+  form the model accepts. A figure that is not a finite number and a cycle lifetime of
+  zero, which the model cannot hold, are listed as omitted, and so is each member of the
+  manufacturer and battery identification that the passport leaves out. (#803)
 
 ### Fixed
 

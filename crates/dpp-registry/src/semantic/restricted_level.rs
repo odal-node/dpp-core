@@ -39,20 +39,18 @@ pub(super) fn emit(
 fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), ProjectionError> {
     let level = AccessLevel::Res3;
     let performance = battery.dynamic_performance.as_deref();
-    draft.put(
+    draft.put_unit(
         level,
         "roundTripEnergyEfficiency",
-        performance
-            .and_then(|p| p.round_trip_efficiency_pct)
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        performance.and_then(|p| p.round_trip_efficiency_pct),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "roundTripEnergyEfficiencyFade",
-        performance
-            .and_then(|p| p.round_trip_efficiency_fade_pct)
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        performance.and_then(|p| p.round_trip_efficiency_fade_pct),
         NOT_RECORDED,
     );
     draft.put(
@@ -95,53 +93,53 @@ fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), Projecti
 fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
     let level = AccessLevel::Res3;
     let p: Option<&DynamicPerformance> = battery.dynamic_performance.as_deref();
-    draft.put(
+    draft.put_unit(
         level,
         "ratedCapacity",
-        p.and_then(|p| p.rated_capacity_ah)
-            .map(|ah| values::unit(vocabulary::AMPERE_HOUR, ah)),
+        vocabulary::AMPERE_HOUR,
+        p.and_then(|p| p.rated_capacity_ah),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "capacityFade",
-        p.and_then(|p| p.capacity_fade_pct)
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        p.and_then(|p| p.capacity_fade_pct),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "powerCapability",
-        p.and_then(|p| p.power_w)
-            .map(|watts| values::unit(vocabulary::WATT, watts)),
+        vocabulary::WATT,
+        p.and_then(|p| p.power_w),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "powerFade",
-        p.and_then(|p| p.power_fade_pct)
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        p.and_then(|p| p.power_fade_pct),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "internalResistance",
+        vocabulary::OHM,
         p.and_then(|p| p.internal_resistance_mohm)
-            .map(|mohm| values::unit(vocabulary::OHM, values::ohms_from_milliohms(mohm))),
+            .map(values::ohms_from_milliohms),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_unit(
         level,
         "internalResistanceIncrease",
-        p.and_then(|p| p.internal_resistance_increase_pct)
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        p.and_then(|p| p.internal_resistance_increase_pct),
         NOT_RECORDED,
     );
-    draft.put(
+    draft.put_cycles(
         level,
         "expectedLifetimeCyclesRest",
-        p.and_then(|p| p.expected_lifetime_cycles)
-            .map(|cycles| json!(cycles)),
+        p.and_then(|p| p.expected_lifetime_cycles),
         NOT_RECORDED,
     );
     draft.put(
@@ -157,14 +155,13 @@ fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
     match subgroup {
         Subgroup::Evb => {
             let certified = match health {
-                Some(StateOfHealth::ElectricVehicle { soce_pct }) => {
-                    Some(values::unit(vocabulary::PERCENT, *soce_pct))
-                }
+                Some(StateOfHealth::ElectricVehicle { soce_pct }) => Some(*soce_pct),
                 _ => None,
             };
-            draft.put(
+            draft.put_unit(
                 level,
                 "stateOfCertifiedEnergy",
+                vocabulary::PERCENT,
                 certified,
                 health_reason(
                     health,
@@ -196,16 +193,18 @@ fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
                 "remainingPowerCapability",
                 "core holds the remaining power capability as a percentage, and the model asks for watts",
             );
-            draft.put(
+            draft.put_unit(
                 level,
                 "remainingRoundTripEfficiency",
-                efficiency.map(|pct| values::unit(vocabulary::PERCENT, pct)),
+                vocabulary::PERCENT,
+                efficiency,
                 subgroup_reason("the remaining round-trip efficiency is not recorded"),
             );
-            draft.put(
+            draft.put_unit(
                 level,
                 "ohmicResistance",
-                ohmic.map(|mohm| values::unit(vocabulary::OHM, values::ohms_from_milliohms(mohm))),
+                vocabulary::OHM,
+                ohmic.map(values::ohms_from_milliohms),
                 subgroup_reason("the ohmic resistance is not recorded"),
             );
             draft.omit(

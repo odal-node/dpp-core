@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{AccessLevel, BatteryProjection, Omitted, Subgroup};
+use super::{AccessLevel, BatteryProjection, Omitted, Subgroup, values};
 
 /// The documents and omissions of one projection while it is being built.
 ///
@@ -47,6 +47,43 @@ impl Draft {
         match value {
             Some(value) => self.emit(level, element, value),
             None => self.omit(level, element, reason),
+        }
+    }
+
+    /// Emit a measured quantity as the model's `unitValue` in `notation`, or record the
+    /// omission: with `reason` when no value is recorded, and as not a finite number
+    /// when one is recorded but cannot be a number in the model.
+    pub(super) fn put_unit(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        notation: &str,
+        value: Option<f64>,
+        reason: &'static str,
+    ) {
+        match value {
+            None => self.omit(level, element, reason),
+            Some(value) => match values::unit(notation, value) {
+                Some(pair) => self.emit(level, element, pair),
+                None => self.omit(level, element, values::NOT_FINITE),
+            },
+        }
+    }
+
+    /// Emit a count of cycles, or record the omission: with `reason` when none is
+    /// recorded, and as zero when the model, whose integer has a minimum of 1, cannot
+    /// hold it.
+    pub(super) fn put_cycles(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        cycles: Option<u32>,
+        reason: &'static str,
+    ) {
+        match cycles {
+            None => self.omit(level, element, reason),
+            Some(0) => self.omit(level, element, values::ZERO_CYCLES),
+            Some(cycles) => self.emit(level, element, Value::from(cycles)),
         }
     }
 

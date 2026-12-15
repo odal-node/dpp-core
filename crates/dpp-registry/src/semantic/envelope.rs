@@ -114,15 +114,15 @@ pub(super) fn settle_granularity(
 fn manufacturer(draft: &mut Draft, passport: &Passport) {
     let info = &passport.manufacturer;
     let name = info.name.trim();
+    let trade_name = info
+        .registered_trade_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|trade| !trade.is_empty());
     let identification = (!name.is_empty()).then(|| {
         let mut object = Map::new();
         object.insert("manufacturerName".to_owned(), json!(name));
-        if let Some(trade) = info
-            .registered_trade_name
-            .as_deref()
-            .map(str::trim)
-            .filter(|trade| !trade.is_empty())
-        {
+        if let Some(trade) = trade_name {
             object.insert("manufacturerTradeName".to_owned(), json!(trade));
         }
         Value::Object(object)
@@ -133,6 +133,13 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
         identification,
         "the manufacturer's name is empty",
     );
+    if trade_name.is_none() {
+        draft.omit(
+            PUB,
+            "manufacturerIdentification.manufacturerTradeName",
+            "no registered trade name is recorded",
+        );
+    }
     draft.omit(
         PUB,
         "manufacturerIdentification.manufacturerTrademark",

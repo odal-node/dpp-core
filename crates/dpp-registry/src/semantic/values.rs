@@ -6,31 +6,56 @@ use serde_json::{Value, json};
 
 use super::vocabulary;
 
-/// A `{unit, value}` pair, the model's `unitValue`.
-pub(super) fn unit(notation: &str, value: f64) -> Value {
-    json!({ "unit": vocabulary::unit(notation), "value": value })
+/// Why a quantity is left out when it is not a finite number. JSON has no `NaN` or
+/// infinity: `serde_json` writes either as `null`, and the model asks for a number.
+pub(super) const NOT_FINITE: &str = "the recorded value is not a finite number";
+
+/// Why a cycle lifetime of zero is left out: the model's integer has a minimum of 1.
+pub(super) const ZERO_CYCLES: &str =
+    "the expected lifetime in cycles is zero, and the model's minimum is 1";
+
+/// A `{unit, value}` pair, the model's `unitValue`, or `None` when the value is not a
+/// finite number: such a value is not stated.
+pub(super) fn unit(notation: &str, value: f64) -> Option<Value> {
+    value
+        .is_finite()
+        .then(|| json!({ "unit": vocabulary::unit(notation), "value": value }))
 }
 
 /// A `{unit, value}` pair with the value range it is stated against, the model's
-/// `unitValueWithRange`. The range is left off when there is none.
-pub(super) fn unit_with_range(notation: &str, value: f64, range: Option<Value>) -> Value {
-    let mut pair = unit(notation, value);
+/// `unitValueWithRange`, or `None` when the value is not a finite number. The range
+/// is left off when there is none.
+pub(super) fn unit_with_range(notation: &str, value: f64, range: Option<Value>) -> Option<Value> {
+    let mut pair = unit(notation, value)?;
     if let (Some(range), Some(object)) = (range, pair.as_object_mut()) {
         object.insert("valueRange".to_owned(), range);
     }
-    pair
+    Some(pair)
 }
 
-/// A temperature range, the model's `valueRange` over the temperature
-/// characteristic. The model's range has no field for the reference the range was
-/// measured under, so none is written.
-pub(super) fn temperature_range(range: TemperatureRange) -> Value {
-    json!({
-        "observedCharacteristic": vocabulary::temperature(),
-        "lowerBound": range.min_c,
-        "upperBound": range.max_c,
-        "unit": vocabulary::unit(vocabulary::DEGREE_CELSIUS),
-    })
+/// A temperature range the core passport records, as the model can state it.
+pub(super) enum Range {
+    /// The passport records no range.
+    Absent,
+    /// A bound of the recorded range is not a finite number, so the range is not stated.
+    NotFinite,
+    /// The model's `valueRange` over the temperature characteristic. The model's range
+    /// has no field for the reference the range was measured under, so none is written.
+    Stated(Value),
+}
+
+/// The model's range for a recorded temperature range.
+pub(super) fn temperature_range(range: Option<TemperatureRange>) -> Range {
+    match range {
+        None => Range::Absent,
+        Some(range) if !(range.min_c.is_finite() && range.max_c.is_finite()) => Range::NotFinite,
+        Some(range) => Range::Stated(json!({
+            "observedCharacteristic": vocabulary::temperature(),
+            "lowerBound": range.min_c,
+            "upperBound": range.max_c,
+            "unit": vocabulary::unit(vocabulary::DEGREE_CELSIUS),
+        })),
+    }
 }
 
 /// A month, as the model's `YYYY-MM` pattern wants it, in UTC.

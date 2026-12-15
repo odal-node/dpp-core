@@ -4,6 +4,7 @@ use dpp_domain::{BatteryData, Passport};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
+use super::values::Range;
 use super::{AccessLevel, ProjectionError, Subgroup, country, values, vocabulary};
 
 const PUB: AccessLevel = AccessLevel::Pub;
@@ -32,18 +33,19 @@ pub(super) fn emit(
             .map(|at| json!(values::year_month(at))),
         "the date of manufacture is not recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "batteryWeight",
-        battery
-            .battery_weight_kg
-            .map(|kg| values::unit(vocabulary::KILOGRAM, kg)),
+        vocabulary::KILOGRAM,
+        battery.battery_weight_kg,
         "the battery weight is not recorded",
     );
-    draft.emit(
+    draft.put_unit(
         PUB,
         "batteryCapacity",
-        values::unit(vocabulary::AMPERE_HOUR, battery.nominal_capacity_ah),
+        vocabulary::AMPERE_HOUR,
+        Some(battery.nominal_capacity_ah),
+        "the nominal capacity is not recorded",
     );
     draft.emit(
         PUB,
@@ -63,21 +65,19 @@ pub(super) fn emit(
         critical_raw_materials(battery)?,
         "the list of critical raw materials is not recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "renewableContentShare",
-        battery
-            .renewable_content_pct
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        battery.renewable_content_pct,
         "the renewable content share is not recorded",
     );
     voltages(draft, battery);
-    draft.put(
+    draft.put_unit(
         PUB,
         "originalPowerCapability",
-        battery
-            .original_power_capability_w
-            .map(|watts| values::unit(vocabulary::WATT, watts)),
+        vocabulary::WATT,
+        battery.original_power_capability_w,
         "the original power capability is not recorded",
     );
     power_limits(draft, battery);
@@ -90,20 +90,22 @@ pub(super) fn emit(
             .map(|months| json!(months)),
         "no commercial warranty period is recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "internalCellResistance",
+        vocabulary::OHM,
         battery
             .internal_cell_resistance_mohm
-            .map(|mohm| values::unit(vocabulary::OHM, values::ohms_from_milliohms(mohm))),
+            .map(values::ohms_from_milliohms),
         "the internal cell resistance is not recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "internalPackResistance",
+        vocabulary::OHM,
         battery
             .internal_pack_resistance_mohm
-            .map(|mohm| values::unit(vocabulary::OHM, values::ohms_from_milliohms(mohm))),
+            .map(values::ohms_from_milliohms),
         "the internal pack resistance is not recorded",
     );
     draft.omit(
@@ -161,26 +163,41 @@ fn identification(draft: &mut Draft, passport: &Passport, battery: &BatteryData)
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
+    const NO_MODEL: &str = "no model identifier is recorded";
+    const NO_BATCH: &str = "no batch number is recorded";
+    const NEEDS_BATCH: &str =
+        "the model identifier needs a batch number beside it, and none is recorded";
+    const NEEDS_MODEL: &str =
+        "the batch number needs a model identifier beside it, and none is recorded";
+
     let mut object = Map::new();
     match (model, batch) {
         (Some(model), Some(batch)) => {
             object.insert("modelIdentifier".to_owned(), json!(model));
             object.insert("batchNumber".to_owned(), json!(batch));
         }
-        (Some(_), None) => draft.omit(
-            PUB,
-            "batteryIdentification.modelIdentifier",
-            "the model identifier needs a batch number beside it, and none is recorded",
-        ),
-        (None, Some(_)) => draft.omit(
-            PUB,
-            "batteryIdentification.batchNumber",
-            "the batch number needs a model identifier beside it, and none is recorded",
-        ),
-        (None, None) => {}
+        (Some(_), None) => {
+            draft.omit(PUB, "batteryIdentification.modelIdentifier", NEEDS_BATCH);
+            draft.omit(PUB, "batteryIdentification.batchNumber", NO_BATCH);
+        }
+        (None, Some(_)) => {
+            draft.omit(PUB, "batteryIdentification.modelIdentifier", NO_MODEL);
+            draft.omit(PUB, "batteryIdentification.batchNumber", NEEDS_MODEL);
+        }
+        (None, None) => {
+            draft.omit(PUB, "batteryIdentification.modelIdentifier", NO_MODEL);
+            draft.omit(PUB, "batteryIdentification.batchNumber", NO_BATCH);
+        }
     }
-    if let Some(serial) = serial {
-        object.insert("serialNumber".to_owned(), json!(serial));
+    match serial {
+        Some(serial) => {
+            object.insert("serialNumber".to_owned(), json!(serial));
+        }
+        None => draft.omit(
+            PUB,
+            "batteryIdentification.serialNumber",
+            "no serial number is recorded",
+        ),
     }
     draft.omit(
         PUB,
@@ -306,50 +323,60 @@ fn critical_raw_materials(battery: &BatteryData) -> Result<Option<Value>, Projec
 /// The three voltages. The model states each at a temperature range and requires it,
 /// so a voltage whose range core does not hold is left out.
 fn voltages(draft: &mut Draft, battery: &BatteryData) {
-    let range = battery
-        .voltage_temperature_range
-        .map(values::temperature_range);
+    let range = values::temperature_range(battery.voltage_temperature_range);
     voltage(
         draft,
         "nominalVoltage",
         Some(battery.nominal_voltage_v),
-        range.clone(),
+        &range,
     );
-    voltage(
-        draft,
-        "minimalVoltage",
-        battery.minimal_voltage_v,
-        range.clone(),
-    );
-    voltage(draft, "maximumVoltage", battery.maximum_voltage_v, range);
+    voltage(draft, "minimalVoltage", battery.minimal_voltage_v, &range);
+    voltage(draft, "maximumVoltage", battery.maximum_voltage_v, &range);
 }
 
-fn voltage(draft: &mut Draft, element: &'static str, volts: Option<f64>, range: Option<Value>) {
+fn voltage(draft: &mut Draft, element: &'static str, volts: Option<f64>, range: &Range) {
     const NO_RANGE: &str =
         "the temperature range the voltage is stated at is not recorded, and the model requires it";
-    match (volts, range) {
-        (Some(volts), Some(range)) => draft.emit(
-            PUB,
-            element,
-            values::unit_with_range(vocabulary::VOLT, volts, Some(range)),
-        ),
-        (Some(_), None) => draft.omit(PUB, element, NO_RANGE),
-        (None, _) => draft.omit(PUB, element, "the voltage is not recorded"),
+    let Some(volts) = volts else {
+        draft.omit(PUB, element, "the voltage is not recorded");
+        return;
+    };
+    match range {
+        Range::Stated(range) => {
+            let pair = values::unit_with_range(vocabulary::VOLT, volts, Some(range.clone()));
+            draft.put(PUB, element, pair, values::NOT_FINITE);
+        }
+        Range::Absent => draft.omit(PUB, element, NO_RANGE),
+        Range::NotFinite => draft.omit(PUB, element, values::NOT_FINITE),
     }
 }
 
 /// The power limits, the lower and the upper, as the model's unlabelled list. A
 /// limit that equals the other is stated once, since the model's list is unique.
 fn power_limits(draft: &mut Draft, battery: &BatteryData) {
-    let range = battery
-        .power_temperature_range
-        .map(values::temperature_range);
-    let mut items: Vec<Value> = Vec::new();
-    for watts in [battery.power_limit_min_w, battery.power_limit_max_w]
+    const NONE_RECORDED: &str = "no power limit is recorded";
+    let limits: Vec<f64> = [battery.power_limit_min_w, battery.power_limit_max_w]
         .into_iter()
         .flatten()
-    {
-        let item = values::unit_with_range(vocabulary::WATT, watts, range.clone());
+        .collect();
+    if limits.is_empty() {
+        draft.omit(PUB, "powerLimit", NONE_RECORDED);
+        return;
+    }
+    let range = match values::temperature_range(battery.power_temperature_range) {
+        Range::Absent => None,
+        Range::Stated(range) => Some(range),
+        Range::NotFinite => {
+            draft.omit(PUB, "powerLimit", values::NOT_FINITE);
+            return;
+        }
+    };
+    let mut items: Vec<Value> = Vec::new();
+    for watts in limits {
+        // A limit that is not a finite number is not stated, and the other one is.
+        let Some(item) = values::unit_with_range(vocabulary::WATT, watts, range.clone()) else {
+            continue;
+        };
         if !items.contains(&item) {
             items.push(item);
         }
@@ -358,7 +385,7 @@ fn power_limits(draft: &mut Draft, battery: &BatteryData) {
         PUB,
         "powerLimit",
         (!items.is_empty()).then_some(Value::Array(items)),
-        "no power limit is recorded",
+        values::NOT_FINITE,
     );
 }
 
@@ -378,44 +405,40 @@ fn separate_collection(battery: &BatteryData) -> Option<Value> {
 /// exhaustion threshold; the cycle-life elements are public in all three.
 fn subgroup_elements(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
     if subgroup == Subgroup::Evb {
-        draft.put(
+        draft.put_unit(
             PUB,
             "capacityExhaustionThreshold",
-            battery
-                .capacity_threshold_for_exhaustion_pct
-                .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+            vocabulary::PERCENT,
+            battery.capacity_threshold_for_exhaustion_pct,
             "the capacity threshold for exhaustion is not recorded",
         );
     }
-    draft.put(
+    draft.put_unit(
         PUB,
         "cycleLifeChargeCRate",
-        battery
-            .cycle_life_test_c_rate
-            .map(|rate| values::unit(vocabulary::RECIPROCAL_HOUR, rate)),
+        vocabulary::RECIPROCAL_HOUR,
+        battery.cycle_life_test_c_rate,
         "the C-rate of the cycle-life test is not recorded",
     );
     draft.omit(PUB, "cycleLifeReferenceTest", NO_LANGUAGE);
-    draft.put(
+    draft.put_cycles(
         PUB,
         "expectedLifetimeCycles",
-        battery.expected_lifetime_cycles.map(|cycles| json!(cycles)),
+        battery.expected_lifetime_cycles,
         "the expected lifetime in cycles is not recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "initialRoundTripEnergyEfficiency",
-        battery
-            .initial_round_trip_efficiency_pct
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        battery.initial_round_trip_efficiency_pct,
         "the initial round-trip energy efficiency is not recorded",
     );
-    draft.put(
+    draft.put_unit(
         PUB,
         "roundTripEfficiencyAtHalfCycleLife",
-        battery
-            .round_trip_efficiency_at_half_cycle_life_pct
-            .map(|pct| values::unit(vocabulary::PERCENT, pct)),
+        vocabulary::PERCENT,
+        battery.round_trip_efficiency_at_half_cycle_life_pct,
         "the round-trip energy efficiency at half cycle life is not recorded",
     );
 }

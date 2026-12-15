@@ -7,11 +7,11 @@ use super::common::{passport, passport_with, with_field};
 use crate::semantic::envelope::settle_granularity;
 use crate::semantic::{AccessLevel, BatteryProjection, Omitted, Subgroup, project_battery};
 
-fn project(passport: &Passport) -> BatteryProjection {
+pub(super) fn project(passport: &Passport) -> BatteryProjection {
     project_battery(passport).expect("the battery projects")
 }
 
-fn omitted<'a>(
+pub(super) fn omitted<'a>(
     projection: &'a BatteryProjection,
     level: AccessLevel,
     element: &str,
@@ -23,7 +23,11 @@ fn omitted<'a>(
         .unwrap_or_else(|| panic!("`{element}` is not listed as omitted at {}", level.key()))
 }
 
-fn is_emitted(projection: &BatteryProjection, level: AccessLevel, element: &str) -> bool {
+pub(super) fn is_emitted(
+    projection: &BatteryProjection,
+    level: AccessLevel,
+    element: &str,
+) -> bool {
     projection.documents[&level]
         .as_object()
         .is_some_and(|object| object.contains_key(element))
@@ -236,5 +240,112 @@ fn the_remaining_capacity_and_power_are_left_out_because_core_states_them_as_per
                 "{element}"
             );
         }
+    }
+}
+
+pub(super) fn is_listed(projection: &BatteryProjection, level: AccessLevel, element: &str) -> bool {
+    projection
+        .omitted
+        .iter()
+        .any(|o| o.level == level && o.element == element)
+}
+
+#[test]
+fn a_manufacturer_without_a_trade_name_lists_the_trade_name_as_omitted() {
+    const TRADE_NAME: &str = "manufacturerIdentification.manufacturerTradeName";
+
+    for absent in [None, Some("   ".to_owned())] {
+        let mut passport = passport("ev");
+        passport.manufacturer.registered_trade_name = absent;
+        let projection = project(&passport);
+        let reason = omitted(&projection, AccessLevel::Pub, TRADE_NAME).reason;
+        assert!(reason.contains("trade name"), "{reason}");
+        let identification = &projection.documents[&AccessLevel::Pub]["manufacturerIdentification"];
+        assert_eq!(
+            identification["manufacturerName"],
+            json!("Example Cell Works Ltd.")
+        );
+        assert!(identification.get("manufacturerTradeName").is_none());
+    }
+
+    let projection = project(&passport("ev"));
+    assert!(!is_listed(&projection, AccessLevel::Pub, TRADE_NAME));
+    assert_eq!(
+        projection.documents[&AccessLevel::Pub]["manufacturerIdentification"]["manufacturerTradeName"],
+        json!("ExampleCell")
+    );
+    omitted(
+        &projection,
+        AccessLevel::Pub,
+        "manufacturerIdentification.manufacturerTrademark",
+    );
+}
+
+#[test]
+fn a_battery_identification_without_a_serial_lists_the_serial_as_omitted() {
+    let mut passport = passport("ev");
+    passport.serial_number = None;
+    let projection = project(&passport);
+    let reason = omitted(
+        &projection,
+        AccessLevel::Pub,
+        "batteryIdentification.serialNumber",
+    )
+    .reason;
+    assert!(reason.contains("serial number"), "{reason}");
+    let identification = &projection.documents[&AccessLevel::Pub]["batteryIdentification"];
+    assert!(identification.get("modelIdentifier").is_some());
+    assert!(identification.get("batchNumber").is_some());
+    assert!(identification.get("serialNumber").is_none());
+    for element in ["modelIdentifier", "batchNumber"] {
+        assert!(
+            !is_listed(
+                &projection,
+                AccessLevel::Pub,
+                &format!("batteryIdentification.{element}")
+            ),
+            "{element}"
+        );
+    }
+}
+
+#[test]
+fn a_serial_only_battery_identification_lists_the_model_and_the_batch_as_omitted() {
+    let mut passport = passport_with(with_field("ev", "batteryModelId", Value::Null));
+    passport.batch_id = None;
+    let projection = project(&passport);
+    for element in ["modelIdentifier", "batchNumber"] {
+        omitted(
+            &projection,
+            AccessLevel::Pub,
+            &format!("batteryIdentification.{element}"),
+        );
+    }
+    let identification = &projection.documents[&AccessLevel::Pub]["batteryIdentification"];
+    assert_eq!(identification, &json!({ "serialNumber": "SN-0001" }));
+    assert!(!is_listed(
+        &projection,
+        AccessLevel::Pub,
+        "batteryIdentification.serialNumber"
+    ));
+}
+
+#[test]
+fn a_model_without_a_batch_and_a_batch_without_a_model_each_list_both_members() {
+    let mut no_batch = passport("ev");
+    no_batch.batch_id = None;
+    let mut no_model = passport_with(with_field("ev", "batteryModelId", Value::Null));
+    no_model.serial_number = None;
+    for passport in [no_batch, no_model] {
+        let projection = project(&passport);
+        let listed = projection
+            .omitted
+            .iter()
+            .filter(|o| {
+                o.element == "batteryIdentification.modelIdentifier"
+                    || o.element == "batteryIdentification.batchNumber"
+            })
+            .count();
+        assert_eq!(listed, 2);
     }
 }
