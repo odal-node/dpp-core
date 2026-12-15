@@ -156,6 +156,8 @@ fn v02_fields_round_trip() {
         name: "Plant One".to_owned(),
         country: "DE".to_owned(),
         address: None,
+        locality: None,
+        region: None,
         identifier: None,
     });
 

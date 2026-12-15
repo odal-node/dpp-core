@@ -181,6 +181,8 @@ pub fn populate_envelope(passport: &mut Passport, basis: ResponsibilityBasis) {
         name: "Berlin plant".into(),
         country: "DE".into(),
         address: Some("Werkstraße 3, 10115 Berlin, DE".into()),
+        locality: Some("Berlin".into()),
+        region: Some("Berlin".into()),
         identifier: Some(ActorIdentifier::gs1(
             GlnAi::Location,
             Gln::parse("9506000134352").expect("a GLN"),

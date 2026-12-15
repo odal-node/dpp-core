@@ -124,7 +124,7 @@ as its last edit; if the two disagree, the constant is right.
 | `product_id` | `Option<Uuid>` | `"productId"` | Opaque link to an internal product-template record. **Not a legal identifier** |
 | `commodity_code` | `Option<DeclaredCommodityCode>` | `"commodityCode"` | CN code, kept as written: the type holds any string and `validated()` says whether it is a valid `CommodityCode`, so a stored or fetched passport never stops reading over it. Absent rather than guessed: a registry that requires it refuses the registration instead of the issuer inventing a classification |
 | `operator_identifier` | `Option<String>` | `"operatorIdentifier"` | The operator **at signing time**, covered by the signature. Reading it as "who is responsible today" is wrong for any passport that has changed hands |
-| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport |
+| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport. Carries a country, an address string, and optionally a `locality` and a `region`, the place of manufacture of Reg. (EU) 2023/1542 Annex VI Part A point 3 |
 | `seal` | `Option<SealedEnvelope>` | `"seal"` | eIDAS qualified electronic seal over `jws_signature` |
 
 ### 3.2 ManufacturerInfo

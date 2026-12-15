@@ -37,6 +37,8 @@ pub(super) fn make_published_passport() -> Passport {
             name: "Acme Plant".into(),
             country: "DE".into(),
             address: None,
+            locality: None,
+            region: None,
             identifier: None,
         }),
         ..crate::test_support::sample_passport()

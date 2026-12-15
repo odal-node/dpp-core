@@ -5,8 +5,8 @@
 //! reach every mapping the projection makes, so the oracle judges each element once.
 
 use dpp_domain::{
-    BatteryData, OperatorRole, Passport, PassportStatus, ProductGroup, ProductGroupData,
-    ResponsibilityBasis, ResponsibleOperatorSnapshot,
+    BatteryData, FacilitySnapshot, OperatorRole, Passport, PassportStatus, ProductGroup,
+    ProductGroupData, ResponsibilityBasis, ResponsibleOperatorSnapshot,
 };
 use dpp_tests::fixtures::{base_passport, make_operator};
 use serde_json::{Value, json};
@@ -36,6 +36,17 @@ pub fn passport(category: &str) -> Passport {
     ];
     passport.manufacturer.registered_trade_name = Some("ExampleCell".into());
     passport.manufacturer.registered_trade_mark = Some("EXAMPLECELL".into());
+    // The place of manufacture is read from the facility's own town and region.
+    passport.facility = Some(FacilitySnapshot {
+        scheme: "national".into(),
+        value: "FAC-ES-001".into(),
+        name: "Example Cell Works plant".into(),
+        country: "ES".into(),
+        address: Some("1 Example Road, 00000 Testville".into()),
+        locality: Some("Zaragoza".into()),
+        region: Some("Aragon".into()),
+        identifier: None,
+    });
     passport.manufacturer.electronic_address = Some("info@example.com".into());
     passport.responsible_operator = Some(ResponsibleOperatorSnapshot {
         operator: make_operator(

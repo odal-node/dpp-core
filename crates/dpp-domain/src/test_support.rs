@@ -292,6 +292,8 @@ pub(crate) fn fully_populated_passport() -> Passport {
         name: "Werk Nord".to_owned(),
         country: "DE".to_owned(),
         address: Some("Werkstrasse 4, 21079 Hamburg, DE".to_owned()),
+        locality: Some("Hamburg".to_owned()),
+        region: Some("Hamburg".to_owned()),
         identifier: None,
     });
     passport.seal = Some(SealedEnvelope {

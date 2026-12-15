@@ -125,6 +125,8 @@ const NESTED: &[(&str, &[(&str, Member)])] = &[
             ("name", Leaf),
             ("country", Leaf),
             ("address", Leaf),
+            ("locality", Leaf),
+            ("region", Leaf),
             ("identifier", Json),
         ],
     ),

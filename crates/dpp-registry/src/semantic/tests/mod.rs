@@ -6,4 +6,5 @@ mod coverage;
 mod figures;
 mod mapping;
 mod omission;
+mod place;
 mod refusal;

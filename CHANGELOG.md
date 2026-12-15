@@ -15,6 +15,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`FacilitySnapshot` gains `locality` and `region`, so a place of manufacture is not a text
+  convention.** Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
+  manufacture (geographical location of a battery manufacturing plant)", and a facility held
+  only a country and an address string. Both fields are optional, serialised `locality` and
+  `region`, omitted when absent, and public. The battery projection now reads
+  `manufacturingPlace` from the passport's facility when it states a country and a town or a
+  region: the country as its alpha-3 form, `manufacturingCity` from `locality` and
+  `manufacturingRegion` from `region`. Otherwise it reads the battery's `manufacturingPlace`
+  text as before, so a document written before the fields existed still projects. The text
+  field is unchanged. **Migration:** add `locality: None` and `region: None` to existing
+  `FacilitySnapshot` struct literals. (#815)
+
 - **`ManufacturerInfo` gains `identifier`, the manufacturer's own unique identifier.** It is
   an `ActorIdentifier`, the type the responsible operator uses, serialised `identifier`,
   omitted when absent, and public with the rest of the manufacturer. It carries the
