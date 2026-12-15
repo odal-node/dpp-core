@@ -187,12 +187,45 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
         "the manufacturer's postal address is empty",
     );
 
+    let contact = contact_details(info);
+    let website = contact
+        .as_ref()
+        .is_some_and(|object| object.get("manufacturerWebsite").is_some());
+    let email = contact
+        .as_ref()
+        .is_some_and(|object| object.get("manufacturerEmail").is_some());
+    // Where either explicit field is stated, it is the source, so an absent member is not
+    // recorded. Otherwise the electronic address is the source, and its reason says what
+    // that address does not give.
+    let explicit = stated(&info.website).is_some() || stated(&info.email).is_some();
     draft.put(
         PUB,
         "manufacturerContactDetails",
-        contact_details(info),
+        contact,
         "no website or e-mail address is recorded, and the electronic address is neither a web address nor an e-mail address",
     );
+    if !website {
+        draft.omit(
+            PUB,
+            "manufacturerContactDetails.manufacturerWebsite",
+            if explicit {
+                "no website is recorded"
+            } else {
+                "no website is recorded, and the electronic address is not a web address"
+            },
+        );
+    }
+    if !email {
+        draft.omit(
+            PUB,
+            "manufacturerContactDetails.manufacturerEmail",
+            if explicit {
+                "no e-mail address is recorded"
+            } else {
+                "no e-mail address is recorded, and the electronic address is not an e-mail address"
+            },
+        );
+    }
 }
 
 /// The manufacturer's contact as the model's website and e-mail members.

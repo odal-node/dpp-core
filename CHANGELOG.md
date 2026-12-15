@@ -27,7 +27,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   own pointer. The battery projection reads `manufacturerWebsite` and `manufacturerEmail` from
   `website` and `email`, and classifies `electronic_address` as before only when neither is
   stated, so a document written before the fields existed still projects. The Commission's
-  battery model has no telephone element, so the number is not projected. **Migration:** add
+  battery model has no telephone element, so the number is not projected. Each contact member
+  that is absent, `manufacturerWebsite` or `manufacturerEmail`, is listed as omitted with its
+  reason. **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
   literals. (#824)
 

@@ -4,7 +4,11 @@
 use serde_json::{Value, json};
 
 use super::common::passport;
-use crate::semantic::{AccessLevel, project_battery};
+use super::omission::{is_listed, omitted};
+use crate::semantic::{AccessLevel, BatteryProjection, project_battery};
+
+const WEBSITE: &str = "manufacturerContactDetails.manufacturerWebsite";
+const EMAIL: &str = "manufacturerContactDetails.manufacturerEmail";
 
 /// The sample passport's electronic address is an e-mail, so a test that sets
 /// the explicit fields can tell whether the address leaked into the result.
@@ -119,6 +123,111 @@ fn the_telephone_is_not_projected() {
             !document.to_string().contains("34 976"),
             "the {} document carries the number: {document}",
             level.key()
+        );
+    }
+}
+
+/// Project the passport, and check that each contact member is listed as omitted exactly
+/// when the emitted contact does not carry it.
+fn project_contact(passport: &dpp_domain::Passport) -> BatteryProjection {
+    let projection = project_battery(passport).expect("the battery projects");
+    let contact = projection.documents[&AccessLevel::Pub]
+        .as_object()
+        .and_then(|document| document.get("manufacturerContactDetails"));
+    for (member, element) in [
+        ("manufacturerWebsite", WEBSITE),
+        ("manufacturerEmail", EMAIL),
+    ] {
+        let emitted = contact.is_some_and(|contact| contact.get(member).is_some());
+        assert_eq!(
+            is_listed(&projection, AccessLevel::Pub, element),
+            !emitted,
+            "`{element}` is listed as omitted exactly when the contact does not carry it"
+        );
+    }
+    projection
+}
+
+#[test]
+fn an_absent_e_mail_is_listed_when_only_the_website_is_stated() {
+    let mut passport = passport("ev");
+    passport.manufacturer.electronic_address = None;
+    passport.manufacturer.website = Some("https://example.com".into());
+    let projection = project_contact(&passport);
+    assert_eq!(
+        omitted(&projection, AccessLevel::Pub, EMAIL).reason,
+        "no e-mail address is recorded"
+    );
+}
+
+#[test]
+fn an_absent_website_is_listed_when_only_the_e_mail_is_stated() {
+    let mut passport = passport("ev");
+    passport.manufacturer.electronic_address = None;
+    passport.manufacturer.email = Some("sales@example.com".into());
+    let projection = project_contact(&passport);
+    assert_eq!(
+        omitted(&projection, AccessLevel::Pub, WEBSITE).reason,
+        "no website is recorded"
+    );
+}
+
+#[test]
+fn no_contact_member_is_listed_when_both_are_stated() {
+    let mut passport = passport("ev");
+    passport.manufacturer.website = Some("https://example.com".into());
+    passport.manufacturer.email = Some("sales@example.com".into());
+    let projection = project_contact(&passport);
+    assert!(!is_listed(&projection, AccessLevel::Pub, WEBSITE));
+    assert!(!is_listed(&projection, AccessLevel::Pub, EMAIL));
+}
+
+#[test]
+fn the_e_mail_is_listed_when_the_electronic_address_is_a_web_address() {
+    let mut passport = passport("ev");
+    passport.manufacturer.website = None;
+    passport.manufacturer.email = None;
+    passport.manufacturer.electronic_address = Some("https://example.com/contact".into());
+    let projection = project_contact(&passport);
+    assert_eq!(
+        omitted(&projection, AccessLevel::Pub, EMAIL).reason,
+        "no e-mail address is recorded, and the electronic address is not an e-mail address"
+    );
+}
+
+#[test]
+fn the_website_is_listed_when_the_electronic_address_is_an_e_mail_address() {
+    let mut passport = passport("ev");
+    passport.manufacturer.website = None;
+    passport.manufacturer.email = None;
+    passport.manufacturer.electronic_address = Some("info@example.com".into());
+    let projection = project_contact(&passport);
+    assert_eq!(
+        omitted(&projection, AccessLevel::Pub, WEBSITE).reason,
+        "no website is recorded, and the electronic address is not a web address"
+    );
+}
+
+#[test]
+fn both_members_are_listed_when_nothing_usable_is_recorded() {
+    for electronic_address in [None, Some("the front desk".to_owned())] {
+        let mut passport = passport("ev");
+        passport.manufacturer.website = None;
+        passport.manufacturer.email = None;
+        passport.manufacturer.electronic_address = electronic_address;
+        let projection = project_contact(&passport);
+        assert!(is_listed(
+            &projection,
+            AccessLevel::Pub,
+            "manufacturerContactDetails"
+        ));
+        assert_eq!(
+            omitted(&projection, AccessLevel::Pub, WEBSITE).reason,
+            "no website is recorded, and the electronic address is not a web address"
+        );
+        assert_eq!(
+            omitted(&projection, AccessLevel::Pub, EMAIL).reason,
+            "no e-mail address is recorded, and the electronic address is not an e-mail address"
         );
     }
 }
