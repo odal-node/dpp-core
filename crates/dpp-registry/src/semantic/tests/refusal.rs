@@ -103,6 +103,31 @@ fn a_critical_raw_material_with_no_concept_is_refused() {
     );
 }
 
+/// A broader name than the concept's is not the concept: plain nickel is not
+/// battery-grade nickel, and the model's rare earths are split into a heavy and a
+/// light concept. Such a name is refused, not matched to the nearest concept.
+#[test]
+fn a_name_broader_than_its_concept_is_refused() {
+    for name in [
+        "nickel",
+        "aluminium",
+        "bauxite",
+        "rare earth elements",
+        "silicon",
+        "titanium",
+        "platinum",
+    ] {
+        let data = with_field("ev", "criticalRawMaterials", json!([{ "name": name }]));
+        assert_eq!(
+            refused(&passport_with(data)),
+            ProjectionError::UnmappedMaterial {
+                name: name.to_owned()
+            },
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn a_refusal_names_what_it_refused_in_its_message() {
     let message = refused(&passport_with(with_field(
