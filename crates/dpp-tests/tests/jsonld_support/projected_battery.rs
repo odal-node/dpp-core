@@ -35,6 +35,7 @@ pub fn passport(category: &str) -> Passport {
         ),
     ];
     passport.manufacturer.registered_trade_name = Some("ExampleCell".into());
+    passport.manufacturer.registered_trade_mark = Some("EXAMPLECELL".into());
     passport.manufacturer.electronic_address = Some("info@example.com".into());
     passport.responsible_operator = Some(ResponsibleOperatorSnapshot {
         operator: make_operator(

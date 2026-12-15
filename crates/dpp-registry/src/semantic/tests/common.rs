@@ -154,6 +154,8 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
             country: Some("ES".into()),
             did_web_url: None,
             registered_trade_name: Some("ExampleCell".into()),
+            registered_trade_mark: Some("EXAMPLECELL".into()),
+            identifier: None,
             electronic_address: Some("info@example.com".into()),
         },
         materials: Vec::new(),

@@ -137,8 +137,10 @@ Nested struct within `Passport.manufacturer`.
 | `address` | `String` | `"address"` | Postal address at which the manufacturer can be contacted |
 | `country` | `Option<String>` | `"country"` | ISO 3166-1 alpha-2, checked against the assigned set, so `XX` is refused |
 | `registered_trade_name` | `Option<String>` | `"registeredTradeName"` | Registered trade name or trade mark, where it differs from `name` (ESPR Art. 27(6)) |
+| `registered_trade_mark` | `Option<String>` | `"registeredTradeMark"` | Registered trade mark, the third alternative Reg. (EU) 2023/1542 Art. 38(7) offers beside the name and the trade name. Omitted when absent |
 | `electronic_address` | `Option<String>` | `"electronicAddress"` | Electronic means of communication: email or contact URL. **Not** `did_web_url`, which resolves keys and is not a way to reach a person |
 | `did_web_url` | `Option<String>` | `"didWebUrl"` | `did:web` URL for DID document resolution |
+| `identifier` | `Option<ActorIdentifier>` | `"identifier"` | The manufacturer's own unique identifier, EN 18219 clause 6 typed, the type the responsible operator uses. Carried whoever the responsible operator is. Omitted when absent |
 
 ESPR **Art. 27(6)** requires the name, registered trade name or trade mark, postal
 address and electronic means of communication **on the public part** of the passport.

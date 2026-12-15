@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::identifier::ActorIdentifier;
+
 /// Manufacturer information embedded in the passport.
 ///
 /// # The contact obligation this has to satisfy
@@ -43,6 +45,9 @@ use serde::{Deserialize, Serialize};
 /// For these two that is not an oversight to be tidied up later — Art. 27(6)(a)
 /// puts the contact details **on the public part** specifically, so classifying
 /// them anywhere else would break the obligation the fields exist to satisfy.
+/// The registered trade mark and the identifier are public with them: the first
+/// is one of Art. 38(7)'s three ways to identify the manufacturer, and the second
+/// identifies the same party.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManufacturerInfo {
@@ -70,6 +75,20 @@ pub struct ManufacturerInfo {
     /// trading name and there is nothing separate to record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registered_trade_name: Option<String>,
+    /// Registered trade mark, where the manufacturer identifies itself by one.
+    ///
+    /// Art. 38(7) of Regulation (EU) 2023/1542: *"Manufacturers shall indicate on
+    /// the battery their name, registered trade name or registered trade mark"*,
+    /// and Annex VI Part A point 1 has the label carry the information identifying
+    /// the manufacturer in accordance with that paragraph. The three are
+    /// alternatives, and a mark is not a name: a word mark and a trading name can
+    /// differ, so [`registered_trade_name`](Self::registered_trade_name) cannot
+    /// hold both.
+    ///
+    /// `Option`, because the envelope is additive-only: a document written before
+    /// this field existed deserialises as `None`, which means **not stated**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registered_trade_mark: Option<String>,
     /// Electronic means of communication through which the manufacturer can be
     /// contacted — an email address, or a contact URL.
     ///
@@ -115,6 +134,24 @@ pub struct ManufacturerInfo {
     pub country: Option<String>,
     /// The manufacturer's `did:web` URL, e.g. `https://acme.example.com/.well-known/did.json`
     pub did_web_url: Option<String>,
+    /// The manufacturer's own unique identifier, typed by EN 18219 clause 6
+    /// scheme, whoever the responsible operator is.
+    ///
+    /// The responsible operator's identifier is on the operator, and the
+    /// operator is the manufacturer only in some passports. This is the
+    /// manufacturer's, so a passport can carry it when the two differ. CIRPASS-2's
+    /// battery shapes (0.4.1) require a unique manufacturer identifier, long-list
+    /// attribute 10, at `dpp:hasManufacturer / dpp:hasUniqueOperatorIdentifier`.
+    ///
+    /// The same type the responsible operator uses, and read the same way: an
+    /// identifier in a scheme this build does not know is kept as it came and is
+    /// not refused, and [`ActorIdentifier::validate`] says whether the one held is
+    /// well formed.
+    ///
+    /// `Option`, because the envelope is additive-only: a document written before
+    /// this field existed deserialises as `None`, which means **not stated**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identifier: Option<ActorIdentifier>,
 }
 
 impl ManufacturerInfo {

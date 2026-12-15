@@ -15,6 +15,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`ManufacturerInfo` gains `identifier`, the manufacturer's own unique identifier.** It is
+  an `ActorIdentifier`, the type the responsible operator uses, serialised `identifier`,
+  omitted when absent, and public with the rest of the manufacturer. It carries the
+  manufacturer's identifier whoever the responsible operator is: CIRPASS-2's battery shapes
+  (0.4.1) require a unique manufacturer identifier. The Commission's battery model has no
+  element for it, so the projection is unchanged. Its JSON-LD term is a literal, as the
+  operator's and the facility's identifiers are. **Migration:** add `identifier: None` to
+  existing `ManufacturerInfo` struct literals. (#816)
+
+- **`ManufacturerInfo` gains `registered_trade_mark`.** Art. 38(7) of Regulation (EU)
+  2023/1542 has a manufacturer indicate its "name, registered trade name or registered trade
+  mark", and a mark is not a trade name. The field is serialised `registeredTradeMark`,
+  omitted when absent, and public. The battery projection emits it as
+  `manufacturerIdentification.manufacturerTrademark` and lists the element as omitted, with
+  its reason, only when no mark is recorded. **Migration:** add `registered_trade_mark: None`
+  to existing `ManufacturerInfo` struct literals. (#804)
+
 - **`Passport` gains `content_specifications`, the content specifications it follows.** It is
   serialised `contentSpecifications`, omitted when empty, and public. For a battery registered
   with the EU registry the entries are the Commission's specification IRIs, one per level. The

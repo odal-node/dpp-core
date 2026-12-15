@@ -44,8 +44,8 @@
 //! example `public+restricted`). Neither's keys are terms or IRIs, so as plain
 //! terms they would be dropped.
 //!
-//! An operator's and a facility's `identifier` is a literal for a different
-//! reason: its members depend on its scheme, and one in a scheme this build does
+//! A manufacturer's, an operator's and a facility's `identifier` is a literal for a
+//! different reason: its members depend on its scheme, and one in a scheme this build does
 //! not know is carried as it came, with members no table here can name. As
 //! terms they would be dropped from the linked-data form of exactly the passports
 //! a newer build wrote.
@@ -150,9 +150,11 @@ const NESTED: &[(&str, &[(&str, Member)])] = &[
             ("name", Leaf),
             ("address", Leaf),
             ("registeredTradeName", Leaf),
+            ("registeredTradeMark", Leaf),
             ("electronicAddress", Leaf),
             ("country", Leaf),
             ("didWebUrl", Leaf),
+            ("identifier", Json),
         ],
     ),
     (

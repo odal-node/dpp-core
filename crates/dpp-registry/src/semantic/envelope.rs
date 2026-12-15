@@ -142,6 +142,14 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
         if let Some(trade) = trade_name {
             object.insert("manufacturerTradeName".to_owned(), json!(trade));
         }
+        if let Some(mark) = info
+            .registered_trade_mark
+            .as_deref()
+            .map(str::trim)
+            .filter(|mark| !mark.is_empty())
+        {
+            object.insert("manufacturerTrademark".to_owned(), json!(mark));
+        }
         Value::Object(object)
     });
     draft.put(
@@ -157,11 +165,17 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
             "no registered trade name is recorded",
         );
     }
-    draft.omit(
-        PUB,
-        "manufacturerIdentification.manufacturerTrademark",
-        "core records no trade mark separately from the registered trade name",
-    );
+    if info
+        .registered_trade_mark
+        .as_deref()
+        .is_none_or(|mark| mark.trim().is_empty())
+    {
+        draft.omit(
+            PUB,
+            "manufacturerIdentification.manufacturerTrademark",
+            "no registered trade mark is recorded",
+        );
+    }
 
     let address = info.address.trim();
     draft.put(

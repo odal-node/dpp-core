@@ -423,6 +423,7 @@ fn the_manufacturer_block_and_the_registrant_are_read_from_the_passport() {
         &json!({
             "manufacturerName": "Example Cell Works Ltd.",
             "manufacturerTradeName": "ExampleCell",
+            "manufacturerTrademark": "EXAMPLECELL",
         })
     );
     assert_eq!(
@@ -515,4 +516,23 @@ fn the_content_specifications_are_recorded_never_derived_from_the_subgroup() {
             level.key()
         );
     }
+}
+
+#[test]
+fn a_blank_trade_mark_is_left_out_and_the_identifier_is_not_projected() {
+    let mut passport = passport("ev");
+    passport.manufacturer.registered_trade_mark = Some("   ".into());
+    passport.manufacturer.identifier = Some(
+        dpp_domain::ActorIdentifier::iso6523(dpp_domain::Icd::lei(), "529900T8BM49AURSDO55")
+            .expect("an LEI"),
+    );
+    let projection = project(&passport);
+    assert_eq!(
+        element(&projection, AccessLevel::Pub, "manufacturerIdentification"),
+        &json!({
+            "manufacturerName": "Example Cell Works Ltd.",
+            "manufacturerTradeName": "ExampleCell",
+        }),
+        "a blank mark is not stated, and the model has no element for the identifier"
+    );
 }

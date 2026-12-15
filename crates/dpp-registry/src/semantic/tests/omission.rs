@@ -274,11 +274,6 @@ fn a_manufacturer_without_a_trade_name_lists_the_trade_name_as_omitted() {
         projection.documents[&AccessLevel::Pub]["manufacturerIdentification"]["manufacturerTradeName"],
         json!("ExampleCell")
     );
-    omitted(
-        &projection,
-        AccessLevel::Pub,
-        "manufacturerIdentification.manufacturerTrademark",
-    );
 }
 
 #[test]
@@ -348,4 +343,26 @@ fn a_model_without_a_batch_and_a_batch_without_a_model_each_list_both_members() 
             .count();
         assert_eq!(listed, 2);
     }
+}
+
+#[test]
+fn a_trade_mark_core_does_not_hold_is_listed_not_invented() {
+    let mut passport = passport("ev");
+    passport.manufacturer.registered_trade_mark = None;
+    let projection = project(&passport);
+    let reason = omitted(
+        &projection,
+        AccessLevel::Pub,
+        "manufacturerIdentification.manufacturerTrademark",
+    )
+    .reason;
+    assert!(reason.contains("trade mark"), "{reason}");
+}
+
+#[test]
+fn a_recorded_trade_mark_is_not_listed_as_omitted() {
+    let projection = project(&passport("ev"));
+    assert!(!projection.omitted.iter().any(|o| o.element
+        == "manufacturerIdentification.manufacturerTrademark"
+        && o.level == AccessLevel::Pub));
 }

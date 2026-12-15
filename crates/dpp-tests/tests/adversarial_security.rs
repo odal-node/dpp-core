@@ -510,6 +510,8 @@ fn passport_validate_catches_bad_fibre_sum() {
             address: "Berlin, DE".into(),
             country: None,
             did_web_url: None,
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
         },

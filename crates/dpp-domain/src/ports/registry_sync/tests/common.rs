@@ -15,6 +15,8 @@ pub(super) fn make_published_passport() -> Passport {
             address: "Berlin".into(),
             country: None,
             did_web_url: None,
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
         },

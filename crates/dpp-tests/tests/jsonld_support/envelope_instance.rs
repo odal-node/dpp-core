@@ -75,6 +75,10 @@ pub fn populate_envelope(passport: &mut Passport, basis: ResponsibilityBasis) {
         electronic_address: Some("https://acme.example.com/contact".into()),
         country: Some("DE".into()),
         did_web_url: Some("https://acme.example.com/.well-known/did.json".into()),
+        registered_trade_mark: Some("ACME".into()),
+        identifier: Some(
+            ActorIdentifier::iso6523(Icd::lei(), "529900T8BM49AURSDO55").expect("an LEI"),
+        ),
     };
 
     passport.materials = vec![MaterialEntry {

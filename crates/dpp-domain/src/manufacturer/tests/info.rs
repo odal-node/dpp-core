@@ -9,6 +9,8 @@ fn manufacturer(country: Option<&str>) -> ManufacturerInfo {
         address: "Alexanderplatz 1, Berlin".to_owned(),
         country: country.map(str::to_owned),
         did_web_url: None,
+        registered_trade_mark: None,
+        identifier: None,
         registered_trade_name: None,
         electronic_address: None,
     }
@@ -150,5 +152,85 @@ fn the_public_view_keeps_the_contact_details() {
     assert_eq!(
         json["manufacturer"]["electronicAddress"],
         "contact@batteries.example"
+    );
+}
+
+/// Art. 38(7) of Regulation (EU) 2023/1542 offers the registered trade name and the
+/// registered trade mark as alternatives, so the two must be able to differ.
+#[test]
+fn a_trade_mark_distinct_from_the_trade_name_round_trips() {
+    let mut info = manufacturer(Some("DE"));
+    info.registered_trade_name = Some("Example Batteries".to_owned());
+    info.registered_trade_mark = Some("EXAMPLE CELL".to_owned());
+
+    let json = serde_json::to_value(&info).expect("serialises");
+    assert_eq!(json["registeredTradeName"], "Example Batteries");
+    assert_eq!(json["registeredTradeMark"], "EXAMPLE CELL");
+
+    let back: ManufacturerInfo = serde_json::from_value(json).expect("deserialises");
+    assert_eq!(back.registered_trade_mark.as_deref(), Some("EXAMPLE CELL"));
+    assert_eq!(
+        back.registered_trade_name.as_deref(),
+        Some("Example Batteries")
+    );
+}
+
+/// The manufacturer's identifier is the operator's type, so it writes the form the
+/// operator's does and reads it back as the same identifier.
+#[test]
+fn a_manufacturer_identifier_round_trips_as_the_operators_does() {
+    use crate::identifier::{ActorIdentifier, Icd};
+
+    let lei = ActorIdentifier::iso6523(Icd::lei(), "529900T8BM49AURSDO55").expect("an LEI");
+    let mut info = manufacturer(Some("DE"));
+    info.identifier = Some(lei.clone());
+
+    let json = serde_json::to_value(&info).expect("serialises");
+    assert_eq!(
+        json["identifier"],
+        serde_json::to_value(&lei).expect("an identifier serialises")
+    );
+
+    let back: ManufacturerInfo = serde_json::from_value(json).expect("deserialises");
+    assert_eq!(back.identifier, Some(lei));
+}
+
+/// A document written before either field existed, with no key for them, must
+/// still read, and an unstated field is omitted rather than written as `null`.
+#[test]
+fn a_document_written_before_the_mark_and_the_identifier_reads_with_neither() {
+    let stored = serde_json::json!({
+        "name": "Example Batteries GmbH",
+        "address": "Alexanderplatz 1, Berlin",
+        "country": "DE",
+        "registeredTradeName": "Example Batteries",
+    });
+    let info: ManufacturerInfo = serde_json::from_value(stored).expect("an old document reads");
+    assert_eq!(info.registered_trade_mark, None);
+    assert_eq!(info.identifier, None);
+
+    let json = serde_json::to_value(&info).expect("serialises");
+    assert!(json.get("registeredTradeMark").is_none(), "{json}");
+    assert!(json.get("identifier").is_none(), "{json}");
+}
+
+/// Both are public with the rest of the manufacturer block, which is what
+/// Art. 38(7) and the identifying role of the identifier call for.
+#[test]
+fn the_public_view_keeps_the_trade_mark_and_the_identifier() {
+    use crate::access::redact_passport;
+    use crate::disclosure::Audience;
+
+    let passport = crate::test_support::fully_populated_passport();
+    let public = redact_passport(&passport, Audience::Public);
+    let json = serde_json::to_value(&public).expect("serialises");
+
+    assert_eq!(
+        json["manufacturer"]["registeredTradeMark"],
+        "EXAMPLE BATTERIES"
+    );
+    assert!(
+        json["manufacturer"]["identifier"].is_object(),
+        "the identifier is in the public view: {json}"
     );
 }

@@ -29,6 +29,8 @@ pub(crate) fn sample_passport() -> Passport {
             address: "Berlin, DE".into(),
             country: None,
             did_web_url: None,
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
         },
@@ -240,6 +242,14 @@ pub(crate) fn fully_populated_passport() -> Passport {
         "https://specifications.example/product/batteries/1.0.0".to_owned(),
     ];
     passport.manufacturer.registered_trade_name = Some("Example Batteries".to_owned());
+    passport.manufacturer.registered_trade_mark = Some("EXAMPLE BATTERIES".to_owned());
+    passport.manufacturer.identifier = Some(
+        crate::identifier::ActorIdentifier::iso6523(
+            crate::identifier::Icd::lei(),
+            "529900T8BM49AURSDO55",
+        )
+        .expect("an LEI"),
+    );
     passport.manufacturer.electronic_address = Some("contact@batteries.example".to_owned());
     passport.derived_from = vec![DerivationRef {
         reference: reference.clone(),
