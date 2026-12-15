@@ -109,11 +109,10 @@ pub struct Passport {
     /// operator states which specifications the passport was written against; this
     /// type does not look them up from the product group or the category.
     ///
-    /// The entries are **identifiers, never fetched**. The Commission's host name
-    /// has no DNS record today, and an entry is a string a reader compares, not an
-    /// address a reader follows. They are also plain string literals in the
-    /// linked-data form, never nodes: a Commission IRI never becomes a node in this
-    /// passport's graph.
+    /// The entries are **identifiers, never fetched**: an entry is a string a
+    /// reader compares, not an address a reader follows. They are also plain
+    /// string literals in the linked-data form, never nodes: a Commission IRI
+    /// never becomes a node in this passport's graph.
     ///
     /// Each entry must be a non-empty absolute `http` or `https` IRI in printable
     /// ASCII, and no entry may repeat; [`Self::validate`] refuses anything else.
