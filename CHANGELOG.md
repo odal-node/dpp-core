@@ -31,7 +31,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   that is absent, `manufacturerWebsite` or `manufacturerEmail`, is listed as omitted with its
   reason. The projected `mailto:` URI percent-encodes the address as RFC 6068 section 2 has it,
   so `sales#team@example.com` is `mailto:sales%23team@example.com` and not a link to `sales`;
-  a value already a `mailto:` URI, in any letter case, is left as it is.
+  a value already a `mailto:` URI, in any letter case, is left as it is. The `electronic_address`
+  fallback recognises `http://`, `https://` and `mailto:` in any letter case, as URI schemes are
+  case-insensitive, and emits the value as stated.
   **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
   literals. (#824)

@@ -278,3 +278,25 @@ fn the_electronic_address_fallback_is_percent_encoded_too() {
         );
     }
 }
+
+/// A URI scheme is case-insensitive (RFC 3986 section 3.1), so the fallback reads
+/// `HTTPS://` as a web address and `MAILTO:` as an e-mail address, and emits the value
+/// as stated, with the scheme in the case it was written.
+#[test]
+fn the_electronic_address_is_classified_whatever_the_case_of_its_scheme() {
+    for (address, member) in [
+        ("HTTPS://example.com/contact", "manufacturerWebsite"),
+        ("Http://example.com", "manufacturerWebsite"),
+        ("MAILTO:info@example.com", "manufacturerEmail"),
+    ] {
+        let mut passport = passport("ev");
+        passport.manufacturer.website = None;
+        passport.manufacturer.email = None;
+        passport.manufacturer.electronic_address = Some(format!("  {address}  "));
+        assert_eq!(
+            contact_of(&passport),
+            Some(json!({ member: address })),
+            "{address:?}"
+        );
+    }
+}

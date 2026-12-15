@@ -238,7 +238,8 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
 /// **Only when neither is stated** is the single
 /// [`electronic_address`](dpp_domain::ManufacturerInfo::electronic_address)
 /// classified by its shape instead, as a web address (the website), a `mailto:` URI or an
-/// address with an `@` (the e-mail). That is the fallback for a document written
+/// address with an `@` (the e-mail), the scheme in any letter case (RFC 3986 section
+/// 3.1) and the value emitted as stated. That is the fallback for a document written
 /// before the two fields existed, which states only the electronic address. Once
 /// either field is stated the electronic address is not read, so it can neither
 /// fill the member the other left out nor contradict the one stated.
@@ -254,9 +255,9 @@ fn contact_details(info: &ManufacturerInfo) -> Option<Value> {
         }
     } else {
         let address = stated(&info.electronic_address)?;
-        if address.starts_with("https://") || address.starts_with("http://") {
+        if has_scheme(address, "https://") || has_scheme(address, "http://") {
             object.insert("manufacturerWebsite".to_owned(), json!(address));
-        } else if address.starts_with("mailto:") || address.contains('@') {
+        } else if has_scheme(address, "mailto:") || address.contains('@') {
             object.insert("manufacturerEmail".to_owned(), json!(mailto(address)));
         } else {
             return None;
