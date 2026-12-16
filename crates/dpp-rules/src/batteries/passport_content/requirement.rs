@@ -298,6 +298,20 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // is `degradation::annex_vii_parameter_set_for`; that the block is owed at
     // all is here.
     ("stateOfHealth", M, M, C),
+    // **`expectedLifetime` has no row, and that is deliberate.** Annex XIII point 4(b)
+    // asks only for "information on the state of health of the battery pursuant to
+    // Article 14", and the guidance's state-of-health data points cover the parameters
+    // of Annex VII Part A only. Annex VII Part B, the expected lifetime parameters of
+    // stationary and LMT batteries (the dates of manufacture and of putting into
+    // service, energy and capacity throughput, harmful events, and full equivalent
+    // cycles), is a duty Article 14(1) places on the battery management system, not a
+    // passport data point: no data point of the guidance carries it. Part B items the
+    // guidance does carry elsewhere keep their own rows (the date of manufacture, the
+    // charge and discharge cycles, the negative events). The field stays optional, so a
+    // passport may state it. The CIRPASS-2 data set, whose basis predates the guidance,
+    // asks for the Part B items for LMT batteries, which is a difference between the two
+    // sources and not a gap in this table. Do not add a row on the strength of it.
+    // Source: guidance v2.0, data points 61 to 66 under Annex XIII point 4(b).
     ("batteryStatus", M, M, M),
     // 4(d): "if applicable" for every category.
     ("usageHistory", C, C, C),
