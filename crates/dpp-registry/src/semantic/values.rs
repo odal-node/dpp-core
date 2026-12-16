@@ -2,7 +2,8 @@
 
 use chrono::{DateTime, Datelike, SecondsFormat, Utc};
 use dpp_domain::{
-    DocumentReference, Histogram, SelfDischargeReading, SelfDischargeUnit, TemperatureRange,
+    DocumentReference, Histogram, SelfDischargeReading, SelfDischargeUnit, TemperatureHistogram,
+    TemperatureRange,
 };
 use serde_json::{Value, json};
 
@@ -189,8 +190,10 @@ pub(super) fn histogram(histogram: &Histogram) -> Result<Value, ProjectionError>
 /// # Errors
 ///
 /// [`ProjectionError::UnmappedValue`] for a unit this build has no concept for.
-pub(super) fn temperature_histogram_set(stored: &Histogram) -> Result<Value, ProjectionError> {
-    let mut histogram = histogram(stored)?;
+pub(super) fn temperature_histogram_set(
+    stored: &TemperatureHistogram,
+) -> Result<Value, ProjectionError> {
+    let mut histogram = histogram(stored.histogram())?;
     if let Some(object) = histogram.as_object_mut() {
         object.insert(
             "observedCharacteristic".to_owned(),

@@ -200,9 +200,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   which is now documented as the count of full cycles, and `temperatureHistogram` and
   `stateOfChargeHistogram` beside the dated readings, which stay. A histogram is stored as its
   recorder made it: a range unit, a value unit and at least one bin of a lower bound, an upper
-  bound and a value that is not negative. The schema and the new `Histogram` type refuse the
-  same documents, and neither compares one bound with another, because the schema language
-  cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
+  bound and a value that is not negative. The key fixes the quantity, so it fixes the range
+  unit: the bounds of `temperatureHistogram` are in `celsius` and those of
+  `stateOfChargeHistogram` in `percent`, and each is refused in the other's unit by the schema
+  and by the types `TemperatureHistogram` and `StateOfChargeHistogram`, on construction and on
+  read. `rangeUnit` stays in the document, which keeps it self-describing. The schema and the
+  types refuse the same documents, and neither compares one bound with another, because the
+  schema language cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
   or not, beside the two totals, which are not read as the sum of their halves, and
   `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum.
 

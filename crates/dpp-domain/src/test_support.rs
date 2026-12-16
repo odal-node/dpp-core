@@ -109,10 +109,9 @@ pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBa
 }
 
 /// A temperature histogram of three bins, in degrees Celsius and hours.
-pub(crate) fn sample_temperature_histogram() -> crate::product_group::Histogram {
-    use crate::product_group::{HistogramBin, HistogramRangeUnit, HistogramValueUnit};
-    crate::product_group::Histogram::new(
-        HistogramRangeUnit::Celsius,
+pub(crate) fn sample_temperature_histogram() -> crate::product_group::TemperatureHistogram {
+    use crate::product_group::{HistogramBin, HistogramValueUnit};
+    crate::product_group::TemperatureHistogram::new(
         HistogramValueUnit::Hours,
         vec![
             HistogramBin::new(-20.0, 0.0, 12.5),
@@ -124,10 +123,9 @@ pub(crate) fn sample_temperature_histogram() -> crate::product_group::Histogram 
 }
 
 /// A state-of-charge histogram of two bins, in percent and percent of the recorded time.
-pub(crate) fn sample_state_of_charge_histogram() -> crate::product_group::Histogram {
-    use crate::product_group::{HistogramBin, HistogramRangeUnit, HistogramValueUnit};
-    crate::product_group::Histogram::new(
-        HistogramRangeUnit::Percent,
+pub(crate) fn sample_state_of_charge_histogram() -> crate::product_group::StateOfChargeHistogram {
+    use crate::product_group::{HistogramBin, HistogramValueUnit};
+    crate::product_group::StateOfChargeHistogram::new(
         HistogramValueUnit::Percent,
         vec![
             HistogramBin::new(0.0, 50.0, 35.0),

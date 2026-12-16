@@ -108,7 +108,7 @@ fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), Projecti
         "stateOfChargeHistogram",
         usage
             .and_then(|u| u.state_of_charge_histogram.as_ref())
-            .map(|histogram| values::histogram(histogram).map(|bins| json!([bins])))
+            .map(|histogram| values::histogram(histogram.histogram()).map(|bins| json!([bins])))
             .transpose()?,
         NO_HISTOGRAM,
     );

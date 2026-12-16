@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::environmental_reading::EnvironmentalReading;
-use super::histogram::Histogram;
+use super::pinned_histograms::{StateOfChargeHistogram, TemperatureHistogram};
 use super::state_of_charge_reading::StateOfChargeReading;
 
 /// Recorded use history of one physical battery — Annex XIII point 4(d).
@@ -52,12 +52,13 @@ pub struct UsageHistory {
     /// which carries the duty of Annex XIII point 4(d) to state the operating
     /// environmental conditions; this one is voluntary and never read from or turned into
     /// those readings. One histogram, since another would say which of the two it replaces.
+    /// Its bounds are in degrees Celsius, and in no other unit.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub temperature_histogram: Option<Histogram>,
+    pub temperature_histogram: Option<TemperatureHistogram>,
     /// The state of charge of the battery as a histogram, in the bins its recorder chose.
     /// It stands beside [`state_of_charge`](Self::state_of_charge), which carries the duty
     /// of Annex XIII point 4(d); this one is voluntary and is neither read from nor turned
-    /// into those readings.
+    /// into those readings. Its bounds are in percent, and in no other unit.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub state_of_charge_histogram: Option<Histogram>,
+    pub state_of_charge_histogram: Option<StateOfChargeHistogram>,
 }

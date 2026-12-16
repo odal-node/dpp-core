@@ -580,6 +580,33 @@ fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
     }
 }
 
+/// Every member of the two histograms, reached through the shared bin definition, carries its
+/// own class in the policy built from the schema, and it is the individual tier's.
+#[test]
+fn every_histogram_member_is_classified_individual_by_path() {
+    use dpp_domain::Disclosure;
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
+        for member in [
+            "rangeUnit",
+            "valueUnit",
+            "bins",
+            "bins.lowerBound",
+            "bins.upperBound",
+            "bins.value",
+        ] {
+            let path = format!("usageHistory.{key}.{member}");
+            assert_eq!(
+                policy.field_disclosure.get(&path),
+                Some(&Disclosure::Individual),
+                "{path}"
+            );
+        }
+    }
+}
+
 #[test]
 fn expired_battery_credential_denied() {
     let subject = DppCredentialSubject {

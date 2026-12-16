@@ -381,7 +381,7 @@ no member carries:
 | New key | Beside | Holds |
 |---|---|---|
 | `usageHistory.chargingCycles`, `.dischargingCycles` | `chargeDischargeCycles`, the count of full cycles | each count on its own |
-| `usageHistory.temperatureHistogram`, `.stateOfChargeHistogram` | `operatingConditions`, `stateOfCharge` | a `Histogram` as recorded |
+| `usageHistory.temperatureHistogram`, `.stateOfChargeHistogram` | `operatingConditions`, `stateOfCharge` | a histogram as recorded, its range unit pinned to the key |
 | `harmfulEvents.hoursAboveTemperatureRange`, `.hoursBelowTemperatureRange`, `.hoursChargingAboveTemperatureRange`, `.hoursChargingBelowTemperatureRange` | the two totals of hours | the split of each total |
 | `harmfulEvents.overchargeEvents` | `deepDischargeEvents` | the number of overcharge events |
 | `stateOfHealth.remainingCapacityAh`, `.remainingPowerCapabilityW` (stationary and light-means set) | `remainingCapacityPct`, `remainingPowerCapabilityPct` | the measured value, in ampere-hours and watts |
@@ -394,9 +394,12 @@ from a percentage, and a series is kept as it was recorded. The remaining usable
 in `dynamicPerformance` because the electric-vehicle state of health holds the state of
 certified energy and nothing else, and the stationary set is the annex's own list of five.
 
-A `Histogram` has a range unit, a value unit and at least one bin of a lower bound, an upper
-bound and a non-negative value. The bins are the ones the recorder chose and are never
-rebuilt from the dated readings. The schema and the type refuse the same histograms: the
+A histogram has a range unit, a value unit and at least one bin of a lower bound, an upper
+bound and a non-negative value. The key fixes the quantity and so the range unit: the bounds
+of `temperatureHistogram` are in `celsius` and those of `stateOfChargeHistogram` in `percent`,
+and each key refuses the other's unit, in the schema and in the types `TemperatureHistogram`
+and `StateOfChargeHistogram`, on construction and on read. `rangeUnit` stays in the document.
+The bins are the ones the recorder chose and are never rebuilt from the dated readings. The schema and the type refuse the same histograms: the
 schema language cannot compare a bin's two bounds, so neither does the type. A plain
 figure, such as the hours or a measured value, is refused by the schema when negative and
 read by the type as the number it is, as for every neighbouring figure; a document that
@@ -415,7 +418,8 @@ validates is one the type reads.
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
-  distribution as recorded, refused on read when it has no bin or a negative value
+  distribution as recorded, refused on read when it has no bin or a negative value;
+  `TemperatureHistogram` and `StateOfChargeHistogram` wrap it with the range unit its key fixes
 
 Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.12.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own

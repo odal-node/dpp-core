@@ -107,3 +107,76 @@ fn reading_refuses_what_construction_refuses_and_nothing_else() {
         .is_err()
     );
 }
+
+#[test]
+fn a_temperature_histogram_states_celsius_and_no_other_unit() {
+    let histogram =
+        TemperatureHistogram::new(HistogramValueUnit::Hours, bins()).expect("a valid histogram");
+    assert_eq!(
+        histogram.histogram().range_unit(),
+        HistogramRangeUnit::Celsius
+    );
+    let wire = serde_json::to_value(&histogram).expect("serialises");
+    assert_eq!(wire["rangeUnit"], json!("celsius"));
+    assert_eq!(
+        serde_json::from_value::<TemperatureHistogram>(wire).expect("reads back"),
+        histogram
+    );
+
+    let percent = json!({ "rangeUnit": "percent", "valueUnit": "hours", "bins": [
+        { "lowerBound": 0.0, "upperBound": 1.0, "value": 1.0 }
+    ] });
+    assert!(serde_json::from_value::<TemperatureHistogram>(percent.clone()).is_err());
+    // The general form reads it, and converting it refuses.
+    let general: Histogram = serde_json::from_value(percent).expect("a histogram");
+    assert_eq!(
+        TemperatureHistogram::try_from(general).expect_err("percent bounds"),
+        HistogramError::RangeUnit {
+            expected: HistogramRangeUnit::Celsius
+        }
+    );
+}
+
+#[test]
+fn a_state_of_charge_histogram_states_percent_and_no_other_unit() {
+    let histogram = StateOfChargeHistogram::new(HistogramValueUnit::Percent, bins())
+        .expect("a valid histogram");
+    assert_eq!(
+        histogram.histogram().range_unit(),
+        HistogramRangeUnit::Percent
+    );
+    let wire = serde_json::to_value(&histogram).expect("serialises");
+    assert_eq!(wire["rangeUnit"], json!("percent"));
+    assert_eq!(
+        serde_json::from_value::<StateOfChargeHistogram>(wire).expect("reads back"),
+        histogram
+    );
+
+    let celsius = json!({ "rangeUnit": "celsius", "valueUnit": "percent", "bins": [
+        { "lowerBound": 0.0, "upperBound": 1.0, "value": 1.0 }
+    ] });
+    assert!(serde_json::from_value::<StateOfChargeHistogram>(celsius.clone()).is_err());
+    let general: Histogram = serde_json::from_value(celsius).expect("a histogram");
+    assert_eq!(
+        StateOfChargeHistogram::try_from(general).expect_err("celsius bounds"),
+        HistogramError::RangeUnit {
+            expected: HistogramRangeUnit::Percent
+        }
+    );
+}
+
+#[test]
+fn a_pinned_histogram_refuses_what_a_histogram_refuses() {
+    assert_eq!(
+        TemperatureHistogram::new(HistogramValueUnit::Hours, vec![]).expect_err("no bin"),
+        HistogramError::NoBins
+    );
+    assert_eq!(
+        StateOfChargeHistogram::new(
+            HistogramValueUnit::Hours,
+            vec![HistogramBin::new(0.0, 1.0, -1.0)]
+        )
+        .expect_err("a negative value"),
+        HistogramError::NegativeBinValue { bin: 0 }
+    );
+}

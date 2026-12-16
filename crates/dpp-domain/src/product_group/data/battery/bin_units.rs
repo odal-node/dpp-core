@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 /// `stateOfChargePct`). A histogram's bounds sit in one array and cannot carry a
 /// name each, so the unit is a member of the histogram and a closed list: a unit
 /// that is free text could not be told from another spelling of the same unit,
-/// and a reader could not rely on any of them.
+/// and a reader could not rely on any of them. Which unit is right follows from the
+/// quantity, and the key a histogram sits under fixes the quantity, so each key allows
+/// one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

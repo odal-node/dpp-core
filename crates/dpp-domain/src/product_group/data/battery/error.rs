@@ -25,6 +25,12 @@ pub enum HistogramError {
         /// The position of the first bin at fault.
         bin: usize,
     },
+    /// The histogram states a range unit other than the one the key it sits under fixes.
+    #[error("the bounds of this histogram are stated in {expected:?}, and in no other unit")]
+    RangeUnit {
+        /// The one range unit the key allows.
+        expected: super::bin_units::HistogramRangeUnit,
+    },
     /// A bound or a value is not a finite number. JSON has no such number, so a document
     /// cannot carry one.
     #[error("bin {bin} holds a figure that is not a finite number")]

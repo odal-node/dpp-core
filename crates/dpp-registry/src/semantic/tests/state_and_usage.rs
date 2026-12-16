@@ -307,38 +307,53 @@ fn the_state_of_charge_histogram_is_a_one_element_array_of_the_models_histogram(
 
 #[test]
 fn the_units_of_a_histogram_map_to_the_models_concepts_and_the_bins_are_as_recorded() {
-    for (range, value, range_notation, value_notation) in [
-        ("celsius", "hours", "degreeCelsius", "hour"),
-        ("celsius", "percent", "degreeCelsius", "percent"),
-        ("percent", "hours", "percent", "hour"),
-        ("percent", "percent", "percent", "percent"),
+    // The range unit is the key's own, and the value unit is the recorder's.
+    for (key, range, range_notation) in [
+        ("temperatureHistogram", "celsius", "degreeCelsius"),
+        ("stateOfChargeHistogram", "percent", "percent"),
     ] {
-        let histogram = json!({
-            "rangeUnit": range,
-            "valueUnit": value,
-            // Reversed and overlapping bounds are stated as they were recorded.
-            "bins": [
-                { "lowerBound": 10.0, "upperBound": 0.0, "value": 1.0 },
-                { "lowerBound": -5.0, "upperBound": 5.0, "value": 0.0 }
-            ]
-        });
-        let data = with_field(
-            "ev",
-            "usageHistory",
-            json!({ "stateOfChargeHistogram": histogram }),
-        );
-        let projection = project(&passport_with(data));
-        assert_eq!(
-            res3(&projection, "stateOfChargeHistogram"),
-            &json!([{
-                "binRangeUnit": format!("{CORE}measurement-unit#{range_notation}"),
-                "binValueUnit": format!("{CORE}measurement-unit#{value_notation}"),
-                "bin": [
-                    { "lowerBound": 10.0, "upperBound": 0.0, "binValue": 1.0 },
-                    { "lowerBound": -5.0, "upperBound": 5.0, "binValue": 0.0 }
+        for (value, value_notation) in [("hours", "hour"), ("percent", "percent")] {
+            let histogram = json!({
+                "rangeUnit": range,
+                "valueUnit": value,
+                // Reversed and overlapping bounds are stated as they were recorded.
+                "bins": [
+                    { "lowerBound": 10.0, "upperBound": 0.0, "value": 1.0 },
+                    { "lowerBound": -5.0, "upperBound": 5.0, "value": 0.0 }
                 ]
-            }])
-        );
+            });
+            let data = with_field("ev", "usageHistory", json!({ key: histogram }));
+            let projection = project(&passport_with(data));
+            let bins = json!([
+                { "lowerBound": 10.0, "upperBound": 0.0, "binValue": 1.0 },
+                { "lowerBound": -5.0, "upperBound": 5.0, "binValue": 0.0 }
+            ]);
+            let range_unit = format!("{CORE}measurement-unit#{range_notation}");
+            let value_unit = format!("{CORE}measurement-unit#{value_notation}");
+            let stated = if key == "temperatureHistogram" {
+                json!({
+                    "environmentalConditionHistogram": [{
+                        "observedCharacteristic":
+                            format!("{CORE}observed-characteristic#temperature"),
+                        "binRangeUnit": range_unit,
+                        "binValueUnit": value_unit,
+                        "bin": bins
+                    }]
+                })
+            } else {
+                json!([{
+                    "binRangeUnit": range_unit,
+                    "binValueUnit": value_unit,
+                    "bin": bins
+                }])
+            };
+            let element = if key == "temperatureHistogram" {
+                "environmentalConditionHistogramSet"
+            } else {
+                "stateOfChargeHistogram"
+            };
+            assert_eq!(res3(&projection, element), &stated, "{key} {value}");
+        }
     }
 }
 

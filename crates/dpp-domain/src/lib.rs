@@ -95,9 +95,9 @@ pub use crate::{
         HistogramError, HistogramRangeUnit, HistogramValueUnit, LifecycleStage,
         MaterialComposition, MattressData, ProductGroup, ProductGroupData, ProductionRoute,
         RepairCriterion, RepairabilityScore, SelfDischargeReading, SelfDischargeUnit,
-        StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
-        SystemBoundary, TemperatureRange, TextileData, ToyData, TyreData, UnmodelledPayload,
-        UsageHistory, WasteBatteryManagement,
+        StateOfChargeHistogram, StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry,
+        SvhcSubstance, SystemBoundary, TemperatureHistogram, TemperatureRange, TextileData,
+        ToyData, TyreData, UnmodelledPayload, UsageHistory, WasteBatteryManagement,
     },
     status::PassportStatus,
     transfer::{

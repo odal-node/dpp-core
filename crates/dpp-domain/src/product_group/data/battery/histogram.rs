@@ -43,6 +43,11 @@ impl HistogramBin {
 /// those in bins holds a histogram rather than a series of readings, and a series
 /// cannot be turned back into the bins it never had.
 ///
+/// This is the general form. Under `usageHistory` a histogram is a
+/// [`TemperatureHistogram`](super::TemperatureHistogram) or a
+/// [`StateOfChargeHistogram`](super::StateOfChargeHistogram), which pin the range unit to
+/// the quantity the key names.
+///
 /// A histogram has at least one bin and no bin holds a negative value; both the
 /// schema and this type refuse a histogram that breaks either. Neither checks that
 /// a bin's lower bound is below its upper bound, or that bins do not overlap: the
