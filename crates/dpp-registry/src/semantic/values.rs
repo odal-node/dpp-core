@@ -1,10 +1,12 @@
 //! The value shapes the model uses: unit values, value ranges, and dates.
 
 use chrono::{DateTime, Datelike, SecondsFormat, Utc};
-use dpp_domain::{DocumentReference, TemperatureRange};
+use dpp_domain::{
+    DocumentReference, Histogram, SelfDischargeReading, SelfDischargeUnit, TemperatureRange,
+};
 use serde_json::{Value, json};
 
-use super::vocabulary;
+use super::{ProjectionError, vocabulary};
 
 /// Why a quantity is left out when it is not a finite number. JSON has no `NaN` or
 /// infinity: `serde_json` writes either as `null`, and the model asks for a number.
@@ -101,4 +103,99 @@ pub(super) fn whole_years(years: f64) -> Option<u64> {
 /// states it in milliohms, and the conversion is exact in decimal.
 pub(super) fn ohms_from_milliohms(milliohms: f64) -> f64 {
     milliohms / 1000.0
+}
+
+/// A self-discharge rate in percent per year. The model states the rate in the unit
+/// `percent`, and its definition says per year; a rate stored per year is as it is, and a
+/// rate stored per month is multiplied by twelve, which is exact in decimal. A rate is never
+/// converted the other way.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a unit this build has no conversion for.
+pub(super) fn percent_per_year(reading: &SelfDischargeReading) -> Result<f64, ProjectionError> {
+    match reading.unit {
+        SelfDischargeUnit::PercentPerMonth => Ok(reading.value * 12.0),
+        SelfDischargeUnit::PercentPerYear => Ok(reading.value),
+        _ => Err(ProjectionError::UnmappedValue {
+            element: "selfDischargeRateSeries.unit",
+        }),
+    }
+}
+
+/// The model's `selfDischargingRateSet` for a series of dated rates, or `None` when no rate
+/// of the series converts to a finite number: such a rate is not stated.
+///
+/// `recordedTime` is the newest stated rate's time, and `selfDischargingRate` is the series in
+/// time order, each rate in percent per year by [`percent_per_year`]. Rates of one moment keep
+/// the order they were stored in.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a rate in a unit this build has no conversion for.
+pub(super) fn self_discharging_rate_set(
+    readings: &[SelfDischargeReading],
+) -> Result<Option<Value>, ProjectionError> {
+    let mut stated: Vec<(DateTime<Utc>, f64)> = Vec::with_capacity(readings.len());
+    for reading in readings {
+        let rate = percent_per_year(reading)?;
+        if rate.is_finite() {
+            stated.push((reading.recorded_at, rate));
+        }
+    }
+    // `sort_by_key` is stable.
+    stated.sort_by_key(|(at, _)| *at);
+    let Some(&(newest, _)) = stated.last() else {
+        return Ok(None);
+    };
+    let rates: Vec<Value> = stated
+        .iter()
+        .filter_map(|(_, rate)| unit(vocabulary::PERCENT, *rate))
+        .collect();
+    Ok(Some(json!({
+        "recordedTime": date_time(newest),
+        "selfDischargingRate": rates,
+    })))
+}
+
+/// The model's histogram for a stored one: its two units as the model's measurement-unit
+/// concepts, and each bin as it was recorded.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a unit this build has no concept for.
+pub(super) fn histogram(histogram: &Histogram) -> Result<Value, ProjectionError> {
+    let bins: Vec<Value> = histogram
+        .bins()
+        .iter()
+        .map(|bin| {
+            json!({
+                "lowerBound": bin.lower_bound,
+                "upperBound": bin.upper_bound,
+                "binValue": bin.value,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "binRangeUnit": vocabulary::unit(vocabulary::histogram_range_unit(histogram.range_unit())?),
+        "binValueUnit": vocabulary::unit(vocabulary::histogram_value_unit(histogram.value_unit())?),
+        "bin": bins,
+    }))
+}
+
+/// The model's `environmentalConditionHistogramSet` for a stored temperature histogram: one
+/// histogram, with the temperature as the characteristic it observes.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a unit this build has no concept for.
+pub(super) fn temperature_histogram_set(stored: &Histogram) -> Result<Value, ProjectionError> {
+    let mut histogram = histogram(stored)?;
+    if let Some(object) = histogram.as_object_mut() {
+        object.insert(
+            "observedCharacteristic".to_owned(),
+            json!(vocabulary::temperature()),
+        );
+    }
+    Ok(json!({ "environmentalConditionHistogram": [histogram] }))
 }

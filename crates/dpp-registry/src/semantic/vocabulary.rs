@@ -1,7 +1,8 @@
 //! The Commission model's code lists, and the core values each one is read from.
 
 use dpp_domain::{
-    BatteryChemistry, BatteryStatus, BatteryType, Granularity, HazardSymbol, PassportStatus,
+    BatteryChemistry, BatteryStatus, BatteryType, Granularity, HazardSymbol, HistogramRangeUnit,
+    HistogramValueUnit, PassportStatus,
 };
 
 use super::ProjectionError;
@@ -19,6 +20,7 @@ pub(super) const OHM: &str = "ohm";
 pub(super) const PERCENT: &str = "percent";
 pub(super) const DEGREE_CELSIUS: &str = "degreeCelsius";
 pub(super) const RECIPROCAL_HOUR: &str = "reciprocalHour";
+pub(super) const HOUR: &str = "hour";
 
 /// The IRI of a measurement-unit concept, such as the one for `ohm`.
 pub(super) fn unit(notation: &str) -> String {
@@ -28,6 +30,40 @@ pub(super) fn unit(notation: &str) -> String {
 /// The IRI of the temperature the model's value ranges are stated against.
 pub(super) fn temperature() -> String {
     format!("{CORE_VOCABS}observed-characteristic#temperature")
+}
+
+/// The measurement-unit notation for the unit a histogram's bounds are stated in.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a unit this build has no notation for.
+pub(super) fn histogram_range_unit(
+    unit: HistogramRangeUnit,
+) -> Result<&'static str, ProjectionError> {
+    match unit {
+        HistogramRangeUnit::Celsius => Ok(DEGREE_CELSIUS),
+        HistogramRangeUnit::Percent => Ok(PERCENT),
+        _ => Err(ProjectionError::UnmappedValue {
+            element: "histogram.rangeUnit",
+        }),
+    }
+}
+
+/// The measurement-unit notation for the unit a histogram's bin values are stated in.
+///
+/// # Errors
+///
+/// [`ProjectionError::UnmappedValue`] for a unit this build has no notation for.
+pub(super) fn histogram_value_unit(
+    unit: HistogramValueUnit,
+) -> Result<&'static str, ProjectionError> {
+    match unit {
+        HistogramValueUnit::Hours => Ok(HOUR),
+        HistogramValueUnit::Percent => Ok(PERCENT),
+        _ => Err(ProjectionError::UnmappedValue {
+            element: "histogram.valueUnit",
+        }),
+    }
 }
 
 /// The battery category's concept, which the model's subgroup follows from.

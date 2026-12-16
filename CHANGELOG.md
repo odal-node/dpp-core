@@ -231,6 +231,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and the detailed composition stay out, each with the reason that the model keys them by
   language and core records none. (#787, #810, #825)
 
+  It also emits what the individual-battery tier now stores. `selfDischargingRateSet` is the
+  dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
+  and `recordedTime` is the time of the newest rate. A rate stored per month is multiplied by
+  twelve, a conversion `percent_per_year` names and states where the value is emitted, as
+  `ohms_from_milliohms` does for a resistance. A rate that is not a finite number once converted
+  is left out. `remainingCapacity` and `remainingPowerCapability` are emitted only from the
+  values stored in ampere-hours and watts, and never computed from a percentage; where only the
+  percentages are stored the elements are listed as omitted, with that reason.
+  `numberOfChargingCycles` and `numberOfDischargingCycles` are each stored count as the model's
+  one-element array, and the full cycle count is neither split nor taken for either. The
+  temperature histogram becomes the `environmentalConditionHistogramSet`, with the temperature
+  as the characteristic it observes, and the state-of-charge histogram the model's
+  `stateOfChargeHistogram`, each with its units as the model's measurement-unit concepts. The
+  dated readings are never turned into histograms. The LMT battery's `res3` document is now
+  valid and conformant under the Commission's schemas and shapes, and the two gaps the oracle
+  tracked for it are closed. (#788, #804, #811)
+
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
   They take the `http` or `https` scheme in any letter case, as RFC 3986 section 3.1 has an
