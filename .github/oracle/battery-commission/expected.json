@@ -970,7 +970,7 @@
     },
     "v3/crosswalk/count/disagreements" : {
       "verdict" : "COUNTED",
-      "results" : 33,
+      "results" : 35,
       "messages" : ""
     },
     "v3/crosswalk/count/not-carried" : {
