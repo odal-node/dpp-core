@@ -36,7 +36,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   to 71 is recorded and changes no level, and the CIRPASS-2 crosswalk follows the moved rows.
   **Migration:** state `separateCollectionSymbolApplied` (`true` or `false`), `detailedComposition`
   and `sparePartsDocument` before a first publish. The structured composition, the part numbers,
-  the contacts and the marking text may still be stated.
+  the contacts and the marking text may still be stated. (#844)
 
 - **`dueDiligenceUrl` is not to be filled before 18 August 2028, a year later than it was.** Data
   point 19 of version 4 of the Commission's guidance has the information of the report of Art.
@@ -51,7 +51,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   publish, where it was accepted from 2027, and an operator placing a battery in that window is no
   longer asked for `dueDiligenceOperatorScope`. A battery placed from 18 August 2028 is judged as a
   battery placed from 18 August 2027 was. **Migration:** leave `dueDiligenceUrl` out of a battery
-  placed before 18 August 2028.
+  placed before 18 August 2028. (#844)
 
 - **A first publish holds `productGroupData` to the schema version the passport declares.**
   `Passport::transition_to` now runs `Passport::check_declared_schema` on `Draft` to
@@ -289,7 +289,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   declares `integrity` in every place a reference sits, labelled as the reference is, and a
   schema test holds the pattern and the type to the same answer. The Commission's semantic model
   has no element for an integrity value, so the projection writes nothing for it, and a test pins
-  that. The JSON-LD context gets its term from the schema, under `dpp:`.
+  that. The JSON-LD context gets its term from the schema, under `dpp:`. (#844)
 
 - **`dismantlingInformationDocument`, `sparePartsDocument`, `safetyMeasuresDocument` and
   `testReportDocument` hold a list of references, and `dpp-domain` gains `DocumentList` and
@@ -307,7 +307,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   resource, so it emits the reference of a list of one, and leaves the element out, with its
   reason, for a list of several: it neither chooses one nor drops the others silently.
   `due_diligence_assurances` holds the same list, one reference to each assurance. **Migration:**
-  wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array.
+  wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array. (#844)
 
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
   chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
