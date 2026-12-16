@@ -47,14 +47,8 @@
       "issues" : [ "#814" ],
       "messages" : [ "SEM-BAT-MSG-046" ]
     }, {
-      "issues" : [ "#788" ],
-      "messages" : [ "SEM-BAT-MSG-078" ]
-    }, {
       "issues" : [ "#814" ],
       "messages" : [ "SEM-BAT-MSG-025", "SEM-BAT-MSG-032", "SEM-BAT-MSG-034", "SEM-BAT-MSG-059" ]
-    }, {
-      "issues" : [ "#811" ],
-      "messages" : [ "SEM-BAT-MSG-075", "SEM-BAT-MSG-076" ]
     } ]
   },
   "observations" : {
@@ -369,9 +363,9 @@
       "messages" : ""
     },
     "v1/projection/lmt/res3" : {
-      "verdict" : "INVALID",
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v2/baseline/a-framed-battery-passport-carrying-every-field-of-schema-1.0.0/as-emitted" : {
       "verdict" : "NOT_APPLICABLE",
@@ -842,10 +836,10 @@
       "messages" : ""
     },
     "v2/projection/lmt/res3" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/vacuous/no-matching-type/ind-pub" : {
       "verdict" : "NOT_APPLICABLE",
