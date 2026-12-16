@@ -77,3 +77,58 @@ fn the_optional_fields_beside_an_owed_point_are_not_demanded() {
     p.transition_to(PassportStatus::Published)
         .expect("points 2(a) and 2(b) are owed through the structured fields");
 }
+
+/// A draft is never upcast on a read, so one that declares v2.11.0 can be handed a key
+/// only v2.12.0 knows. A served view drops a key the declared version does not classify,
+/// so publishing it would leave the key out of what readers receive: first publish
+/// refuses, and says to declare the version the data was written for.
+#[test]
+fn a_draft_carrying_a_newer_key_than_the_version_it_declares_is_refused() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    p.schema_version = "2.11.0".into();
+    let err = p
+        .transition_to(PassportStatus::Published)
+        .expect_err("the data carries keys v2.11.0 does not have");
+    let paths = match &err {
+        crate::error::dpp::DppError::Validation(v) => v
+            .errors
+            .iter()
+            .map(|e| e.field.as_str())
+            .collect::<Vec<_>>(),
+        other => panic!("a validation error, not {other}"),
+    };
+    assert_eq!(paths.first(), Some(&"/schemaVersion"), "{paths:?}");
+    assert!(err.to_string().contains("declare the version"), "{err}");
+    assert!(!p.retention_locked, "a refused publish must not lock");
+    assert_eq!(p.status, PassportStatus::Draft);
+    // Nothing was rewritten: the declared version is what it was.
+    assert_eq!(p.schema_version, "2.11.0");
+
+    // Declared as written, it publishes.
+    p.schema_version = crate::test_support::current_schema_version("battery");
+    p.transition_to(PassportStatus::Published)
+        .expect("declared as the data was written for");
+}
+
+/// A declared version the registry has no schema for is refused, not skipped.
+#[test]
+fn an_unknown_declared_version_is_refused() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    p.schema_version = "9.9.9".into();
+    p.transition_to(PassportStatus::Published)
+        .expect_err("there is no schema to hold the data to");
+}
+
+/// The check is made once, at first publish: a document already published is not judged
+/// again against the version it declares.
+#[test]
+fn a_republish_is_not_held_to_the_declared_version_again() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    p.transition_to(PassportStatus::Published)
+        .expect("publishes");
+    p.transition_to(PassportStatus::Suspended)
+        .expect("suspends");
+    p.schema_version = "2.11.0".into();
+    p.transition_to(PassportStatus::Published)
+        .expect("a republish is not re-gated");
+}

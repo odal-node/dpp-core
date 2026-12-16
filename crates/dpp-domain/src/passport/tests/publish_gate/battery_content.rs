@@ -90,6 +90,8 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         // and no due diligence report: the gate has every fact it needs and
         // nothing the date decides is missing. Tests about the date set their own.
         placed_on_market_date: Some(MARCH_2027),
+        // Declared, because first publish holds the data to the version it declares.
+        schema_version: crate::test_support::current_schema_version("battery"),
         ..crate::test_support::sample_passport()
     }
 }

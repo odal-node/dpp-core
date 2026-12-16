@@ -15,6 +15,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A first publish holds `productGroupData` to the schema version the passport declares.**
+  `Passport::transition_to` now runs `Passport::check_declared_schema` on `Draft` to
+  `Published`, which validates the data strictly against the registry's schema for the
+  declared `schema_version` and refuses otherwise, naming `/schemaVersion` and every failure. A
+  draft is never upcast on a read, so one that declared an older version could be handed a key
+  only a later version knows. The content gate reads the data by category and not by declared
+  version, and a served view drops every key the declared version does not classify, so such a
+  draft would have published with those keys missing from what readers receive. A declared
+  version the registry has no schema for is refused, not skipped; an untyped product group is
+  checked only where the registry holds a schema for it. Nothing is upgraded or rewritten, and
+  a republish is not judged again. The check is not available on `wasm32`, where the registry is
+  not. **Migration:** declare the schema version the data was written for before publishing a
+  draft. (#835)
+
 - **`BatteryData` gains eight fields, and the battery content table asks for the typed forms.**
   Battery schema v2.12.0 states five pointers to documents as typed references, the ten
   waste-battery items of Art. 74(1) points (a) to (f) of Regulation (EU) 2023/1542 one by one,
