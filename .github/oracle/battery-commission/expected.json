@@ -34,6 +34,27 @@
       },
       "unhandled-sh-and" : {
         "v3" : [ "unhandled-construct:sh:and" ]
+      },
+      "crosswalk-missing-entry" : {
+        "v3" : [ "missing-entry" ]
+      },
+      "crosswalk-stale-entry" : {
+        "v3" : [ "stale-entry" ]
+      },
+      "crosswalk-unknown-battery-path" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-unknown-envelope-path" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-unknown-prefix" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-wrong-requires-flag" : {
+        "v3" : [ "wrong-requires-flag" ]
+      },
+      "crosswalk-two-outcomes" : {
+        "v3" : [ "malformed-entry" ]
       }
     },
     "vacuous" : {
@@ -48,6 +69,9 @@
       "no-recycled-content" : {
         "v3" : [ "attribute-50", "attribute-53" ]
       }
+    },
+    "crosswalk" : {
+      "v3" : "CONSISTENT"
     },
     "tracked" : [ {
       "issues" : [ "#814" ],
@@ -933,6 +957,71 @@
       "verdict" : "NOT_APPLICABLE",
       "focusNodes" : 0,
       "messages" : ""
+    },
+    "v3/crosswalk/cirpass2" : {
+      "verdict" : "CONSISTENT",
+      "results" : 0,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/carried" : {
+      "verdict" : "COUNTED",
+      "results" : 118,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/disagreements" : {
+      "verdict" : "COUNTED",
+      "results" : 33,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/not-carried" : {
+      "verdict" : "COUNTED",
+      "results" : 2,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/out-of-core" : {
+      "verdict" : "COUNTED",
+      "results" : 0,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/paths" : {
+      "verdict" : "COUNTED",
+      "results" : 120,
+      "messages" : ""
+    },
+    "v3/negative/crosswalk-missing-entry/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "missing-entry"
+    },
+    "v3/negative/crosswalk-stale-entry/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "stale-entry"
+    },
+    "v3/negative/crosswalk-two-outcomes/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "malformed-entry"
+    },
+    "v3/negative/crosswalk-unknown-battery-path/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-unknown-envelope-path/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-unknown-prefix/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-wrong-requires-flag/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "wrong-requires-flag"
     },
     "v3/negative/no-unique-product-identifier/cirpass2/industrial" : {
       "verdict" : "VIOLATIONS",
