@@ -154,10 +154,20 @@ pub struct BatteryData {
     /// URL to supply chain due diligence documentation (Art. 47–52).
     /// Must link to a publicly accessible policy describing the due
     /// diligence process for raw material sourcing.
+    ///
+    /// Not to be filled for a battery placed on the market before 18 August 2028:
+    /// data point 19 of version 4 of the Commission's guidance has the passport carry
+    /// the information of the report of Art. 52(3) from that date, and the content
+    /// gate refuses it earlier. The due diligence obligations themselves apply from
+    /// 18 August 2027 (Art. 48(1)).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_diligence_url: Option<String>,
 
     /// Cathode active material composition.
+    ///
+    /// Optional detail beside [`detailed_composition`](Self::detailed_composition),
+    /// which carries Annex XIII point 2(a) as the guidance gives it, as free text. It
+    /// has no row in the content table, and stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cathode_material: Option<Vec<MaterialComposition>>,
 
@@ -467,7 +477,9 @@ pub struct BatteryData {
     /// the errata note in `crate::schemas`.
     ///
     /// Text, and never read as the statement that the Art. 13(4) symbol is applied:
-    /// that is [`separate_collection_symbol_applied`](Self::separate_collection_symbol_applied).
+    /// that is [`separate_collection_symbol_applied`](Self::separate_collection_symbol_applied),
+    /// which carries the point in the content table, as the guidance gives its format
+    /// as a yes or a no. This text is optional, and stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marking_information: Option<String>,
 
@@ -517,11 +529,19 @@ pub struct BatteryData {
     /// `restricted`: point 2 is available to notified bodies, market
     /// surveillance authorities **and** holders of a legitimate interest. The
     /// other half of 2(b) is [`BatteryData::spare_parts_contacts`].
+    ///
+    /// Optional detail, with no row in the content table: version 4 of the guidance
+    /// gives the part numbers and the contacts as one data point, a link to documents,
+    /// which [`spare_parts_document`](Self::spare_parts_document) carries. Stays
+    /// readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub component_part_numbers: Option<Vec<String>>,
 
     /// Contact details of sources for replacement spares — Annex XIII point
     /// 2(b). `restricted`.
+    ///
+    /// Optional detail, with no row in the content table: the point is carried by
+    /// [`spare_parts_document`](Self::spare_parts_document). Stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spare_parts_contacts: Option<String>,
 
@@ -573,7 +593,7 @@ pub struct BatteryData {
     /// The operator's declaration against Art. 47, first paragraph: whether it
     /// is subject to the due diligence chapter or under its turnover threshold.
     ///
-    /// Read only for a battery placed on the market from 18 August 2027 that is
+    /// Read only for a battery placed on the market from 18 August 2028 that is
     /// not second-life, because only there does `dueDiligenceUrl` turn on it.
     /// Absent is **not** an exemption: such a battery's first publish is refused
     /// until it is declared. See [`DueDiligenceOperatorScope`].
@@ -604,11 +624,14 @@ pub struct BatteryData {
     /// The documents giving the spare part replacement details — Annex XIII point
     /// 2(b) — as typed references, one to each. `restricted`.
     ///
-    /// **Added beside**, not in place of,
+    /// **Beside**, and not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
     /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
-    /// part numbers and the contacts themselves, and both stay current. The
-    /// documents are optional, because the point is owed through them.
+    /// part numbers and the contacts themselves, and both stay current. Version 4 of
+    /// the Commission's guidance gives the two as **one** data point, data point 47,
+    /// as "web link(s) to the document(s) and corresponding integrities", so this is
+    /// the key that carries the point in the content table: any one reference
+    /// satisfies it, and the other two are optional.
     ///
     /// A list, never empty and never repeating, in the schema and in the type. See
     /// [`DocumentList`].
@@ -658,8 +681,10 @@ pub struct BatteryData {
     /// [`cathode_material`](Self::cathode_material),
     /// [`anode_material`](Self::anode_material) and
     /// [`electrolyte_material`](Self::electrolyte_material), which carry the
-    /// active materials by weight. The text is optional, because the point is
-    /// owed through the structured composition. It holds no language.
+    /// active materials by weight and stay readable as optional detail. Version 4 of
+    /// the Commission's guidance gives the detailed composition (data point 46) as
+    /// "free text", so this is the key that carries the point in the content table.
+    /// It holds no language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_composition: Option<String>,
 
@@ -777,8 +802,9 @@ pub struct BatteryData {
     ///
     /// An explicit statement and never an inference: [`marking_information`](Self::marking_information)
     /// holds the markings as text, and a text that says something is not the statement that
-    /// this symbol is on the battery. It has no row in the content table, because the point
-    /// is owed through `marking_information`.
+    /// this symbol is on the battery. It carries the row of the marking point in the content
+    /// table, because version 4 of the Commission's guidance gives that data point (41) as
+    /// "Yes/No": either answer is a statement and satisfies it, and absent does not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub separate_collection_symbol_applied: Option<bool>,
 }

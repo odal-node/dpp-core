@@ -15,6 +15,44 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **The battery content table follows version 4 of the Commission's guidance, and three points move
+  to the key that states their format.** *Digital Batteries Passport, data points by category*,
+  version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
+  Art. 13(4), is Yes/No, so its row moves from `markingInformation` to
+  `separateCollectionSymbolApplied`: either answer is a statement and satisfies it, and absent
+  does not. Data point 46, the detailed composition, is free text, so its rows move from
+  `cathodeMaterial`, `anodeMaterial` and `electrolyteMaterial` to `detailedComposition`. Data point
+  47, the part numbers and the contacts of sources for replacement spares, is one data point given
+  as web link(s), so its rows move from `componentPartNumbers` and `sparePartsContacts` to
+  `sparePartsDocument`, any one reference of which satisfies it. Each key that loses a row stays
+  readable and becomes optional, and is never barred. A first publish therefore refuses a battery
+  that omits the new three, and no longer refuses one that omits the six. Data point 25, the rated
+  capacity of point 1(g), is not to be filled as a repetition of data point 11, and its row is
+  dropped: it named a top-level key no schema declares, so it could never be reached, and
+  `annex_xiii_requirement("ratedCapacityAh", ..)` now answers `Unknown`, not `NotApplicable`. Data
+  points 5 (the manufacturer's web and email address) and 40 (the discharge C-rate) are optional
+  in version 4 and have no row, as the table has no optional level. The table and its comments
+  cite the version and its numbering, the applicability wording version 4 gives for data points 51
+  to 71 is recorded and changes no level, and the CIRPASS-2 crosswalk follows the moved rows.
+  **Migration:** state `separateCollectionSymbolApplied` (`true` or `false`), `detailedComposition`
+  and `sparePartsDocument` before a first publish. The structured composition, the part numbers,
+  the contacts and the marking text may still be stated.
+
+- **`dueDiligenceUrl` is not to be filled before 18 August 2028, a year later than it was.** Data
+  point 19 of version 4 of the Commission's guidance has the information of the report of Art.
+  52(3) required in the passport from 18 August 2028, where version 2.0 said August 2027. The law
+  has not moved: Art. 48(1), as replaced by Regulation (EU) 2025/1561, applies the due diligence
+  obligations from 18 August 2027, and `DUE_DILIGENCE_REQUIRED_FROM` stays that date. Only the
+  passport's content moves, to the new constant `DUE_DILIGENCE_PASSPORT_FROM`.
+  `due_diligence_scope` answers `NotYetBinding` for a battery placed before it, the row of the
+  table follows, and the obligation calendar's `battery.due-diligence-report` event is on 18 August
+  2028, citing Art. 52(3) and the guidance. **A change of behaviour:** a battery placed on the
+  market from 18 August 2027 to 17 August 2028 that states `dueDiligenceUrl` is refused at first
+  publish, where it was accepted from 2027, and an operator placing a battery in that window is no
+  longer asked for `dueDiligenceOperatorScope`. A battery placed from 18 August 2028 is judged as a
+  battery placed from 18 August 2027 was. **Migration:** leave `dueDiligenceUrl` out of a battery
+  placed before 18 August 2028.
+
 - **A first publish holds `productGroupData` to the schema version the passport declares.**
   `Passport::transition_to` now runs `Passport::check_declared_schema` on `Draft` to
   `Published`, which validates the data strictly against the registry's schema for the
@@ -58,9 +96,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
   a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
   `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
-  dotted path) and `chemicalSymbols`. `sparePartsDocument` and `detailedComposition` carry no
-  row and are optional: point 2(b) is owed through `componentPartNumbers` and
-  `sparePartsContacts`, and point 2(a) through the structured composition. A battery draft that
+  dotted path) and `chemicalSymbols`. `sparePartsDocument` and `detailedComposition` carry the
+  rows of points 2(b) and 2(a), as version 4 of the Commission's guidance gives those points as
+  links and as free text (see the entry on that version). A battery draft that
   states only a superseded key is refused at first publish until it states the typed form,
   though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
   `dismantling_information_document: None`, `spare_parts_document: None`,
@@ -90,7 +128,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `recycledContent*Pct` shares) and the one a category does
   not owe (`capacityThresholdForExhaustionPct` for LMT and industrial batteries).
   `dueDiligenceUrl` is refused only while the table says it is not to be filled for the placing
-  date, and is accepted from 18 August 2027 where Art. 47 does not exempt the battery. A
+  date, and is accepted from 18 August 2028 where Art. 47 does not exempt the battery (see the
+  entry on that date). A
   republish is not judged again. The plugin's warning is unchanged. **Migration:** remove those
   fields from a draft before publishing it. (#839)
 
@@ -366,7 +405,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   share, and `separateCollectionSymbolApplied` states that the symbol of Art. 13(4) is
   applied. Both are public and optional, and neither is derived: a voltage with no range of its
   own is not given the shared one in the data, and the statement is never read from
-  `markingInformation`, which keeps its requirement row. The statement has no row of its own. The AAS battery submodel projects the three ranges as it projects the
+  `markingInformation`. The statement carries the row of the marking point, as version 4 of the
+  Commission's guidance gives it as Yes/No (see the entry on that version). The AAS battery submodel projects the three ranges as it projects the
   shared one. (#819)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`

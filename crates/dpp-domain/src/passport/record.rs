@@ -1510,7 +1510,7 @@ impl Passport {
     ///
     /// Some obligations turn on facts about the battery rather than on its
     /// category alone: today, whether `dueDiligenceUrl` is owed turns on the
-    /// placing-on-market date and, from 18 August 2027, on the operator's Art. 47
+    /// placing-on-market date and, from 18 August 2028, on the operator's Art. 47
     /// declaration. When a fact an obligation needs is absent, the obligation
     /// has no answer, and this refuses with **one** error per missing fact,
     /// naming every field waiting on it. That is stated once here, for every
