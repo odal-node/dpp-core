@@ -6,6 +6,7 @@ mod disclosure_nesting;
 mod embedded;
 mod prose;
 mod serialisation;
+mod typed_model_values;
 mod typed_state_and_usage;
 mod typed_values;
 mod validation;

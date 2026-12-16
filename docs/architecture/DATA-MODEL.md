@@ -285,7 +285,7 @@ format.
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
 
-**This section does not list every field.** `BatteryData` carries 77, and a
+**This section does not list every field.** `BatteryData` carries 84, and a
 hand-maintained copy of that list is the same drift that let four Annex VI Part A fields
 sit in the type for seven schema versions with no schema property to validate against.
 The authoritative pair is:
@@ -295,7 +295,7 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.12.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  77 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  84 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
   that the two sets are equal, in both directions and at every depth, for every typed
   product group: a sample with every `Option` set is serialised and its keys are compared
   with the current schema's properties. A schema alternative the sample does not select
@@ -406,6 +406,33 @@ read by the type as the number it is, as for every neighbouring figure; a docume
 validates is one the type reads. The schema declares the same maximum, 4294967295, on every
 count the type reads as a 32-bit integer, so that holds for them at the top of the range too.
 
+**The public tier gains model-level values in v2.12.0, and none is derived.** Every one is
+optional. Each is stored as declared and never computed from a figure beside it:
+
+| New key | Beside | Class | Holds |
+|---|---|---|---|
+| `cycleLifeDischargeCRate` | `cycleLifeTestCRate`, which is the **charge** C-rate | `public` | the discharge C-rate of the cycle-life test, Annex XIII point 1(p) |
+| `batteryProductNumber`, `batteryOtherIdentificationElement` | `batteryModelId` and the envelope's `batchId` and `serialNumber` | `public` | the two elements Art. 38(6) allows in place of a model identification with a batch or serial number, Annex VI Part A point 2 |
+| `certifiedUsableEnergyKwh` | `ratedCapacityKwh`, `ratedEnergyWh` | `public` | the certified usable energy of the model, in kilowatt-hours |
+| `powerToEnergyRatioWPerWh` | `originalPowerCapabilityW`, `ratedEnergyWh` | `public` | the ratio of Annex IV Part B point 2, in watts per watt-hour, as declared |
+| `initialSelfDischargeRate.value`, `initialSelfDischargeRate.unit` | `stateOfHealth.selfDischargeRatePctPerMonth` and the series, which belong to one battery | `restricted` | the rate of the model when new and the unit it is stated in, percent per month or per year |
+| `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
+
+The registered trade mark of Art. 38(7) is `manufacturer.registeredTradeMark` on the
+envelope and needs no key here. The Commission's guidance does not list these points, and
+lists the charge C-rate alone, which `cycleLifeTestCRate` carries. So none has a row in the
+content table: an unlisted field answers `Unknown`, which says nobody has read the
+guidance against it. The unit of
+a figure is fixed by its key. A self-discharge rate is the one figure that states its own
+unit, because a rate per month and a rate per year are both in use, and the two are never
+converted into each other when stored. The schema refuses a negative figure, and the type
+reads any number, as for every neighbouring figure: a document that validates is one the
+type reads. The list of assurances is refused when it is empty or holds one reference
+twice, by the schema (`minItems` and `uniqueItems`) and by the type, on construction and on
+read. A reference in it states its title as text or leaves it out, so a stored `null` is
+refused by the schema and read as absent by the type, and `uniqueItems` cannot tell a
+missing title from a `null` one.
+
 **Helper types:**
 
 - `MaterialComposition { name, weight_pct, cas_number }`
@@ -418,6 +445,8 @@ count the type reads as a 32-bit integer, so that holds for them at the top of t
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in
+- `SelfDischargeRate { value, unit }`: the same without the date, for the rate of the model when new
+- `DueDiligenceAssurances`: the third-party assurances, one `DocumentReference` each, never empty and never repeating
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
   distribution as recorded, refused on read when it has no bin or a negative value;
   `TemperatureHistogram` and `StateOfChargeHistogram` wrap it with the range unit its key fixes

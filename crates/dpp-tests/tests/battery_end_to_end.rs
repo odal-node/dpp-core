@@ -256,6 +256,33 @@ fn make_battery_passport() -> Passport {
                 manufacturing_place: Some("DE:München".into()),
                 battery_model_id: Some("VD-4680-LFP".into()),
                 battery_passport_number: Some("b6c2f0a1-0000-4000-8000-000000000001".into()),
+                // The model-level values of v2.12.0. The rate and the assurances are built
+                // from their wire forms: the rate is non-exhaustive and the list is checked.
+                cycle_life_discharge_c_rate: Some(0.5),
+                battery_product_number: Some("VD-4680-LFP-PN".into()),
+                battery_other_identification_element: Some("Cell format 4680, series B".into()),
+                certified_usable_energy_kwh: Some(0.31),
+                power_to_energy_ratio_w_per_wh: Some(2.5),
+                initial_self_discharge_rate: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "value": 1.2,
+                        "unit": "percentPerMonth"
+                    }))
+                    .expect("the self-discharge rate"),
+                ),
+                due_diligence_assurances: Some(
+                    serde_json::from_value(serde_json::json!([
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-a.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-b.pdf",
+                            "mediaType": "application/pdf"
+                        }
+                    ]))
+                    .expect("the assurances"),
+                ),
             })),
             "2.0.0",
         )

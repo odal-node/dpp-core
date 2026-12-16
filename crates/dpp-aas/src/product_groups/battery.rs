@@ -89,7 +89,9 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     //
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
     //   `euDeclarationOfConformityDocument`, `markingInformation`,
-    //   `wasteBatteryInformation`, `wasteBatteryManagement`. This submodel is a
+    //   `wasteBatteryInformation`, `wasteBatteryManagement`,
+    //   `dueDiligenceAssurances` (a list of references to assurance documents).
+    //   This submodel is a
     //   technical-data snapshot, and a reference to a document is not a
     //   property of the asset.
     // - **Annex XIII points 2 and 3** — `componentPartNumbers`,
@@ -119,6 +121,10 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         "capacityThresholdForExhaustionPct"
     );
     push_opt_double!(b.cycle_life_test_c_rate, "cycleLifeTestCRate");
+    push_opt_double!(b.cycle_life_discharge_c_rate, "cycleLifeDischargeCRate");
+    // Model-level values with their unit in the key, as their neighbours have.
+    push_opt_double!(b.certified_usable_energy_kwh, "certifiedUsableEnergyKwh");
+    push_opt_double!(b.power_to_energy_ratio_w_per_wh, "powerToEnergyRatioWPerWh");
     push_opt_double!(b.operating_temp_min_c, "operatingTempMinC");
     push_opt_double!(b.operating_temp_max_c, "operatingTempMaxC");
     push_opt_double!(b.recycled_content_lead_pct, "recycledContentLeadPct");
@@ -147,6 +153,11 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // passport envelope and never sees product group data; this is the only place they
     // can reach a consumer at all.
     push_opt_str!(b.battery_model_id, "batteryModelId");
+    push_opt_str!(b.battery_product_number, "batteryProductNumber");
+    push_opt_str!(
+        b.battery_other_identification_element,
+        "batteryOtherIdentificationElement"
+    );
     push_opt_str!(b.battery_passport_number, "batteryPassportNumber");
     push_opt_str!(b.manufacturing_place, "manufacturingPlace");
     if let Some(when) = b.manufacturing_date {
@@ -238,6 +249,21 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
                 },
             ));
         }
+    }
+
+    // The self-discharge rate of the model when new. A rate means nothing without its
+    // unit, so it projects as a collection, as a temperature range does.
+    if let Some(rate) = b.initial_self_discharge_rate {
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "initialSelfDischargeRate".to_owned(),
+                value: vec![
+                    double_property("value", rate.value, None),
+                    string_property("unit", &enum_wire_str(&rate.unit), None),
+                ],
+                semantic_id: None,
+            },
+        ));
     }
 
     // Annex VI Part A point 8 — the substances themselves, not a document about

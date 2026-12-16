@@ -154,6 +154,15 @@ pub(crate) fn sample_self_discharge_series() -> Vec<crate::product_group::SelfDi
     ]
 }
 
+/// Two different third-party assurance documents.
+pub(crate) fn sample_due_diligence_assurances() -> crate::product_group::DueDiligenceAssurances {
+    crate::product_group::DueDiligenceAssurances::new(vec![
+        sample_document("assurance-a"),
+        sample_document("assurance-b"),
+    ])
+    .expect("two different references")
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {
@@ -208,6 +217,13 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         waste_battery_management: None,
         chemical_symbols: None,
         detailed_composition: None,
+        cycle_life_discharge_c_rate: None,
+        battery_product_number: None,
+        battery_other_identification_element: None,
+        certified_usable_energy_kwh: None,
+        power_to_energy_ratio_w_per_wh: None,
+        initial_self_discharge_rate: None,
+        due_diligence_assurances: None,
         recycled_content_reporting_year: None,
         rated_capacity_kwh: None,
         carbon_footprint_class: None,

@@ -5,11 +5,13 @@ use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
 use super::chemical_symbols::ChemicalSymbols;
+use super::due_diligence_assurances::DueDiligenceAssurances;
 use super::dynamic_performance::DynamicPerformance;
 use super::expected_lifetime::ExpectedLifetime;
 use super::hazardous_substance::{HazardSymbol, HazardousSubstance};
 use super::material_composition::MaterialComposition;
 use super::operator_scope::DueDiligenceOperatorScope;
+use super::self_discharge_rate::SelfDischargeRate;
 use super::state_of_health::StateOfHealth;
 use super::temperature_range::TemperatureRange;
 use super::usage_history::UsageHistory;
@@ -427,7 +429,15 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commercial_warranty_period_months: Option<u32>,
 
-    /// C-rate of the relevant cycle-life test — Annex XIII point 1(p).
+    /// The **charge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p).
+    ///
+    /// Point 1(p) asks for the C-rate of the test, and the cycle-life test applies
+    /// two: the rate the battery is charged at and the rate it is discharged at.
+    /// This key holds the charge rate, which the Commission's guidance makes
+    /// mandatory for electric vehicle and LMT batteries and applicable to some
+    /// industrial ones. The discharge rate is
+    /// [`cycle_life_discharge_c_rate`](Self::cycle_life_discharge_c_rate).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cycle_life_test_c_rate: Option<f64>,
 
@@ -623,6 +633,80 @@ pub struct BatteryData {
     /// owed through the structured composition. It holds no language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_composition: Option<String>,
+
+    // ── v2.12.0 — model-level values, all optional ───────────────────────────
+    // Each is stored as declared. None is computed from another, from the
+    // figures beside it, or from the passport envelope.
+    /// The **discharge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p), the half of the point that
+    /// [`cycle_life_test_c_rate`](Self::cycle_life_test_c_rate), the charge rate,
+    /// does not state. Optional for every category.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle_life_discharge_c_rate: Option<f64>,
+
+    /// The product number of the battery — Annex VI Part A point 2, which has
+    /// the label bear the information identifying the battery in accordance with
+    /// Art. 38(6): a model identification and a batch or serial number, *"or
+    /// product number or another element allowing their identification"*.
+    ///
+    /// Stands beside [`battery_model_id`](Self::battery_model_id), the passport's
+    /// `batchId` and its `serialNumber`, which carry the point; none of the three
+    /// needs this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_product_number: Option<String>,
+
+    /// Another element that allows the battery to be identified — Art. 38(6) of
+    /// Regulation (EU) 2023/1542, as for
+    /// [`battery_product_number`](Self::battery_product_number). It holds no
+    /// language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_other_identification_element: Option<String>,
+
+    /// The certified usable battery energy of the model, in kilowatt-hours.
+    ///
+    /// Beside [`rated_capacity_kwh`](Self::rated_capacity_kwh) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh), the other model-level energy
+    /// values, and not in [`DynamicPerformance`], whose
+    /// [`remaining_usable_energy_kwh`](DynamicPerformance::remaining_usable_energy_kwh)
+    /// is what **one** battery holds now. Annex VII Part A names no such figure,
+    /// and the certified energy its state of certified energy is a percentage of is
+    /// this one, so it is stated, never computed from either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub certified_usable_energy_kwh: Option<f64>,
+
+    /// The ratio between the nominal battery power and the battery energy, in
+    /// watts per watt-hour, as declared — Annex IV Part B point 2, one of the
+    /// elements that explain the measurements of Part A.
+    ///
+    /// Stored as declared, never computed from
+    /// [`original_power_capability_w`](Self::original_power_capability_w) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh): the two are not necessarily
+    /// the nominal power and the energy the ratio was declared for. A watt per
+    /// watt-hour is a reciprocal hour, the unit a C-rate is stated in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_to_energy_ratio_w_per_wh: Option<f64>,
+
+    /// The self-discharge rate of the model when new, with the unit it is stated
+    /// in. `restricted`: the rate is not in the public tier.
+    ///
+    /// Not [`StateOfHealth`]'s current rate or its series, which belong to one
+    /// battery and sit in the individual tier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_self_discharge_rate: Option<SelfDischargeRate>,
+
+    /// The third-party assurances of the recognised due diligence schemes the
+    /// operator takes part in, one reference to each assurance document. Art. 53
+    /// of Regulation (EU) 2023/1542 has the Commission recognise due diligence
+    /// schemes, and Art. 51 has a notified body verify the policy of an operator
+    /// that does not rely on one.
+    ///
+    /// Beside [`due_diligence_url`](Self::due_diligence_url), the address of the
+    /// report of Art. 52(3). A list, each assurance stated once: a repeat is
+    /// refused on construction and on read, as the schema's `uniqueItems` refuses
+    /// it. An empty list is refused, since it states nothing: a battery with no
+    /// assurance leaves the key out. See [`DueDiligenceAssurances`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_diligence_assurances: Option<DueDiligenceAssurances>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

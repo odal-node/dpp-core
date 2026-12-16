@@ -12,8 +12,8 @@ use crate::product_group::data::electronics::{
 };
 use crate::product_group::*;
 use crate::test_support::{
-    sample_document, sample_state_of_charge_histogram, sample_temperature_histogram,
-    sample_waste_battery_management,
+    sample_document, sample_due_diligence_assurances, sample_state_of_charge_histogram,
+    sample_temperature_histogram, sample_waste_battery_management,
 };
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
@@ -199,6 +199,16 @@ pub(super) fn battery() -> ProductGroupData {
                 .expect("two different symbols"),
         ),
         detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
+        cycle_life_discharge_c_rate: Some(0.5),
+        battery_product_number: Some("PN-4680-LFP".into()),
+        battery_other_identification_element: Some("Series 4680, cell format B".into()),
+        certified_usable_energy_kwh: Some(0.31),
+        power_to_energy_ratio_w_per_wh: Some(2.5),
+        initial_self_discharge_rate: Some(SelfDischargeRate::new(
+            1.2,
+            SelfDischargeUnit::PercentPerMonth,
+        )),
+        due_diligence_assurances: Some(sample_due_diligence_assurances()),
     }))
 }
 

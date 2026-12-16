@@ -81,6 +81,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
+- **`BatteryData` gains seven model-level fields.** Battery schema v2.12.0 adds
+  `cycle_life_discharge_c_rate`, `battery_product_number`,
+  `battery_other_identification_element`, `certified_usable_energy_kwh`,
+  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate` and
+  `due_diligence_assurances`, each optional and omitted when absent, so a passport written
+  before them reads as it did and one that carries them reads on a build that knows only the
+  earlier keys. `dpp-domain` gains the types `SelfDischargeRate` and `DueDiligenceAssurances`
+  (with `DueDiligenceAssurancesError`). **Migration:** add `cycle_life_discharge_c_rate: None`,
+  `battery_product_number: None`, `battery_other_identification_element: None`,
+  `certified_usable_energy_kwh: None`, `power_to_energy_ratio_w_per_wh: None`,
+  `initial_self_discharge_rate: None` and `due_diligence_assurances: None` to existing
+  `BatteryData` struct literals. (#804, #817)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -228,6 +241,28 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
   health, the use history and the harmful events where they were, not projected.
   (#788, #804, #811, #817)
+
+  The same schema also adds model-level values, every one optional and none derived.
+  `cycleLifeDischargeCRate` is the discharge C-rate of the cycle-life test, public, beside
+  `cycleLifeTestCRate`, which is documented as the charge C-rate and keeps its requirement row.
+  `batteryProductNumber` and `batteryOtherIdentificationElement`, public, are the two elements
+  Art. 38(6) of Regulation (EU) 2023/1542 allows in place of a model identification with a
+  batch or serial number; the registered trade mark of Art. 38(7) is already
+  `ManufacturerInfo::registered_trade_mark`. `certifiedUsableEnergyKwh` sits beside the other
+  model-level energy values, and `powerToEnergyRatioWPerWh` is the ratio of Annex IV Part B
+  point 2 as declared, in watts per watt-hour, both public. `initialSelfDischargeRate` is a
+  rate with the unit it is stated in, percent per month or per year, labelled `restricted`
+  because the list it comes from shows it to persons with a legitimate interest and to
+  authorities and not to the public. `dueDiligenceAssurances` is a list of
+  `DocumentReference`, one per third-party assurance of a recognised due diligence scheme,
+  public, never empty and never repeating, in the schema and in the type. A figure is
+  refused when negative by the schema, and read by the type as the number it is; a text is
+  refused when blank by the schema, and every unit is fixed by its key except the rate's,
+  which states its own. None has a requirement row: the Commission's guidance lists none of
+  these points.
+  The AAS battery submodel projects the figures and the identification elements as it
+  projects their neighbours, and the initial self-discharge rate as a collection of its figure
+  and its unit, and leaves the list of assurances out with the other document-shaped items. (#804, #817)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part

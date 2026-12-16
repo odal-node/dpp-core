@@ -23,9 +23,10 @@ pub mod unmodelled;
 pub use aluminium::AluminiumData;
 pub use battery::{
     BatteryChemistry, BatteryData, BatteryStatus, BatteryType, ChemicalSymbols,
-    ChemicalSymbolsError, DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading,
-    ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
-    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition,
+    ChemicalSymbolsError, DueDiligenceAssurances, DueDiligenceAssurancesError,
+    DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading, ExpectedLifetime,
+    HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin, HistogramError,
+    HistogramRangeUnit, HistogramValueUnit, MaterialComposition, SelfDischargeRate,
     SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
     StateOfHealth, TemperatureHistogram, TemperatureRange, UsageHistory, WasteBatteryManagement,
 };

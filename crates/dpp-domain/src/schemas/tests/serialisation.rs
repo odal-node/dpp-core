@@ -31,7 +31,8 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprintClass,
         ChemicalSymbols, CriticalRawMaterial, DueDiligenceOperatorScope, DynamicPerformance,
         EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance,
-        MaterialComposition, StateOfChargeReading, StateOfHealth, TemperatureRange, UsageHistory,
+        MaterialComposition, SelfDischargeRate, SelfDischargeUnit, StateOfChargeReading,
+        StateOfHealth, TemperatureRange, UsageHistory,
     };
     use chrono::{NaiveDate, TimeZone as _, Utc};
 
@@ -191,6 +192,16 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
                 .expect("two different symbols"),
         ),
         detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
+        cycle_life_discharge_c_rate: Some(0.5),
+        battery_product_number: Some("PN-4680-LFP".into()),
+        battery_other_identification_element: Some("Series 4680, cell format B".into()),
+        certified_usable_energy_kwh: Some(0.31),
+        power_to_energy_ratio_w_per_wh: Some(2.5),
+        initial_self_discharge_rate: Some(SelfDischargeRate::new(
+            1.2,
+            SelfDischargeUnit::PercentPerMonth,
+        )),
+        due_diligence_assurances: Some(crate::test_support::sample_due_diligence_assurances()),
     };
 
     let registry = VersionedSchemaRegistry::new();

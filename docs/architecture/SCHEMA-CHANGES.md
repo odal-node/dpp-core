@@ -185,10 +185,15 @@ No property or requirement changed.
 
 | Property | Change | Before | After |
 |---|---|---|---|
+| `batteryOtherIdentificationElement` | added | absent | `string\|null` |
+| `batteryProductNumber` | added | absent | `string\|null` |
+| `certifiedUsableEnergyKwh` | added | absent | `number\|null` |
 | `chemicalSymbols` | added | absent | `array\|null` |
 | `commercialWarrantyPeriodMonths` | constraint changed | none | `maximum=4294967295` |
+| `cycleLifeDischargeCRate` | added | absent | `number\|null` |
 | `detailedComposition` | added | absent | `string\|null` |
 | `dismantlingInformationDocument` | added | absent | `object\|null` |
+| `dueDiligenceAssurances` | added | absent | `array\|null` |
 | `dynamicPerformance/expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
 | `dynamicPerformance/remainingUsableEnergyKwh` | added | absent | `number\|null` |
 | `euDeclarationOfConformityDocument` | added | absent | `object\|null` |
@@ -199,6 +204,8 @@ No property or requirement changed.
 | `expectedLifetime/harmfulEvents/hoursChargingBelowTemperatureRange` | added | absent | `number\|null` |
 | `expectedLifetime/harmfulEvents/overchargeEvents` | added | absent | `integer\|null` |
 | `expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
+| `initialSelfDischargeRate` | added | absent | `object\|null` |
+| `powerToEnergyRatioWPerWh` | added | absent | `number\|null` |
 | `safetyMeasuresDocument` | added | absent | `object\|null` |
 | `sparePartsDocument` | added | absent | `object\|null` |
 | `testReportDocument` | added | absent | `object\|null` |
