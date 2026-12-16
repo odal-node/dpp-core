@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Battery gates: the European Commission's JSON Schemas and SHACL shapes for
+  batteries, and CIRPASS-2's battery shapes, run offline over this workspace's
+  battery passports and over controls.
+
+  Run by `.github/workflows/battery-commission-oracle.yml`.
+
+  Deliberately outside the Rust workspace and outside `just check`. Building the
+  whole workspace with zero infrastructure is a property this project states
+  publicly, and a JVM toolchain in the main gate would end that.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.odal-node.oracle</groupId>
+  <artifactId>battery-commission-oracle</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+  <name>Battery gates against the Commission model</name>
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <!--
+      Pinned exactly. Both libraries are somebody else's judgement about what
+      their specification permits, and an unpinned upgrade would turn their
+      tightening into our red build on code that did not change. Moving a pin is
+      a deliberate edit with a visible diff, and `jars.sha256` is regenerated in
+      the same commit.
+
+      Jena 6.3.0 is the latest release on Maven Central at the time of writing:
+      its SHACL engine judges the shapes. networknt 3.0.9 is the latest of the
+      Java validators that implement JSON Schema draft 2020-12, which is what
+      every Commission schema declares in `$schema`, and it loads `$ref`s
+      through a caller-supplied loader, so the schemas are resolved from the
+      fetched files and never over the network.
+    -->
+    <jena.version>6.3.0</jena.version>
+    <networknt.version>3.0.9</networknt.version>
+    <slf4j.version>2.0.20</slf4j.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.jena</groupId>
+      <artifactId>jena-shacl</artifactId>
+      <version>${jena.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${networknt.version}</version>
+    </dependency>
+    <!-- Both libraries log through SLF4J; one provider, so the output is not interleaved with noise. -->
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-simple</artifactId>
+      <version>${slf4j.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.1</version>
+      </plugin>
+
+      <!--
+        Copies the resolved runtime set next to the classes, so the oracle runs
+        with `java -cp` and the exact jars can be listed and checksummed.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <id>copy-runtime-set</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+              <includeScope>runtime</includeScope>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

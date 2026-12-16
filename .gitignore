@@ -113,3 +113,6 @@ keys.json
 .github/oracle/jades/target/
 .github/oracle/jades/dependency-reduced-pom.xml
 
+# The battery gates' Maven output: classes and the resolved jar set (CI-only)
+.github/oracle/battery-commission/target/
+
