@@ -27,6 +27,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             cas_number: None,
         }])
     };
+    let owes_exhaustion_threshold = matches!(battery_type, crate::product_group::BatteryType::Ev);
     let data = BatteryData {
         battery_type,
         battery_weight_kg: Some(400.0),
@@ -37,10 +38,9 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         }]),
         usable_extinguishing_agent: Some("Class D dry powder".into()),
         critical_raw_materials: Some(vec![]),
-        recycled_content_cobalt_pct: Some(4.0),
-        recycled_content_lithium_pct: Some(4.0),
-        recycled_content_nickel_pct: Some(4.0),
-        recycled_content_lead_pct: Some(0.0),
+        // Not to be filled as of February 2027, so a publishable passport carries none of the
+        // recycled shares and no footprint figure: the gate refuses them.
+        co2e_per_unit_kg: None,
         renewable_content_pct: Some(10.0),
         minimal_voltage_v: Some(2.5),
         maximum_voltage_v: Some(4.2),
@@ -49,7 +49,8 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         power_limit_max_w: Some(180_000.0),
         expected_lifetime_cycles: Some(3000),
         expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
-        capacity_threshold_for_exhaustion_pct: Some(80.0),
+        // Point 1(k) is the electric-vehicle row only; the gate refuses it elsewhere.
+        capacity_threshold_for_exhaustion_pct: owes_exhaustion_threshold.then_some(80.0),
         not_in_use_temperature_range: Some(range),
         not_in_use_temperature_reference_test: Some("IEC 62660-1:2018".into()),
         initial_round_trip_efficiency_pct: Some(96.0),

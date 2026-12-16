@@ -1271,6 +1271,18 @@ impl Passport {
     /// A failure names **every** missing field at once rather than the first,
     /// so one call is a complete answer.
     ///
+    /// # A field the guidance bars is refused too
+    ///
+    /// The table also marks fields *not to be filled or displayed*: a data point
+    /// whose format an implementing act has not set, one that repeats another,
+    /// or one a category does not owe. A battery that states such a field, with
+    /// a value that is not `null` and not blank, is refused with one error at
+    /// the field, because a first publish fixes the content for good and a value
+    /// filed today cannot be the one the table will ask for. The answer is the
+    /// table's for this battery's category and facts, so `dueDiligenceUrl` is
+    /// refused only while its scheduled rule says it is not to be filled, and
+    /// is accepted from the date it is owed. Remove the field from the draft.
+    ///
     /// [`transition_to`]: Passport::transition_to
     /// [`DppError`]: crate::error::dpp::DppError
     ///
@@ -1514,7 +1526,8 @@ impl Passport {
     pub fn check_category_content(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
         use dpp_rules::batteries::passport_content::{
-            MissingFact, mandatory_alternatives, mandatory_fields, undetermined_fields,
+            MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+            undetermined_fields,
         };
 
         if self.product_group != ProductGroup::Battery {
@@ -1591,6 +1604,29 @@ impl Passport {
                 });
             }
         }
+
+        // The other half of the table: a field the guidance bars for this battery. Only a
+        // top-level key can be one, and a key with no value states nothing.
+        let present: Vec<&str> = value
+            .as_object()
+            .map(|o| {
+                o.keys()
+                    .map(String::as_str)
+                    .filter(|key| !absent(key))
+                    .collect()
+            })
+            .unwrap_or_default();
+        errors.extend(
+            fields_not_applicable(&present, battery_type, facts).map(|f| FieldError {
+                field: format!("/productGroupData/{f}"),
+                message: format!(
+                    "'{f}' is not to be filled for a '{battery_type}' battery on the \
+                     Commission's data-point guidance, because its format is not yet set, \
+                     it repeats another data point, or this category does not owe it; \
+                     remove it from the draft before publishing"
+                ),
+            }),
+        );
 
         let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
         for (field, fact) in undetermined_fields(battery_type, facts) {

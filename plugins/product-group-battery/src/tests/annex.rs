@@ -194,7 +194,7 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
 
 /// The carbon footprint declaration of Annex XIII point 1(c) is guidance row 17, not to be
 /// filled until the implementing act sets its format, in every category. A draft may state
-/// it; the passport's gate reports it. The legacy class beside it is barred as before.
+/// it; the plugin reports it and the passport's gate refuses it. The legacy class beside it is barred as before.
 #[test]
 fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
     for category in ["ev", "lmt", "industrial"] {

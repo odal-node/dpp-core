@@ -81,6 +81,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
+- **Publishing refuses a field the guidance marks not to be filled.**
+  `Passport::check_mandatory_content` and `check_category_content`, which a first publish
+  runs, now refuse a battery that states a field the content table marks not applicable for its
+  category and facts, with one error at the field, when the value is not `null` and not
+  blank. Until now only the battery plugin warned. The fields are the deferred ones
+  (`carbonFootprintDeclaration`, `carbonFootprintClass`, `co2ePerUnitKg` and the four
+  `recycledContent*Pct` shares), the repeated one (`ratedCapacityAh`) and the one a category does
+  not owe (`capacityThresholdForExhaustionPct` for LMT and industrial batteries).
+  `dueDiligenceUrl` is refused only while the table says it is not to be filled for the placing
+  date, and is accepted from 18 August 2027 where Art. 47 does not exempt the battery. A
+  republish is not judged again. The plugin's warning is unchanged. **Migration:** remove those
+  fields from a draft before publishing it. (#835)
+
 - **The battery identification is any one of three fields, and `mandatory_fields` no longer lists
   `batteryModelId`.** Art. 38(6) has a battery bear a model identification with a batch or
   serial number, or a product number, or another element allowing its identification, and the
@@ -301,7 +314,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   table gains one row, `carbonFootprintDeclaration`, not applicable in all three categories,
   as the Commission's guidance has the declaration not filled or displayed as of February 2027
   until an implementing act sets its format: the battery plugin reports a passport that states
-  it, and a draft may. The schema and the types accept and refuse the same declarations, except
+  it, and the publish gate refuses it (see the entry on barred fields below). The schema and the types accept and refuse the same declarations, except
   where the schema is the strict side (a negative figure, a blank text, a key the type does not
   know) and for a GLN with a wrong check digit, which a schema cannot compute and only the type
   refuses. (#818)

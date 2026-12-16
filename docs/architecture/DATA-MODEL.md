@@ -308,7 +308,12 @@ for EV, LMT and industrial batteries, because the carbon footprint it would be r
 deferred. Everything else is `Option` because the obligations are **per category**: a
 field mandatory for an electric-vehicle battery may be "not to be filled or displayed"
 for an LMT one. That constraint lives in `dpp_rules::batteries::passport_content`, which
-the publish gate enforces, rather than in the schema.
+the publish gate enforces, rather than in the schema. The gate refuses a first publish
+that omits a mandatory field, and equally one that states a field the table marks not to be
+filled for the battery's category and facts, such as a recycled share, the carbon footprint
+figures or the exhaustion threshold of a non-EV battery. A key holding `null`, or text that is
+only whitespace, states nothing and is neither. The battery identification (Art. 38(6)) is any
+one of `batteryModelId`, `batteryProductNumber` and `batteryOtherIdentificationElement`.
 
 **One row also depends on facts about the battery.** `dueDiligenceUrl` (Annex XIII point
 1(d)) is not filled for a battery placed on the market before 18 August 2027, and is owed
@@ -463,7 +468,7 @@ and is not touched.
 The content table has one row for it, `carbonFootprintDeclaration`, **not applicable** in all
 three categories, as the Commission's guidance has the declaration not filled or displayed as
 of February 2027 until an implementing act sets its format. The battery plugin reports a
-passport that states it; a draft may. The schema and the types accept and refuse the same
+passport that states it, and the publish gate refuses it; a draft may carry it. The schema and the types accept and refuse the same
 declarations, with two directions where they differ and both are the safe one: the schema
 refuses a negative figure, a blank text and a key the type does not know, and the type reads
 them. The one value only the type refuses is a GLN with a wrong check digit, which a schema
