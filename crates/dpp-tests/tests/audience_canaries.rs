@@ -19,8 +19,8 @@ use proptest::prelude::*;
 use serde_json::{Map, Number, Value};
 
 const KEY_ID: &str = "issuer";
-/// The pattern a document reference's `mediaType` declares: it takes no marker, since a
-/// media type is a bare `type/subtype`, so it gets one that reads.
+/// The pattern a document reference's `mediaType` declares. Its marker is a media type of its
+/// own; a public one is given a plain `application/pdf`.
 const MEDIA_TYPE_PATTERN: &str =
     "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
 const ISSUED_AT: i64 = 1_789_000_000;
@@ -611,6 +611,11 @@ fn schema_instance(
                 *next / 60 % 60,
                 *next % 60
             ))),
+            // A media type is a bare `type/subtype`, so its marker is one: valid under the
+            // pattern, unique by its counter, and so a leak of that leaf alone is caught.
+            Some("string") if pattern == Some(MEDIA_TYPE_PATTERN) => {
+                Some(Value::String(format!("application/x-canary-{}", *next)))
+            }
             Some("string") if format.is_none() && pattern.is_none() => Some(Value::String(
                 format!("CANARY-{}-{}", path.join("."), *next),
             )),
