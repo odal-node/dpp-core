@@ -149,6 +149,38 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
     );
 }
 
+/// The carbon footprint declaration of Annex XIII point 1(c) is guidance row 17, not to be
+/// filled until the implementing act sets its format, in every category. A draft may state
+/// it; the passport's gate reports it. The legacy class beside it is barred as before.
+#[test]
+fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+        data["carbonFootprintDeclaration"] = json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        });
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: {:?}",
+            codes(&result)
+        );
+
+        data.as_object_mut()
+            .unwrap()
+            .remove("carbonFootprintDeclaration");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: absent, it is not mentioned"
+        );
+    }
+}
+
 // ── Row 19: the due diligence report, by date and Art. 47 ────────────────
 
 fn message<'a>(result: &'a PluginResult, code: &str) -> Option<&'a str> {

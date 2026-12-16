@@ -285,7 +285,7 @@ format.
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
 
-**This section does not list every field.** `BatteryData` carries 84, and a
+**This section does not list every field.** `BatteryData` carries 85, and a
 hand-maintained copy of that list is the same drift that let four Annex VI Part A fields
 sit in the type for seven schema versions with no schema property to validate against.
 The authoritative pair is:
@@ -295,7 +295,7 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.12.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  84 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  85 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
   that the two sets are equal, in both directions and at every depth, for every typed
   product group: a sample with every `Option` set is serialised and its keys are compared
   with the current schema's properties. A schema alternative the sample does not select
@@ -340,7 +340,8 @@ not sit side by side under near-identical names.
 **Legacy fields.** `state_of_health_pct`, `round_trip_efficiency_pct`,
 `internal_resistance_mohm`, `eu_declaration_of_conformity`, `disassembly_instructions_url`,
 `waste_battery_information`, `hazard_symbol`, `safety_measures` and `test_report_results`
-are superseded but kept: a stored record
+are superseded but kept, and so are `carbon_footprint_class` and its two ruleset keys, which
+`carbonFootprintDeclaration.performanceClass` supersedes: a stored record
 keeps its value under the name it was written with. The type's own doc comment gives the
 rule, and explains why deletion is reserved for cases where keeping the field is itself
 the defect.
@@ -433,6 +434,42 @@ read. A reference in it states its title as text or leaves it out, so a stored `
 refused by the schema and read as absent by the type, and `uniqueItems` cannot tell a
 missing title from a `null` one.
 
+**The carbon footprint declaration is one object, `carbonFootprintDeclaration`, and it is
+public.** Annex XIII point 1(c) places it in the public tier, and Art. 7(1) has it drawn up
+for each battery model per manufacturing plant. Every member is optional and none is
+computed from another:
+
+| Path | Art. 7 | Holds |
+|---|---|---|
+| `carbonFootprintDeclaration.carbonFootprintKgCo2ePerKwh` | (1)(d) | kg CO2e per kWh of the total energy provided over the expected service life; the unit is the key's |
+| `carbonFootprintDeclaration.lifeCycleStagesKgCo2ePerKwh.rawMaterialAcquisitionAndPreProcessing`, `.mainProductProduction`, `.distribution`, `.endOfLifeAndRecycling` | (1)(e) | the footprint per stage of Annex II point 4, one member per stage so that a stage cannot be stated twice, each in kg CO2e per kWh |
+| `carbonFootprintDeclaration.euDeclarationOfConformityNumber` | (1)(f) | the identification number of the EU declaration of conformity |
+| `carbonFootprintDeclaration.publicStudyDocument` | (1)(g) | the public version of the supporting study, a `DocumentReference` |
+| `carbonFootprintDeclaration.review.reviewType`, `.reviewDate`, `.verifierName`, `.reportDocument` | n/a | the review of the study: its kind from the closed list of six of the ILCD data format, its day, who carried it out and its report |
+| `carbonFootprintDeclaration.backgroundDatabase` | n/a | the background database, free text |
+| `carbonFootprintDeclaration.manufacturingPlantIdentifier` | (1)(c), (2) | the plant the declaration is for, as the `ActorIdentifier` a `facility` carries |
+| `carbonFootprintDeclaration.performanceClass`, `.performanceClassRulesetId`, `.performanceClassRulesetVersion` | (2) | the performance class of the model at that plant, with the ruleset that produced it |
+
+The class is held per model per plant, because Art. 7(2) has it so, and so it sits beside
+the plant's identifier and not once for the model. The plant is held **by value**: the
+declaration does not point into the envelope's `facility`, and the two are not compared. A
+declaration is for the plant its study covers, which need not be the plant that made this
+unit, and a rule that they match would decide that for the operator. A reader that wants to
+know whether they are the same plant compares the identifiers. The legacy
+`carbonFootprintClass` and its two ruleset keys stay readable and stay barred, as does
+`co2ePerUnitKg`, which is per battery unit; the envelope's `co2ePerUnit` is a third figure
+and is not touched.
+
+The content table has one row for it, `carbonFootprintDeclaration`, **not applicable** in all
+three categories, as the Commission's guidance has the declaration not filled or displayed as
+of February 2027 until an implementing act sets its format. The battery plugin reports a
+passport that states it; a draft may. The schema and the types accept and refuse the same
+declarations, with two directions where they differ and both are the safe one: the schema
+refuses a negative figure, a blank text and a key the type does not know, and the type reads
+them. The one value only the type refuses is a GLN with a wrong check digit, which a schema
+cannot compute, as for a GTIN. A plant named in a scheme the type does not hold is read as it
+came and refused by the schema.
+
 **Helper types:**
 
 - `MaterialComposition { name, weight_pct, cas_number }`
@@ -447,6 +484,7 @@ missing title from a `null` one.
   measured in
 - `SelfDischargeRate { value, unit }`: the same without the date, for the rate of the model when new
 - `DueDiligenceAssurances`: the third-party assurances, one `DocumentReference` each, never empty and never repeating
+- `CarbonFootprintDeclaration`, `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`: the declaration of Art. 7, its four stages, and the review of its study
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
   distribution as recorded, refused on read when it has no bin or a negative value;
   `TemperatureHistogram` and `StateOfChargeHistogram` wrap it with the range unit its key fixes

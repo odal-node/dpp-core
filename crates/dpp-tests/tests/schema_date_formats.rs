@@ -34,6 +34,8 @@ enum Place {
     PutIntoServiceDate,
     /// Battery `manufacturingDate`, a `DateTime<Utc>`.
     ManufacturingDate,
+    /// Battery `carbonFootprintDeclaration.review.reviewDate`, a `NaiveDate`.
+    ReviewDate,
     /// Battery `usageHistory.operatingConditions[].recordedAt`, a `DateTime<Utc>`.
     OperatingConditionRecordedAt,
     /// Battery `usageHistory.stateOfCharge[].recordedAt`, a `DateTime<Utc>`.
@@ -75,6 +77,12 @@ impl Place {
                         "fullEquivalentCycles": 1.0,
                         "putIntoServiceDate": date,
                     }),
+                );
+            }
+            Self::ReviewDate => {
+                root.insert(
+                    "carbonFootprintDeclaration".to_owned(),
+                    json!({ "review": { "reviewDate": date } }),
                 );
             }
             Self::OperatingConditionRecordedAt => {
@@ -130,6 +138,10 @@ const CASES: &[(Place, &str, bool)] = &[
     (Place::PutIntoServiceDate, "2026-02-28", true),
     (Place::ManufacturingDate, "2026-01-01", false),
     (Place::ManufacturingDate, "2026-01-01T00:00:00Z", true),
+    (Place::ReviewDate, "2026-11-31", false),
+    (Place::ReviewDate, "2026-11-30T00:00:00Z", false),
+    (Place::ReviewDate, "last week", false),
+    (Place::ReviewDate, "2026-11-30", true),
 ];
 
 /// The schema's verdict on `data` as one version of a group's product-group data.
@@ -249,6 +261,13 @@ const TYPED_DATES: &[(&str, &str, &str, &str, &str)] = &[
         "battery",
         "/properties/usageHistory/properties/stateOfCharge/items/properties/recordedAt",
         "date-time",
+    ),
+    (
+        "battery/carbon_footprint_review.rs",
+        "review_date",
+        "battery",
+        "/properties/carbonFootprintDeclaration/properties/review/properties/reviewDate",
+        "date",
     ),
     (
         "battery/self_discharge_reading.rs",

@@ -12,8 +12,9 @@ use crate::product_group::data::electronics::{
 };
 use crate::product_group::*;
 use crate::test_support::{
-    sample_document, sample_due_diligence_assurances, sample_state_of_charge_histogram,
-    sample_temperature_histogram, sample_waste_battery_management,
+    sample_carbon_footprint_declaration, sample_document, sample_due_diligence_assurances,
+    sample_state_of_charge_histogram, sample_temperature_histogram,
+    sample_waste_battery_management,
 };
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
@@ -209,6 +210,7 @@ pub(super) fn battery() -> ProductGroupData {
             SelfDischargeUnit::PercentPerMonth,
         )),
         due_diligence_assurances: Some(sample_due_diligence_assurances()),
+        carbon_footprint_declaration: Some(sample_carbon_footprint_declaration()),
     }))
 }
 

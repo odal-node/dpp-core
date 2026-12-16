@@ -1,5 +1,6 @@
 //! Tests of the `battery` module.
 
+mod carbon_footprint_declaration;
 mod category;
 mod chemical_symbols;
 mod chemistry;

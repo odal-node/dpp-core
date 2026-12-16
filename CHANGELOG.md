@@ -81,18 +81,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
-- **`BatteryData` gains seven model-level fields.** Battery schema v2.12.0 adds
+- **`BatteryData` gains eight model-level fields.** Battery schema v2.12.0 adds
   `cycle_life_discharge_c_rate`, `battery_product_number`,
   `battery_other_identification_element`, `certified_usable_energy_kwh`,
-  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate` and
-  `due_diligence_assurances`, each optional and omitted when absent, so a passport written
-  before them reads as it did and one that carries them reads on a build that knows only the
-  earlier keys. `dpp-domain` gains the types `SelfDischargeRate` and `DueDiligenceAssurances`
-  (with `DueDiligenceAssurancesError`). **Migration:** add `cycle_life_discharge_c_rate: None`,
-  `battery_product_number: None`, `battery_other_identification_element: None`,
-  `certified_usable_energy_kwh: None`, `power_to_energy_ratio_w_per_wh: None`,
-  `initial_self_discharge_rate: None` and `due_diligence_assurances: None` to existing
-  `BatteryData` struct literals. (#804, #817)
+  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate`, `due_diligence_assurances`
+  and `carbon_footprint_declaration`, each optional and omitted when absent, so a passport
+  written before them reads as it did and one that carries them reads on a build that knows
+  only the earlier keys. `dpp-domain` gains the types `SelfDischargeRate`,
+  `DueDiligenceAssurances` (with `DueDiligenceAssurancesError`), `CarbonFootprintDeclaration`,
+  `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`.
+  **Migration:** add `cycle_life_discharge_c_rate: None`, `battery_product_number: None`,
+  `battery_other_identification_element: None`, `certified_usable_energy_kwh: None`,
+  `power_to_energy_ratio_w_per_wh: None`, `initial_self_discharge_rate: None`,
+  `due_diligence_assurances: None` and `carbon_footprint_declaration: None` to existing
+  `BatteryData` struct literals. (#804, #817, #818)
 
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
@@ -263,6 +265,28 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   The AAS battery submodel projects the figures and the identification elements as it
   projects their neighbours, and the initial self-discharge rate as a collection of its figure
   and its unit, and leaves the list of assurances out with the other document-shaped items. (#804, #817)
+
+  It also adds `carbonFootprintDeclaration`, the carbon footprint declaration of Art. 7 of
+  Regulation (EU) 2023/1542 (Annex XIII point 1(c)), as one public object whose members are all
+  optional and none derived. It holds the footprint in kg CO2e per kWh of the total energy
+  provided over the expected service life (Art. 7(1)(d)); the footprint per life cycle stage
+  (Art. 7(1)(e)) as an object with one member for each of the four stages of Annex II point 4,
+  so that a stage cannot be stated twice; the number of the EU declaration of conformity
+  (Art. 7(1)(f)); the public version of the supporting study as a `DocumentReference`
+  (Art. 7(1)(g)); the review of the study, its kind from the closed list of six of the ILCD data
+  format, its day, its verifier and its report; the background database; and the performance
+  class of Art. 7(2) with the ruleset that produced it. Art. 7 has the declaration, and the
+  class, per battery model per manufacturing plant, so the object names the plant by the
+  `ActorIdentifier` a `facility` carries, held by value and never compared with the passport's
+  own facility. `carbonFootprintClass` and its ruleset keys stay readable as the legacy form of
+  the class, and `co2ePerUnitKg` and the envelope's `co2ePerUnit` are untouched. The content
+  table gains one row, `carbonFootprintDeclaration`, not applicable in all three categories,
+  as the Commission's guidance has the declaration not filled or displayed as of February 2027
+  until an implementing act sets its format: the battery plugin reports a passport that states
+  it, and a draft may. The schema and the types accept and refuse the same declarations, except
+  where the schema is the strict side (a negative figure, a blank text, a key the type does not
+  know) and for a GLN with a wrong check digit, which a schema cannot compute and only the type
+  refuses. (#818)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part

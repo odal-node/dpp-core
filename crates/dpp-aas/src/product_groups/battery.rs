@@ -90,7 +90,9 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
     //   `euDeclarationOfConformityDocument`, `markingInformation`,
     //   `wasteBatteryInformation`, `wasteBatteryManagement`,
-    //   `dueDiligenceAssurances` (a list of references to assurance documents).
+    //   `dueDiligenceAssurances` (a list of references to assurance documents) and
+    //   `carbonFootprintDeclaration` (a declaration whose study and review are documents,
+    //   and which the guidance has not filled yet).
     //   This submodel is a
     //   technical-data snapshot, and a reference to a document is not a
     //   property of the asset.

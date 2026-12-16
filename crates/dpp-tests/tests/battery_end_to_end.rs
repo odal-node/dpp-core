@@ -283,6 +283,39 @@ fn make_battery_passport() -> Passport {
                     ]))
                     .expect("the assurances"),
                 ),
+                // The declaration is read from its wire form, as it is a draft's
+                // statement: a published passport may not state it yet.
+                carbon_footprint_declaration: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "carbonFootprintKgCo2ePerKwh": 52.4,
+                        "lifeCycleStagesKgCo2ePerKwh": {
+                            "rawMaterialAcquisitionAndPreProcessing": 30.1,
+                            "mainProductProduction": 15.0,
+                            "distribution": 2.3,
+                            "endOfLifeAndRecycling": 5.0
+                        },
+                        "euDeclarationOfConformityNumber": "EU-DOC-2027-0042",
+                        "publicStudyDocument": {
+                            "url": "https://voltdynamics.example.com/docs/footprint-study.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        "review": {
+                            "reviewType": "accreditedThirdPartyReview",
+                            "reviewDate": "2026-11-30",
+                            "verifierName": "Example Notified Body"
+                        },
+                        "backgroundDatabase": "Example EF-compliant background database",
+                        "manufacturingPlantIdentifier": {
+                            "scheme": "gs1",
+                            "ai": "414",
+                            "gln": "4012345000009"
+                        },
+                        "performanceClass": "B",
+                        "performanceClassRulesetId": "test-cfb-classes",
+                        "performanceClassRulesetVersion": "0.0.0-test"
+                    }))
+                    .expect("the carbon footprint declaration"),
+                ),
             })),
             "2.0.0",
         )

@@ -159,6 +159,13 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // the second.
     ("co2ePerUnitKg", X, X, X),
     ("carbonFootprintClass", X, X, X),
+    // Row 17, the carbon footprint declaration of Annex XIII point 1(c), is the
+    // row `carbonFootprintDeclaration` answers: the footprint per kWh, the footprint
+    // per life cycle stage, the declaration's number, the study link and the class per
+    // plant of Art. 7(1)(d) to (g) and 7(2). Row 18, the label, has no key of its own.
+    // The label shows the per-kWh figure and the class, which the declaration holds, so
+    // it is not stated twice. The legacy `carbonFootprintClass` keeps its row beside it.
+    ("carbonFootprintDeclaration", X, X, X),
     ("dueDiligenceUrl", X, X, X),
     ("recycledContentCobaltPct", X, X, X),
     ("recycledContentLithiumPct", X, X, X),

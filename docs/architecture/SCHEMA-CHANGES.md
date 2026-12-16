@@ -187,6 +187,7 @@ No property or requirement changed.
 |---|---|---|---|
 | `batteryOtherIdentificationElement` | added | absent | `string\|null` |
 | `batteryProductNumber` | added | absent | `string\|null` |
+| `carbonFootprintDeclaration` | added | absent | `object\|null` |
 | `certifiedUsableEnergyKwh` | added | absent | `number\|null` |
 | `chemicalSymbols` | added | absent | `array\|null` |
 | `commercialWarrantyPeriodMonths` | constraint changed | none | `maximum=4294967295` |

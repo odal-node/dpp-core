@@ -202,6 +202,9 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             SelfDischargeUnit::PercentPerMonth,
         )),
         due_diligence_assurances: Some(crate::test_support::sample_due_diligence_assurances()),
+        carbon_footprint_declaration: Some(
+            crate::test_support::sample_carbon_footprint_declaration(),
+        ),
     };
 
     let registry = VersionedSchemaRegistry::new();

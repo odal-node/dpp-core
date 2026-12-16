@@ -72,6 +72,7 @@ fn valid_battery() -> ProductGroupData {
         power_to_energy_ratio_w_per_wh: None,
         initial_self_discharge_rate: None,
         due_diligence_assurances: None,
+        carbon_footprint_declaration: None,
         expected_lifetime: None,
         recycled_content_reporting_year: None,
         rated_capacity_kwh: None,

@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
+use super::carbon_footprint_declaration::CarbonFootprintDeclaration;
 use super::chemical_symbols::ChemicalSymbols;
 use super::due_diligence_assurances::DueDiligenceAssurances;
 use super::dynamic_performance::DynamicPerformance;
@@ -126,8 +127,14 @@ pub struct BatteryData {
     pub rated_capacity_kwh: Option<f64>,
 
     // ── v2.0.0 — Annex XIII compliance fields (Battery Reg. 2023/1542) ──
-    /// Carbon footprint performance class label per Battery Regulation
+    /// **Legacy.** Carbon footprint performance class label per Battery Regulation
     /// Art. 7(2), verbatim from the delegated act that established the scale.
+    ///
+    /// Held once for the model. Art. 7(2) has the class per model *per
+    /// manufacturing plant*, which is what
+    /// [`CarbonFootprintDeclaration::performance_class`] holds beside the plant's
+    /// identifier. This key and its two ruleset keys stay readable, as a record
+    /// written before the declaration keeps its value under its own name.
     ///
     /// Meaningless without the two provenance fields below: the same label
     /// denotes different thresholds under different revisions of the scale, and
@@ -707,6 +714,20 @@ pub struct BatteryData {
     /// assurance leaves the key out. See [`DueDiligenceAssurances`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_diligence_assurances: Option<DueDiligenceAssurances>,
+
+    // ── v2.12.0 — the carbon footprint declaration ───────────────────────────
+    /// The carbon footprint declaration of Art. 7 of Regulation (EU) 2023/1542 for
+    /// this battery model at one plant — **Annex XIII point 1(c)**. See
+    /// [`CarbonFootprintDeclaration`].
+    ///
+    /// The Commission's guidance has the declaration not filled or displayed as of
+    /// February 2027, until an implementing act sets its format, so the content
+    /// table bars it for every category and a first publish refuses a passport that
+    /// states it. A draft may. The legacy
+    /// [`carbon_footprint_class`](Self::carbon_footprint_class) and its ruleset stay
+    /// readable and stay barred, as does [`co2e_per_unit_kg`](Self::co2e_per_unit_kg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carbon_footprint_declaration: Option<CarbonFootprintDeclaration>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

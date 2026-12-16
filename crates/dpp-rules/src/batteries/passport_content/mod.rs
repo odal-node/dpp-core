@@ -69,14 +69,15 @@
 //!   block is one row here because the block is what a passport carries or
 //!   omits; the per-member conditions live in the types.
 //! - **Deferred by the guidance** — rows 17 to 23 and 44 are *"not to be
-//!   filled/displayed as of February 2027"*. The six with a modelled field
-//!   (`carbonFootprintClass`, `dueDiligenceUrl`, and the four recycled-content
-//!   shares of rows 20 to 23) are listed below as `NotApplicable`; rows 17 and
-//!   44 (carbon footprint *declaration*, and instructions for use) have no field
-//!   at all, which is the correct state for a data point whose format has not
-//!   been specified. `co2ePerUnitKg` is barred beside row 17: it is not the
-//!   declaration, but a figure labelled carbon footprint in a passport states one
-//!   the guidance says not to display.
+//!   filled/displayed as of February 2027"*. The seven with a modelled field
+//!   (`carbonFootprintDeclaration`, `carbonFootprintClass`, `dueDiligenceUrl`, and
+//!   the four recycled-content shares of rows 20 to 23) are listed below as
+//!   `NotApplicable`; row 44 (instructions for use) has no field at all, which is
+//!   the correct state for a data point whose format has not been specified, and
+//!   row 18 (the carbon footprint label) has none of its own, since the label
+//!   shows what the declaration of row 17 holds. `co2ePerUnitKg` is barred beside
+//!   row 17: it is not the declaration, but a figure labelled carbon footprint in
+//!   a passport states one the guidance says not to display.
 //! - **Restated elsewhere in the annex** — row 16 is Annex XIII point 1(c)
 //!   material composition, deferred, but its constituents are separately
 //!   mandatory as Annex VI Part A points 7, 8 and 10 (rows 12, 13, 15) and are

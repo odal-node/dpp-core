@@ -22,7 +22,8 @@ pub mod unmodelled;
 
 pub use aluminium::AluminiumData;
 pub use battery::{
-    BatteryChemistry, BatteryData, BatteryStatus, BatteryType, ChemicalSymbols,
+    BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprintByStage,
+    CarbonFootprintDeclaration, CarbonFootprintReview, CarbonFootprintReviewType, ChemicalSymbols,
     ChemicalSymbolsError, DueDiligenceAssurances, DueDiligenceAssurancesError,
     DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading, ExpectedLifetime,
     HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin, HistogramError,

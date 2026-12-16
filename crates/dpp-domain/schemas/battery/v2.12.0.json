@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://schema.odal-node.io/dpp/battery-v2.12.0.json",
   "title": "Odal Node — Battery Product Group Data (v2.12.0)",
-  "description": "v2.12.0 adds a typed reference to each document a battery passport points to, under a new key beside the bare reference it improves on: euDeclarationOfConformityDocument beside euDeclarationOfConformity, and dismantlingInformationDocument beside disassemblyInstructionsUrl. A reference states the link (url), the media type of the document (mediaType) and, where there is one, a title. The media type is stored as the operator declares it; it is never fetched and never guessed from the extension of the link. safetyMeasuresDocument supersedes safetyMeasures and testReportDocument supersedes testReportResults, which stay readable. sparePartsDocument stands beside componentPartNumbers and sparePartsContacts, which keep their meaning; it is optional, because the point is owed through them. v2.12.0 also splits the waste-battery information of Article 74(1), points (a) to (f), into its ten items under wasteBatteryManagement, each plain text, beside wasteBatteryInformation, which holds one text and is never read as any one of the ten. chemicalSymbols lists every Article 13(5) symbol a battery is marked with, beside hazardSymbol, which holds one, so that a battery over both the cadmium and the lead threshold can state both. detailedComposition holds the detailed composition of Annex XIII point 2(a) as plain text; it is optional, because the point is owed through the structured composition. No earlier key changes its type, its meaning or its class: a passport written under this version is read by a build that knows only the earlier keys, and such a build ignores an unknown key but refuses a known key in a new shape. None of the new text members records a language. It also adds optional members to the individual-battery tier, none of them derived from another and each labelled individual: usageHistory gains chargingCycles and dischargingCycles beside chargeDischargeCycles, which counts full cycles, and temperatureHistogram and stateOfChargeHistogram beside the dated readings, which stay; harmfulEvents gains the hours above and below the temperature range, in any state and while charging, beside the two totals of hours, and overchargeEvents. The stationary and LMT variant of stateOfHealth gains remainingCapacityAh and remainingPowerCapabilityW, the measured values beside the two percentages, which stay, and selfDischargeRateSeries, the dated rates beside selfDischargeRatePctPerMonth, which stays the current rate and stays required; dynamicPerformance gains remainingUsableEnergyKwh. A value is stored as measured and none is computed from another. A temperature histogram states its bounds in celsius and a state-of-charge histogram in percent, and each is refused in the other's unit. Every count read into a 32-bit integer (chargeDischargeCycles, deepDischargeEvents, commercialWarrantyPeriodMonths, expectedLifetimeCycles and dynamicPerformance.expectedLifetimeCycles) now declares the maximum of 4294967295, which refuses only values the type already could not read. v2.12.0 also adds model-level values, each optional and none derived from another: cycleLifeDischargeCRate, the discharge C-rate of the cycle-life test, beside cycleLifeTestCRate, which is the charge rate; batteryProductNumber and batteryOtherIdentificationElement, the two elements Article 38(6) allows besides a model identification with a batch or serial number; certifiedUsableEnergyKwh, beside ratedCapacityKwh; powerToEnergyRatioWPerWh, the ratio of Annex IV Part B point 2 as declared, in watts per watt-hour; initialSelfDischargeRate, a rate with the unit it is stated in, labelled restricted because only persons with a legitimate interest and authorities are shown it; and dueDiligenceAssurances, one reference to each third-party assurance of a recognised due diligence scheme, each stated once. v2.11.0 declares the format each typed date field requires: placedOnMarketDate and expectedLifetime.putIntoServiceDate as date, and the recordedAt of each operatingConditions and stateOfCharge reading as date-time, matching the Rust types that read them. Those fields were plain strings before, so a value the typed model refuses could pass this schema. v2.10.0 adds dueDiligenceOperatorScope, the operator's declaration against Article 47, first paragraph, of Regulation (EU) 2023/1542, which takes operators under a net-turnover threshold out of the due diligence chapter. From 18 August 2027 Article 48(1) makes the report of Article 52(3) due, and Annex XIII point 1(d) puts its address, dueDiligenceUrl, in the passport, unless the operator is under that threshold or the battery was already on the market before being prepared for re-use or repurposing, repurposed or remanufactured (Article 47, second paragraph). The declaration names no amount, so an amendment to the threshold changes no record. It is labelled conformity: it is the operator's statement of its own position for authorities to verify, and no point of Annex XIII places it in a wider tier. v2.9.0 labels the name and casNumber of materialComposition restricted, as the weightPct beside them and the three arrays that hold them already are: Annex XIII point 2(a) of Regulation (EU) 2023/1542 places the detailed composition of the cathode, anode and electrolyte in the tier for persons with a legitimate interest and the Commission, and a member labelled more openly than the object it sits in contradicts that object's own label. That changes no audience's view, because the serving filter drops each array whole for an audience that may not see restricted. v2.9.0 also labels the weightGrams and countryOfOrigin of criticalRawMaterial restricted. They are the quantity and origin records of Article 49(2), points (d) and (c), of the same Regulation: the supply-chain due diligence documentation an operator keeps for authorities and shares with its immediate downstream purchasers, with due regard for business confidentiality (Article 52(1) and (2)). What Article 52(3) and Annex XIII point 1(d) make public is the report on the due diligence policy, which dueDiligenceUrl carries, and a public weight in grams of a named material would also restate what materialComposition.weightPct withholds. This does change what an anonymous reader receives of a critical raw material. Its name and casNumber stay public: the critical raw materials present in a battery are public through Annex XIII point 1(a), by way of Annex VI Part A point 10, and point 1(b). v2.8.0 follows the Commission's battery passport guidance v2.0 (15 August 2026). It also marks the two free-text fields of the individual-battery tier, usageHistory.negativeEvents and usageHistory.operatingConditions[].note, x-personal-data: they are where data about a battery's owner, or about anyone involved in an accident, would otherwise be written into a signed passport that cannot be erased from. co2ePerUnitKg is no longer required: the guidance defers the carbon footprint declaration of Annex XIII point 1(c), and a per-unit figure is not that declaration, whose unit Article 7(1)(d) sets per kWh of total energy over the expected service life. It also labels three members of dynamicPerformance individual, as their parent is: internalResistanceMohm, roundTripEfficiencyPct and expectedLifetimeCycles hold the measured values of one battery under Annex XIII point 4(a), and only their model-level namesakes at the top level are public. v2.7.0 declares the passport's batchId and serialNumber public in x-public-envelope-fields: Article 38(6) has a battery bear a model identification and batch or serial number, Annex VI Part A point 2 puts that information on the label, and Annex XIII point 1(a) makes Annex VI Part A publicly accessible in the passport. It also supersedes batteryPassportNumber, whose Art. 77(3) identifier is now the passport's data carrier identifier. v2.7.0 replaces the mandatory gtin with productIdentifier, a union of the EN 18219:2026 clause 5 ID schemes: scheme 1 (GS1 Digital Link, keyed on a GTIN), scheme 2 (Identification Link, EN IEC 61406-1/-2) and scheme 3 (Decentralized Identifier, W3C DID v1.0:2022). Clause 5.1 requires compliance with one of the schemes and they are alternatives, so requiring a GTIN foreclosed the two that are self-issuing and kept the only one that additionally needs a GS1 Company Identification Number. A v2.6.0 record is read forward by a lens that wraps its gtin as scheme 1. Battery-specific fields per EU Battery Regulation 2023/1542 Annex XIII. v2.6.0 adds the Annex XIII point 4 individual-battery tier, relaxes expectedLifetimeCycles out of required, and declares the four Annex VI Part A identity fields the Rust type had emitted since v2.0.0 with no schema version admitting them: place of manufacture (Part A point 3), date of manufacture (Part A point 4, month and year), the battery-identifying half of Part A point 2, and the Art. 77(3) unique identifier. Because this schema sets additionalProperties false, a passport populating any of them previously failed validation outright. All four are public via Annex XIII point 1(a). criticalRawMaterials and dueDiligenceUrl are public for the same reason — Annex XIII points 1(b) and 1(d) respectively place them in the publicly accessible tier; both were previously restricted. Battery-specific fields per EU Battery Regulation 2023/1542 Annex XIII. v2.5.0 makes batteryType required and closed: Annex VI Part A point 2, made public by Annex XIII point 1(a), lists the battery category as mandatory content of the publicly accessible tier, and Art. 1(3)'s strictest-requirements tie-break only functions over a closed set, so an unrecognised value is no longer accepted as null.",
+  "description": "v2.12.0 adds a typed reference to each document a battery passport points to, under a new key beside the bare reference it improves on: euDeclarationOfConformityDocument beside euDeclarationOfConformity, and dismantlingInformationDocument beside disassemblyInstructionsUrl. A reference states the link (url), the media type of the document (mediaType) and, where there is one, a title. The media type is stored as the operator declares it; it is never fetched and never guessed from the extension of the link. safetyMeasuresDocument supersedes safetyMeasures and testReportDocument supersedes testReportResults, which stay readable. sparePartsDocument stands beside componentPartNumbers and sparePartsContacts, which keep their meaning; it is optional, because the point is owed through them. v2.12.0 also splits the waste-battery information of Article 74(1), points (a) to (f), into its ten items under wasteBatteryManagement, each plain text, beside wasteBatteryInformation, which holds one text and is never read as any one of the ten. chemicalSymbols lists every Article 13(5) symbol a battery is marked with, beside hazardSymbol, which holds one, so that a battery over both the cadmium and the lead threshold can state both. detailedComposition holds the detailed composition of Annex XIII point 2(a) as plain text; it is optional, because the point is owed through the structured composition. No earlier key changes its type, its meaning or its class: a passport written under this version is read by a build that knows only the earlier keys, and such a build ignores an unknown key but refuses a known key in a new shape. None of the new text members records a language. It also adds optional members to the individual-battery tier, none of them derived from another and each labelled individual: usageHistory gains chargingCycles and dischargingCycles beside chargeDischargeCycles, which counts full cycles, and temperatureHistogram and stateOfChargeHistogram beside the dated readings, which stay; harmfulEvents gains the hours above and below the temperature range, in any state and while charging, beside the two totals of hours, and overchargeEvents. The stationary and LMT variant of stateOfHealth gains remainingCapacityAh and remainingPowerCapabilityW, the measured values beside the two percentages, which stay, and selfDischargeRateSeries, the dated rates beside selfDischargeRatePctPerMonth, which stays the current rate and stays required; dynamicPerformance gains remainingUsableEnergyKwh. A value is stored as measured and none is computed from another. A temperature histogram states its bounds in celsius and a state-of-charge histogram in percent, and each is refused in the other's unit. Every count read into a 32-bit integer (chargeDischargeCycles, deepDischargeEvents, commercialWarrantyPeriodMonths, expectedLifetimeCycles and dynamicPerformance.expectedLifetimeCycles) now declares the maximum of 4294967295, which refuses only values the type already could not read. v2.12.0 also adds model-level values, each optional and none derived from another: cycleLifeDischargeCRate, the discharge C-rate of the cycle-life test, beside cycleLifeTestCRate, which is the charge rate; batteryProductNumber and batteryOtherIdentificationElement, the two elements Article 38(6) allows besides a model identification with a batch or serial number; certifiedUsableEnergyKwh, beside ratedCapacityKwh; powerToEnergyRatioWPerWh, the ratio of Annex IV Part B point 2 as declared, in watts per watt-hour; initialSelfDischargeRate, a rate with the unit it is stated in, labelled restricted because only persons with a legitimate interest and authorities are shown it; and dueDiligenceAssurances, one reference to each third-party assurance of a recognised due diligence scheme, each stated once. carbonFootprintDeclaration holds the declaration of Article 7 of Regulation (EU) 2023/1542 for one battery model at one plant, labelled public as Annex XIII point 1(c) places it: the footprint in kg CO2e per kWh, the footprint per life cycle stage as one member for each of the four stages of Annex II point 4, the number of the EU declaration of conformity, the public study as a typed reference, the review of the study, its background database, the plant by its EN 18219 clause 6 identifier, and the performance class with its ruleset. carbonFootprintClass, its ruleset and co2ePerUnitKg stay readable as the legacy form. v2.11.0 declares the format each typed date field requires: placedOnMarketDate and expectedLifetime.putIntoServiceDate as date, and the recordedAt of each operatingConditions and stateOfCharge reading as date-time, matching the Rust types that read them. Those fields were plain strings before, so a value the typed model refuses could pass this schema. v2.10.0 adds dueDiligenceOperatorScope, the operator's declaration against Article 47, first paragraph, of Regulation (EU) 2023/1542, which takes operators under a net-turnover threshold out of the due diligence chapter. From 18 August 2027 Article 48(1) makes the report of Article 52(3) due, and Annex XIII point 1(d) puts its address, dueDiligenceUrl, in the passport, unless the operator is under that threshold or the battery was already on the market before being prepared for re-use or repurposing, repurposed or remanufactured (Article 47, second paragraph). The declaration names no amount, so an amendment to the threshold changes no record. It is labelled conformity: it is the operator's statement of its own position for authorities to verify, and no point of Annex XIII places it in a wider tier. v2.9.0 labels the name and casNumber of materialComposition restricted, as the weightPct beside them and the three arrays that hold them already are: Annex XIII point 2(a) of Regulation (EU) 2023/1542 places the detailed composition of the cathode, anode and electrolyte in the tier for persons with a legitimate interest and the Commission, and a member labelled more openly than the object it sits in contradicts that object's own label. That changes no audience's view, because the serving filter drops each array whole for an audience that may not see restricted. v2.9.0 also labels the weightGrams and countryOfOrigin of criticalRawMaterial restricted. They are the quantity and origin records of Article 49(2), points (d) and (c), of the same Regulation: the supply-chain due diligence documentation an operator keeps for authorities and shares with its immediate downstream purchasers, with due regard for business confidentiality (Article 52(1) and (2)). What Article 52(3) and Annex XIII point 1(d) make public is the report on the due diligence policy, which dueDiligenceUrl carries, and a public weight in grams of a named material would also restate what materialComposition.weightPct withholds. This does change what an anonymous reader receives of a critical raw material. Its name and casNumber stay public: the critical raw materials present in a battery are public through Annex XIII point 1(a), by way of Annex VI Part A point 10, and point 1(b). v2.8.0 follows the Commission's battery passport guidance v2.0 (15 August 2026). It also marks the two free-text fields of the individual-battery tier, usageHistory.negativeEvents and usageHistory.operatingConditions[].note, x-personal-data: they are where data about a battery's owner, or about anyone involved in an accident, would otherwise be written into a signed passport that cannot be erased from. co2ePerUnitKg is no longer required: the guidance defers the carbon footprint declaration of Annex XIII point 1(c), and a per-unit figure is not that declaration, whose unit Article 7(1)(d) sets per kWh of total energy over the expected service life. It also labels three members of dynamicPerformance individual, as their parent is: internalResistanceMohm, roundTripEfficiencyPct and expectedLifetimeCycles hold the measured values of one battery under Annex XIII point 4(a), and only their model-level namesakes at the top level are public. v2.7.0 declares the passport's batchId and serialNumber public in x-public-envelope-fields: Article 38(6) has a battery bear a model identification and batch or serial number, Annex VI Part A point 2 puts that information on the label, and Annex XIII point 1(a) makes Annex VI Part A publicly accessible in the passport. It also supersedes batteryPassportNumber, whose Art. 77(3) identifier is now the passport's data carrier identifier. v2.7.0 replaces the mandatory gtin with productIdentifier, a union of the EN 18219:2026 clause 5 ID schemes: scheme 1 (GS1 Digital Link, keyed on a GTIN), scheme 2 (Identification Link, EN IEC 61406-1/-2) and scheme 3 (Decentralized Identifier, W3C DID v1.0:2022). Clause 5.1 requires compliance with one of the schemes and they are alternatives, so requiring a GTIN foreclosed the two that are self-issuing and kept the only one that additionally needs a GS1 Company Identification Number. A v2.6.0 record is read forward by a lens that wraps its gtin as scheme 1. Battery-specific fields per EU Battery Regulation 2023/1542 Annex XIII. v2.6.0 adds the Annex XIII point 4 individual-battery tier, relaxes expectedLifetimeCycles out of required, and declares the four Annex VI Part A identity fields the Rust type had emitted since v2.0.0 with no schema version admitting them: place of manufacture (Part A point 3), date of manufacture (Part A point 4, month and year), the battery-identifying half of Part A point 2, and the Art. 77(3) unique identifier. Because this schema sets additionalProperties false, a passport populating any of them previously failed validation outright. All four are public via Annex XIII point 1(a). criticalRawMaterials and dueDiligenceUrl are public for the same reason — Annex XIII points 1(b) and 1(d) respectively place them in the publicly accessible tier; both were previously restricted. Battery-specific fields per EU Battery Regulation 2023/1542 Annex XIII. v2.5.0 makes batteryType required and closed: Annex VI Part A point 2, made public by Annex XIII point 1(a), lists the battery category as mandatory content of the publicly accessible tier, and Art. 1(3)'s strictest-requirements tie-break only functions over a closed set, so an unrecognised value is no longer accepted as null.",
   "type": "object",
   "x-public-envelope-fields": [
     "batchId",
@@ -143,6 +143,317 @@
       ],
       "maxLength": 32,
       "description": "Version of the ruleset identified by carbonFootprintClassRulesetId.",
+      "x-disclosure": "public"
+    },
+    "carbonFootprintDeclaration": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The carbon footprint declaration of Article 7 of Regulation (EU) 2023/1542 for one battery model made at one plant (Annex XIII point 1(c)): the footprint per kWh of the total energy provided over the expected service life, the footprint per life cycle stage, the number of the EU declaration of conformity, a link to the public version of the supporting study, the review of the study, its background database, the plant, and the carbon footprint performance class with the ruleset that produced it. Every member is optional and none is computed from another. The Commission's guidance has the declaration not filled or displayed as of February 2027, until an implementing act sets its format, so the requirement table marks it not applicable and a published passport that states it is refused; a draft may. Beside co2ePerUnitKg, which is per battery unit, and carbonFootprintClass with its ruleset, which stay readable as the legacy form of performanceClass.",
+      "properties": {
+        "carbonFootprintKgCo2ePerKwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "x-disclosure": "public",
+          "description": "The carbon footprint of the battery in kg CO2e per kWh of the total energy provided over its expected service life (Article 7(1), point (d)). Never a figure per battery."
+        },
+        "lifeCycleStagesKgCo2ePerKwh": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The footprint per life cycle stage (Article 7(1), point (e)), the four stages of Annex II point 4 of Regulation (EU) 2023/1542, each in kg CO2e per kWh. One member for each stage, so a stage cannot be stated twice; the use phase is outside the system boundary and has none.",
+          "properties": {
+            "rawMaterialAcquisitionAndPreProcessing": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Raw material acquisition and pre-processing: mining and other relevant sourcing, pre-processing and transport of active materials, up to the manufacturing of battery cells and components, and of electric or electronic components."
+            },
+            "mainProductProduction": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Main product production: assembly of battery cells and of batteries with the cells and the electric or electronic components."
+            },
+            "distribution": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Distribution: transport to the point of sale."
+            },
+            "endOfLifeAndRecycling": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "End of life and recycling: collection, dismantling and recycling."
+            }
+          },
+          "additionalProperties": false,
+          "x-disclosure": "public"
+        },
+        "euDeclarationOfConformityNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "The identification number of the EU declaration of conformity of the battery (Article 7(1), point (f)). A number, not the declaration, which is euDeclarationOfConformityDocument. Holds no language."
+        },
+        "publicStudyDocument": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "url",
+            "mediaType"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+              "x-disclosure": "public",
+              "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+            },
+            "mediaType": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+              "x-disclosure": "public",
+              "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S",
+              "x-disclosure": "public",
+              "description": "Title of the document."
+            }
+          },
+          "additionalProperties": false,
+          "description": "The public version of the study supporting the carbon footprint values (Article 7(1), point (g)), as a reference to the document.",
+          "x-disclosure": "public"
+        },
+        "review": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The review of the study behind the declaration: its kind, its date, who carried it out and its report. Every member is optional.",
+          "properties": {
+            "reviewType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "accreditedThirdPartyReview",
+                "dependentInternalReview",
+                "independentExternalReview",
+                "independentInternalReview",
+                "independentReviewPanel",
+                "notReviewed",
+                null
+              ],
+              "x-disclosure": "public",
+              "description": "The kind of review, from the closed list of the ILCD data format's type of review."
+            },
+            "reviewDate": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "format": "date",
+              "x-disclosure": "public",
+              "description": "The day the review was completed."
+            },
+            "verifierName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S",
+              "x-disclosure": "public",
+              "description": "The name of the body or person that carried out the review, as free text. Holds no language."
+            },
+            "reportDocument": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "url",
+                "mediaType"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+                  "x-disclosure": "public",
+                  "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+                },
+                "mediaType": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+                  "x-disclosure": "public",
+                  "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "x-disclosure": "public",
+                  "description": "Title of the document."
+                }
+              },
+              "additionalProperties": false,
+              "description": "The complete review report, as a reference to the document.",
+              "x-disclosure": "public"
+            }
+          },
+          "additionalProperties": false,
+          "x-disclosure": "public"
+        },
+        "backgroundDatabase": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "The background database the study draws its secondary data from, as free text. Holds no language."
+        },
+        "manufacturingPlantIdentifier": {
+          "type": "object",
+          "description": "The manufacturing plant the declaration is for (Article 7(1), point (c), and Article 7(2): per battery model per manufacturing plant), by the identifier a facility has on the passport's own facility, in an EN 18219 clause 6 scheme: scheme 6, an identifier registered under ISO/IEC 6523 and told apart by its ICD, or scheme 7, a GLN with the Application Identifier that says what it names. Held by value: it is not compared with the passport's facility.",
+          "oneOf": [
+            {
+              "title": "Scheme 6 - identifier registered under ISO/IEC 6523",
+              "type": "object",
+              "required": [
+                "scheme",
+                "icd",
+                "value"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "icd",
+                  "x-disclosure": "public"
+                },
+                "icd": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}$",
+                  "x-disclosure": "public",
+                  "description": "The ISO/IEC 6523 International Code Designator: four digits."
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "x-disclosure": "public",
+                  "description": "The identifier, in the scheme's own syntax."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "Scheme 7 - GS1 Global Location Number",
+              "type": "object",
+              "required": [
+                "scheme",
+                "ai",
+                "gln"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "gs1",
+                  "x-disclosure": "public"
+                },
+                "ai": {
+                  "type": "string",
+                  "enum": [
+                    "414",
+                    "417"
+                  ],
+                  "x-disclosure": "public",
+                  "description": "The GS1 Application Identifier: 414 for a physical location, 417 for a party."
+                },
+                "gln": {
+                  "type": "string",
+                  "pattern": "^[0-9]{13}$",
+                  "x-disclosure": "public",
+                  "description": "The 13-digit Global Location Number. The check digit is not verified here."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "x-disclosure": "public"
+        },
+        "performanceClass": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 8,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001F\\u007F-\\u009F]+$",
+          "x-disclosure": "public",
+          "description": "The carbon footprint performance class of the battery model at the plant (Article 7(2)), verbatim from the delegated act that established the scale: no control character, not blank. Meaningless without performanceClassRulesetId and performanceClassRulesetVersion."
+        },
+        "performanceClassRulesetId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "Identifier of the ruleset whose class boundaries produced performanceClass.",
+          "maxLength": 128
+        },
+        "performanceClassRulesetVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "Version of the ruleset identified by performanceClassRulesetId.",
+          "maxLength": 32
+        }
+      },
+      "additionalProperties": false,
       "x-disclosure": "public"
     },
     "cathodeMaterial": {

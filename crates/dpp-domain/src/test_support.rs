@@ -163,6 +163,44 @@ pub(crate) fn sample_due_diligence_assurances() -> crate::product_group::DueDili
     .expect("two different references")
 }
 
+/// A carbon footprint declaration with every member stated, for the plant of GLN
+/// 4012345000009.
+pub(crate) fn sample_carbon_footprint_declaration()
+-> crate::product_group::CarbonFootprintDeclaration {
+    use chrono::NaiveDate;
+
+    use crate::identifier::{ActorIdentifier, Gln, GlnAi};
+    use crate::product_group::{
+        CarbonFootprintByStage, CarbonFootprintClass, CarbonFootprintDeclaration,
+        CarbonFootprintReview, CarbonFootprintReviewType,
+    };
+    CarbonFootprintDeclaration {
+        carbon_footprint_kg_co2e_per_kwh: Some(52.4),
+        life_cycle_stages_kg_co2e_per_kwh: Some(CarbonFootprintByStage {
+            raw_material_acquisition_and_pre_processing: Some(30.1),
+            main_product_production: Some(15.0),
+            distribution: Some(2.3),
+            end_of_life_and_recycling: Some(5.0),
+        }),
+        eu_declaration_of_conformity_number: Some("EU-DOC-2026-0042".into()),
+        public_study_document: Some(sample_document("carbon-footprint-study")),
+        review: Some(CarbonFootprintReview {
+            review_type: Some(CarbonFootprintReviewType::AccreditedThirdPartyReview),
+            review_date: NaiveDate::from_ymd_opt(2026, 11, 30),
+            verifier_name: Some("Example Notified Body".into()),
+            report_document: Some(sample_document("carbon-footprint-review")),
+        }),
+        background_database: Some("Example EF-compliant background database".into()),
+        manufacturing_plant_identifier: Some(ActorIdentifier::gs1(
+            GlnAi::Location,
+            Gln::parse("4012345000009").expect("a valid GLN"),
+        )),
+        performance_class: Some(CarbonFootprintClass::new("B").expect("valid label")),
+        performance_class_ruleset_id: Some("example-classes".into()),
+        performance_class_ruleset_version: Some("0.0.0-test".into()),
+    }
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {
@@ -224,6 +262,7 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         power_to_energy_ratio_w_per_wh: None,
         initial_self_discharge_rate: None,
         due_diligence_assurances: None,
+        carbon_footprint_declaration: None,
         recycled_content_reporting_year: None,
         rated_capacity_kwh: None,
         carbon_footprint_class: None,

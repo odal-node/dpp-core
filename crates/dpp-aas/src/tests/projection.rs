@@ -212,7 +212,7 @@ fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not()
 /// The model-level values project beside their neighbours, the self-discharge rate as a
 /// collection of its figure and its unit. The rate is restricted, so a public reader does
 /// not receive it. The list of assurances is document-shaped, and stays where the mapper
-/// states it to be: not projected.
+/// states it to be: not projected, and neither is the carbon footprint declaration.
 #[test]
 fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
     let mut data = battery_data_with_due_diligence();
@@ -229,6 +229,14 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
             { "url": "https://example.com/assurance.pdf", "mediaType": "application/pdf" }
         ]))
         .expect("assurances"),
+    );
+
+    data.carbon_footprint_declaration = Some(
+        serde_json::from_value(json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        }))
+        .expect("declaration"),
     );
 
     let mut passport = minimal_passport(ProductGroup::Battery);
@@ -258,6 +266,8 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
         let json = projected(audience);
         assert!(!json.contains("dueDiligenceAssurances"));
         assert!(!json.contains("assurance.pdf"));
+        assert!(!json.contains("carbonFootprintDeclaration"));
+        assert!(!json.contains("carbonFootprintKgCo2ePerKwh"));
     }
 }
 
