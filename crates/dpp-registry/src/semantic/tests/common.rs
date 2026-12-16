@@ -178,7 +178,7 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
         updated_at: now,
         published_at: Some(now),
         placed_on_market_date: None,
-        schema_version: "2.11.0".into(),
+        schema_version: "2.12.0".into(),
         retention_locked: false,
         version: 1,
         supersedes_id: None,
@@ -233,4 +233,14 @@ pub(super) fn with_field(category: &str, field: &str, value: Value) -> BatteryDa
         .expect("a battery is an object")
         .insert(field.to_owned(), value);
     serde_json::from_value(object).expect("the battery with the field reads back")
+}
+
+/// Set several fields of the battery JSON at once and read the battery back.
+pub(super) fn with_fields(category: &str, fields: Value) -> BatteryData {
+    let mut object = serde_json::to_value(battery(category)).expect("a battery serialises");
+    let target = object.as_object_mut().expect("a battery is an object");
+    for (field, value) in fields.as_object().expect("the fields are an object") {
+        target.insert(field.clone(), value.clone());
+    }
+    serde_json::from_value(object).expect("the battery with the fields reads back")
 }

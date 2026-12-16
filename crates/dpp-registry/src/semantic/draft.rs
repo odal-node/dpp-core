@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use dpp_domain::DocumentReference;
 use serde_json::{Map, Value};
 
 use super::{AccessLevel, BatteryProjection, Omitted, Subgroup, values};
@@ -48,6 +49,22 @@ impl Draft {
             Some(value) => self.emit(level, element, value),
             None => self.omit(level, element, reason),
         }
+    }
+
+    /// Emit a document reference as the model's `relatedResource`, or record the omission
+    /// when the passport holds no typed reference for it.
+    pub(super) fn put_document(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        document: Option<&DocumentReference>,
+    ) {
+        self.put(
+            level,
+            element,
+            document.map(values::related_resource),
+            values::NO_TYPED_RESOURCE,
+        );
     }
 
     /// Emit a measured quantity as the model's `unitValue` in `notation`, or record the

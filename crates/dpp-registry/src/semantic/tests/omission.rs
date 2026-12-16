@@ -48,16 +48,36 @@ fn the_content_specifications_are_left_out_at_every_level_when_none_is_recorded(
 }
 
 #[test]
-fn the_waste_information_is_left_out_as_one_text_the_model_does_not_take() {
-    for category in ["ev", "industrial", "lmt"] {
-        let projection = project(&passport(category));
-        let reason = omitted(
-            &projection,
-            AccessLevel::Pub,
-            "wasteBatteryPreventionManagementInfo",
-        )
-        .reason;
-        assert!(reason.contains("ten separate items"), "{reason}");
+fn the_waste_information_is_left_out_whole_and_item_by_item_for_want_of_a_language() {
+    const ITEMS: [&str; 10] = [
+        "endUserRoleInWastePrevention",
+        "endUserRoleInSeparateCollection",
+        "separateCollectionPoints",
+        "takeBackCollectionPoints",
+        "preparationForReuseFacilities",
+        "preparationForRepurposingFacilities",
+        "wasteBatteryTreatmentFacilities",
+        "wasteBatterySafetyInstructions",
+        "batteryLabelSymbolMeaning",
+        "batterySubstancesImpact",
+    ];
+    // Whether core holds the ten items or only the one legacy text, the model's
+    // language-keyed items are not stated, because core records no language.
+    let items = json!({ "wasteBatteryManagement": {
+        "endUserRoleInWastePrevention": "Avoid damage.",
+        "batterySubstancesImpact": "Lithium can harm waters."
+    } });
+    for data in [
+        super::common::battery("ev"),
+        super::common::with_fields("ev", items),
+    ] {
+        let projection = project(&passport_with(data));
+        for element in std::iter::once("wasteBatteryPreventionManagementInfo".to_owned())
+            .chain(ITEMS.map(|item| format!("wasteBatteryPreventionManagementInfo.{item}")))
+        {
+            let reason = omitted(&projection, AccessLevel::Pub, &element).reason;
+            assert!(reason.contains("language"), "{element}: {reason}");
+        }
         assert!(!is_emitted(
             &projection,
             AccessLevel::Pub,
@@ -97,7 +117,9 @@ fn a_language_keyed_text_is_left_out_until_core_holds_a_language() {
 }
 
 #[test]
-fn a_typed_resource_is_left_out_where_core_holds_only_a_reference() {
+fn a_typed_resource_is_left_out_where_core_holds_only_a_bare_reference() {
+    // The record carries the bare links and texts of the earlier schema versions and no typed
+    // reference: no content type is invented from them.
     let projection = project(&passport("ev"));
     for (level, element) in [
         (AccessLevel::Pub, "euDeclarationOfConformity"),
@@ -106,7 +128,12 @@ fn a_typed_resource_is_left_out_where_core_holds_only_a_reference() {
         (AccessLevel::Res1, "safetyMeasures"),
         (AccessLevel::Res2, "complianceTestReportResults"),
     ] {
-        omitted(&projection, level, element);
+        let reason = omitted(&projection, level, element).reason;
+        assert!(
+            reason.contains("typed document reference"),
+            "{element}: {reason}"
+        );
+        assert!(reason.contains("never invented"), "{element}: {reason}");
         assert!(!is_emitted(&projection, level, element), "{element}");
     }
 }

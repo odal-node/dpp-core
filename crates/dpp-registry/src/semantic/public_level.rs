@@ -122,25 +122,55 @@ pub(super) fn emit(
     draft.put(
         PUB,
         "chemicalSymbol",
-        battery
-            .hazard_symbol
-            .map(vocabulary::chemical_symbol)
-            .transpose()?
-            .map(|symbol| json!([symbol])),
+        chemical_symbols(battery)?,
         "no chemical symbol is recorded",
     );
-    draft.omit(
+    draft.put_document(
         PUB,
         "euDeclarationOfConformity",
-        "the model asks for a typed resource with a content type, and core records no content type",
+        battery.eu_declaration_of_conformity_document.as_ref(),
     );
-    draft.omit(
-        PUB,
-        "wasteBatteryPreventionManagementInfo",
-        "core holds one text for the Article 74(1) information, and the model asks for ten separate items",
-    );
+    waste_battery_information(draft);
     subgroup_elements(draft, battery, subgroup);
     Ok(())
+}
+
+/// The Art. 13(5) symbols the battery is marked with, each once, from the list of symbols
+/// and, where that is absent or empty, from the single legacy symbol.
+fn chemical_symbols(battery: &BatteryData) -> Result<Option<Value>, ProjectionError> {
+    let listed = battery.chemical_symbols.as_deref().unwrap_or_default();
+    let legacy = battery.hazard_symbol.filter(|_| listed.is_empty());
+    let mut iris: Vec<String> = Vec::new();
+    for symbol in listed.iter().copied().chain(legacy) {
+        let iri = vocabulary::chemical_symbol(symbol)?;
+        if !iris.contains(&iri) {
+            iris.push(iri);
+        }
+    }
+    Ok((!iris.is_empty()).then(|| json!(iris)))
+}
+
+/// The ten items of the Art. 74(1) information the model asks for, each keyed by language.
+const WASTE_ITEMS: [&str; 10] = [
+    "wasteBatteryPreventionManagementInfo.endUserRoleInWastePrevention",
+    "wasteBatteryPreventionManagementInfo.endUserRoleInSeparateCollection",
+    "wasteBatteryPreventionManagementInfo.separateCollectionPoints",
+    "wasteBatteryPreventionManagementInfo.takeBackCollectionPoints",
+    "wasteBatteryPreventionManagementInfo.preparationForReuseFacilities",
+    "wasteBatteryPreventionManagementInfo.preparationForRepurposingFacilities",
+    "wasteBatteryPreventionManagementInfo.wasteBatteryTreatmentFacilities",
+    "wasteBatteryPreventionManagementInfo.wasteBatterySafetyInstructions",
+    "wasteBatteryPreventionManagementInfo.batteryLabelSymbolMeaning",
+    "wasteBatteryPreventionManagementInfo.batterySubstancesImpact",
+];
+
+/// The waste-battery information is left out as a whole and item by item: core holds each of
+/// the ten as plain text, and the model keys each by language.
+fn waste_battery_information(draft: &mut Draft) {
+    draft.omit(PUB, "wasteBatteryPreventionManagementInfo", NO_LANGUAGE);
+    for item in WASTE_ITEMS {
+        draft.omit(PUB, item, NO_LANGUAGE);
+    }
 }
 
 /// The model's `batteryIdentification`. A model identifier and a batch number are
