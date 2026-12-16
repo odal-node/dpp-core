@@ -92,7 +92,8 @@ java -cp ".github/oracle/battery-commission/target/classes:.github/oracle/batter
   --expected .github/oracle/battery-commission/expected.json --out target/battery-commission/results
 ```
 
-Only the fetch needs the network. `results.json` in `--out` holds every outcome with the detail behind it.
+The fetch needs the network, and so does a first build while Cargo and Maven fill their caches. After that
+the run works offline. `results.json` in `--out` holds every outcome with the detail behind it.
 
 ## What is pinned, and why
 
