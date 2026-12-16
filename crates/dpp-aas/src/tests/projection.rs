@@ -281,6 +281,7 @@ fn the_dismantling_document_projects_to_a_restricted_audience_only() {
             "https://example.invalid/docs/dismantling.pdf",
             "application/pdf",
             None,
+            None,
         )
         .expect("a valid document reference"),
     );

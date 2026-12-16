@@ -232,6 +232,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   characters each, and refuse parameters. They check syntax only: that a type is registered is
   IANA's to say. (#810)
 
+- **`DocumentReference` gains an optional `integrity`, and `dpp-rules` gains `check_integrity` and
+  `is_integrity`.** Version 4 of the Commission's guidance (19 November 2026) has the documents of
+  data points 43 and 47 to 50 linked "and corresponding integrities". `integrity` is the digest the
+  document at the link is expected to have, in the W3C Subresource Integrity syntax
+  `<algorithm>-<base64 digest>`: `sha256`, `sha384` or `sha512` in lower case, a hyphen, and the
+  standard padded base64 of a digest of exactly that algorithm's length (44 characters ending in
+  one `=`, 64 and none, 88 ending in `==`). It is **one** hash: a list of hashes, an option, the
+  URL-safe alphabet and surrounding whitespace are refused, where Subresource Integrity itself
+  would allow them. The algorithm travels in the value, so a move to a stronger one needs no new
+  member. The value is stored as declared and never computed or checked against the document, and
+  nothing in the workspace hashes anything for it. `check_integrity` in
+  `dpp_rules::common::integrity` checks the syntax, `no_std` and without a dependency, and
+  `DocumentReference::new`, which now takes the value as a fourth argument, and reading both run
+  it, so a stored reference that could not have been built cannot be read. Battery schema v2.12.0
+  declares `integrity` in every place a reference sits, labelled as the reference is, and a
+  schema test holds the pattern and the type to the same answer. The Commission's semantic model
+  has no element for an integrity value, so the projection writes nothing for it, and a test pins
+  that. The JSON-LD context gets its term from the schema, under `dpp:`.
+
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
   chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
   an earlier key and not in its place, are under Breaking. Every new property carries

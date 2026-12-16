@@ -77,14 +77,14 @@ fn the_schema_and_the_type_agree_on_which_links_are_locators() {
         for url in URLS {
             let member = json!({ "url": url, "mediaType": "application/pdf" });
             let by_schema = schema_accepts(&battery_with(key, member));
-            let by_type = DocumentReference::new(url, "application/pdf", None).is_ok();
+            let by_type = DocumentReference::new(url, "application/pdf", None, None).is_ok();
             assert_eq!(by_schema, by_type, "{key}: {url:?}");
         }
     }
     // Both ends of the corpus are as expected, so agreeing on refusing everything would fail.
     let accepted = URLS
         .iter()
-        .filter(|url| DocumentReference::new(**url, "application/pdf", None).is_ok())
+        .filter(|url| DocumentReference::new(**url, "application/pdf", None, None).is_ok())
         .count();
     assert_eq!(accepted, 8);
 }
@@ -107,7 +107,8 @@ fn the_schema_and_the_type_agree_on_which_media_types_are_names() {
     ] {
         let member = json!({ "url": "https://example.com/d", "mediaType": media_type });
         let by_schema = schema_accepts(&battery_with("testReportDocument", member));
-        let by_type = DocumentReference::new("https://example.com/d", media_type, None).is_ok();
+        let by_type =
+            DocumentReference::new("https://example.com/d", media_type, None, None).is_ok();
         assert_eq!(by_schema, by_type, "{media_type:?}");
     }
 }
@@ -129,7 +130,7 @@ fn the_schema_and_the_type_agree_on_blank_titles() {
             let by_schema = schema_accepts(&battery_with(key, member));
             let text = title.as_str().map(str::to_owned);
             let by_type =
-                DocumentReference::new("https://example.com/d", "text/html", text).is_ok();
+                DocumentReference::new("https://example.com/d", "text/html", text, None).is_ok();
             assert_eq!(by_schema, by_type, "{key}: {title}");
         }
         // Absent is fine to both; a stored null reads as absent and the schema allows it.
@@ -174,4 +175,112 @@ fn a_blank_waste_item_is_refused_by_the_schema() {
         block.clone()
     )));
     assert!(serde_json::from_value::<WasteBatteryManagement>(block).is_ok());
+}
+
+/// The digests Subresource Integrity allows, and the ways a value falls short of one hash in
+/// the narrow form: another algorithm, the wrong length, the wrong padding, the URL-safe
+/// alphabet, a list, an option, and stray whitespace.
+fn integrity_values() -> Vec<String> {
+    let sha256 = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
+    let sha384 = format!("sha384-{}", "Ab+/".repeat(16));
+    let sha512 = format!("sha512-{}==", "Ab+/".repeat(21) + "Ab");
+    vec![
+        sha256.to_owned(),
+        sha384.clone(),
+        sha512.clone(),
+        sha256.replace('=', ""),
+        sha256.replace('=', "=="),
+        sha256.replace('+', "-"),
+        sha256.replace('/', "_"),
+        sha256.replace("sha256", "SHA256"),
+        sha256.replace("sha256", "sha1"),
+        sha256.replace("sha256-", ""),
+        sha256.replace("sha256-", "sha384-"),
+        format!("{sha256} "),
+        format!(" {sha256}"),
+        format!("{sha256}\n"),
+        format!("{sha256} {sha384}"),
+        format!("{sha384}?ct=application/pdf"),
+        sha384.replace("Ab+/", "Ab+*"),
+        sha384[..sha384.len() - 1].to_owned(),
+        format!("{sha384}A"),
+        sha512.replace("==", "="),
+        sha512.replace("==", ""),
+        format!("{sha512}="),
+        String::new(),
+    ]
+}
+
+#[test]
+fn the_schema_and_the_type_agree_on_which_integrity_values_are_one_hash() {
+    for key in DOCUMENT_KEYS {
+        for integrity in integrity_values() {
+            let member = json!({
+                "url": "https://example.com/d",
+                "mediaType": "application/pdf",
+                "integrity": integrity
+            });
+            let by_schema = schema_accepts(&battery_with(key, member));
+            let by_type = DocumentReference::new(
+                "https://example.com/d",
+                "application/pdf",
+                None,
+                Some(integrity.clone()),
+            )
+            .is_ok();
+            assert_eq!(by_schema, by_type, "{key}: {integrity:?}");
+        }
+        // Absent is fine to both; a stored null reads as absent and the schema allows it.
+        let null = json!({
+            "url": "https://example.com/d",
+            "mediaType": "application/pdf",
+            "integrity": null
+        });
+        assert!(schema_accepts(&battery_with(key, null.clone())));
+        assert!(serde_json::from_value::<DocumentReference>(null).is_ok());
+    }
+    // Both ends of the corpus are as expected, so agreeing on refusing everything would fail.
+    let accepted = integrity_values()
+        .into_iter()
+        .filter(|i| {
+            DocumentReference::new("https://example.com/d", "text/html", None, Some(i.clone()))
+                .is_ok()
+        })
+        .count();
+    assert_eq!(accepted, 3);
+}
+
+/// Every place a reference sits, the carbon footprint declaration's two among them, carries
+/// the member under one pattern.
+#[test]
+fn every_place_a_reference_sits_declares_the_same_integrity_pattern() {
+    let registry = VersionedSchemaRegistry::new();
+    let (_, schema) = registry.latest("battery").expect("battery schema exists");
+    let schema: Value = serde_json::from_str(schema).expect("the schema is JSON");
+    let mut patterns = Vec::new();
+    collect_integrity_patterns(&schema, &mut patterns);
+    // The five document keys, the due diligence assurances, the study and the review report.
+    assert_eq!(patterns.len(), 8);
+    patterns.dedup();
+    assert_eq!(patterns.len(), 1, "{patterns:?}");
+}
+
+fn collect_integrity_patterns(value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(pattern) = map
+                .get("integrity")
+                .and_then(|i| i.get("pattern"))
+                .and_then(Value::as_str)
+            {
+                out.push(pattern.to_owned());
+            }
+            map.values()
+                .for_each(|v| collect_integrity_patterns(v, out));
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|v| collect_integrity_patterns(v, out)),
+        _ => {}
+    }
 }

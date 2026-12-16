@@ -374,10 +374,17 @@ point is owed once in the content table: the part numbers and contacts owe point
 the structured materials owe point 2(a), so those two new fields are optional and have no
 row. None of the text fields records a language.
 
-A `DocumentReference` is a link, a media type and an optional title. The link is a locator,
-checked as an absolute `http` or `https` URL. The media type is stored as the operator
-declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restricted
-names, and never fetched or guessed from the extension of the link.
+A `DocumentReference` is a link, a media type, an optional title and an optional integrity.
+The link is a locator, checked as an absolute `http` or `https` URL. The media type is
+stored as the operator declares it, checked only as a bare `type/subtype` of RFC 6838
+section 4.2 restricted names, and never fetched or guessed from the extension of the link.
+The integrity is the digest the document is expected to have, in the W3C Subresource
+Integrity syntax `<algorithm>-<base64 digest>`: one hash, `sha256`, `sha384` or `sha512`
+in lower case, and the standard padded base64 of a digest of that algorithm's length
+(`dpp_rules::common::integrity::check_integrity`). It is stored as declared and never
+computed or checked against the document. The wider forms Subresource Integrity allows,
+several hashes, options and the URL-safe alphabet, are refused. The Commission's semantic
+model has no element for it, so the projection writes nothing for it.
 
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
 Every one is optional and carries `individual`. Each sits beside the member that carries
@@ -498,7 +505,7 @@ has no row in the content table: the point, Annex XIII point 1(q), is owed throu
 - `TemperatureRange { min_c, max_c }`
 - `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
   Art. 74(1) points (a) to (f)
-- `DocumentReference { url, media_type, title }`: shared by every product group
+- `DocumentReference { url, media_type, title, integrity }`: shared by every product group
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in

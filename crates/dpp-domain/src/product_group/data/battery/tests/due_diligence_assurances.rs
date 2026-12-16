@@ -67,10 +67,11 @@ fn an_empty_list_is_refused() {
 #[test]
 fn references_that_differ_in_any_member_are_distinct() {
     let url = "https://example.invalid/docs/a.pdf";
-    let one = crate::document::DocumentReference::new(url, "application/pdf", None).unwrap();
-    let other_type = crate::document::DocumentReference::new(url, "text/html", None).unwrap();
+    let one = crate::document::DocumentReference::new(url, "application/pdf", None, None).unwrap();
+    let other_type = crate::document::DocumentReference::new(url, "text/html", None, None).unwrap();
     let titled =
-        crate::document::DocumentReference::new(url, "application/pdf", Some("A".into())).unwrap();
+        crate::document::DocumentReference::new(url, "application/pdf", Some("A".into()), None)
+            .unwrap();
     assert!(DueDiligenceAssurances::new(vec![one, other_type, titled]).is_ok());
 }
 

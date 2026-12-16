@@ -87,6 +87,7 @@ pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference 
         format!("https://example.invalid/docs/{name}.pdf"),
         "application/pdf",
         Some(format!("Document {name}")),
+        Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
     )
     .expect("a valid document reference")
 }

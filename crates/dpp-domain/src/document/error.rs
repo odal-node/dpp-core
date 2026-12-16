@@ -1,6 +1,7 @@
 //! [`DocumentReferenceError`] — why a document reference was refused.
 
 use dpp_rules::common::identifier::WebUrlRejection;
+use dpp_rules::common::integrity::IntegrityRejection;
 use dpp_rules::common::media_type::MediaTypeRejection;
 use thiserror::Error;
 
@@ -29,4 +30,15 @@ pub enum DocumentReferenceError {
     /// The title is present and blank. Leave it out instead.
     #[error("document title is blank; leave it out instead")]
     BlankTitle,
+    /// The integrity value is not one Subresource Integrity hash: `sha256`, `sha384` or
+    /// `sha512`, a `-`, and the standard padded base64 of a digest of that algorithm's length.
+    #[error(
+        "document integrity '{integrity}' is not a single Subresource Integrity hash: {reason:?}"
+    )]
+    Integrity {
+        /// The value as given.
+        integrity: String,
+        /// The part that failed.
+        reason: IntegrityRejection,
+    },
 }

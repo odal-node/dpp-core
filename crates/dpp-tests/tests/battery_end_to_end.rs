@@ -341,6 +341,7 @@ fn document(name: &str) -> DocumentReference {
         format!("https://voltdynamics.example.com/docs/{name}.pdf"),
         "application/pdf",
         None,
+        None,
     )
     .expect("a valid document reference")
 }

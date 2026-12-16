@@ -150,7 +150,8 @@ fn battery(category: &str) -> BatteryData {
             "euDeclarationOfConformityDocument": {
                 "url": "https://example.com/docs/eu-doc-0001.pdf",
                 "mediaType": "application/pdf",
-                "title": "EU declaration of conformity file"
+                "title": "EU declaration of conformity file",
+                "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
             },
             "dismantlingInformationDocument": {
                 "url": "https://example.com/docs/dismantling-0001",

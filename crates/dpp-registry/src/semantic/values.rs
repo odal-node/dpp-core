@@ -44,6 +44,7 @@ pub(super) const NO_TYPED_RESOURCE: &str = "no typed document reference is recor
 /// The model's `relatedResource` for a document reference: the stored media type as
 /// `contentType`, the link as `url`, and the title as `resourceTitle` when there is one.
 /// The model's optional `language` is not written: core records none.
+/// A reference's integrity is not written either: the model's resource has no member for it.
 pub(super) fn related_resource(document: &DocumentReference) -> Value {
     let mut resource = json!({
         "contentType": document.media_type(),
