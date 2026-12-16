@@ -374,8 +374,9 @@ declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restr
 names, and never fetched or guessed from the extension of the link.
 
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
-Every one is optional, carries `individual`, and sits beside the member that carries the
-point in Annex XIII point 4 or Annex VII, which stays as it is:
+Every one is optional and carries `individual`. Each sits beside the member that carries
+the point in Annex XIII point 4 or Annex VII, which stays as it is, or is a voluntary point
+no member carries:
 
 | New key | Beside | Holds |
 |---|---|---|
@@ -383,13 +384,23 @@ point in Annex XIII point 4 or Annex VII, which stays as it is:
 | `usageHistory.temperatureHistogram`, `.stateOfChargeHistogram` | `operatingConditions`, `stateOfCharge` | a `Histogram` as recorded |
 | `harmfulEvents.hoursAboveTemperatureRange`, `.hoursBelowTemperatureRange`, `.hoursChargingAboveTemperatureRange`, `.hoursChargingBelowTemperatureRange` | the two totals of hours | the split of each total |
 | `harmfulEvents.overchargeEvents` | `deepDischargeEvents` | the number of overcharge events |
+| `stateOfHealth.remainingCapacityAh`, `.remainingPowerCapabilityW` (stationary and light-means set) | `remainingCapacityPct`, `remainingPowerCapabilityPct` | the measured value, in ampere-hours and watts |
+| `stateOfHealth.selfDischargeRateSeries` (stationary and light-means set) | `selfDischargeRatePctPerMonth`, still required and the current rate | dated rates, each with its unit, percent per month or per year |
+| `dynamicPerformance.remainingUsableEnergyKwh` | the other measured figures of the block | the usable energy now, in kilowatt-hours |
 
 A total and its halves are separate statements: a reader is not told that one is the sum of
-the others, and the type does not check it. A `Histogram` has a range unit, a value unit and
-at least one bin of a lower bound, an upper bound and a non-negative value. The bins are the
-ones the recorder chose and are never rebuilt from the dated readings. The schema and the
-type refuse the same histograms: the schema language cannot compare a bin's two bounds, so
-neither does the type.
+the others, and the type does not check it. A measured value is stored and never computed
+from a percentage, and a series is kept as it was recorded. The remaining usable energy sits
+in `dynamicPerformance` because the electric-vehicle state of health holds the state of
+certified energy and nothing else, and the stationary set is the annex's own list of five.
+
+A `Histogram` has a range unit, a value unit and at least one bin of a lower bound, an upper
+bound and a non-negative value. The bins are the ones the recorder chose and are never
+rebuilt from the dated readings. The schema and the type refuse the same histograms: the
+schema language cannot compare a bin's two bounds, so neither does the type. A plain
+figure, such as the hours or a measured value, is refused by the schema when negative and
+read by the type as the number it is, as for every neighbouring figure; a document that
+validates is one the type reads.
 
 **Helper types:**
 
@@ -401,6 +412,8 @@ neither does the type.
   Art. 74(1) points (a) to (f)
 - `DocumentReference { url, media_type, title }`: shared by every product group
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
+- `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
+  measured in
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
   distribution as recorded, refused on read when it has no bin or a negative value
 

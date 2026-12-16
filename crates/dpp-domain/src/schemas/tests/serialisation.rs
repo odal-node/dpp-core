@@ -157,6 +157,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             round_trip_efficiency_fade_pct: Some(2.1),
             expected_lifetime_cycles: Some(2_900),
             expected_lifetime_years: Some(11.5),
+            remaining_usable_energy_kwh: Some(59.25),
         })),
         battery_status: Some(BatteryStatus::Original),
         usage_history: Some(Box::new(UsageHistory {

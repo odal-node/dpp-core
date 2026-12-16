@@ -94,9 +94,10 @@ pub use crate::{
         FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
         HistogramError, HistogramRangeUnit, HistogramValueUnit, LifecycleStage,
         MaterialComposition, MattressData, ProductGroup, ProductGroupData, ProductionRoute,
-        RepairCriterion, RepairabilityScore, StateOfChargeReading, StateOfHealth, SteelData,
-        SurfactantEntry, SvhcSubstance, SystemBoundary, TemperatureRange, TextileData, ToyData,
-        TyreData, UnmodelledPayload, UsageHistory, WasteBatteryManagement,
+        RepairCriterion, RepairabilityScore, SelfDischargeReading, SelfDischargeUnit,
+        StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
+        SystemBoundary, TemperatureRange, TextileData, ToyData, TyreData, UnmodelledPayload,
+        UsageHistory, WasteBatteryManagement,
     },
     status::PassportStatus,
     transfer::{

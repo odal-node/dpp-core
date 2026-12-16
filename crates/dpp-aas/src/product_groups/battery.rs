@@ -105,7 +105,9 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // `expectedLifetime` and `stateOfHealth` are in none of those categories.
     // Both are measurements and both belong in a technical snapshot; they are
     // absent because nobody has mapped them, which is a gap rather than a
-    // decision, and the only one left in this mapper.
+    // decision, and the only one left in this mapper. The members added to
+    // them, the measured remaining capacity and power, the self-discharge
+    // series and the split of the harmful-event hours, share that gap.
     push_opt_double!(b.minimal_voltage_v, "minimalVoltageV");
     push_opt_double!(b.maximum_voltage_v, "maximumVoltageV");
     push_opt_double!(b.original_power_capability_w, "originalPowerCapabilityW");
@@ -345,6 +347,7 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
                 dp.round_trip_efficiency_fade_pct,
             ),
             ("expectedLifetimeYears", dp.expected_lifetime_years),
+            ("remainingUsableEnergyKwh", dp.remaining_usable_energy_kwh),
         ] {
             if let Some(v) = value {
                 dyn_elems.push(double_property(label, v, None));

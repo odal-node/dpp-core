@@ -288,9 +288,12 @@ fn state_of_health_alternatives() -> Vec<Value> {
             .expect("serialises"),
         serde_json::to_value(StateOfHealth::StationaryOrLmt {
             remaining_capacity_pct: 90.0,
+            remaining_capacity_ah: Some(88.5),
             remaining_power_capability_pct: Some(88.0),
+            remaining_power_capability_w: Some(3100.0),
             remaining_round_trip_efficiency_pct: Some(91.0),
             self_discharge_rate_pct_per_month: 2.0,
+            self_discharge_rate_series: Some(crate::test_support::sample_self_discharge_series()),
             ohmic_resistance_mohm: Some(1.5),
         })
         .expect("serialises"),

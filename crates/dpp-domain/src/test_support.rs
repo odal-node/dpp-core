@@ -137,6 +137,25 @@ pub(crate) fn sample_state_of_charge_histogram() -> crate::product_group::Histog
     .expect("a valid histogram")
 }
 
+/// Two self-discharge rates, the later one first and in a different unit from the earlier.
+pub(crate) fn sample_self_discharge_series() -> Vec<crate::product_group::SelfDischargeReading> {
+    use chrono::TimeZone;
+
+    use crate::product_group::{SelfDischargeReading, SelfDischargeUnit};
+    vec![
+        SelfDischargeReading::new(
+            Utc.with_ymd_and_hms(2026, 9, 1, 8, 30, 0).unwrap(),
+            10.5,
+            SelfDischargeUnit::PercentPerYear,
+        ),
+        SelfDischargeReading::new(
+            Utc.with_ymd_and_hms(2026, 3, 1, 8, 30, 0).unwrap(),
+            0.75,
+            SelfDischargeUnit::PercentPerMonth,
+        ),
+    ]
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {

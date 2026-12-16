@@ -167,6 +167,7 @@ pub(super) fn battery() -> ProductGroupData {
             round_trip_efficiency_fade_pct: Some(1.0),
             expected_lifetime_cycles: Some(3000),
             expected_lifetime_years: Some(10.0),
+            remaining_usable_energy_kwh: Some(61.5),
         })),
         battery_status: Some(BatteryStatus::Original),
         usage_history: Some(Box::new(UsageHistory {

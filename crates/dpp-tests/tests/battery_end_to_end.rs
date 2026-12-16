@@ -126,7 +126,14 @@ fn make_battery_passport() -> Passport {
                 spare_parts_contacts: None,
                 safety_measures: None,
                 test_report_results: None,
-                dynamic_performance: None,
+                dynamic_performance: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "ratedCapacityAh": 98.0,
+                        "expectedLifetimeCycles": 2800,
+                        "remainingUsableEnergyKwh": 61.5
+                    }))
+                    .expect("the dynamic performance"),
+                )),
                 battery_status: None,
                 usage_history: Some(Box::new(
                     serde_json::from_value(serde_json::json!({
@@ -486,6 +493,91 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     let conf_obj = authority.as_object().unwrap();
     assert!(conf_obj.contains_key("disassemblyInstructionsUrl"));
     assert!(conf_obj.contains_key("dueDiligenceUrl"));
+}
+
+/// What the individual-battery tier of this schema version adds is served to a reader with a
+/// legitimate interest and to no other: not to the public, and, as Annex XIII point 4 has it,
+/// not to an authority.
+#[test]
+fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    let mut data = serde_json::to_value(passport.product_group_data.as_ref().unwrap())
+        .expect("product group data serialises");
+    // The fixture is an electric-vehicle battery; the stationary set holds the new state members.
+    data["stateOfHealth"] = serde_json::json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 90.0,
+        "remainingCapacityAh": 88.5,
+        "remainingPowerCapabilityPct": 88.0,
+        "remainingPowerCapabilityW": 3100.0,
+        "selfDischargeRatePctPerMonth": 1.0,
+        "selfDischargeRateSeries": [
+            { "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0, "unit": "percentPerMonth" },
+            { "recordedAt": "2026-09-01T08:30:00Z", "value": 12.5, "unit": "percentPerYear" }
+        ]
+    });
+    // The schema describes the payload and not the tag that says which product group it is.
+    let mut payload = data.clone();
+    payload
+        .as_object_mut()
+        .expect("an object")
+        .remove("productGroup");
+    let verdict = dpp_domain::schemas::VersionedSchemaRegistry::new().validate_strict(
+        "battery",
+        &passport.schema_version,
+        &payload,
+    );
+    assert!(
+        verdict.is_ok(),
+        "the fixture, with the stationary set, is valid under its declared version: {verdict:?}"
+    );
+
+    let at = |audience| {
+        filter_by_audience_in_scope(&data, &policy, audience, DocumentScope::ProductGroupData)
+            .filtered_data
+    };
+    let interested = at(Audience::LegitimateInterest);
+    assert_eq!(
+        interested["stateOfHealth"]["remainingCapacityAh"],
+        serde_json::json!(88.5)
+    );
+    assert_eq!(
+        interested["stateOfHealth"]["selfDischargeRateSeries"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["dynamicPerformance"]["remainingUsableEnergyKwh"],
+        serde_json::json!(61.5)
+    );
+    assert_eq!(
+        interested["usageHistory"]["temperatureHistogram"]["bins"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["expectedLifetime"]["harmfulEvents"]["overchargeEvents"],
+        serde_json::json!(2)
+    );
+
+    for audience in [Audience::Public, Audience::Authority] {
+        let view = at(audience);
+        for key in [
+            "stateOfHealth",
+            "dynamicPerformance",
+            "usageHistory",
+            "expectedLifetime",
+        ] {
+            assert!(
+                view.get(key).is_none(),
+                "{key} is withheld from {audience:?}"
+            );
+        }
+    }
 }
 
 #[test]

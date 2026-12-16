@@ -68,13 +68,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
   to existing `BatteryData` struct literals. (#787, #810, #825)
 
-- **`HarmfulEvents` gains five fields.** Battery schema v2.12.0 adds four optional members to
-  `harmfulEvents` that split each total of hours into the time above and below the temperature
-  range, and `overchargeEvents`. A struct literal of `HarmfulEvents` that names every field no longer
-  compiles. Every new member is optional and omitted when absent, so a passport written before
-  them reads as it did, and one that carries them reads on a build that knows only the earlier
-  members, which ignores a key it does not know. **Migration:** end existing `HarmfulEvents`
-  literals with `..HarmfulEvents::default()`. (#817)
+- **`HarmfulEvents` gains five fields, and the stationary and light-means state of health three.**
+  Battery schema v2.12.0 adds to `harmfulEvents` the hours above and below the temperature range,
+  in any state and while charging, and `overchargeEvents`. The `StationaryOrLmt` set of
+  `StateOfHealth` gains `remaining_capacity_ah`, `remaining_power_capability_w` and
+  `self_discharge_rate_series`. A struct literal of `HarmfulEvents`, or of that set, that names
+  every field no longer compiles. Every new member is optional and omitted when absent, so a
+  passport written before them reads as it did, and one that carries them reads on a build that
+  knows only the earlier members, which ignores a key it does not know. No existing member
+  changes its type or becomes optional: `self_discharge_rate_pct_per_month` stays required in
+  its set. **Migration:** end existing `HarmfulEvents` literals with `..HarmfulEvents::default()`
+  and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
+  `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
@@ -200,7 +205,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
   or not, beside the two totals, which are not read as the sum of their halves, and
   `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum.
-  (#804, #817)
+
+  The state of health of a stationary or light-means battery gains `remainingCapacityAh` and
+  `remainingPowerCapabilityW`, the values as measured, beside the two percentages, which stay,
+  and `selfDischargeRateSeries`, the dated rates, each with the unit it was measured in (percent
+  per month or per year), beside `selfDischargeRatePctPerMonth`, which stays the current rate and
+  stays required. `dynamicPerformance` gains `remainingUsableEnergyKwh`, in the block of the other
+  measured figures, because the electric-vehicle set of the state of health holds the state of
+  certified energy and nothing else. The values are stored and never derived: a percentage
+  times a rated figure would hold only if both were measured under the same conditions, and
+  nothing in a passport shows that. The self-discharge series is read as recorded, in the order
+  it was written. Each of these is voluntary beside the member that carries the point, or has
+  no existing member to carry it, and no requirement row is added. The AAS battery submodel
+  projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
+  health, the use history and the harmful events where they were, not projected.
+  (#788, #804, #811, #817)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part

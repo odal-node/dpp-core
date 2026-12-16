@@ -26,7 +26,8 @@ pub use battery::{
     ChemicalSymbolsError, DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading,
     ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
     HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition,
-    StateOfChargeReading, StateOfHealth, TemperatureRange, UsageHistory, WasteBatteryManagement,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeReading, StateOfHealth, TemperatureRange,
+    UsageHistory, WasteBatteryManagement,
 };
 pub use common::{CriticalRawMaterial, ProductionRoute, SvhcSubstance};
 pub use construction::ConstructionData;

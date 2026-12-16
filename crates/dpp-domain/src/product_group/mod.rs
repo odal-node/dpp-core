@@ -38,9 +38,9 @@ pub use data::{
     EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData, HarmfulEvents, HazardSymbol,
     HazardousSubstance, Histogram, HistogramBin, HistogramError, HistogramRangeUnit,
     HistogramValueUnit, MaterialComposition, MattressData, ProductGroupData, ProductionRoute,
-    StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
-    TemperatureRange, TextileData, ToyData, TyreData, UnmodelledPayload, UsageHistory,
-    WasteBatteryManagement,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeReading, StateOfHealth, SteelData,
+    SurfactantEntry, SvhcSubstance, TemperatureRange, TextileData, ToyData, TyreData,
+    UnmodelledPayload, UsageHistory, WasteBatteryManagement,
 };
 pub use group::ProductGroup;
 pub use payload::ProductGroupPayload;

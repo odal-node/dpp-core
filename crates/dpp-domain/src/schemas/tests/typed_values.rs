@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 
 use crate::document::DocumentReference;
 use crate::product_group::{
-    BatteryData, ChemicalSymbols, ExpectedLifetime, UsageHistory, WasteBatteryManagement,
+    BatteryData, ChemicalSymbols, ExpectedLifetime, StateOfHealth, UsageHistory,
+    WasteBatteryManagement,
 };
 use crate::schemas::VersionedSchemaRegistry;
 
@@ -305,4 +306,130 @@ fn a_negative_time_is_refused_by_the_schema() {
             }
         }
     }
+}
+
+/// A stationary or light-means state of health holding `members` beside the two items
+/// every such set states.
+fn stationary_health(members: &Value) -> Value {
+    let mut health = json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 90.0,
+        "selfDischargeRatePctPerMonth": 1.0,
+    });
+    for (key, member) in members.as_object().expect("members are an object") {
+        health[key] = member.clone();
+    }
+    health
+}
+
+#[test]
+fn the_schema_and_the_type_agree_on_what_a_self_discharge_series_holds() {
+    let reading = |at: Value, value: Value, unit: Value| json!({ "recordedAt": at, "value": value, "unit": unit });
+    let when = json!("2026-03-01T08:30:00Z");
+    for series in [
+        json!(null),
+        json!([]),
+        json!([reading(when.clone(), json!(0.75), json!("percentPerMonth"))]),
+        json!([
+            reading(when.clone(), json!(0), json!("percentPerYear")),
+            reading(
+                json!("2026-09-01T08:30:00+02:00"),
+                json!(10.5),
+                json!("percentPerYear")
+            ),
+        ]),
+        // The same moment twice, and a later one first: a series is as it was recorded.
+        json!([
+            reading(when.clone(), json!(1), json!("percentPerMonth")),
+            reading(when.clone(), json!(2), json!("percentPerYear")),
+        ]),
+        json!([reading(when.clone(), json!(1), json!("percentPerWeek"))]),
+        json!([reading(when.clone(), json!(1), json!("PercentPerMonth"))]),
+        json!([reading(when.clone(), json!(1), json!(null))]),
+        json!([reading(when.clone(), json!("1"), json!("percentPerMonth"))]),
+        json!([reading(
+            json!("2026-03-01"),
+            json!(1),
+            json!("percentPerMonth")
+        )]),
+        json!([reading(
+            json!("yesterday"),
+            json!(1),
+            json!("percentPerMonth")
+        )]),
+        json!([reading(json!(null), json!(1), json!("percentPerMonth"))]),
+        json!([{ "value": 1.0, "unit": "percentPerMonth" }]),
+        json!([{ "recordedAt": "2026-03-01T08:30:00Z", "unit": "percentPerMonth" }]),
+        json!([{ "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0 }]),
+        json!({}),
+        json!("percentPerMonth"),
+    ] {
+        let health = stationary_health(&json!({ "selfDischargeRateSeries": series }));
+        let by_schema = schema_accepts(&battery_with("stateOfHealth", health.clone()));
+        let by_type = serde_json::from_value::<StateOfHealth>(health).is_ok();
+        assert_eq!(by_schema, by_type, "{series}");
+    }
+}
+
+/// The measured values and the rates are never negative. The schema says so and the type,
+/// which reads any number as it does for every other figure, does not: a document that
+/// validates is one the type reads, which is the direction that matters.
+#[test]
+fn a_negative_measured_state_value_is_refused_by_the_schema() {
+    let when = json!("2026-03-01T08:30:00Z");
+    for members in [
+        json!({ "remainingCapacityAh": -1.0 }),
+        json!({ "remainingPowerCapabilityW": -1.0 }),
+        json!({ "selfDischargeRateSeries": [
+            { "recordedAt": when, "value": -0.1, "unit": "percentPerMonth" }
+        ] }),
+    ] {
+        let health = stationary_health(&members);
+        assert!(!schema_accepts(&battery_with("stateOfHealth", health)));
+    }
+    for members in [
+        json!({ "remainingCapacityAh": 0.0, "remainingPowerCapabilityW": 0 }),
+        json!({ "remainingCapacityAh": 88.5, "remainingPowerCapabilityW": 3100.0 }),
+        json!({ "remainingCapacityAh": null, "remainingPowerCapabilityW": null }),
+    ] {
+        let health = stationary_health(&members);
+        assert!(schema_accepts(&battery_with(
+            "stateOfHealth",
+            health.clone()
+        )));
+        assert!(serde_json::from_value::<StateOfHealth>(health).is_ok());
+    }
+    let performance = |energy: Value| json!({ "remainingUsableEnergyKwh": energy });
+    for (energy, accepted) in [
+        (json!(0), true),
+        (json!(61.5), true),
+        (json!(null), true),
+        (json!(-0.5), false),
+        (json!("61.5"), false),
+    ] {
+        let by_schema = schema_accepts(&battery_with(
+            "dynamicPerformance",
+            performance(energy.clone()),
+        ));
+        let by_type = serde_json::from_value::<crate::product_group::DynamicPerformance>(
+            performance(energy.clone()),
+        )
+        .is_ok();
+        assert_eq!(by_schema, accepted, "{energy}");
+        if accepted {
+            assert!(by_type, "{energy}");
+        }
+    }
+}
+
+/// The electric-vehicle set states the state of certified energy and nothing else, so the
+/// schema refuses the stationary members there.
+#[test]
+fn the_electric_vehicle_set_takes_none_of_the_stationary_members() {
+    let health = json!({
+        "parameterSet": "electricVehicle",
+        "socePct": 90.0,
+        "selfDischargeRateSeries": [],
+    });
+    assert!(!schema_accepts(&battery_with("stateOfHealth", health)));
 }

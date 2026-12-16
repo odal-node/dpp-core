@@ -188,6 +188,7 @@ No property or requirement changed.
 | `chemicalSymbols` | added | absent | `array\|null` |
 | `detailedComposition` | added | absent | `string\|null` |
 | `dismantlingInformationDocument` | added | absent | `object\|null` |
+| `dynamicPerformance/remainingUsableEnergyKwh` | added | absent | `number\|null` |
 | `euDeclarationOfConformityDocument` | added | absent | `object\|null` |
 | `expectedLifetime/harmfulEvents/hoursAboveTemperatureRange` | added | absent | `number\|null` |
 | `expectedLifetime/harmfulEvents/hoursBelowTemperatureRange` | added | absent | `number\|null` |
