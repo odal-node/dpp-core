@@ -164,6 +164,10 @@ pub const REMOTE_CONTEXTS: &[&str] = &[];
 /// its IRI alone: [`passport_context`] adds the scope for its members from
 /// `envelope_terms`, which is where those members' terms are listed.
 ///
+/// `contentSpecifications` holds IRIs, and its term is **deliberately not typed
+/// `@id`**: as a plain term its entries are string literals, so a specification's
+/// IRI is a value this passport states and never a node in its graph.
+///
 /// # These IRIs are names, not addresses
 ///
 /// `dpp:` expands into [`OWN_JSONLD_NAMESPACE`], which does not resolve and is
@@ -183,6 +187,7 @@ const PASSPORT_TERMS: &[(&str, &str)] = &[
     ("commodityCode", "dpp:commodityCode"),
     ("complianceResult", "dpp:complianceResult"),
     ("componentRefs", "dpp:componentRefs"),
+    ("contentSpecifications", "dpp:contentSpecifications"),
     ("createdAt", "dpp:createdAt"),
     ("derivedFrom", "dpp:derivedFrom"),
     ("facility", "dpp:facility"),

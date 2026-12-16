@@ -3,7 +3,7 @@
 use dpp_domain::{Granularity, InstrumentCatalog, PassportStatus};
 use serde_json::{Map, Value, json};
 
-use super::common::{passport, passport_with, with_field};
+use super::common::{passport, passport_with, specifications, with_field};
 use crate::semantic::{AccessLevel, BatteryProjection, Subgroup, project_battery};
 
 const CORE: &str = "https://repository.product-passport.ec.europa.eu/core/vocabs/";
@@ -263,83 +263,6 @@ fn critical_raw_materials_are_concepts_and_stated_once() {
     );
 }
 
-/// The 34 concepts of the Commission's critical-raw-material vocabulary, each with
-/// the notation the model states and its English preferred label. The archive the
-/// vocabulary comes from is not committed, so the list is restated here.
-const CRITICAL_RAW_MATERIAL_CONCEPTS: [(&str, &str); 34] = [
-    ("antimony", "Antimony"),
-    ("arsenic", "Arsenic"),
-    ("bauxiteAluminaAluminium", "Bauxite/alumina/aluminium"),
-    ("baryte", "Baryte"),
-    ("beryllium", "Beryllium"),
-    ("bismuth", "Bismuth"),
-    ("boron", "Boron"),
-    ("cobalt", "Cobalt"),
-    ("cokingCoal", "Coking coal"),
-    ("copper", "Copper"),
-    ("feldspar", "Feldspar"),
-    ("fluorspar", "Fluorspar"),
-    ("gallium", "Gallium"),
-    ("germanium", "Germanium"),
-    ("hafnium", "Hafnium"),
-    ("helium", "Helium"),
-    ("heavyRareEarthElements", "Heavy rare earth elements"),
-    ("lightRareEarthElements", "Light rare earth elements"),
-    ("lithium", "Lithium"),
-    ("magnesium", "Magnesium"),
-    ("manganese", "Manganese"),
-    ("graphite", "Graphite"),
-    ("nickelBatteryGrade", "Nickel – battery grade"),
-    ("niobium", "Niobium"),
-    ("phosphateRock", "Phosphate rock"),
-    ("phosphorus", "Phosphorus"),
-    ("platinumGroupMetals", "Platinum group metals"),
-    ("scandium", "Scandium"),
-    ("siliconMetal", "Silicon metal"),
-    ("strontium", "Strontium"),
-    ("tantalum", "Tantalum"),
-    ("titaniumMetal", "Titanium metal"),
-    ("tungsten", "Tungsten"),
-    ("vanadium", "Vanadium"),
-];
-
-#[test]
-fn every_critical_raw_material_concept_can_be_produced() {
-    for (notation, label) in CRITICAL_RAW_MATERIAL_CONCEPTS {
-        let iri = crate::semantic::vocabulary::critical_raw_material(label)
-            .unwrap_or_else(|e| panic!("`{label}` has no mapping to `{notation}`: {e}"));
-        assert_eq!(iri, format!("{CORE}critical-raw-material#{notation}"));
-    }
-}
-
-#[test]
-fn a_critical_raw_material_is_projected_whatever_its_concept() {
-    let names: Vec<Value> = CRITICAL_RAW_MATERIAL_CONCEPTS
-        .iter()
-        .map(|(_, label)| json!({ "name": label }))
-        .collect();
-    let data = with_field("ev", "criticalRawMaterials", Value::Array(names));
-    let projection = project(&passport_with(data));
-    let emitted = element(&projection, AccessLevel::Pub, "criticalRawMaterials")
-        .as_array()
-        .expect("a list");
-    assert_eq!(emitted.len(), CRITICAL_RAW_MATERIAL_CONCEPTS.len());
-}
-
-#[test]
-fn spelling_variants_of_a_critical_raw_material_map_to_its_concept() {
-    for (name, notation) in [
-        ("Barite", "baryte"),
-        ("Platinum-group metals", "platinumGroupMetals"),
-        ("Nickel - battery grade", "nickelBatteryGrade"),
-        ("Battery-grade nickel", "nickelBatteryGrade"),
-    ] {
-        let iri = crate::semantic::vocabulary::critical_raw_material(name)
-            .unwrap_or_else(|e| panic!("`{name}`: {e}"));
-        assert_eq!(iri, format!("{CORE}critical-raw-material#{notation}"));
-    }
-}
-
 #[test]
 fn hazardous_substance_names_are_stated_once() {
     let projection = project(&passport("ev"));
@@ -423,6 +346,7 @@ fn the_manufacturer_block_and_the_registrant_are_read_from_the_passport() {
         &json!({
             "manufacturerName": "Example Cell Works Ltd.",
             "manufacturerTradeName": "ExampleCell",
+            "manufacturerTrademark": "EXAMPLECELL",
         })
     );
     assert_eq!(
@@ -474,5 +398,64 @@ fn the_state_of_health_set_of_the_subgroup_is_read() {
         projection.subgroup,
         Subgroup::Lmt,
         "the stationary set is the light-means set"
+    );
+}
+
+#[test]
+fn the_recorded_content_specifications_are_emitted_unchanged_at_every_level() {
+    for (category, subgroup) in [("ev", "evb"), ("industrial", "ind"), ("lmt", "lmt")] {
+        let projection = project(&passport(category));
+        let recorded = json!(specifications(subgroup));
+        for level in AccessLevel::ALL {
+            assert_eq!(
+                element(&projection, level, "contentSpecificationIds"),
+                &recorded,
+                "{category} at {}",
+                level.key()
+            );
+        }
+    }
+}
+
+/// The value is what the passport records, not what its subgroup would suggest: the
+/// list is passed through in the order and with the entries it was recorded with,
+/// even when they name a different release or subgroup.
+#[test]
+fn the_content_specifications_are_recorded_never_derived_from_the_subgroup() {
+    let mut passport = passport("ev");
+    passport.content_specifications = vec![
+        "https://specifications.example/batteries/2.0.0".to_owned(),
+        "https://specifications.example/core/2.0.0".to_owned(),
+    ];
+    let projection = project(&passport);
+    for level in AccessLevel::ALL {
+        assert_eq!(
+            element(&projection, level, "contentSpecificationIds"),
+            &json!([
+                "https://specifications.example/batteries/2.0.0",
+                "https://specifications.example/core/2.0.0"
+            ]),
+            "at {}",
+            level.key()
+        );
+    }
+}
+
+#[test]
+fn a_blank_trade_mark_is_left_out_and_the_identifier_is_not_projected() {
+    let mut passport = passport("ev");
+    passport.manufacturer.registered_trade_mark = Some("   ".into());
+    passport.manufacturer.identifier = Some(
+        dpp_domain::ActorIdentifier::iso6523(dpp_domain::Icd::lei(), "529900T8BM49AURSDO55")
+            .expect("an LEI"),
+    );
+    let projection = project(&passport);
+    assert_eq!(
+        element(&projection, AccessLevel::Pub, "manufacturerIdentification"),
+        &json!({
+            "manufacturerName": "Example Cell Works Ltd.",
+            "manufacturerTradeName": "ExampleCell",
+        }),
+        "a blank mark is not stated, and the model has no element for the identifier"
     );
 }

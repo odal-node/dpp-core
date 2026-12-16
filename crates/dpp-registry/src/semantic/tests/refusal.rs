@@ -175,3 +175,24 @@ fn the_act_wins_over_a_level_the_passport_states() {
         Ok(Some(Granularity::Item))
     );
 }
+
+#[test]
+fn a_facility_country_that_is_not_an_assigned_code_is_refused() {
+    let mut passport = passport("ev");
+    passport.facility = Some(dpp_domain::FacilitySnapshot {
+        scheme: "national".into(),
+        value: "FAC-001".into(),
+        name: "Plant One".into(),
+        country: "XX".into(),
+        address: None,
+        locality: Some("Town".into()),
+        region: None,
+        identifier: None,
+    });
+    assert_eq!(
+        refused(&passport),
+        ProjectionError::UnmappedCountry {
+            code: "XX".to_owned()
+        }
+    );
+}

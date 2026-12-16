@@ -15,6 +15,74 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
+  2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
+  and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
+  has the passport include "the name, postal and electronic address and telephone number of the
+  manufacturer"; one `electronic_address` could hold none of the three separately. The fields
+  are optional, serialised `website`, `email` and `telephone`, omitted when absent, and public.
+  They sit beside `electronic_address`, which stays the ESPR Art. 27(6) contact channel.
+  `Passport::validate` refuses a `website` that is not an absolute `http` or `https` URL, an
+  `email` without exactly one `@` with text on each side, and a blank `telephone`, each at its
+  own pointer. The battery projection reads `manufacturerWebsite` and `manufacturerEmail` from
+  `website` and `email`, and classifies `electronic_address` as before only when neither is
+  stated, so a document written before the fields existed still projects. The Commission's
+  battery model has no telephone element, so the number is not projected. Each contact member
+  that is absent, `manufacturerWebsite` or `manufacturerEmail`, is listed as omitted with its
+  reason. The projected `mailto:` URI percent-encodes the address as RFC 6068 section 2 has it,
+  so `sales#team@example.com` is `mailto:sales%23team@example.com` and not a link to `sales`;
+  a value already a `mailto:` URI, in any letter case, is left as it is. The `electronic_address`
+  fallback recognises `http://`, `https://` and `mailto:` in any letter case, as URI schemes are
+  case-insensitive, and emits the value as stated. The `website` takes its scheme in any
+  letter case, as RFC 3986 section 3.1 has an implementation accept it, because it is
+  followed and never compared; identifiers keep the lower-case form. (#829)
+  **Migration:** add
+  `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
+  literals. (#824)
+
+- **`FacilitySnapshot` gains `locality` and `region`, so a place of manufacture is not a text
+  convention.** Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
+  manufacture (geographical location of a battery manufacturing plant)", and a facility held
+  only a country and an address string. Both fields are optional, serialised `locality` and
+  `region`, omitted when absent, and public. The battery projection now reads
+  `manufacturingPlace` from the passport's facility when it states a country and a town or a
+  region: the country as its alpha-3 form, `manufacturingCity` from `locality` and
+  `manufacturingRegion` from `region`. Otherwise it reads the battery's `manufacturingPlace`
+  text as before, so a document written before the fields existed still projects. The text
+  field is unchanged. **Migration:** add `locality: None` and `region: None` to existing
+  `FacilitySnapshot` struct literals. (#815)
+
+- **`ManufacturerInfo` gains `identifier`, the manufacturer's own unique identifier.** It is
+  an `ActorIdentifier`, the type the responsible operator uses, serialised `identifier`,
+  omitted when absent, and public with the rest of the manufacturer. It carries the
+  manufacturer's identifier whoever the responsible operator is: CIRPASS-2's battery shapes
+  (0.4.1) require a unique manufacturer identifier. The Commission's battery model has no
+  element for it, so the projection is unchanged. Its JSON-LD term is a literal, as the
+  operator's and the facility's identifiers are. **Migration:** add `identifier: None` to
+  existing `ManufacturerInfo` struct literals. (#816)
+
+- **`ManufacturerInfo` gains `registered_trade_mark`.** Art. 38(7) of Regulation (EU)
+  2023/1542 has a manufacturer indicate its "name, registered trade name or registered trade
+  mark", and a mark is not a trade name. The field is serialised `registeredTradeMark`,
+  omitted when absent, and public. The battery projection emits it as
+  `manufacturerIdentification.manufacturerTrademark` and lists the element as omitted, with
+  its reason, only when no mark is recorded. **Migration:** add `registered_trade_mark: None`
+  to existing `ManufacturerInfo` struct literals. (#804)
+
+- **`Passport` gains `content_specifications`, the content specifications it follows.** It is
+  serialised `contentSpecifications`, omitted when empty, and public. For a battery registered
+  with the EU registry the entries are the Commission's specification IRIs, one per level. The
+  list is recorded and never recomputed, as `applicable_instruments` is: a later specification
+  release must not rewrite what an issued passport claims to follow. The entries are
+  identifiers and are never fetched. `Passport::validate` refuses an entry that is empty, is
+  not an absolute `http` or `https` IRI, or repeats an earlier one, and reading refuses
+  nothing, so a stored or fetched document keeps what it says. The JSON-LD term is a plain
+  term: each entry is a string literal and never a node. The field is protected from
+  patching. The battery projection emits the list unchanged as `contentSpecificationIds` in
+  the document of every level, and leaves the element out, with its reason, when none is
+  recorded. **Migration:** add `content_specifications: Vec::new()` to existing `Passport`
+  struct literals. A document written before the field reads back as empty. (#786)
+
 - **`TransferRecord` gains optional `effective_at` and `evidence_refs` fields.** The
   effective date and typed SHA-256 document references are included in both transfer
   signatures when present; when absent, the signing payload is unchanged, so pre-existing
@@ -28,6 +96,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   one is present. **Migration:** add a `DefaultLink` arm to exhaustive matches. (#790)
 
 ### Added
+
+- **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
+  `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
+  They take the `http` or `https` scheme in any letter case, as RFC 3986 section 3.1 has an
+  implementation accept it, and apply every other rule of `check_web_url` unchanged, naming the
+  same character in a rejection. `check_web_url` and `is_absolute_web_url` are unchanged: an
+  identifier is compared as a string, so it keeps the canonical lower-case scheme.
+  `ManufacturerInfo::website` is checked with the new function. (#829)
 
 - **The GS1 check digit has one implementation, in `dpp-rules`.**
   `dpp_rules::common::identifier` gains `gs1_check_digit`, `check_gs1_key` and
@@ -70,6 +146,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   manufacturer and battery identification that the passport leaves out. (#803)
 
 ### Fixed
+
+- **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
+  and `https://user@/x` have user information and no host, and `https://:443/x` has a port and
+  no host, so each named nothing to resolve but passed because the authority was not empty. The
+  host is now taken as the authority after its last `@`, without a trailing `:port`, and an
+  empty one is `WebUrlRejection::NotAnAbsoluteWebUrl`. A stored identification link with such a
+  URL is refused on read like any link without a host. (#829)
+
+- **`Passport::validate` checks the facility's and the responsible operator's country codes.**
+  `facility.country` and `responsibleOperator.operator.country` are documented as ISO 3166-1
+  alpha-2 codes, but nothing checked them, so a passport could be written with `"UK"`, `"de"`,
+  `"DEU"` or `"EU"` and nothing refused it until the battery projection met the code. Each is
+  now checked against the assigned set, as `manufacturer.country` already is, and a failure is
+  reported at its own JSON pointer. The check runs at write time only: a stored record with an
+  unassigned code still reads. (#823)
 
 - **The instrument catalog fixes a battery passport at item level.** Batteries are not
   under ESPR, so Art. 9(2)(d) does not leave the level to a delegated act: Art. 77 of

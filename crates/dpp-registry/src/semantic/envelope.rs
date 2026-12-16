@@ -1,6 +1,8 @@
 //! The core keys and the registrant and manufacturer blocks of the public document.
 
-use dpp_domain::{BatteryData, Granularity, InstrumentCatalog, Passport, ProductIdentifier};
+use dpp_domain::{
+    BatteryData, Granularity, InstrumentCatalog, ManufacturerInfo, Passport, ProductIdentifier,
+};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
@@ -36,11 +38,7 @@ pub(super) fn emit(
         "lastUpdate",
         json!(values::date_time(passport.updated_at)),
     );
-    draft.omit(
-        PUB,
-        "contentSpecificationIds",
-        "core stores no identifier of a Commission content specification, and the model requires one per level",
-    );
+    content_specifications(draft, passport);
 
     draft.put(
         PUB,
@@ -55,6 +53,27 @@ pub(super) fn emit(
     );
     manufacturer(draft, passport);
     Ok(())
+}
+
+/// The passport's recorded content specifications, as the model's
+/// `contentSpecificationIds`, in every document.
+///
+/// The value is what the passport records, unchanged and in its order. It is never
+/// derived from the subgroup: which specifications a passport follows depends on the
+/// release it was written against, so the passport records them and the projection
+/// does not compute them. The model's shapes ask for one at every level, the
+/// restricted ones included, so each document carries the list.
+fn content_specifications(draft: &mut Draft, passport: &Passport) {
+    for level in AccessLevel::ALL {
+        let value = (!passport.content_specifications.is_empty())
+            .then(|| json!(passport.content_specifications));
+        draft.put(
+            level,
+            "contentSpecificationIds",
+            value,
+            "no content specification is recorded",
+        );
+    }
 }
 
 /// The product identifier as the model states it. A GS1 GTIN is its 14-digit
@@ -125,6 +144,14 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
         if let Some(trade) = trade_name {
             object.insert("manufacturerTradeName".to_owned(), json!(trade));
         }
+        if let Some(mark) = info
+            .registered_trade_mark
+            .as_deref()
+            .map(str::trim)
+            .filter(|mark| !mark.is_empty())
+        {
+            object.insert("manufacturerTrademark".to_owned(), json!(mark));
+        }
         Value::Object(object)
     });
     draft.put(
@@ -140,11 +167,17 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
             "no registered trade name is recorded",
         );
     }
-    draft.omit(
-        PUB,
-        "manufacturerIdentification.manufacturerTrademark",
-        "core records no trade mark separately from the registered trade name",
-    );
+    if info
+        .registered_trade_mark
+        .as_deref()
+        .is_none_or(|mark| mark.trim().is_empty())
+    {
+        draft.omit(
+            PUB,
+            "manufacturerIdentification.manufacturerTrademark",
+            "no registered trade mark is recorded",
+        );
+    }
 
     let address = info.address.trim();
     draft.put(
@@ -154,30 +187,136 @@ fn manufacturer(draft: &mut Draft, passport: &Passport) {
         "the manufacturer's postal address is empty",
     );
 
+    let contact = contact_details(info);
+    let website = contact
+        .as_ref()
+        .is_some_and(|object| object.get("manufacturerWebsite").is_some());
+    let email = contact
+        .as_ref()
+        .is_some_and(|object| object.get("manufacturerEmail").is_some());
+    // Where either explicit field is stated, it is the source, so an absent member is not
+    // recorded. Otherwise the electronic address is the source, and its reason says what
+    // that address does not give.
+    let explicit = stated(&info.website).is_some() || stated(&info.email).is_some();
     draft.put(
         PUB,
         "manufacturerContactDetails",
-        contact_details(info.electronic_address.as_deref()),
-        "no electronic address is recorded, or it is neither a web address nor an e-mail address",
+        contact,
+        "no website or e-mail address is recorded, and the electronic address is neither a web address nor an e-mail address",
     );
+    if !website {
+        draft.omit(
+            PUB,
+            "manufacturerContactDetails.manufacturerWebsite",
+            if explicit {
+                "no website is recorded"
+            } else {
+                "no website is recorded, and the electronic address is not a web address"
+            },
+        );
+    }
+    if !email {
+        draft.omit(
+            PUB,
+            "manufacturerContactDetails.manufacturerEmail",
+            if explicit {
+                "no e-mail address is recorded"
+            } else {
+                "no e-mail address is recorded, and the electronic address is not an e-mail address"
+            },
+        );
+    }
 }
 
-/// The manufacturer's contact as the model's website or e-mail member. A web
-/// address becomes the website; an e-mail address becomes a `mailto:` URI.
-fn contact_details(address: Option<&str>) -> Option<Value> {
-    let address = address?.trim();
+/// The manufacturer's contact as the model's website and e-mail members.
+///
+/// The passport's own [`website`](dpp_domain::ManufacturerInfo::website) and
+/// [`email`](dpp_domain::ManufacturerInfo::email) are the source: a web address
+/// becomes the website and an e-mail address becomes a `mailto:` URI. A blank one
+/// is not stated.
+///
+/// **Only when neither is stated** is the single
+/// [`electronic_address`](dpp_domain::ManufacturerInfo::electronic_address)
+/// classified by its shape instead, as a web address (the website), a `mailto:` URI or an
+/// address with an `@` (the e-mail), the scheme in any letter case (RFC 3986 section
+/// 3.1) and the value emitted as stated. That is the fallback for a document written
+/// before the two fields existed, which states only the electronic address. Once
+/// either field is stated the electronic address is not read, so it can neither
+/// fill the member the other left out nor contradict the one stated.
+fn contact_details(info: &ManufacturerInfo) -> Option<Value> {
     let mut object = Map::new();
-    if address.starts_with("https://") || address.starts_with("http://") {
-        object.insert("manufacturerWebsite".to_owned(), json!(address));
-    } else if address.starts_with("mailto:") {
-        object.insert("manufacturerEmail".to_owned(), json!(address));
-    } else if address.contains('@') {
-        object.insert(
-            "manufacturerEmail".to_owned(),
-            json!(format!("mailto:{address}")),
-        );
+    let (website, email) = (stated(&info.website), stated(&info.email));
+    if website.is_some() || email.is_some() {
+        if let Some(website) = website {
+            object.insert("manufacturerWebsite".to_owned(), json!(website));
+        }
+        if let Some(email) = email {
+            object.insert("manufacturerEmail".to_owned(), json!(mailto(email)));
+        }
     } else {
-        return None;
+        let address = stated(&info.electronic_address)?;
+        if has_scheme(address, "https://") || has_scheme(address, "http://") {
+            object.insert("manufacturerWebsite".to_owned(), json!(address));
+        } else if has_scheme(address, "mailto:") || address.contains('@') {
+            object.insert("manufacturerEmail".to_owned(), json!(mailto(address)));
+        } else {
+            return None;
+        }
     }
     Some(Value::Object(object))
+}
+
+/// What a contact field states: its text without surrounding white space, or nothing
+/// when it is absent or blank.
+fn stated(value: &Option<String>) -> Option<&str> {
+    value
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
+/// An e-mail address as a `mailto:` URI, leaving one that already is, in any letter
+/// case: a URI scheme is case-insensitive (RFC 3986 section 3.1).
+///
+/// RFC 6068 section 2 has the address percent-encoded: the local part and the domain
+/// each keep the unreserved characters, the sub-delimiters `!$'()*+,;` and `:`, and
+/// every other octet of the UTF-8 form becomes `%XX`. The `@` between them stays.
+/// 🚨 `#` and `?` must be among those encoded. In a URI a `#` starts the fragment and
+/// a `?` starts the header fields, so `sales#team@example.com`, which is a valid
+/// RFC 5322 address, written bare would name the mailbox `sales`. `%` is encoded so
+/// that a literal one is not read as an escape.
+fn mailto(address: &str) -> String {
+    if has_scheme(address, "mailto:") {
+        return address.to_owned();
+    }
+    let mut uri = String::from("mailto:");
+    match address.split_once('@') {
+        Some((local, domain)) => {
+            encode_mailto_part(local, &mut uri);
+            uri.push('@');
+            encode_mailto_part(domain, &mut uri);
+        }
+        None => encode_mailto_part(address, &mut uri),
+    }
+    uri
+}
+
+/// Whether `value` starts with `scheme`, a lower-case prefix such as `mailto:`, in any
+/// letter case.
+fn has_scheme(value: &str, scheme: &str) -> bool {
+    value
+        .get(..scheme.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+}
+
+/// Append `part` with every octet outside RFC 6068's unreserved and sub-delimiter
+/// sets, and outside `:`, as `%XX` in upper-case hex.
+fn encode_mailto_part(part: &str, out: &mut String) {
+    for byte in part.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~!$'()*+,;:".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
 }

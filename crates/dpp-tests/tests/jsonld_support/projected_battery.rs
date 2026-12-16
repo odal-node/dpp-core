@@ -5,8 +5,8 @@
 //! reach every mapping the projection makes, so the oracle judges each element once.
 
 use dpp_domain::{
-    BatteryData, OperatorRole, Passport, PassportStatus, ProductGroup, ProductGroupData,
-    ResponsibilityBasis, ResponsibleOperatorSnapshot,
+    BatteryData, FacilitySnapshot, OperatorRole, Passport, PassportStatus, ProductGroup,
+    ProductGroupData, ResponsibilityBasis, ResponsibleOperatorSnapshot,
 };
 use dpp_tests::fixtures::{base_passport, make_operator};
 use serde_json::{Value, json};
@@ -20,8 +20,39 @@ pub fn passport(category: &str) -> Passport {
     );
     passport.status = PassportStatus::Published;
     passport.serial_number = Some("SN-0001".into());
+    // The three specifications the subgroup's documents are judged against,
+    // recorded as a passport records them.
+    let subgroup = match category {
+        "ev" => "evb",
+        "industrial" => "ind",
+        _ => "lmt",
+    };
+    passport.content_specifications = vec![
+        "https://repository.product-passport.ec.europa.eu/core/1.0.0".into(),
+        "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0".into(),
+        format!(
+            "https://repository.product-passport.ec.europa.eu/product/batteries/subgroup/{subgroup}/1.0.0"
+        ),
+    ];
     passport.manufacturer.registered_trade_name = Some("ExampleCell".into());
+    passport.manufacturer.registered_trade_mark = Some("EXAMPLECELL".into());
+    // The place of manufacture is read from the facility's own town and region.
+    passport.facility = Some(FacilitySnapshot {
+        scheme: "national".into(),
+        value: "FAC-ES-001".into(),
+        name: "Example Cell Works plant".into(),
+        country: "ES".into(),
+        address: Some("1 Example Road, 00000 Testville".into()),
+        locality: Some("Zaragoza".into()),
+        region: Some("Aragon".into()),
+        identifier: None,
+    });
     passport.manufacturer.electronic_address = Some("info@example.com".into());
+    // The web and e-mail members are read from their own fields; the electronic
+    // address is only the fallback for a document that states neither.
+    passport.manufacturer.website = Some("https://example.com".into());
+    passport.manufacturer.email = Some("info@example.com".into());
+    passport.manufacturer.telephone = Some("+34 976 000000".into());
     passport.responsible_operator = Some(ResponsibleOperatorSnapshot {
         operator: make_operator(
             "did:web:cells.example.com",

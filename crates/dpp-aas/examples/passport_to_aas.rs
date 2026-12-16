@@ -24,14 +24,20 @@ fn main() {
         product_name: "EcoWear Organic T-Shirt".into(),
         product_group: ProductGroup::Textile,
         applicable_instruments: vec![dpp_domain::InstrumentRef::from_catalog("espr")],
+        content_specifications: Vec::new(),
         granularity: Some(dpp_domain::Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "GreenThread GmbH".into(),
             address: "Berlin, DE".into(),
             country: Some("DE".into()),
             did_web_url: Some("https://greenthread.example.com/.well-known/did.json".into()),
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         materials: vec![
             MaterialEntry {

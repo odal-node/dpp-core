@@ -62,13 +62,26 @@ pub fn populate_envelope(passport: &mut Passport, basis: ResponsibilityBasis) {
         recorded: RecordedBasis::Catalog,
     }];
 
+    // A list of scalars, so no scope is needed: each entry is a string literal.
+    passport.content_specifications = vec![
+        "https://specifications.example/core/1.0.0".into(),
+        "https://specifications.example/product/1.0.0".into(),
+    ];
+
     passport.manufacturer = ManufacturerInfo {
         name: "Acme Manufacturing GmbH".into(),
         address: "Hauptstraße 1, 10115 Berlin, DE".into(),
         registered_trade_name: Some("Acme".into()),
         electronic_address: Some("https://acme.example.com/contact".into()),
+        website: Some("https://acme.example.com".into()),
+        email: Some("info@acme.example.com".into()),
+        telephone: Some("+49 30 1234567".into()),
         country: Some("DE".into()),
         did_web_url: Some("https://acme.example.com/.well-known/did.json".into()),
+        registered_trade_mark: Some("ACME".into()),
+        identifier: Some(
+            ActorIdentifier::iso6523(Icd::lei(), "529900T8BM49AURSDO55").expect("an LEI"),
+        ),
     };
 
     passport.materials = vec![MaterialEntry {
@@ -171,6 +184,8 @@ pub fn populate_envelope(passport: &mut Passport, basis: ResponsibilityBasis) {
         name: "Berlin plant".into(),
         country: "DE".into(),
         address: Some("Werkstraße 3, 10115 Berlin, DE".into()),
+        locality: Some("Berlin".into()),
+        region: Some("Berlin".into()),
         identifier: Some(ActorIdentifier::gs1(
             GlnAi::Location,
             Gln::parse("9506000134352").expect("a GLN"),

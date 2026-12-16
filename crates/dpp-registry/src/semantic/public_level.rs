@@ -24,7 +24,7 @@ pub(super) fn emit(
         json!(vocabulary::category(&battery.battery_type)?),
     );
     identification(draft, passport, battery);
-    manufacturing_place(draft, battery)?;
+    manufacturing_place(draft, passport, battery)?;
     draft.put(
         PUB,
         "manufacturingDate",
@@ -217,51 +217,107 @@ fn identification(draft: &mut Draft, passport: &Passport, battery: &BatteryData)
     );
 }
 
-/// The manufacturing place's country and city, read from core's place text.
+/// The manufacturing place's country, town and region.
 ///
-/// Core writes the place as `ISO-country:city`, or as a bare country code. The
-/// country is converted to the model's alpha-3 form; a code with no such form is
-/// refused. Free text with no country code gives no country, and the element is
-/// left out.
-fn manufacturing_place(draft: &mut Draft, battery: &BatteryData) -> Result<(), ProjectionError> {
-    let Some(text) = battery.manufacturing_place.as_deref() else {
-        draft.omit(
-            PUB,
-            "manufacturingPlace",
-            "no manufacturing place is recorded",
-        );
-        return Ok(());
+/// **The facility wins.** Where the passport's facility states a country and a
+/// town or a region, the place is read from those: they are values of their own,
+/// so no text convention stands between the passport and the model. Annex VI
+/// Part A point 3 of Regulation (EU) 2023/1542 asks for "the place of
+/// manufacture (geographical location of a battery manufacturing plant)", and the
+/// facility is that plant. Otherwise the battery's free-text place is read as it
+/// always was, so a document written before the facility held a town or a region
+/// still projects. Free text is a convention and the facility is not, which is
+/// why the facility is read first and the text is only the fallback.
+///
+/// The country is converted to the model's alpha-3 form; a code with no such form
+/// is refused. Core writes the place text as `ISO-country:city`, or as a bare
+/// country code. Free text with no country code gives no country, and the element
+/// is left out.
+fn manufacturing_place(
+    draft: &mut Draft,
+    passport: &Passport,
+    battery: &BatteryData,
+) -> Result<(), ProjectionError> {
+    let place = match facility_place(passport)? {
+        Some(place) => place,
+        None => {
+            let Some(text) = battery.manufacturing_place.as_deref() else {
+                draft.omit(
+                    PUB,
+                    "manufacturingPlace",
+                    "no manufacturing place is recorded",
+                );
+                return Ok(());
+            };
+            parse_place(text)?
+        }
     };
-    let place = parse_place(text)?;
-    match (place.country, place.city) {
-        (None, _) => draft.omit(
+    match (place.country, &place.city, &place.region) {
+        (None, _, _) => draft.omit(
             PUB,
             "manufacturingPlace",
             "the manufacturing place is free text with no ISO country code",
         ),
-        (Some(_), None) => draft.omit(
+        (Some(_), None, None) => draft.omit(
             PUB,
             "manufacturingPlace",
             "no city is recorded beside the country, and the model requires a city or a region",
         ),
-        (Some(country), Some(city)) => draft.emit(
-            PUB,
-            "manufacturingPlace",
-            json!({ "manufacturingCountry": country, "manufacturingCity": city }),
-        ),
+        (Some(country), city, region) => {
+            let mut object = Map::new();
+            object.insert("manufacturingCountry".to_owned(), json!(country));
+            if let Some(city) = city {
+                object.insert("manufacturingCity".to_owned(), json!(city));
+            }
+            if let Some(region) = region {
+                object.insert("manufacturingRegion".to_owned(), json!(region));
+            }
+            draft.emit(PUB, "manufacturingPlace", Value::Object(object));
+        }
     }
-    draft.omit(
-        PUB,
-        "manufacturingPlace.manufacturingRegion",
-        "core records no region of manufacture",
-    );
+    if place.region.is_none() {
+        draft.omit(PUB, REGION, NO_REGION);
+    }
     Ok(())
 }
 
-/// A manufacturing place, split into its country and city.
+const REGION: &str = "manufacturingPlace.manufacturingRegion";
+const NO_REGION: &str = "no region of manufacture is recorded";
+
+/// A manufacturing place, split into its country, city and region.
 struct Place {
     country: Option<&'static str>,
     city: Option<String>,
+    region: Option<String>,
+}
+
+/// The place the passport's facility states, or `None` when it states none the
+/// model can take: no facility, or one with a country and neither a town nor a
+/// region. A blank value is not stated.
+fn facility_place(passport: &Passport) -> Result<Option<Place>, ProjectionError> {
+    let Some(facility) = passport.facility.as_ref() else {
+        return Ok(None);
+    };
+    let stated = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
+    let (city, region) = (stated(&facility.locality), stated(&facility.region));
+    let code = facility.country.trim();
+    if code.is_empty() || (city.is_none() && region.is_none()) {
+        return Ok(None);
+    }
+    let alpha2 = code.to_ascii_uppercase();
+    let alpha3 =
+        country::alpha3(&alpha2).ok_or(ProjectionError::UnmappedCountry { code: alpha2 })?;
+    Ok(Some(Place {
+        country: Some(alpha3),
+        city,
+        region,
+    }))
 }
 
 fn parse_place(text: &str) -> Result<Place, ProjectionError> {
@@ -280,6 +336,7 @@ fn parse_place(text: &str) -> Result<Place, ProjectionError> {
             None => Ok(Place {
                 country: None,
                 city: None,
+                region: None,
             }),
         };
     }
@@ -289,6 +346,7 @@ fn parse_place(text: &str) -> Result<Place, ProjectionError> {
     Ok(Place {
         country: Some(alpha3),
         city: city.map(str::to_owned),
+        region: None,
     })
 }
 

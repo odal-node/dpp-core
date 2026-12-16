@@ -94,6 +94,7 @@ as its last edit; if the two disagree, the constant is right.
 | `product_name` | `String` | `"productName"` | Human-readable product name (ESPR Art. 9) |
 | `product_group` | `ProductGroup` | `"productGroup"` | EU ESPR product group, the **dispatch key** (`battery`, `textile` and so on). Selects the schema and the plugin |
 | `applicable_instruments` | `Vec<InstrumentRef>` | `"applicableInstruments"` | The acts that applied at issuance, **recorded, not computed**, and immutable afterwards (see §3.5) |
+| `content_specifications` | `Vec<String>` | `"contentSpecifications"` | The identifiers of the content specifications the passport follows: for a battery registered with the EU registry, the Commission's specification IRIs, one per level. **Recorded, not computed**, like `applicable_instruments`, and never fetched. Each entry is a non-empty absolute `http` or `https` IRI and none repeats (checked at write time; reading refuses nothing). Public, and protected from patching. Omitted when empty |
 | `granularity` | `Option<Granularity>` | `"granularity"` | Model, batch or item level, an ESPR Art. 9(2)(d) delegated-act decision. `None` where no act has fixed one, which is every ESPR product group today; a battery passport is item level by Reg. (EU) 2023/1542 Art. 77. Also decides what the carrier prints after the GTIN: nothing at model level, the batch at batch level, the carrier serial at item level or when `None`. A stated level must agree with `batch_id` and `serial_number` |
 | `manufacturer` | `ManufacturerInfo` | `"manufacturer"` | Nested: name, address, optional did:web URL |
 | `materials` | `Vec<MaterialEntry>` | `"materials"` | Bill-of-materials entries |
@@ -123,7 +124,7 @@ as its last edit; if the two disagree, the constant is right.
 | `product_id` | `Option<Uuid>` | `"productId"` | Opaque link to an internal product-template record. **Not a legal identifier** |
 | `commodity_code` | `Option<DeclaredCommodityCode>` | `"commodityCode"` | CN code, kept as written: the type holds any string and `validated()` says whether it is a valid `CommodityCode`, so a stored or fetched passport never stops reading over it. Absent rather than guessed: a registry that requires it refuses the registration instead of the issuer inventing a classification |
 | `operator_identifier` | `Option<String>` | `"operatorIdentifier"` | The operator **at signing time**, covered by the signature. Reading it as "who is responsible today" is wrong for any passport that has changed hands |
-| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport |
+| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport. Carries a country, an address string, and optionally a `locality` and a `region`, the place of manufacture of Reg. (EU) 2023/1542 Annex VI Part A point 3 |
 | `seal` | `Option<SealedEnvelope>` | `"seal"` | eIDAS qualified electronic seal over `jws_signature` |
 
 ### 3.2 ManufacturerInfo
@@ -136,8 +137,13 @@ Nested struct within `Passport.manufacturer`.
 | `address` | `String` | `"address"` | Postal address at which the manufacturer can be contacted |
 | `country` | `Option<String>` | `"country"` | ISO 3166-1 alpha-2, checked against the assigned set, so `XX` is refused |
 | `registered_trade_name` | `Option<String>` | `"registeredTradeName"` | Registered trade name or trade mark, where it differs from `name` (ESPR Art. 27(6)) |
+| `registered_trade_mark` | `Option<String>` | `"registeredTradeMark"` | Registered trade mark, the third alternative Reg. (EU) 2023/1542 Art. 38(7) offers beside the name and the trade name. Omitted when absent |
 | `electronic_address` | `Option<String>` | `"electronicAddress"` | Electronic means of communication: email or contact URL. **Not** `did_web_url`, which resolves keys and is not a way to reach a person |
+| `website` | `Option<String>` | `"website"` | The manufacturer's web address, an absolute `http` or `https` URL (Reg. (EU) 2023/1542 Art. 38(7)). Beside `electronic_address`, not instead of it. Omitted when absent |
+| `email` | `Option<String>` | `"email"` | The manufacturer's e-mail address: exactly one `@` with text on each side (Reg. (EU) 2023/1542 Art. 38(7)). Omitted when absent |
+| `telephone` | `Option<String>` | `"telephone"` | The manufacturer's telephone number, non-blank, no format imposed (Reg. (EU) 2026/405 Annex VI Part A(b)). Omitted when absent |
 | `did_web_url` | `Option<String>` | `"didWebUrl"` | `did:web` URL for DID document resolution |
+| `identifier` | `Option<ActorIdentifier>` | `"identifier"` | The manufacturer's own unique identifier, EN 18219 clause 6 typed, the type the responsible operator uses. Carried whoever the responsible operator is. Omitted when absent |
 
 ESPR **Art. 27(6)** requires the name, registered trade name or trade mark, postal
 address and electronic means of communication **on the public part** of the passport.

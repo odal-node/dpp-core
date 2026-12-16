@@ -59,6 +59,8 @@ fn published_battery() -> Passport {
         name: "Plant 3".into(),
         country: "DE".into(),
         address: None,
+        locality: None,
+        region: None,
         identifier: None,
     });
     passport

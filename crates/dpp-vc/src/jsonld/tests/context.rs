@@ -310,3 +310,17 @@ fn personal_data_is_carried_as_a_json_literal() {
         json!({ "@id": "dpp:personalData", "@type": "@json" })
     );
 }
+
+/// 🚨 `contentSpecifications` holds IRIs, and its entries must stay string
+/// literals. Typed `@id`, each Commission IRI would become a node in the
+/// passport's graph, a statement about a resource this passport does not
+/// describe. The term is a plain IRI mapping, with no `@type` at all.
+#[test]
+fn content_specifications_are_carried_as_string_literals_never_as_nodes() {
+    let term = &term_map()["contentSpecifications"];
+    assert_eq!(term, &json!("dpp:contentSpecifications"));
+    assert!(
+        term.get("@type").is_none(),
+        "a content specification IRI must never be typed, least of all `@id`"
+    );
+}
