@@ -50,6 +50,54 @@ fn an_insecure_backup_url_is_refused() {
     ));
 }
 
+/// A back-up URL is a locator, so its scheme is read in any letter case
+/// (RFC 3986 §3.1) and the value is kept as stated.
+#[test]
+fn a_backup_url_scheme_is_accepted_in_any_case() {
+    for good in [
+        "HTTPS://backup.example.com/dpp/abc.json",
+        "Https://backup.example.com/dpp/abc.json",
+    ] {
+        let mut payload = sample_payload();
+        payload.backup_url = Some(good.into());
+        assert!(payload.validate().is_ok(), "{good} must validate");
+        assert_eq!(payload.backup_url.as_deref(), Some(good));
+    }
+}
+
+#[test]
+fn an_upper_case_insecure_backup_url_is_refused() {
+    for bad in [
+        "HTTP://backup.example.com/dpp/abc.json",
+        "Http://backup.example.com/dpp/abc.json",
+    ] {
+        let mut payload = sample_payload();
+        payload.backup_url = Some(bad.into());
+        assert!(
+            matches!(
+                payload.validate(),
+                Err(RegistryValidationError::InsecureBackupUrl { .. })
+            ),
+            "{bad} must be refused"
+        );
+    }
+}
+
+/// The unique product identifier is an identifier, compared as a string, so it
+/// keeps the canonical lower-case scheme where a back-up URL does not.
+#[test]
+fn an_upper_case_identifier_scheme_is_still_refused() {
+    let payload = RegistrationPayload {
+        digital_link_url: "HTTPS://id.example.com/01/09506000134352".into(),
+        ..sample_payload()
+    };
+    assert!(matches!(
+        payload.validate(),
+        Err(RegistryValidationError::InvalidProductIdentifierUrl { reason, .. })
+            if reason == "must start with https://"
+    ));
+}
+
 /// Declaring no back-up is lawful — storing snapshots is not the same as
 /// publishing them, and a deployment that does not publish one says so.
 #[test]
