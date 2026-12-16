@@ -131,8 +131,12 @@ impl RegistrationPayload {
             });
         }
         // A back-up the registry cannot fetch is worse than none declared.
+        // A back-up URL is a locator, so its scheme is read in any case (RFC 3986 §3.1).
         if let Some(url) = &self.backup_url
-            && !url.starts_with("https://")
+            && !url
+                .as_bytes()
+                .get(..8)
+                .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"https://"))
         {
             return Err(RegistryValidationError::InsecureBackupUrl { value: url.clone() });
         }

@@ -224,6 +224,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   Missing required AI groups and mutually exclusive AIs are refused with errors naming the
   involved identifiers; `+` groups, repeated `req=` attributes and digit-wildcard patterns
   are read from the vendored GS1 dictionary. (#780)
+- **`RegistrationPayload::validate` accepts a back-up URL whose scheme is not lower case.**
+  It refused `HTTPS://backup.example.com/dpp/abc.json` with `InsecureBackupUrl`, although
+  RFC 3986 §3.1 reads scheme names case-insensitively and a back-up URL is a locator the
+  registry fetches. The `https://` scheme is now accepted in any letter case and the value
+  is kept as stated; `http://` in any case is still refused. The unique product identifier
+  is compared as a string, and still must start with a lower-case `https://`. (#833)
 
 ## [0.25.0] - 2026-12-07
 
