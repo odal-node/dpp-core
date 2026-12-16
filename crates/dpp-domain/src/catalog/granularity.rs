@@ -15,6 +15,9 @@ use serde::{Deserialize, Serialize};
 /// [`RegistrationGranularity`](crate::ports::registry_sync::RegistrationGranularity)
 /// exists and converts from this type rather than the other way round.
 ///
+/// A regulation outside ESPR may fix the level itself: Art. 77 of Regulation
+/// (EU) 2023/1542 puts a battery passport at item level.
+///
 /// No `Default`, deliberately: an act that has not fixed a level is
 /// [`None`] on the instrument, not a guess at item level. Defaulting
 /// here would silently answer a question only a delegated act can answer.

@@ -8,8 +8,8 @@
 use chrono::{NaiveDate, Utc};
 use dpp_domain::schemas::VersionedSchemaRegistry;
 use dpp_domain::{
-    BatteryData, CarbonFootprint, ManufacturerInfo, MaterialEntry, Passport, PassportId,
-    PassportStatus, ProductGroup, ProductGroupData,
+    BatteryData, CarbonFootprint, Granularity, ManufacturerInfo, MaterialEntry, Passport,
+    PassportId, PassportStatus, ProductGroup, ProductGroupData,
 };
 
 fn main() {
@@ -91,8 +91,9 @@ fn main() {
         // Recorded once, from the catalog, at the moment of issuance — never
         // recomputed. See `InstrumentRef`.
         applicable_instruments: dpp_domain::InstrumentCatalog::new().instrument_refs_for("battery"),
-        // No adopted act fixes a level for batteries yet, so it is left unset.
-        granularity: None,
+        // Regulation (EU) 2023/1542 Art. 77 fixes a battery passport at item
+        // level; this industrial battery is over 2 kWh, so Art. 77(1) covers it.
+        granularity: Some(Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "Example Batteries GmbH".into(),
             address: "Musterstrasse 1, 10115 Berlin, DE".into(),
