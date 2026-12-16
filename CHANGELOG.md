@@ -213,6 +213,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
+  agrees with that comparison. A due diligence assurance list is now checked for a repeated
+  reference in one pass instead of by comparing every pair. (#835)
+
 - **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
   can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
   names, and carries no language. The `url` is a locator and is checked with

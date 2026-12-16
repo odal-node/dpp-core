@@ -31,6 +31,31 @@ fn a_repeated_reference_is_refused_with_its_position() {
     assert_eq!(refusal, DueDiligenceAssurancesError::Repeated { at: 2 });
 }
 
+/// With several repeats the position is the first one's, found in list order, and a long list
+/// is judged in one pass.
+#[test]
+fn the_first_repeat_is_named_when_several_repeat() {
+    let refusal = DueDiligenceAssurances::new(vec![
+        sample_document("a"),
+        sample_document("b"),
+        sample_document("b"),
+        sample_document("a"),
+    ])
+    .expect_err("two references repeat");
+    assert_eq!(refusal, DueDiligenceAssurancesError::Repeated { at: 2 });
+
+    let distinct: Vec<_> = (0..2_000)
+        .map(|n| sample_document(&format!("doc-{n}")))
+        .collect();
+    assert_eq!(
+        DueDiligenceAssurances::new(distinct)
+            .expect("all distinct")
+            .as_slice()
+            .len(),
+        2_000
+    );
+}
+
 #[test]
 fn an_empty_list_is_refused() {
     let refusal = DueDiligenceAssurances::new(Vec::new()).expect_err("an empty list");

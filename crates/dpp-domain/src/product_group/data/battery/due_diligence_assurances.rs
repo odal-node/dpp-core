@@ -1,5 +1,7 @@
 //! [`DueDiligenceAssurances`] — the third-party assurances a battery's due diligence rests on.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::error::DueDiligenceAssurancesError;
@@ -32,8 +34,11 @@ impl DueDiligenceAssurances {
         if documents.is_empty() {
             return Err(DueDiligenceAssurancesError::Empty);
         }
+        // One pass: `insert` is false for a reference already seen, so the first repeat
+        // is found in order and its position is the one named.
+        let mut seen = HashSet::with_capacity(documents.len());
         for (at, document) in documents.iter().enumerate() {
-            if documents[..at].contains(document) {
+            if !seen.insert(document) {
                 return Err(DueDiligenceAssurancesError::Repeated { at });
             }
         }
