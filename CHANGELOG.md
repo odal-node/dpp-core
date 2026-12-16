@@ -251,6 +251,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   has no element for an integrity value, so the projection writes nothing for it, and a test pins
   that. The JSON-LD context gets its term from the schema, under `dpp:`.
 
+- **`dismantlingInformationDocument`, `sparePartsDocument`, `safetyMeasuresDocument` and
+  `testReportDocument` hold a list of references, and `dpp-domain` gains `DocumentList` and
+  `DocumentListError`.** Version 4 of the Commission's guidance (19 November 2026) has the
+  documents of its data points 47 to 50 linked as "web link(s) to the document(s)", so each of the
+  four is `Option<DocumentList>` in `BatteryData` and an array in battery schema v2.12.0: never
+  empty (`minItems`), and no reference twice (`uniqueItems`). The type refuses the same lists on
+  construction and on read, and a test holds the schema and the type to one answer on empty
+  lists, repeats, references that differ in one member, and the single object of the earlier
+  shape. The four keys were added in this release, so nothing released changes shape. A reference
+  that differs from another in its media type, title or integrity is another reference.
+  `euDeclarationOfConformityDocument` stays one reference, as data point 43 links one document.
+  The AAS battery submodel projects the dismantling information as one reference element for each
+  document, in a collection of the key's name. The Commission projection's element holds one
+  resource, so it emits the reference of a list of one, and leaves the element out, with its
+  reason, for a list of several: it neither chooses one nor drops the others silently. **Migration:**
+  wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array.
+
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
   chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
   an earlier key and not in its place, are under Breaking. Every new property carries

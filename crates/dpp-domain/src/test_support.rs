@@ -92,6 +92,11 @@ pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference 
     .expect("a valid document reference")
 }
 
+/// A list holding one valid document reference, as [`sample_document`] builds it.
+pub(crate) fn sample_documents(name: &str) -> crate::document::DocumentList {
+    crate::document::DocumentList::new(vec![sample_document(name)]).expect("one valid reference")
+}
+
 /// All ten waste-battery items, each stated.
 pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBatteryManagement {
     let text = |item: &str| Some(format!("Text of {item}"));

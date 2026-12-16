@@ -17,7 +17,7 @@ use super::state_of_health::StateOfHealth;
 use super::temperature_range::TemperatureRange;
 use super::usage_history::UsageHistory;
 use super::waste_battery_management::WasteBatteryManagement;
-use crate::document::DocumentReference;
+use crate::document::{DocumentList, DocumentReference};
 use crate::identifier::ProductIdentifier;
 use crate::product_group::{BatteryChemistry, BatteryStatus, BatteryType, CarbonFootprintClass};
 
@@ -591,35 +591,48 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity_document: Option<DocumentReference>,
 
-    /// The dismantling information — Annex XIII point 2(c) — as a typed reference
-    /// to the document. `restricted`. Supersedes
+    /// The dismantling information — Annex XIII point 2(c) — as typed references to
+    /// the documents, one to each. `restricted`. Supersedes
     /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
+    ///
+    /// A list, as version 4 of the Commission's guidance asks for "web link(s)" to
+    /// "document(s)": never empty and never repeating, in the schema and in the type. The
+    /// key keeps its name. See [`DocumentList`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dismantling_information_document: Option<DocumentReference>,
+    pub dismantling_information_document: Option<DocumentList>,
 
-    /// The document giving the spare part replacement details — Annex XIII point
-    /// 2(b) — as a typed reference. `restricted`.
+    /// The documents giving the spare part replacement details — Annex XIII point
+    /// 2(b) — as typed references, one to each. `restricted`.
     ///
     /// **Added beside**, not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
     /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
     /// part numbers and the contacts themselves, and both stay current. The
-    /// document is optional, because the point is owed through them.
+    /// documents are optional, because the point is owed through them.
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub spare_parts_document: Option<DocumentReference>,
+    pub spare_parts_document: Option<DocumentList>,
 
-    /// The document setting out the safety measures — Annex XIII point 2(d) — as
-    /// a typed reference. `restricted`. Supersedes
+    /// The documents setting out the safety measures — Annex XIII point 2(d) — as
+    /// typed references, one to each. `restricted`. Supersedes
     /// [`safety_measures`](Self::safety_measures).
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub safety_measures_document: Option<DocumentReference>,
+    pub safety_measures_document: Option<DocumentList>,
 
     /// The test reports proving compliance with the Regulation and any act
-    /// adopted under it — **Annex XIII point 3** — as a typed reference to the
-    /// document. `conformity`. Supersedes
+    /// adopted under it — **Annex XIII point 3** — as typed references to the
+    /// documents, one to each. `conformity`. Supersedes
     /// [`test_report_results`](Self::test_report_results).
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub test_report_document: Option<DocumentReference>,
+    pub test_report_document: Option<DocumentList>,
 
     /// The Art. 74(1) points (a) to (f) waste-battery information, one text per
     /// item — Annex XIII point 1(s). Supersedes

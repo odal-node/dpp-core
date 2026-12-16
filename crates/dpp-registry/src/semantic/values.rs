@@ -41,6 +41,10 @@ pub(super) fn unit_with_range(notation: &str, value: f64, range: Option<Value>) 
 /// reference: it is never read from a bare link or guessed from its extension.
 pub(super) const NO_TYPED_RESOURCE: &str = "no typed document reference is recorded, and the model asks for a typed resource with a content type, which is never invented";
 
+/// Why a typed resource is left out when the passport lists several references for it. The
+/// model's element holds one resource, and core neither chooses one nor drops the others.
+pub(super) const SEVERAL_RESOURCES: &str = "the passport lists several document references, and the model's element holds one resource, so none is chosen and none is dropped silently";
+
 /// The model's `relatedResource` for a document reference: the stored media type as
 /// `contentType`, the link as `url`, and the title as `resourceTitle` when there is one.
 /// The model's optional `language` is not written: core records none.

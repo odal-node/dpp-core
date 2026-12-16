@@ -10,11 +10,11 @@
 
 use serde_json::{Value, json};
 
-use crate::document::DocumentReference;
+use crate::document::{DocumentList, DocumentReference};
 use crate::product_group::{BatteryData, ChemicalSymbols, WasteBatteryManagement};
 use crate::schemas::VersionedSchemaRegistry;
 
-/// The five properties that hold a document reference.
+/// The five properties that hold document references.
 const DOCUMENT_KEYS: [&str; 5] = [
     "euDeclarationOfConformityDocument",
     "dismantlingInformationDocument",
@@ -22,6 +22,25 @@ const DOCUMENT_KEYS: [&str; 5] = [
     "safetyMeasuresDocument",
     "testReportDocument",
 ];
+
+/// The four of them whose point links several documents, and so hold a list of references.
+const LIST_KEYS: [&str; 4] = [
+    "dismantlingInformationDocument",
+    "sparePartsDocument",
+    "safetyMeasuresDocument",
+    "testReportDocument",
+];
+
+/// A battery with the reference `member` at `key`: as the one reference, or as the only
+/// member of the list where the key holds a list.
+fn battery_with_document(key: &str, member: Value) -> Value {
+    let value = if LIST_KEYS.contains(&key) {
+        json!([member])
+    } else {
+        member
+    };
+    battery_with(key, value)
+}
 
 /// A battery that validates against the current schema, with `member` set at `key`.
 pub(super) fn battery_with(key: &str, member: Value) -> Value {
@@ -76,7 +95,7 @@ fn the_schema_and_the_type_agree_on_which_links_are_locators() {
     for key in DOCUMENT_KEYS {
         for url in URLS {
             let member = json!({ "url": url, "mediaType": "application/pdf" });
-            let by_schema = schema_accepts(&battery_with(key, member));
+            let by_schema = schema_accepts(&battery_with_document(key, member));
             let by_type = DocumentReference::new(url, "application/pdf", None, None).is_ok();
             assert_eq!(by_schema, by_type, "{key}: {url:?}");
         }
@@ -106,7 +125,7 @@ fn the_schema_and_the_type_agree_on_which_media_types_are_names() {
         "application/pdf ",
     ] {
         let member = json!({ "url": "https://example.com/d", "mediaType": media_type });
-        let by_schema = schema_accepts(&battery_with("testReportDocument", member));
+        let by_schema = schema_accepts(&battery_with_document("testReportDocument", member));
         let by_type =
             DocumentReference::new("https://example.com/d", media_type, None, None).is_ok();
         assert_eq!(by_schema, by_type, "{media_type:?}");
@@ -127,19 +146,26 @@ fn the_schema_and_the_type_agree_on_blank_titles() {
         ] {
             let member =
                 json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": title });
-            let by_schema = schema_accepts(&battery_with(key, member));
+            let by_schema = schema_accepts(&battery_with_document(key, member));
             let text = title.as_str().map(str::to_owned);
             let by_type =
                 DocumentReference::new("https://example.com/d", "text/html", text, None).is_ok();
             assert_eq!(by_schema, by_type, "{key}: {title}");
         }
-        // Absent is fine to both; a stored null reads as absent and the schema allows it.
+        // Absent is fine to both; a stored null reads as absent.
         let absent = json!({ "url": "https://example.com/d", "mediaType": "text/html" });
-        assert!(schema_accepts(&battery_with(key, absent)));
+        assert!(schema_accepts(&battery_with_document(key, absent)));
         let null =
             json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": null });
-        assert!(schema_accepts(&battery_with(key, null.clone())));
-        assert!(serde_json::from_value::<DocumentReference>(null).is_ok());
+        assert!(serde_json::from_value::<DocumentReference>(null.clone()).is_ok());
+        // The schema allows the null for one reference and not inside a list, where it would
+        // be a reference the schema's `uniqueItems` tells apart from the same one without it
+        // and the type reads as equal.
+        assert_eq!(
+            schema_accepts(&battery_with_document(key, null)),
+            !LIST_KEYS.contains(&key),
+            "{key}"
+        );
     }
 }
 
@@ -220,7 +246,7 @@ fn the_schema_and_the_type_agree_on_which_integrity_values_are_one_hash() {
                 "mediaType": "application/pdf",
                 "integrity": integrity
             });
-            let by_schema = schema_accepts(&battery_with(key, member));
+            let by_schema = schema_accepts(&battery_with_document(key, member));
             let by_type = DocumentReference::new(
                 "https://example.com/d",
                 "application/pdf",
@@ -230,14 +256,19 @@ fn the_schema_and_the_type_agree_on_which_integrity_values_are_one_hash() {
             .is_ok();
             assert_eq!(by_schema, by_type, "{key}: {integrity:?}");
         }
-        // Absent is fine to both; a stored null reads as absent and the schema allows it.
+        // A stored null reads as absent. The schema allows it for one reference and, as for
+        // a title, not inside a list.
         let null = json!({
             "url": "https://example.com/d",
             "mediaType": "application/pdf",
             "integrity": null
         });
-        assert!(schema_accepts(&battery_with(key, null.clone())));
-        assert!(serde_json::from_value::<DocumentReference>(null).is_ok());
+        assert!(serde_json::from_value::<DocumentReference>(null.clone()).is_ok());
+        assert_eq!(
+            schema_accepts(&battery_with_document(key, null)),
+            !LIST_KEYS.contains(&key),
+            "{key}"
+        );
     }
     // Both ends of the corpus are as expected, so agreeing on refusing everything would fail.
     let accepted = integrity_values()
@@ -283,4 +314,48 @@ fn collect_integrity_patterns(value: &Value, out: &mut Vec<String>) {
             .for_each(|v| collect_integrity_patterns(v, out)),
         _ => {}
     }
+}
+
+/// A list of references is never empty and never repeats, in the schema and in the type, and a
+/// reference that differs in any member is another reference to both.
+#[test]
+fn the_schema_and_the_type_agree_on_which_lists_of_references_are_valid() {
+    let reference = |name: &str| json!({ "url": format!("https://example.com/{name}"), "mediaType": "application/pdf" });
+    let (a, b) = (reference("a"), reference("b"));
+    let digest = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
+    let mut titled = a.clone();
+    titled["title"] = json!("A");
+    let mut sealed = a.clone();
+    sealed["integrity"] = json!(digest);
+    let mut other_type = a.clone();
+    other_type["mediaType"] = json!("text/html");
+    // The same reference with its members in another order is the same reference.
+    let reordered = json!({ "mediaType": "application/pdf", "url": "https://example.com/a" });
+
+    let cases = [
+        (json!([a.clone()]), true),
+        (json!([a.clone(), b.clone()]), true),
+        (json!([a.clone(), titled]), true),
+        (json!([a.clone(), sealed]), true),
+        (json!([a.clone(), other_type]), true),
+        (json!([]), false),
+        (json!([a.clone(), a.clone()]), false),
+        (json!([a.clone(), b, a.clone()]), false),
+        (json!([a.clone(), reordered]), false),
+        // The single object of the shape before the list.
+        (a.clone(), false),
+        (json!("https://example.com/a"), false),
+    ];
+    for key in LIST_KEYS {
+        for (list, valid) in &cases {
+            let by_schema = schema_accepts(&battery_with(key, list.clone()));
+            let by_type = serde_json::from_value::<DocumentList>(list.clone()).is_ok();
+            assert_eq!(by_schema, by_type, "{key}: {list}");
+            assert_eq!(by_schema, *valid, "{key}: {list}");
+        }
+    }
+    // One reference is not a list at the key that holds one.
+    let single = battery_with("euDeclarationOfConformityDocument", json!([a.clone()]));
+    assert!(!schema_accepts(&single));
+    assert!(serde_json::from_value::<DocumentReference>(json!([a])).is_err());
 }

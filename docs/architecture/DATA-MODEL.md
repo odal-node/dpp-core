@@ -360,9 +360,9 @@ the rule for six fields:
 | New key | Supersedes | Holds |
 |---|---|---|
 | `euDeclarationOfConformityDocument` | `euDeclarationOfConformity` | a `DocumentReference` |
-| `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentReference` |
-| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentReference` |
-| `testReportDocument` | `testReportResults` | a `DocumentReference` |
+| `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentList` |
+| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentList` |
+| `testReportDocument` | `testReportResults` | a `DocumentList` |
 | `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each plain text |
 | `chemicalSymbols` | `hazardSymbol` | every Art. 13(5) symbol, as a list |
 
@@ -385,6 +385,16 @@ in lower case, and the standard padded base64 of a digest of that algorithm's le
 computed or checked against the document. The wider forms Subresource Integrity allows,
 several hashes, options and the URL-safe alphabet, are refused. The Commission's semantic
 model has no element for it, so the projection writes nothing for it.
+
+Four of the document keys hold a **list** of references, because version 4 of the Commission's
+guidance (19 November 2026) links "web link(s) to the document(s)" for them:
+`dismantlingInformationDocument`, `sparePartsDocument`, `safetyMeasuresDocument` and
+`testReportDocument`. A `DocumentList` is never empty and never repeats a reference, which the
+schema declares as `minItems` and `uniqueItems` and the type refuses on construction and on
+read. `euDeclarationOfConformityDocument` is one reference, as the guidance links one document
+there. The Commission's model takes one resource for each of these elements, so its projection
+emits a list of one and leaves the element out, with its reason, for a list of several. The
+AAS projection of the dismantling information carries one reference element for each document.
 
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
 Every one is optional and carries `individual`. Each sits beside the member that carries
@@ -506,6 +516,7 @@ has no row in the content table: the point, Annex XIII point 1(q), is owed throu
 - `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
   Art. 74(1) points (a) to (f)
 - `DocumentReference { url, media_type, title, integrity }`: shared by every product group
+- `DocumentList`: references to the several documents of one data point, never empty and never repeating
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in

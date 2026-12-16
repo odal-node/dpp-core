@@ -6,9 +6,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:dismantlingInformationDocument.url"
+        "battery:dismantlingInformationDocument[].url"
       ],
-      "note": "The typed reference; the bare disassemblyInstructionsUrl is superseded and still readable."
+      "note": "The typed references, one to each document; the bare disassemblyInstructionsUrl is superseded and still readable."
     },
     {
       "path": "bat:Battery/bat:dueDiligenceAudit",
@@ -52,18 +52,18 @@
       "outcome": "carried",
       "core": [
         "battery:sparePartsContacts",
-        "battery:sparePartsDocument.url"
+        "battery:sparePartsDocument[].url"
       ],
-      "note": "The contacts as text, and optionally a typed reference to a document."
+      "note": "The contacts as text, and optionally typed references to documents."
     },
     {
       "path": "bat:Battery/bat:testReportResults",
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:testReportDocument.url"
+        "battery:testReportDocument[].url"
       ],
-      "note": "The typed reference; the bare testReportResults text is superseded and still readable."
+      "note": "The typed references, one to each document; the bare testReportResults text is superseded and still readable."
     },
     {
       "path": "bat:Battery/bat:warrantyPeriod",
@@ -897,14 +897,14 @@
       "core": [
         "battery:safetyMeasuresDocument"
       ],
-      "note": "The typed reference; the bare safetyMeasures text is superseded and still readable."
+      "note": "The typed references, one to each document; the bare safetyMeasures text is superseded and still readable."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:SafetyInstruction]/dpp:webLink",
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:safetyMeasuresDocument.url"
+        "battery:safetyMeasuresDocument[].url"
       ]
     },
     {

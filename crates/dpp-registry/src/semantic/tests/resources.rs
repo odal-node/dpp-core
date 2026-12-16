@@ -58,24 +58,24 @@ fn a_typed_document_reference_is_the_models_related_resource() {
                 "mediaType": "application/pdf",
                 "title": "Declaration of conformity"
             },
-            "dismantlingInformationDocument": {
+            "dismantlingInformationDocument": [{
                 "url": "https://example.com/docs/dismantling",
                 "mediaType": "text/html"
-            },
-            "sparePartsDocument": {
+            }],
+            "sparePartsDocument": [{
                 "url": "https://example.com/docs/spare-parts.xlsx",
                 "mediaType": "application/vnd.ms-excel",
                 "title": "Spare parts"
-            },
-            "safetyMeasuresDocument": {
+            }],
+            "safetyMeasuresDocument": [{
                 "url": "https://example.com/docs/safety.pdf",
                 "mediaType": "application/pdf"
-            },
-            "testReportDocument": {
+            }],
+            "testReportDocument": [{
                 "url": "https://example.com/docs/test-report.pdf",
                 "mediaType": "application/pdf",
                 "title": "Test report"
-            }
+            }]
         }),
     );
     let projection = project(&passport_with(data));
@@ -161,10 +161,10 @@ fn the_integrity_of_a_document_has_no_element_in_any_document() {
             "industrial",
             json!({
                 "euDeclarationOfConformityDocument": reference("declaration", integrity),
-                "dismantlingInformationDocument": reference("dismantling", integrity),
-                "sparePartsDocument": reference("spare-parts", integrity),
-                "safetyMeasuresDocument": reference("safety", integrity),
-                "testReportDocument": reference("test-report", integrity)
+                "dismantlingInformationDocument": [reference("dismantling", integrity)],
+                "sparePartsDocument": [reference("spare-parts", integrity)],
+                "safetyMeasuresDocument": [reference("safety", integrity)],
+                "testReportDocument": [reference("test-report", integrity)]
             }),
         );
         passport_with(data)
@@ -178,5 +178,62 @@ fn the_integrity_of_a_document_has_no_element_in_any_document() {
         let text = document.to_string().to_lowercase();
         assert!(!text.contains("integrity"), "{text}");
         assert!(!text.contains("sha256"), "{text}");
+    }
+}
+
+/// The model's element holds one resource, so a list of one is that resource, and a list of
+/// several is left out whole: none is chosen, none is dropped silently, and the omission says
+/// why. The passport itself still holds every reference.
+#[test]
+fn a_list_of_several_references_is_left_out_where_the_model_takes_one() {
+    let reference = |name: &str| {
+        json!({
+            "url": format!("https://example.com/docs/{name}.pdf"),
+            "mediaType": "application/pdf"
+        })
+    };
+    let elements = [
+        (
+            "sparePartsDocument",
+            AccessLevel::Res1,
+            "sparePartReplacementDetails",
+        ),
+        (
+            "dismantlingInformationDocument",
+            AccessLevel::Res1,
+            "dismantlingInformation",
+        ),
+        (
+            "safetyMeasuresDocument",
+            AccessLevel::Res1,
+            "safetyMeasures",
+        ),
+        (
+            "testReportDocument",
+            AccessLevel::Res2,
+            "complianceTestReportResults",
+        ),
+    ];
+    for (key, level, element_name) in elements {
+        let one = with_field("industrial", key, json!([reference("a")]));
+        let projection = project(&passport_with(one));
+        assert_eq!(
+            element(&projection, level, element_name),
+            &json!({ "contentType": "application/pdf", "url": "https://example.com/docs/a.pdf" }),
+            "{key}"
+        );
+
+        let several = with_field("industrial", key, json!([reference("a"), reference("b")]));
+        let projection = project(&passport_with(several));
+        assert!(
+            projection.documents[&level].get(element_name).is_none(),
+            "{key}"
+        );
+        let omitted = projection
+            .omitted
+            .iter()
+            .find(|o| o.level == level && o.element == element_name)
+            .unwrap_or_else(|| panic!("`{element_name}` is listed as omitted"));
+        assert!(omitted.reason.contains("several"), "{}", omitted.reason);
     }
 }
