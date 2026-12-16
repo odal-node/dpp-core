@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
+use super::chemical_symbols::ChemicalSymbols;
 use super::dynamic_performance::DynamicPerformance;
 use super::expected_lifetime::ExpectedLifetime;
 use super::hazardous_substance::{HazardSymbol, HazardousSubstance};
@@ -605,10 +606,11 @@ pub struct BatteryData {
     /// point 1(q). A battery over both the cadmium and the lead threshold carries
     /// both. Supersedes [`hazard_symbol`](Self::hazard_symbol).
     ///
-    /// A list, each symbol stated once. An empty list states nothing: a battery
-    /// that carries no symbol leaves the key out.
+    /// A list, each symbol stated once: a repeat is refused on construction and on
+    /// read, as the schema's `uniqueItems` refuses it. An empty list states nothing:
+    /// a battery that carries no symbol leaves the key out. See [`ChemicalSymbols`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub chemical_symbols: Option<Vec<HazardSymbol>>,
+    pub chemical_symbols: Option<ChemicalSymbols>,
 
     /// The detailed composition of the battery, as plain text — Annex XIII point
     /// 2(a). `restricted`.

@@ -165,7 +165,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
   an earlier key and not in its place, are under Breaking. Every new property carries
   `x-disclosure`, the schema and the type are checked against each other by the schema
-  parity tests, and a pass-through lens reads a v2.11.0 document forward. The AAS battery
+  parity tests, and a pass-through lens reads a v2.11.0 document forward. The schema and the
+  types refuse the same values: a link with no host (including one emptied by user information
+  or a port), a blank title, a media type that is not a bare `type/subtype`, and a repeated
+  symbol. `chemicalSymbols` is a `ChemicalSymbols`, which refuses a repeat on construction and
+  on read, and the draft-07 suite file for `uniqueItems` is vendored beside the others. The AAS battery
   submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
   two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
 

@@ -1,6 +1,6 @@
 //! The battery elements of the public document, and the public elements of each subgroup.
 
-use dpp_domain::{BatteryData, Passport};
+use dpp_domain::{BatteryData, ChemicalSymbols, Passport};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
@@ -135,17 +135,17 @@ pub(super) fn emit(
     Ok(())
 }
 
-/// The Art. 13(5) symbols the battery is marked with, each once, from the list of symbols
+/// The Art. 13(5) symbols the battery is marked with, from the list of symbols, which holds each once
 /// and, where that is absent or empty, from the single legacy symbol.
 fn chemical_symbols(battery: &BatteryData) -> Result<Option<Value>, ProjectionError> {
-    let listed = battery.chemical_symbols.as_deref().unwrap_or_default();
+    let listed = battery
+        .chemical_symbols
+        .as_ref()
+        .map_or(&[][..], ChemicalSymbols::as_slice);
     let legacy = battery.hazard_symbol.filter(|_| listed.is_empty());
     let mut iris: Vec<String> = Vec::new();
     for symbol in listed.iter().copied().chain(legacy) {
-        let iri = vocabulary::chemical_symbol(symbol)?;
-        if !iris.contains(&iri) {
-            iris.push(iri);
-        }
+        iris.push(vocabulary::chemical_symbol(symbol)?);
     }
     Ok((!iris.is_empty()).then(|| json!(iris)))
 }

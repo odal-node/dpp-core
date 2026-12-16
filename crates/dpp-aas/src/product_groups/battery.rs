@@ -173,7 +173,12 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     }
     // Annex XIII point 1(q), Art. 13(5): every symbol the battery is marked with.
     // The symbols themselves, so a property of the asset like the single one above.
-    if let Some(symbols) = b.chemical_symbols.as_ref().filter(|s| !s.is_empty()) {
+    if let Some(symbols) = b
+        .chemical_symbols
+        .as_ref()
+        .map(dpp_domain::ChemicalSymbols::as_slice)
+        .filter(|s| !s.is_empty())
+    {
         let items = symbols
             .iter()
             .enumerate()

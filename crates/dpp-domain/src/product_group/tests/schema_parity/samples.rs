@@ -181,7 +181,10 @@ pub(super) fn battery() -> ProductGroupData {
         safety_measures_document: Some(sample_document("safety-measures")),
         test_report_document: Some(sample_document("test-report")),
         waste_battery_management: Some(sample_waste_battery_management()),
-        chemical_symbols: Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead]),
+        chemical_symbols: Some(
+            ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+                .expect("two different symbols"),
+        ),
         detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
     }))
 }

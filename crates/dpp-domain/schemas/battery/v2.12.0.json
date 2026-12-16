@@ -149,6 +149,7 @@
         ]
       },
       "minItems": 1,
+      "uniqueItems": true,
       "description": "Every Article 13(5) chemical symbol the battery is marked with (Annex XIII point 1(q)): Cd above 0,002 % cadmium, Pb above 0,004 % lead. A battery over both thresholds carries both. Each symbol is stated once. Closed: the article names exactly two. Supersedes hazardSymbol, which holds one symbol and stays readable.",
       "x-disclosure": "public"
     },
@@ -229,9 +230,9 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
           "x-disclosure": "restricted",
-          "description": "Absolute http or https link to the document."
+          "description": "Absolute http or https link to the document, with a host, in printable ASCII."
         },
         "mediaType": {
           "type": "string",
@@ -245,6 +246,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "restricted",
           "description": "Title of the document."
         }
@@ -412,9 +414,9 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
           "x-disclosure": "public",
-          "description": "Absolute http or https link to the document."
+          "description": "Absolute http or https link to the document, with a host, in printable ASCII."
         },
         "mediaType": {
           "type": "string",
@@ -428,6 +430,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "Title of the document."
         }
@@ -972,9 +975,9 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
           "x-disclosure": "restricted",
-          "description": "Absolute http or https link to the document."
+          "description": "Absolute http or https link to the document, with a host, in printable ASCII."
         },
         "mediaType": {
           "type": "string",
@@ -988,6 +991,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "restricted",
           "description": "Title of the document."
         }
@@ -1025,9 +1029,9 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
           "x-disclosure": "restricted",
-          "description": "Absolute http or https link to the document."
+          "description": "Absolute http or https link to the document, with a host, in printable ASCII."
         },
         "mediaType": {
           "type": "string",
@@ -1041,6 +1045,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "restricted",
           "description": "Title of the document."
         }
@@ -1156,9 +1161,9 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
           "x-disclosure": "conformity",
-          "description": "Absolute http or https link to the document."
+          "description": "Absolute http or https link to the document, with a host, in printable ASCII."
         },
         "mediaType": {
           "type": "string",
@@ -1172,6 +1177,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "conformity",
           "description": "Title of the document."
         }

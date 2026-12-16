@@ -4,7 +4,9 @@ use super::super::*;
 use super::common::*;
 use crate::identity::AssetIdentity;
 use dpp_domain::Audience;
-use dpp_domain::{CarbonFootprintClass, HazardSymbol, Passport, ProductGroup, ProductGroupData};
+use dpp_domain::{
+    CarbonFootprintClass, ChemicalSymbols, HazardSymbol, Passport, ProductGroup, ProductGroupData,
+};
 use serde_json::json;
 
 /// A product group-data key the passport's declared schema version does not know about
@@ -103,7 +105,10 @@ fn the_point_1_conditions_and_safety_data_project() {
     let mut data = battery_data_with_due_diligence();
     data.usable_extinguishing_agent = Some("Class D dry powder".into());
     data.hazard_symbol = Some(HazardSymbol::Cadmium);
-    data.chemical_symbols = Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead]);
+    data.chemical_symbols = Some(
+        ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+            .expect("two different symbols"),
+    );
     data.commercial_warranty_period_months = Some(96);
     data.recycled_content_reporting_year = Some(2026);
     data.expected_lifetime_reference_test = Some("IEC 62660-1:2018".into());

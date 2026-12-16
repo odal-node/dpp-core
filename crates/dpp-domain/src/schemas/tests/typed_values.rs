@@ -1,0 +1,158 @@
+//! The schema and the Rust types agree on what a document reference, a symbol list and a
+//! waste item may hold.
+//!
+//! Each case is judged twice, by the current battery schema and by the type that reads it,
+//! and the two must give one answer. A value the schema accepts and the type refuses makes a
+//! document that validates and then fails to read, which is the failure the typed date fields
+//! once had.
+
+#![cfg(not(target_arch = "wasm32"))]
+
+use serde_json::{Value, json};
+
+use crate::document::DocumentReference;
+use crate::product_group::{BatteryData, ChemicalSymbols};
+use crate::schemas::VersionedSchemaRegistry;
+
+/// The five properties that hold a document reference.
+const DOCUMENT_KEYS: [&str; 5] = [
+    "euDeclarationOfConformityDocument",
+    "dismantlingInformationDocument",
+    "sparePartsDocument",
+    "safetyMeasuresDocument",
+    "testReportDocument",
+];
+
+/// A battery that validates against the current schema, with `member` set at `key`.
+fn battery_with(key: &str, member: Value) -> Value {
+    let mut value =
+        serde_json::to_value(crate::test_support::sample_battery_data()).expect("serialises");
+    value[key] = member;
+    value
+}
+
+fn schema_accepts(instance: &Value) -> bool {
+    let registry = VersionedSchemaRegistry::new();
+    let (version, _) = registry.latest("battery").expect("battery schema exists");
+    registry.validate("battery", version, instance).is_ok()
+}
+
+#[test]
+fn the_baseline_battery_validates_and_reads() {
+    let value = battery_with("batteryModelId", json!("LFP-64-A"));
+    assert!(schema_accepts(&value));
+    assert!(serde_json::from_value::<BatteryData>(value).is_ok());
+}
+
+/// The links a locator check was written for: an empty host, a host emptied by user
+/// information or a port, the scheme in any letter case, and a plain valid link.
+const URLS: [&str; 22] = [
+    "https://example.com/doc.pdf",
+    "http://example.com",
+    "HTTPS://Example.com/Doc.PDF",
+    "Http://example.com/x?q#f",
+    "https://user@example.com/doc.pdf",
+    "https://user:secret@example.com:8443/doc.pdf",
+    "https://[::1]/doc.pdf",
+    "https://example.com:8443",
+    "https:///doc.pdf",
+    "https://",
+    "https://?q",
+    "https://#f",
+    "https://user@/doc.pdf",
+    "https://@/doc.pdf",
+    "https://user@@/doc.pdf",
+    "https://:443/doc.pdf",
+    "https://user@:443/doc.pdf",
+    "ftp://example.com/doc.pdf",
+    "example.com/doc.pdf",
+    "https://example.com/a b",
+    "https://example.com/ü",
+    "https://exämple.com/",
+];
+
+#[test]
+fn the_schema_and_the_type_agree_on_which_links_are_locators() {
+    for key in DOCUMENT_KEYS {
+        for url in URLS {
+            let member = json!({ "url": url, "mediaType": "application/pdf" });
+            let by_schema = schema_accepts(&battery_with(key, member));
+            let by_type = DocumentReference::new(url, "application/pdf", None).is_ok();
+            assert_eq!(by_schema, by_type, "{key}: {url:?}");
+        }
+    }
+    // Both ends of the corpus are as expected, so agreeing on refusing everything would fail.
+    let accepted = URLS
+        .iter()
+        .filter(|url| DocumentReference::new(**url, "application/pdf", None).is_ok())
+        .count();
+    assert_eq!(accepted, 8);
+}
+
+#[test]
+fn the_schema_and_the_type_agree_on_which_media_types_are_names() {
+    for media_type in [
+        "application/pdf",
+        "text/html",
+        "image/svg+xml",
+        "APPLICATION/PDF",
+        "pdf",
+        "",
+        "application/",
+        "/pdf",
+        "application/pdf; charset=utf-8",
+        "application/pdf/x",
+        " application/pdf",
+        "application/pdf ",
+    ] {
+        let member = json!({ "url": "https://example.com/d", "mediaType": media_type });
+        let by_schema = schema_accepts(&battery_with("testReportDocument", member));
+        let by_type = DocumentReference::new("https://example.com/d", media_type, None).is_ok();
+        assert_eq!(by_schema, by_type, "{media_type:?}");
+    }
+}
+
+/// A title is absent, null or says something. Blank is refused by both.
+#[test]
+fn the_schema_and_the_type_agree_on_blank_titles() {
+    for key in DOCUMENT_KEYS {
+        for title in [
+            json!("Declaration"),
+            json!(" Declaration "),
+            json!(""),
+            json!(" "),
+            json!("\t\n"),
+            json!("\u{a0}"),
+        ] {
+            let member =
+                json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": title });
+            let by_schema = schema_accepts(&battery_with(key, member));
+            let text = title.as_str().map(str::to_owned);
+            let by_type =
+                DocumentReference::new("https://example.com/d", "text/html", text).is_ok();
+            assert_eq!(by_schema, by_type, "{key}: {title}");
+        }
+        // Absent is fine to both; a stored null reads as absent and the schema allows it.
+        let absent = json!({ "url": "https://example.com/d", "mediaType": "text/html" });
+        assert!(schema_accepts(&battery_with(key, absent)));
+        let null =
+            json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": null });
+        assert!(schema_accepts(&battery_with(key, null.clone())));
+        assert!(serde_json::from_value::<DocumentReference>(null).is_ok());
+    }
+}
+
+#[test]
+fn the_schema_and_the_type_agree_that_a_symbol_is_stated_once() {
+    for symbols in [
+        json!(["cadmium"]),
+        json!(["lead", "cadmium"]),
+        json!(["cadmium", "cadmium"]),
+        json!(["lead", "cadmium", "lead"]),
+        json!(["cadmium", "mercury"]),
+    ] {
+        let by_schema = schema_accepts(&battery_with("chemicalSymbols", symbols.clone()));
+        let by_type = serde_json::from_value::<ChemicalSymbols>(symbols.clone()).is_ok();
+        assert_eq!(by_schema, by_type, "{symbols}");
+    }
+}

@@ -382,6 +382,7 @@ names, and never fetched or guessed from the extension of the link.
 - `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
   Art. 74(1) points (a) to (f)
 - `DocumentReference { url, media_type, title }`: shared by every product group
+- `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 
 Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.12.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own

@@ -68,8 +68,11 @@ fn the_new_keys_round_trip_beside_the_legacy_ones() {
     }));
     let battery = read(stored.clone());
     assert_eq!(
-        battery.chemical_symbols,
-        Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+        battery
+            .chemical_symbols
+            .as_ref()
+            .map(ChemicalSymbols::as_slice),
+        Some([HazardSymbol::Cadmium, HazardSymbol::Lead].as_slice())
     );
     assert_eq!(battery.hazard_symbol, Some(HazardSymbol::Lead));
     let document = battery

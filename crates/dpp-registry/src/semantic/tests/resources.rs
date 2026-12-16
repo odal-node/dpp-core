@@ -15,11 +15,11 @@ fn element<'a>(projection: &'a BatteryProjection, level: AccessLevel, key: &str)
 }
 
 #[test]
-fn every_stated_chemical_symbol_is_emitted_once_and_the_list_wins_over_the_legacy_symbol() {
+fn every_stated_chemical_symbol_is_emitted_and_the_list_wins_over_the_legacy_symbol() {
     let cadmium = format!("{BATTERY}battery-chemical-symbol#cadmiumSymbol");
     let lead = format!("{BATTERY}battery-chemical-symbol#leadSymbol");
     // A battery over both thresholds states both, whatever the legacy symbol says.
-    let data = with_field("ev", "chemicalSymbols", json!(["lead", "cadmium", "lead"]));
+    let data = with_field("ev", "chemicalSymbols", json!(["lead", "cadmium"]));
     let projection = project(&passport_with(data));
     assert_eq!(
         element(&projection, AccessLevel::Pub, "chemicalSymbol"),
