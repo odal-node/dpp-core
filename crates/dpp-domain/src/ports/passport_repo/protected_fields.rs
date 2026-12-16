@@ -74,6 +74,11 @@ pub const PROTECTED_PATCH_FIELDS: &[&str] = &[
     // mis-recorded set is corrected by superseding the passport, never by
     // patching a published record's legal basis.
     "applicableInstruments",
+    // Recorded, never recomputed, for the same reason: the specifications a
+    // passport follows are fixed when it is issued, and the field is inside the
+    // signed public view. A mis-recorded set is corrected by superseding the
+    // passport, not by patching a published record's claim.
+    "contentSpecifications",
     // The host computes the compliance determination from the passport's
     // content. A field patch that could set it would record a verdict nobody
     // calculated, so the result is written through the host's own path only.

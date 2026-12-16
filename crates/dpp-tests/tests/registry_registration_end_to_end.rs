@@ -99,6 +99,8 @@ fn published_passport(identifier: SchemeIdentifier) -> dpp_domain::Passport {
         name: "Dhaka Unit 3".into(),
         country: "BD".into(),
         address: None,
+        locality: None,
+        region: None,
         identifier: None,
     });
     passport

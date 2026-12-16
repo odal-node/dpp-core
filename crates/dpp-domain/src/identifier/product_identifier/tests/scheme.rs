@@ -28,6 +28,23 @@ fn the_self_issuing_schemes_have_no_gtin() {
     assert_eq!(did.as_str(), "did:web:example.com:p:1");
 }
 
+/// A link whose host is empty after the user information has no host, the same
+/// as `https:///p/1`, so a stored one is refused on read as `NotAWebUrl`.
+#[test]
+fn a_stored_link_with_an_empty_host_is_refused_like_one_without_a_host() {
+    for url in ["https://@/x", "https:///p/1"] {
+        let err = serde_json::from_value::<ProductIdentifier>(
+            json!({"scheme": "identificationLink", "url": url}),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            ProductIdentifierError::NotAWebUrl(url.to_owned()).to_string(),
+            "{url:?}"
+        );
+    }
+}
+
 #[test]
 fn an_identification_link_must_be_an_absolute_web_url() {
     for bad in [

@@ -1,0 +1,110 @@
+//! [`Draft`] — the builder that collects one projection's documents and omissions.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+use super::{AccessLevel, BatteryProjection, Omitted, Subgroup, values};
+
+/// The documents and omissions of one projection while it is being built.
+///
+/// Every element either lands in a document or is recorded as omitted with its
+/// reason. Nothing is dropped silently, which is what lets a caller see what the
+/// projection did not say.
+pub(super) struct Draft {
+    documents: BTreeMap<AccessLevel, Map<String, Value>>,
+    omitted: Vec<Omitted>,
+}
+
+impl Draft {
+    pub(super) fn new() -> Self {
+        Self {
+            documents: AccessLevel::ALL
+                .into_iter()
+                .map(|level| (level, Map::new()))
+                .collect(),
+            omitted: Vec::new(),
+        }
+    }
+
+    /// Emit `value` as `element` of the `level` document.
+    pub(super) fn emit(&mut self, level: AccessLevel, element: &'static str, value: Value) {
+        self.documents
+            .entry(level)
+            .or_default()
+            .insert(element.to_owned(), value);
+    }
+
+    /// Emit `value` as `element` of the `level` document, or record the omission
+    /// with `reason` when there is no value to emit.
+    pub(super) fn put(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        value: Option<Value>,
+        reason: &'static str,
+    ) {
+        match value {
+            Some(value) => self.emit(level, element, value),
+            None => self.omit(level, element, reason),
+        }
+    }
+
+    /// Emit a measured quantity as the model's `unitValue` in `notation`, or record the
+    /// omission: with `reason` when no value is recorded, and as not a finite number
+    /// when one is recorded but cannot be a number in the model.
+    pub(super) fn put_unit(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        notation: &str,
+        value: Option<f64>,
+        reason: &'static str,
+    ) {
+        match value {
+            None => self.omit(level, element, reason),
+            Some(value) => match values::unit(notation, value) {
+                Some(pair) => self.emit(level, element, pair),
+                None => self.omit(level, element, values::NOT_FINITE),
+            },
+        }
+    }
+
+    /// Emit a count of cycles, or record the omission: with `reason` when none is
+    /// recorded, and as zero when the model, whose integer has a minimum of 1, cannot
+    /// hold it.
+    pub(super) fn put_cycles(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        cycles: Option<u32>,
+        reason: &'static str,
+    ) {
+        match cycles {
+            None => self.omit(level, element, reason),
+            Some(0) => self.omit(level, element, values::ZERO_CYCLES),
+            Some(cycles) => self.emit(level, element, Value::from(cycles)),
+        }
+    }
+
+    /// Record that `element` is not in the `level` document, and why.
+    pub(super) fn omit(&mut self, level: AccessLevel, element: &'static str, reason: &'static str) {
+        self.omitted.push(Omitted {
+            element,
+            level,
+            reason,
+        });
+    }
+
+    pub(super) fn finish(self, subgroup: Subgroup) -> BatteryProjection {
+        BatteryProjection {
+            subgroup,
+            documents: self
+                .documents
+                .into_iter()
+                .map(|(level, object)| (level, Value::Object(object)))
+                .collect(),
+            omitted: self.omitted,
+        }
+    }
+}

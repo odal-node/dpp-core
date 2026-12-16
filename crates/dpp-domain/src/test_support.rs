@@ -22,14 +22,20 @@ pub(crate) fn sample_passport() -> Passport {
         product_name: "Test Product".into(),
         product_group: ProductGroup::Textile,
         applicable_instruments: vec![crate::instrument::InstrumentRef::from_catalog("espr")],
+        content_specifications: Vec::new(),
         granularity: Some(crate::catalog::Granularity::Item),
         manufacturer: ManufacturerInfo {
             name: "Test Manufacturer".into(),
             address: "Berlin, DE".into(),
             country: None,
             did_web_url: None,
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         materials: vec![],
         co2e_per_unit: None,
@@ -234,8 +240,23 @@ pub(crate) fn fully_populated_passport() -> Passport {
     // stop the passport emitting that key at all — and anything reasoning over
     // this instance's JSON would then pass while never having seen the field.
     passport.serial_number = Some("SN-2026-00042".to_owned());
+    passport.content_specifications = vec![
+        "https://specifications.example/core/1.0.0".to_owned(),
+        "https://specifications.example/product/batteries/1.0.0".to_owned(),
+    ];
     passport.manufacturer.registered_trade_name = Some("Example Batteries".to_owned());
+    passport.manufacturer.registered_trade_mark = Some("EXAMPLE BATTERIES".to_owned());
+    passport.manufacturer.identifier = Some(
+        crate::identifier::ActorIdentifier::iso6523(
+            crate::identifier::Icd::lei(),
+            "529900T8BM49AURSDO55",
+        )
+        .expect("an LEI"),
+    );
     passport.manufacturer.electronic_address = Some("contact@batteries.example".to_owned());
+    passport.manufacturer.website = Some("https://batteries.example".to_owned());
+    passport.manufacturer.email = Some("info@batteries.example".to_owned());
+    passport.manufacturer.telephone = Some("+49 30 1234567".to_owned());
     passport.derived_from = vec![DerivationRef {
         reference: reference.clone(),
         operation: SecondLifeOperation::Repurposing,
@@ -277,6 +298,8 @@ pub(crate) fn fully_populated_passport() -> Passport {
         name: "Werk Nord".to_owned(),
         country: "DE".to_owned(),
         address: Some("Werkstrasse 4, 21079 Hamburg, DE".to_owned()),
+        locality: Some("Hamburg".to_owned()),
+        region: Some("Hamburg".to_owned()),
         identifier: None,
     });
     passport.seal = Some(SealedEnvelope {

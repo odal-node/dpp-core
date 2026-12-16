@@ -78,6 +78,9 @@
 //!   window the registry serves it for.
 //! - [`endpoint`] — [`RegistryEndpoint`], [`RegistryAuthority`] (keeps the
 //!   ⚠️ COMPLIANCE-PIN block visible in one small file).
+//! - [`semantic`] — [`project_battery`](semantic::project_battery): a battery
+//!   passport projected into the Commission's battery model, one document per
+//!   subgroup and access level, with what the projection leaves out.
 
 pub mod basis;
 pub mod coherence;
@@ -89,6 +92,7 @@ pub mod payload;
 pub mod product_groups;
 pub mod proof;
 pub mod response;
+pub mod semantic;
 pub mod submission;
 #[cfg(test)]
 mod tests;

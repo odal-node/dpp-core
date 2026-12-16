@@ -1,0 +1,173 @@
+//! The battery passports the Commission projection is judged on: one per subgroup, each
+//! carrying every field core holds for a battery.
+//!
+//! The values are plausible for a made-up battery, not a real product's. They exist to
+//! reach every mapping the projection makes, so the oracle judges each element once.
+
+use dpp_domain::{
+    BatteryData, FacilitySnapshot, OperatorRole, Passport, PassportStatus, ProductGroup,
+    ProductGroupData, ResponsibilityBasis, ResponsibleOperatorSnapshot,
+};
+use dpp_tests::fixtures::{base_passport, make_operator};
+use serde_json::{Value, json};
+
+/// A published battery passport of `category` (`ev`, `industrial` or `lmt`).
+pub fn passport(category: &str) -> Passport {
+    let mut passport = base_passport(
+        ProductGroup::Battery,
+        ProductGroupData::Battery(Box::new(battery(category))),
+        "2.11.0",
+    );
+    passport.status = PassportStatus::Published;
+    passport.serial_number = Some("SN-0001".into());
+    // The three specifications the subgroup's documents are judged against,
+    // recorded as a passport records them.
+    let subgroup = match category {
+        "ev" => "evb",
+        "industrial" => "ind",
+        _ => "lmt",
+    };
+    passport.content_specifications = vec![
+        "https://repository.product-passport.ec.europa.eu/core/1.0.0".into(),
+        "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0".into(),
+        format!(
+            "https://repository.product-passport.ec.europa.eu/product/batteries/subgroup/{subgroup}/1.0.0"
+        ),
+    ];
+    passport.manufacturer.registered_trade_name = Some("ExampleCell".into());
+    passport.manufacturer.registered_trade_mark = Some("EXAMPLECELL".into());
+    // The place of manufacture is read from the facility's own town and region.
+    passport.facility = Some(FacilitySnapshot {
+        scheme: "national".into(),
+        value: "FAC-ES-001".into(),
+        name: "Example Cell Works plant".into(),
+        country: "ES".into(),
+        address: Some("1 Example Road, 00000 Testville".into()),
+        locality: Some("Zaragoza".into()),
+        region: Some("Aragon".into()),
+        identifier: None,
+    });
+    passport.manufacturer.electronic_address = Some("info@example.com".into());
+    // The web and e-mail members are read from their own fields; the electronic
+    // address is only the fallback for a document that states neither.
+    passport.manufacturer.website = Some("https://example.com".into());
+    passport.manufacturer.email = Some("info@example.com".into());
+    passport.manufacturer.telephone = Some("+34 976 000000".into());
+    passport.responsible_operator = Some(ResponsibleOperatorSnapshot {
+        operator: make_operator(
+            "did:web:cells.example.com",
+            "Example Cell Works Ltd.",
+            OperatorRole::Manufacturer,
+            "ES",
+        ),
+        basis: ResponsibilityBasis::MarketSurveillanceArt4,
+    });
+    passport
+}
+
+/// A complete battery of `category`, in core's battery shape.
+fn battery(category: &str) -> BatteryData {
+    let health = if category == "ev" {
+        json!({ "parameterSet": "electricVehicle", "socePct": 92.5 })
+    } else {
+        json!({
+            "parameterSet": "stationaryOrLmt",
+            "remainingCapacityPct": 91.0,
+            "remainingPowerCapabilityPct": 88.0,
+            "remainingRoundTripEfficiencyPct": 90.0,
+            "selfDischargeRatePctPerMonth": 1.2,
+            "ohmicResistanceMohm": 12.0
+        })
+    };
+    // Built in parts and merged: one literal this size exceeds the macro's recursion limit.
+    let mut value = json!({
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
+        "batteryChemistry": "LFP",
+        "batteryType": category,
+        "nominalVoltageV": 3.2,
+        "nominalCapacityAh": 100.0,
+        "batteryWeightKg": 12.5,
+        "batteryModelId": "IC-75-LFP",
+        "manufacturingDate": "2026-03-15T10:00:00Z",
+        "manufacturingPlace": "ES:Zaragoza",
+        "batteryStatus": "original",
+        "expectedLifetimeCycles": 3000,
+        "expectedLifetimeReferenceTest": "IEC 62660-1, 1 C charge at 25 C",
+        "initialRoundTripEfficiencyPct": 95.0,
+        "roundTripEfficiencyAtHalfCycleLifePct": 93.0,
+        "cycleLifeTestCRate": 1.0,
+        "capacityThresholdForExhaustionPct": 70.0,
+        "minimalVoltageV": 2.5,
+        "maximumVoltageV": 3.65,
+        "voltageTemperatureRange": { "minC": 0.0, "maxC": 45.0 },
+        "originalPowerCapabilityW": 350.0,
+        "powerLimitMinW": 0.0,
+        "powerLimitMaxW": 700.0,
+        "powerTemperatureRange": { "minC": -10.0, "maxC": 55.0 },
+        "notInUseTemperatureRange": { "minC": -20.0, "maxC": 45.0 },
+        "notInUseTemperatureReferenceTest": "IEC 62660-1, storage",
+        "commercialWarrantyPeriodMonths": 24,
+        "internalCellResistanceMohm": 0.9,
+        "internalPackResistanceMohm": 45.0
+    });
+    merge(
+        &mut value,
+        json!({
+            "markingInformation": "Crossed-out wheeled bin symbol; Li-ion marking",
+            "hazardSymbol": "cadmium",
+            "euDeclarationOfConformity": "https://example.com/docs/eu-doc-0001.pdf",
+            "wasteBatteryInformation": "Return spent batteries to a collection point.",
+            "renewableContentPct": 12.5,
+            "hazardousSubstances": [
+                { "name": "Lithium" },
+                { "name": "Electrolyte solvent" }
+            ],
+            "usableExtinguishingAgent": "Dry powder for small fires",
+            "criticalRawMaterials": [
+                { "name": "lithium" },
+                { "name": "natural graphite" }
+            ],
+            "componentPartNumbers": ["PN-1001"],
+            "sparePartsContacts": "spares@example.com",
+            "safetyMeasures": "Store damaged units in a dry container.",
+            "testReportResults": "Passed the reference test set",
+            "disassemblyInstructionsUrl": "https://example.com/docs/dismantling-0001",
+            "cathodeMaterial": [{ "name": "LFP", "weightPct": 32.0 }]
+        }),
+    );
+    merge(
+        &mut value,
+        json!({
+            "dynamicPerformance": {
+                "ratedCapacityAh": 98.0,
+                "capacityFadePct": 4.0,
+                "powerW": 340.0,
+                "powerFadePct": 6.0,
+                "internalResistanceMohm": 1.1,
+                "internalResistanceIncreasePct": 12.0,
+                "roundTripEfficiencyPct": 94.0,
+                "roundTripEfficiencyFadePct": 1.1,
+                "expectedLifetimeCycles": 2800,
+                "expectedLifetimeYears": 8
+            },
+            "usageHistory": {
+                "chargeDischargeCycles": 412,
+                "negativeEvents": ["None recorded"],
+                "operatingConditions": [
+                    { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
+                ],
+                "stateOfCharge": [
+                    { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
+                ]
+            },
+            "stateOfHealth": health
+        }),
+    );
+    serde_json::from_value(value).expect("the battery is in core's shape")
+}
+
+fn merge(into: &mut Value, more: Value) {
+    if let (Value::Object(into), Value::Object(more)) = (into, more) {
+        into.extend(more);
+    }
+}

@@ -20,8 +20,13 @@ fn base_passport(
             address: "1 Street".into(),
             country: None,
             did_web_url: None,
+            registered_trade_mark: None,
+            identifier: None,
             registered_trade_name: None,
             electronic_address: None,
+            website: None,
+            email: None,
+            telephone: None,
         },
         product_group_data,
         ..crate::test_support::sample_passport()

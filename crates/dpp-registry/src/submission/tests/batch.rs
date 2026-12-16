@@ -81,7 +81,7 @@ fn the_reported_index_is_the_offending_passport() {
     let passports = vec![payload(), invalid_payload(), payload()];
     let submission = RegistrationSubmission::new(passports).expect("within bounds");
 
-    let Err(RegistryValidationError::SubmissionPassportInvalid { index, source }) =
+    let Err(RegistryValidationError::SubmissionPassportInvalid { index, cause }) =
         submission.validate()
     else {
         panic!("an invalid passport must refuse the submission");
@@ -89,7 +89,7 @@ fn the_reported_index_is_the_offending_passport() {
     assert_eq!(index, 1);
     // …and the passport's own error is carried, not flattened into a message.
     assert!(matches!(
-        *source,
+        *cause,
         RegistryValidationError::MissingRequiredField(ref f) if f == "itemId"
     ));
 }

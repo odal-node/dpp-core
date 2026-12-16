@@ -1,4 +1,4 @@
-//! What [`is_absolute_web_url`] and
+//! What [`is_absolute_web_url`], [`is_absolute_web_locator`] and
 //! [`check_did`] accept, and the values the
 //! plugin tier used to let through before both tiers shared them.
 
@@ -16,6 +16,37 @@ fn an_absolute_web_url_needs_a_host() {
     assert!(!is_absolute_web_url("https://exa mple.com"));
     assert!(!is_absolute_web_url("ftp://example.com"));
     assert!(!is_absolute_web_url("example.com"));
+}
+
+/// 🚨 A host is what is left of the authority after the user information and
+/// before the port. `https://@/x` has a non-empty authority and no host.
+#[test]
+fn a_host_empty_after_user_information_or_before_a_port_is_refused() {
+    for bad in [
+        "https://@/x",
+        "https://user@/x",
+        "https://@:443/x",
+        "https://user:pw@:8443/x",
+        "https://:443/x",
+    ] {
+        assert_eq!(
+            check_web_url(bad),
+            Err(WebUrlRejection::NotAnAbsoluteWebUrl),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn user_information_and_a_port_around_a_host_are_accepted() {
+    for good in [
+        "https://user@example.com/x",
+        "https://example.com:8443/x",
+        "https://[::1]:8443/x",
+        "http://example.com",
+    ] {
+        assert_eq!(check_web_url(good), Ok(()), "{good:?}");
+    }
 }
 
 /// 🚨 A link is printable ASCII, and it is refused rather than rewritten.
@@ -164,6 +195,109 @@ fn the_boolean_form_agrees_with_the_check() {
     }
     assert!(!is_absolute_web_url("https://exämple.com/item"));
     assert!(!is_absolute_web_url("https://example.com/ü"));
+}
+
+/// RFC 3986 section 3.1: a scheme is read in any letter case. A locator is
+/// followed and never compared, so it takes all of them.
+#[test]
+fn a_web_locator_takes_its_scheme_in_any_letter_case() {
+    for url in [
+        "https://example.com",
+        "HTTPS://example.com",
+        "Http://example.com/x",
+        "hTtPs://example.com:8443/x",
+        "HTTP://user@example.com/x?q#f",
+    ] {
+        assert_eq!(check_web_locator(url), Ok(()), "{url}");
+        assert!(is_absolute_web_locator(url), "{url}");
+    }
+}
+
+/// An identifier is compared as a string, so the canonical lower-case scheme is
+/// the only one it keeps: a spelling nothing else would write never matches.
+#[test]
+fn a_web_url_identifier_still_refuses_an_upper_case_scheme() {
+    for url in [
+        "HTTPS://example.com",
+        "Http://example.com/x",
+        "hTtPs://a.example",
+    ] {
+        assert_eq!(
+            check_web_url(url),
+            Err(WebUrlRejection::NotAnAbsoluteWebUrl),
+            "{url}"
+        );
+        assert!(!is_absolute_web_url(url), "{url}");
+    }
+}
+
+/// Past the scheme the locator is the identifier check, so what the one refuses
+/// the other refuses, and names the same character.
+#[test]
+fn a_web_locator_refuses_what_a_web_url_refuses() {
+    for rest in [
+        "@/x",
+        ":443/x",
+        "",
+        "/p/1",
+        "?q",
+        "exa mple.com",
+        "example.com/a b",
+        "exämple.com/",
+        "example.com/ü",
+        "example.com/\u{7}",
+        "\u{a0}example.com",
+    ] {
+        for scheme in ["https://", "http://", "HTTPS://", "Http://"] {
+            let locator = format!("{scheme}{rest}");
+            let lower = format!("{}{rest}", scheme.to_ascii_lowercase());
+            assert_eq!(
+                check_web_locator(&locator),
+                check_web_url(&lower),
+                "{locator:?}"
+            );
+            assert!(check_web_locator(&locator).is_err(), "{locator:?}");
+        }
+    }
+    for url in [
+        "ftp://x",
+        "ftp://example.com",
+        "FTP://example.com",
+        "example.com",
+        "HTTPS:/example.com",
+        "HTTPS//example.com",
+        "httpss://example.com",
+        "",
+        "ht",
+        "HTTPS",
+        "mailto:info@example.com",
+        "ünicode://example.com",
+        "https:/\u{fc}/x",
+    ] {
+        assert_eq!(
+            check_web_locator(url),
+            Err(WebUrlRejection::NotAnAbsoluteWebUrl),
+            "{url:?}"
+        );
+        assert!(!is_absolute_web_locator(url), "{url:?}");
+    }
+}
+
+#[test]
+fn a_web_locator_agrees_with_a_web_url_on_every_lower_case_link() {
+    for url in [
+        "https://example.com/01/09506000134352",
+        "http://example.com",
+        "https://example.com/ü",
+        "https://exämple.com/",
+        "https://exa mple.com",
+        "https://@/x",
+        "https://",
+        "ftp://example.com",
+        "example.com",
+    ] {
+        assert_eq!(check_web_locator(url), check_web_url(url), "{url}");
+    }
 }
 
 #[test]

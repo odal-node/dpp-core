@@ -25,6 +25,27 @@ pub struct FacilitySnapshot {
     /// Optional street address / location description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// The town or city of the facility, as a value of its own.
+    ///
+    /// Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
+    /// manufacture (geographical location of a battery manufacturing plant)". The
+    /// [`address`](Self::address) is one string a reader would have to parse, and
+    /// the place a registry wants is a country with a town or a region; this holds
+    /// the town so no text convention is needed to find it.
+    ///
+    /// `Option`, because this type is a persisted shape and the envelope rule is
+    /// additive-only: a snapshot written before this field existed reads back as
+    /// `None` and is not written with the key. `None` means not stated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locality: Option<String>,
+    /// The region of the facility: a state, province or other administrative area
+    /// below the country, as a value of its own.
+    ///
+    /// Beside [`locality`](Self::locality) for the same point of the same Annex, and
+    /// the same additive rule: absent reads back as `None`, which means not stated.
+    /// A place may be stated by its town, its region or both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
     /// The facility identifier typed by EN 18219 clause 6 scheme, beside the
     /// legacy [`scheme`](Self::scheme) and [`value`](Self::value) pair.
     ///
@@ -59,6 +80,17 @@ impl FacilitySnapshot {
             None => {
                 ActorIdentifier::from_legacy(&self.scheme, &self.value, ActorPosition::Facility)
             }
+        }
+    }
+
+    /// `Err` with the offending value when `country` is not an assigned ISO 3166-1
+    /// alpha-2 code, the same membership check `ManufacturerInfo::validate_country`
+    /// makes for the manufacturer.
+    pub fn validate_country(&self) -> Result<(), &str> {
+        if dpp_rules::country_code_valid(&self.country) {
+            Ok(())
+        } else {
+            Err(&self.country)
         }
     }
 }

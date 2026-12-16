@@ -3,7 +3,7 @@
 The canonical data structures for every Digital Product Passport: the reference for the
 domain types in `dpp-domain`, the JSON Schema fields, and the signed payload.
 
-> **Last updated:** 2026-12-08 for §4.1, re-read against `BatteryData` v2.11.0, and
+> **Last updated:** 2026-12-14 for §4.1, re-read against `BatteryData` v2.11.0, and
 > 2026-10-21 for §4.2 and §4.3, re-read against `TextileData` v1.4.0 and the current
 > catalog. The rest of the document was last
 > aligned on 2026-08-13 (to `BatteryData` v2.6.0, `TextileData` v1.2.0,
@@ -94,7 +94,8 @@ as its last edit; if the two disagree, the constant is right.
 | `product_name` | `String` | `"productName"` | Human-readable product name (ESPR Art. 9) |
 | `product_group` | `ProductGroup` | `"productGroup"` | EU ESPR product group, the **dispatch key** (`battery`, `textile` and so on). Selects the schema and the plugin |
 | `applicable_instruments` | `Vec<InstrumentRef>` | `"applicableInstruments"` | The acts that applied at issuance, **recorded, not computed**, and immutable afterwards (see §3.5) |
-| `granularity` | `Option<Granularity>` | `"granularity"` | Model, batch or item level, an ESPR Art. 9(2)(d) delegated-act decision. `None` where no act has fixed one, which is every ESPR product group today. Also decides what the carrier prints after the GTIN: nothing at model level, the batch at batch level, the carrier serial at item level or when `None`. A stated level must agree with `batch_id` and `serial_number` |
+| `content_specifications` | `Vec<String>` | `"contentSpecifications"` | The identifiers of the content specifications the passport follows: for a battery registered with the EU registry, the Commission's specification IRIs, one per level. **Recorded, not computed**, like `applicable_instruments`, and never fetched. Each entry is a non-empty absolute `http` or `https` IRI and none repeats (checked at write time; reading refuses nothing). Public, and protected from patching. Omitted when empty |
+| `granularity` | `Option<Granularity>` | `"granularity"` | Model, batch or item level, an ESPR Art. 9(2)(d) delegated-act decision. `None` where no act has fixed one, which is every ESPR product group today; a battery passport is item level by Reg. (EU) 2023/1542 Art. 77. Also decides what the carrier prints after the GTIN: nothing at model level, the batch at batch level, the carrier serial at item level or when `None`. A stated level must agree with `batch_id` and `serial_number` |
 | `manufacturer` | `ManufacturerInfo` | `"manufacturer"` | Nested: name, address, optional did:web URL |
 | `materials` | `Vec<MaterialEntry>` | `"materials"` | Bill-of-materials entries |
 | `co2e_per_unit` | `Option<CarbonFootprint>` | `"co2ePerUnit"` | CO₂e per unit, as the operator declared it; the calculated figure is `ComplianceResult::co2e_score` |
@@ -123,7 +124,7 @@ as its last edit; if the two disagree, the constant is right.
 | `product_id` | `Option<Uuid>` | `"productId"` | Opaque link to an internal product-template record. **Not a legal identifier** |
 | `commodity_code` | `Option<DeclaredCommodityCode>` | `"commodityCode"` | CN code, kept as written: the type holds any string and `validated()` says whether it is a valid `CommodityCode`, so a stored or fetched passport never stops reading over it. Absent rather than guessed: a registry that requires it refuses the registration instead of the issuer inventing a classification |
 | `operator_identifier` | `Option<String>` | `"operatorIdentifier"` | The operator **at signing time**, covered by the signature. Reading it as "who is responsible today" is wrong for any passport that has changed hands |
-| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport |
+| `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport. Carries a country, an address string, and optionally a `locality` and a `region`, the place of manufacture of Reg. (EU) 2023/1542 Annex VI Part A point 3 |
 | `seal` | `Option<SealedEnvelope>` | `"seal"` | eIDAS qualified electronic seal over `jws_signature` |
 
 ### 3.2 ManufacturerInfo
@@ -136,8 +137,13 @@ Nested struct within `Passport.manufacturer`.
 | `address` | `String` | `"address"` | Postal address at which the manufacturer can be contacted |
 | `country` | `Option<String>` | `"country"` | ISO 3166-1 alpha-2, checked against the assigned set, so `XX` is refused |
 | `registered_trade_name` | `Option<String>` | `"registeredTradeName"` | Registered trade name or trade mark, where it differs from `name` (ESPR Art. 27(6)) |
+| `registered_trade_mark` | `Option<String>` | `"registeredTradeMark"` | Registered trade mark, the third alternative Reg. (EU) 2023/1542 Art. 38(7) offers beside the name and the trade name. Omitted when absent |
 | `electronic_address` | `Option<String>` | `"electronicAddress"` | Electronic means of communication: email or contact URL. **Not** `did_web_url`, which resolves keys and is not a way to reach a person |
+| `website` | `Option<String>` | `"website"` | The manufacturer's web address, an absolute `http` or `https` URL (Reg. (EU) 2023/1542 Art. 38(7)). Beside `electronic_address`, not instead of it. Omitted when absent |
+| `email` | `Option<String>` | `"email"` | The manufacturer's e-mail address: exactly one `@` with text on each side (Reg. (EU) 2023/1542 Art. 38(7)). Omitted when absent |
+| `telephone` | `Option<String>` | `"telephone"` | The manufacturer's telephone number, non-blank, no format imposed (Reg. (EU) 2026/405 Annex VI Part A(b)). Omitted when absent |
 | `did_web_url` | `Option<String>` | `"didWebUrl"` | `did:web` URL for DID document resolution |
+| `identifier` | `Option<ActorIdentifier>` | `"identifier"` | The manufacturer's own unique identifier, EN 18219 clause 6 typed, the type the responsible operator uses. Carried whoever the responsible operator is. Omitted when absent |
 
 ESPR **Art. 27(6)** requires the name, registered trade name or trade mark, postal
 address and electronic means of communication **on the public part** of the passport.
@@ -289,7 +295,11 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.11.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  69 fields today; no test asserts that the two sets are equal.
+  69 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  that the two sets are equal, in both directions and at every depth, for every typed
+  product group: a sample with every `Option` set is serialised and its keys are compared
+  with the current schema's properties. A schema alternative the sample does not select
+  is compared through a value listed beside the sample.
 
 **Required** (5, the only fields a passport cannot omit in any category):
 `productIdentifier`, `batteryChemistry`, `nominalVoltageV`, `nominalCapacityAh`,
