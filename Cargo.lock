@@ -823,6 +823,7 @@ dependencies = [
  "dpp-rules",
  "serde",
  "serde_json",
+ "thiserror",
  "uuid",
 ]
 

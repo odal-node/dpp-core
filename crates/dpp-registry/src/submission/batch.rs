@@ -126,10 +126,10 @@ impl RegistrationSubmission {
     /// UI implying the others were fine. They were not accepted either.
     pub fn validate(&self) -> Result<(), RegistryValidationError> {
         for (index, passport) in self.passports.iter().enumerate() {
-            passport.validate().map_err(|source| {
+            passport.validate().map_err(|cause| {
                 RegistryValidationError::SubmissionPassportInvalid {
                     index,
-                    source: Box::new(source),
+                    cause: Box::new(cause),
                 }
             })?;
         }

@@ -3,6 +3,7 @@
 mod basis;
 pub(crate) mod common;
 mod endpoint;
+mod error_messages;
 mod identifiers;
 mod observed_limits;
 mod optional_fields;

@@ -95,6 +95,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   type, `negotiate` now prefers an accessible default link over an earlier candidate when
   one is present. **Migration:** add a `DefaultLink` arm to exhaustive matches. (#790)
 
+- **`RegistryValidationError::SubmissionPassportInvalid`'s field `source` is renamed `cause`.**
+  A field named `source` is reserved as an error's cause under the standard error convention,
+  and the message already carries the inner error. **Migration:** match on `cause`. (#830)
+
 ### Added
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
@@ -144,6 +148,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   form the model accepts. A figure that is not a finite number and a cycle lifetime of
   zero, which the model cannot hold, are listed as omitted, and so is each member of the
   manufacturer and battery identification that the passport leaves out. (#803)
+
+### Changed
+
+- **`dpp-registry`'s error types derive `thiserror::Error`.** `RegistryValidationError`,
+  `EuRegistryError` and `ProjectionError` no longer implement `Display` and `Error` by hand,
+  as the other library crates already do. Every message and every variant is unchanged apart
+  from the rename listed under Breaking, and none of the three exposes a cause. `dpp-registry`
+  now depends on `thiserror` directly. (#830)
 
 ### Fixed
 

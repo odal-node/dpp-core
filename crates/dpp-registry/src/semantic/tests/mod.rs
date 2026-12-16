@@ -4,6 +4,7 @@ mod common;
 mod contact;
 mod country;
 mod coverage;
+mod error_messages;
 mod figures;
 mod mapping;
 mod materials;
