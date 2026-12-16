@@ -87,12 +87,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   category and facts, with one error at the field, when the value is not `null` and not
   blank. Until now only the battery plugin warned. The fields are the deferred ones
   (`carbonFootprintDeclaration`, `carbonFootprintClass`, `co2ePerUnitKg` and the four
-  `recycledContent*Pct` shares), the repeated one (`ratedCapacityAh`) and the one a category does
+  `recycledContent*Pct` shares) and the one a category does
   not owe (`capacityThresholdForExhaustionPct` for LMT and industrial batteries).
   `dueDiligenceUrl` is refused only while the table says it is not to be filled for the placing
   date, and is accepted from 18 August 2027 where Art. 47 does not exempt the battery. A
   republish is not judged again. The plugin's warning is unchanged. **Migration:** remove those
-  fields from a draft before publishing it. (#835)
+  fields from a draft before publishing it. (#839)
 
 - **The battery identification is any one of three fields, and `mandatory_fields` no longer lists
   `batteryModelId`.** Art. 38(6) has a battery bear a model identification with a batch or
@@ -106,7 +106,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   plugin reports the group as one entry of its missing-content finding. A battery identified only by
   a product number or another element no longer fails first publish. **Migration:** a caller of
   `mandatory_fields` that checked the identification there also calls `mandatory_alternatives`
-  and accepts a group met by any member. (#835)
+  and accepts a group met by any member. (#839)
 
 - **`BatteryData` gains twelve fields.** Battery schema v2.12.0 adds
   `cycle_life_discharge_c_rate`, `battery_product_number`,
@@ -215,7 +215,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
   agrees with that comparison. A due diligence assurance list is now checked for a repeated
-  reference in one pass instead of by comparing every pair. (#835)
+  reference in one pass instead of by comparing every pair. (#839)
 
 - **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
   can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
@@ -437,7 +437,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
   A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
   declaration, though the publish gate already reads `null` as nothing. The plugin now agrees
-  with the gate. (#835)
+  with the gate. (#839)
 
 - **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
   and `https://user@/x` have user information and no host, and `https://:443/x` has a port and
