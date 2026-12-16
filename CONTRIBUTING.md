@@ -42,7 +42,7 @@ just check
 | Command | What it runs |
 |---|---|
 | `just install-hooks` | Install the pre-commit hook that enforces Rule 5: no commit without a green `just check` |
-| `just check` | The local gate: format, clippy, plugin format and clippy, tests, doctests (each crate's README is compiled), plugin tests, plugin gate self-test, docs, lockfile check, `cargo audit` and `cargo deny`, the advisory register, and the repository guards in `scripts/` with their self-tests — records the tree id so the pre-commit hook can verify it |
+| `just check` | The local gate: format, clippy, plugin format and clippy, tests, doctests (each crate's README is compiled), plugin tests, plugin gate self-test, docs, lockfile check, `cargo audit` and `cargo deny`, the advisory register, and the repository guards in `scripts/` with their self-tests. It records the tree id so the pre-commit hook can verify it |
 | `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds (`build-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
 | `just test` | `cargo nextest run --workspace --all-features` (no doctests) |
 | `just test-doc` | Doctests, including the crate READMEs |
@@ -300,5 +300,14 @@ See [SECURITY.md](SECURITY.md).
 - **Name no product built on this workspace and no path into another repository.** A
   reader who vendored a crate from crates.io can follow neither. Write what an
   implementation must do instead.
-- **No em dashes and no double hyphens in prose.** Headings use sentence case, and code
-  blocks carry a language tag.
+- **No em dashes and no double hyphens in public-facing prose.** The rule covers what a
+  reader of the repository or of a published crate reads as documentation: the README
+  files, `GOVERNANCE.md`, `SECURITY.md`, this file, everything under `docs/`, and every
+  new `CHANGELOG.md` entry. Use a colon, a comma or a full stop instead. Headings use
+  sentence case, and code blocks carry a language tag.
+- **Code keeps its own forms.** Comments and doc comments are not held to the rule: a
+  module opens with the rustdoc index form ``//! [`Item`] — summary``, and a module list
+  uses ``//! - [`module`] — summary``. The `title` of a published JSON Schema keeps its
+  form, because a released schema version is frozen. A released `CHANGELOG.md` section
+  is a record and is not rewritten. `CLAUDE.md` instructs a coding assistant and is not
+  documentation. A double hyphen inside a command or a quoted identifier is not prose.
