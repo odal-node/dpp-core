@@ -329,6 +329,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   valid and conformant under the Commission's schemas and shapes, and the two gaps the oracle
   tracked for it are closed. (#788, #804, #811)
 
+  It also emits the model-level values, and states what it used to infer.
+  `cycleLifeDischargeCRate` is the stored discharge C-rate, in the unit of the charge rate.
+  `batteryIdentification` gains `productNumber` and `otherIdentificationElement`, each of which
+  identifies the battery on its own, as the model allows. Each voltage is stated at its own
+  temperature range where core holds one, and at the range the three share otherwise. The
+  projection has no channel that says which of the two it took, so the choice is made in one
+  place, where the range is chosen, and a test pins it. A range that is stated and cannot be
+  stated, because a bound is not a finite number, leaves its voltage out and is not replaced by
+  the shared one. `separateCollectionSymbol` is read from `separateCollectionSymbolApplied`
+  and is no longer inferred from the text of `markingInformation`: stated as applied it is
+  `true`, and not stated, or stated as not applied, it is left out, with a reason for each.
+  The Commission's model names no carbon footprint element, so a stored declaration, class or
+  figure is neither emitted nor listed as omitted. The oracle's observations are unchanged: 6 of
+  the 12 projected documents are valid under the Commission's schemas and 6 conform to its
+  shapes, and every one of them judges the passport node. (#804, #818, #819)
+
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
   They take the `http` or `https` scheme in any letter case, as RFC 3986 section 3.1 has an
