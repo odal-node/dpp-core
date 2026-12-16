@@ -81,6 +81,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
+- **The battery identification is any one of three fields, and `mandatory_fields` no longer lists
+  `batteryModelId`.** Art. 38(6) has a battery bear a model identification with a batch or
+  serial number, or a product number, or another element allowing its identification, and the
+  Commission's guidance row for it reads the same. `batteryModelId`, `batteryProductNumber` and
+  `batteryOtherIdentificationElement` are now alternatives, each mandatory by name in every
+  category and met when any one is present and not blank, where `null` and blank text count as
+  absent. `dpp_rules::batteries::passport_content::mandatory_alternatives` yields the group
+  for a category, and `mandatory_fields` leaves its members out, since none is owed alone. The
+  publish gate refuses a battery that states none with one error naming all three, and the battery
+  plugin reports the group as one entry of its missing-content finding. A battery identified only by
+  a product number or another element no longer fails first publish. **Migration:** a caller of
+  `mandatory_fields` that checked the identification there also calls `mandatory_alternatives`
+  and accepts a group met by any member. (#835)
+
 - **`BatteryData` gains twelve fields.** Battery schema v2.12.0 adds
   `cycle_life_discharge_c_rate`, `battery_product_number`,
   `battery_other_identification_element`, `certified_usable_energy_kwh`,

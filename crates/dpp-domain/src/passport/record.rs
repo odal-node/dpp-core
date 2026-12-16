@@ -1514,7 +1514,7 @@ impl Passport {
     pub fn check_category_content(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
         use dpp_rules::batteries::passport_content::{
-            MissingFact, mandatory_fields, undetermined_fields,
+            MissingFact, mandatory_alternatives, mandatory_fields, undetermined_fields,
         };
 
         if self.product_group != ProductGroup::Battery {
@@ -1553,14 +1553,15 @@ impl Passport {
         // and carries no value either way. A dotted name is a member of an
         // object, absent when the object or the member is. Text that is only
         // whitespace states nothing, so it is absent too, for every path.
+        let absent = |path: &str| {
+            path.split('.')
+                .try_fold(&value, |at, key| at.get(key))
+                .is_none_or(|v| {
+                    v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
+                })
+        };
         let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
-            .filter(|f| {
-                f.split('.')
-                    .try_fold(&value, |at, key| at.get(key))
-                    .is_none_or(|v| {
-                        v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
-                    })
-            })
+            .filter(|f| absent(f))
             .map(|f| FieldError {
                 field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
@@ -1570,6 +1571,26 @@ impl Passport {
                 ),
             })
             .collect();
+
+        // A point several fields can meet is met by any one of them. The refusal names
+        // every alternative and sits at the first, which is where a form would put it.
+        for group in mandatory_alternatives(battery_type, facts) {
+            if group.iter().all(|f| absent(f)) {
+                errors.push(FieldError {
+                    field: format!("/productGroupData/{}", group[0].replace('.', "/")),
+                    message: format!(
+                        "one of {} is mandatory for a '{battery_type}' battery and none is \
+                         stated or all are blank; a passport must identify the battery by at \
+                         least one of them",
+                        group
+                            .iter()
+                            .map(|f| format!("'{f}'"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                });
+            }
+        }
 
         let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
         for (field, fact) in undetermined_fields(battery_type, facts) {

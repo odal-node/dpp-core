@@ -49,6 +49,49 @@ fn a_covered_category_is_warned_about_missing_mandatory_content() {
     );
 }
 
+/// Art. 38(6) identifies a battery by a model identification, or a product number, or
+/// another element. Any one meets the point; none is reported once, as the group.
+#[test]
+fn any_one_identification_field_meets_the_point() {
+    const INCOMPLETE: &str = "battery.annex_xiii.mandatory_content_incomplete";
+    for field in [
+        "batteryModelId",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        let none = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&none, INCOMPLETE).unwrap();
+        assert!(
+            msg.contains(
+                "one of batteryModelId / batteryProductNumber / batteryOtherIdentificationElement"
+            ),
+            "none stated: {msg}"
+        );
+
+        data[field] = json!("X-1");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&result, INCOMPLETE).unwrap();
+        assert!(
+            !msg.contains("one of batteryModelId"),
+            "{field} alone meets the point: {msg}"
+        );
+
+        // Blank or null states nothing.
+        for empty in [json!("  "), json!(null)] {
+            data[field] = empty;
+            let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+            assert!(
+                message(&result, INCOMPLETE)
+                    .unwrap()
+                    .contains("one of batteryModelId"),
+                "{field} empty"
+            );
+        }
+    }
+}
+
 /// A member of an object is named by its dotted path, and is absent when the object or the
 /// member is: the ten waste items are owed one by one, and one stated item takes only itself
 /// off the list.

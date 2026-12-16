@@ -112,7 +112,18 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // Guidance data point 7 — "model identification and batch or serial
     // number, or product number or another element allowing their
     // identification", the second half of Part A point 2.
+    //
+    // **Any one of three.** Art. 38(6) has the battery bear a model identification
+    // with a batch or serial number, *"or product number or another element allowing
+    // their identification"*, and the guidance row reads the same. The three keys
+    // below are alternatives, listed in `ANY_ONE_OF`: each answers `Mandatory` by
+    // name, and the point is met when any one is present and not blank. They are
+    // therefore not in `mandatory_fields`, and `mandatory_alternatives` yields the
+    // group instead. The batch or serial number the first alternative goes with is
+    // on the passport's envelope, which this table does not read.
     ("batteryModelId", M, M, M),
+    ("batteryProductNumber", M, M, M),
+    ("batteryOtherIdentificationElement", M, M, M),
     // Guidance data point 8 — Part A point 3.
     ("manufacturingPlace", M, M, M),
     // Guidance data point 9 — Part A point 4, "month and year".
@@ -292,6 +303,19 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("usageHistory", C, C, C),
 ];
 
+/// Groups of fields of which **any one** meets the point they share.
+///
+/// Every member has a row of its own, so the answer by name is still its category's. What
+/// changes is the question *"which fields must a passport carry"*: a member is not owed by
+/// itself, and the group is owed once, met by a member that is present and not blank. A
+/// group is owed for a category when each of its members is mandatory there, which is the
+/// same answer for all three today.
+const ANY_ONE_OF: &[&[&str]] = &[&[
+    "batteryModelId",
+    "batteryProductNumber",
+    "batteryOtherIdentificationElement",
+]];
+
 /// The answer for a row the table cannot give alone, or `None` for a row it can.
 ///
 /// One row today: guidance row 19, `dueDiligenceUrl`, for all three categories.
@@ -383,12 +407,34 @@ fn requirements(
 ///
 /// The publish gate's input. Iterating the table rather than exposing it keeps
 /// the rows private, so a caller cannot come to depend on their order or arity.
+///
+/// A field that is one of several alternatives is **not** listed here, because it is not
+/// owed by itself: see [`mandatory_alternatives`].
 pub fn mandatory_fields(
     battery_type: &str,
     facts: BatteryFacts,
 ) -> impl Iterator<Item = &'static str> {
-    requirements(battery_type, facts)
-        .filter_map(|(name, r)| (r == Requirement::Mandatory).then_some(name))
+    requirements(battery_type, facts).filter_map(|(name, r)| {
+        let alternative = ANY_ONE_OF.iter().any(|group| group.contains(&name));
+        (r == Requirement::Mandatory && !alternative).then_some(name)
+    })
+}
+
+/// Every group of fields this category owes **one of**, in table order. The point a group
+/// stands for is met when any one member is present and not blank, where blank text and
+/// `null` count as absent, as for [`mandatory_fields`].
+///
+/// The other half of the publish gate's input. A caller checks each group and names every
+/// member when none is stated.
+pub fn mandatory_alternatives(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static [&'static str]> {
+    ANY_ONE_OF.iter().copied().filter(move |group| {
+        group.iter().all(|field| {
+            annex_xiii_requirement(field, battery_type, facts) == Requirement::Mandatory
+        })
+    })
 }
 
 /// Every field whose answer is [`Requirement::Undetermined`], with the fact it

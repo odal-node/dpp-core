@@ -227,6 +227,62 @@ fn each_identity_data_point_blocks_publish_on_its_own() {
     }
 }
 
+/// Art. 38(6) and guidance data point 7 make the identification elements alternatives: a
+/// model identification with a batch or serial number, *or* a product number, *or* another
+/// element. Each alone meets the point, and a draft with none is refused naming all three.
+#[test]
+fn any_one_identification_field_meets_data_point_7() {
+    type Set = fn(&mut BatteryData, Option<String>);
+    let fields: [(&str, Set); 3] = [
+        ("batteryModelId", |b, v| b.battery_model_id = v),
+        ("batteryProductNumber", |b, v| b.battery_product_number = v),
+        ("batteryOtherIdentificationElement", |b, v| {
+            b.battery_other_identification_element = v;
+        }),
+    ];
+    for category in [
+        crate::product_group::BatteryType::Ev,
+        crate::product_group::BatteryType::Lmt,
+        crate::product_group::BatteryType::Industrial,
+    ] {
+        for (name, set) in fields {
+            let mut p = publishable_battery(category.clone());
+            battery_field(&mut p, |b| {
+                for (_, clear) in fields {
+                    clear(b, None);
+                }
+                set(b, Some("ID-1".into()));
+            });
+            p.check_mandatory_content()
+                .unwrap_or_else(|e| panic!("{name} alone must meet point 7: {e}"));
+        }
+
+        let mut none = publishable_battery(category.clone());
+        battery_field(&mut none, |b| {
+            for (_, clear) in fields {
+                clear(b, None);
+            }
+        });
+        assert_eq!(
+            refusal_paths(&none),
+            ["/productGroupData/batteryModelId"],
+            "{category:?}: one error for the point, not one per alternative"
+        );
+        let msg = none.check_mandatory_content().unwrap_err().to_string();
+        for (name, _) in fields {
+            assert!(msg.contains(name), "the refusal names {name}: {msg}");
+        }
+
+        // Blank text states nothing, so a blank alternative does not meet the point.
+        let mut blank = publishable_battery(category.clone());
+        battery_field(&mut blank, |b| {
+            b.battery_model_id = Some("   ".into());
+            b.battery_product_number = Some(String::new());
+        });
+        assert_eq!(refusal_paths(&blank).len(), 1, "{category:?}");
+    }
+}
+
 /// Art. 77(3): the QR code links to the identifier the operator attributes,
 /// which is the carrier identifier on the envelope. A superseded
 /// `batteryPassportNumber` left empty therefore blocks nothing, because the
