@@ -211,6 +211,19 @@ pub(super) fn battery() -> ProductGroupData {
         )),
         due_diligence_assurances: Some(sample_due_diligence_assurances()),
         carbon_footprint_declaration: Some(sample_carbon_footprint_declaration()),
+        minimal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: -10.0,
+            max_c: 40.0,
+        }),
+        nominal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 0.0,
+            max_c: 35.0,
+        }),
+        maximum_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 10.0,
+            max_c: 45.0,
+        }),
+        separate_collection_symbol_applied: Some(true),
     }))
 }
 

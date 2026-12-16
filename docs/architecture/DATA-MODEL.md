@@ -285,7 +285,7 @@ format.
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
 
-**This section does not list every field.** `BatteryData` carries 85, and a
+**This section does not list every field.** `BatteryData` carries 89, and a
 hand-maintained copy of that list is the same drift that let four Annex VI Part A fields
 sit in the type for seven schema versions with no schema property to validate against.
 The authoritative pair is:
@@ -295,7 +295,7 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.12.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  85 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  89 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
   that the two sets are equal, in both directions and at every depth, for every typed
   product group: a sample with every `Option` set is serialised and its keys are compared
   with the current schema's properties. A schema alternative the sample does not select
@@ -469,6 +469,19 @@ refuses a negative figure, a blank text and a key the type does not know, and th
 them. The one value only the type refuses is a GLN with a wrong check digit, which a schema
 cannot compute, as for a GTIN. A plant named in a scheme the type does not hold is read as it
 came and refused by the schema.
+
+**Each voltage can state its own temperature range, and the separate-collection symbol is
+stated.** Annex XIII point 1(h) attaches a temperature range to the voltage figures *"when
+relevant"*, and `voltageTemperatureRange` is one range for all three. `minimalVoltageTemperatureRange`,
+`nominalVoltageTemperatureRange` and `maximumVoltageTemperatureRange` (all `public`, the same
+`TemperatureRange`) state one for a single voltage, and the shared one stays. A voltage is read
+at the range it states and at the shared one where it states none. Nothing is derived: a
+voltage with no range of its own is not given the shared one in the data, and a reader makes
+that choice. `separateCollectionSymbolApplied` (`public`, a boolean) states that the symbol
+of Art. 13(4) is applied, `true`, or is not, `false`; absent states nothing. It is a statement
+of its own and is never read from `markingInformation`, which holds the markings as text. It
+has no row in the content table: the point, Annex XIII point 1(q), is owed through
+`markingInformation`.
 
 **Helper types:**
 

@@ -206,8 +206,12 @@ No property or requirement changed.
 | `expectedLifetime/harmfulEvents/overchargeEvents` | added | absent | `integer\|null` |
 | `expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
 | `initialSelfDischargeRate` | added | absent | `object\|null` |
+| `maximumVoltageTemperatureRange` | added | absent | `object\|null` |
+| `minimalVoltageTemperatureRange` | added | absent | `object\|null` |
+| `nominalVoltageTemperatureRange` | added | absent | `object\|null` |
 | `powerToEnergyRatioWPerWh` | added | absent | `number\|null` |
 | `safetyMeasuresDocument` | added | absent | `object\|null` |
+| `separateCollectionSymbolApplied` | added | absent | `boolean\|null` |
 | `sparePartsDocument` | added | absent | `object\|null` |
 | `testReportDocument` | added | absent | `object\|null` |
 | `usageHistory/chargeDischargeCycles` | constraint changed | none | `maximum=4294967295` |

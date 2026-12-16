@@ -316,6 +316,19 @@ fn make_battery_passport() -> Passport {
                     }))
                     .expect("the carbon footprint declaration"),
                 ),
+                minimal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": -10.0, "maxC": 40.0 }))
+                        .expect("a range"),
+                ),
+                nominal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 0.0, "maxC": 35.0 }))
+                        .expect("a range"),
+                ),
+                maximum_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 10.0, "maxC": 45.0 }))
+                        .expect("a range"),
+                ),
+                separate_collection_symbol_applied: Some(true),
             })),
             "2.0.0",
         )

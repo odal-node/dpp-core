@@ -10,4 +10,5 @@ mod typed_carbon_footprint;
 mod typed_model_values;
 mod typed_state_and_usage;
 mod typed_values;
+mod typed_voltage_ranges;
 mod validation;

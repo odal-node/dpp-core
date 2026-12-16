@@ -378,7 +378,13 @@ pub struct BatteryData {
     pub maximum_voltage_v: Option<f64>,
 
     /// The temperature range point 1(h) attaches to the voltage figures
-    /// *"when relevant"*.
+    /// *"when relevant"*, **shared** by the three of them.
+    ///
+    /// A voltage that states a range of its own,
+    /// [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range),
+    /// [`nominal_voltage_temperature_range`](Self::nominal_voltage_temperature_range) or
+    /// [`maximum_voltage_temperature_range`](Self::maximum_voltage_temperature_range),
+    /// is read at that one, and this one stands for each voltage that states none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voltage_temperature_range: Option<TemperatureRange>,
 
@@ -459,6 +465,9 @@ pub struct BatteryData {
     ///
     /// `battery/v2.6.0` and earlier are published and cite only Art. 13(4); see
     /// the errata note in `crate::schemas`.
+    ///
+    /// Text, and never read as the statement that the Art. 13(4) symbol is applied:
+    /// that is [`separate_collection_symbol_applied`](Self::separate_collection_symbol_applied).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marking_information: Option<String>,
 
@@ -728,6 +737,37 @@ pub struct BatteryData {
     /// readable and stay barred, as does [`co2e_per_unit_kg`](Self::co2e_per_unit_kg).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub carbon_footprint_declaration: Option<CarbonFootprintDeclaration>,
+
+    // ── v2.12.0 — a range for each voltage, and the symbol stated ────────────
+    /// The temperature range [`minimal_voltage_v`](Self::minimal_voltage_v) is stated at —
+    /// Annex XIII point 1(h), *"when relevant"*. Stands beside
+    /// [`voltage_temperature_range`](Self::voltage_temperature_range), the one range the
+    /// three voltages share, which stays: a reader takes the range a voltage states and the
+    /// shared one where it states none. Nothing is derived: a voltage with no range of its
+    /// own is not given the shared one in the data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`nominal_voltage_v`](Self::nominal_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nominal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`maximum_voltage_v`](Self::maximum_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximum_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// Whether the symbol for separate collection is applied to the battery — the marking of
+    /// **Art. 13(4)** of Regulation (EU) 2023/1542, Annex XIII point 1(q). `true` when it is,
+    /// `false` when the operator states it is not, absent when nothing is stated.
+    ///
+    /// An explicit statement and never an inference: [`marking_information`](Self::marking_information)
+    /// holds the markings as text, and a text that says something is not the statement that
+    /// this symbol is on the battery. It has no row in the content table, because the point
+    /// is owed through `marking_information`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub separate_collection_symbol_applied: Option<bool>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

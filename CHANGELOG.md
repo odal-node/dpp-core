@@ -81,11 +81,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
-- **`BatteryData` gains eight model-level fields.** Battery schema v2.12.0 adds
+- **`BatteryData` gains twelve fields.** Battery schema v2.12.0 adds
   `cycle_life_discharge_c_rate`, `battery_product_number`,
   `battery_other_identification_element`, `certified_usable_energy_kwh`,
-  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate`, `due_diligence_assurances`
-  and `carbon_footprint_declaration`, each optional and omitted when absent, so a passport
+  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate`, `due_diligence_assurances`,
+  `carbon_footprint_declaration`, `minimal_voltage_temperature_range`,
+  `nominal_voltage_temperature_range`, `maximum_voltage_temperature_range` and
+  `separate_collection_symbol_applied`, each optional and omitted when absent, so a passport
   written before them reads as it did and one that carries them reads on a build that knows
   only the earlier keys. `dpp-domain` gains the types `SelfDischargeRate`,
   `DueDiligenceAssurances` (with `DueDiligenceAssurancesError`), `CarbonFootprintDeclaration`,
@@ -93,8 +95,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   **Migration:** add `cycle_life_discharge_c_rate: None`, `battery_product_number: None`,
   `battery_other_identification_element: None`, `certified_usable_energy_kwh: None`,
   `power_to_energy_ratio_w_per_wh: None`, `initial_self_discharge_rate: None`,
-  `due_diligence_assurances: None` and `carbon_footprint_declaration: None` to existing
-  `BatteryData` struct literals. (#804, #817, #818)
+  `due_diligence_assurances: None`, `carbon_footprint_declaration: None`,
+  `minimal_voltage_temperature_range: None`, `nominal_voltage_temperature_range: None`,
+  `maximum_voltage_temperature_range: None` and `separate_collection_symbol_applied: None` to
+  existing `BatteryData` struct literals. (#804, #817, #818, #819)
 
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
@@ -287,6 +291,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   where the schema is the strict side (a negative figure, a blank text, a key the type does not
   know) and for a GLN with a wrong check digit, which a schema cannot compute and only the type
   refuses. (#818)
+
+  The same schema states what the projection used to infer. `minimalVoltageTemperatureRange`,
+  `nominalVoltageTemperatureRange` and `maximumVoltageTemperatureRange` give each voltage the
+  range it is stated at, beside `voltageTemperatureRange`, which stays the one range the three
+  share, and `separateCollectionSymbolApplied` states that the symbol of Art. 13(4) is
+  applied. Both are public and optional, and neither is derived: a voltage with no range of its
+  own is not given the shared one in the data, and the statement is never read from
+  `markingInformation`, which keeps its requirement row. The statement has no row of its own. The AAS battery submodel projects the three ranges as it projects the
+  shared one. (#819)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part

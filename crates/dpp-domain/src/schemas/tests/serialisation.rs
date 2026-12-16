@@ -205,6 +205,19 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         carbon_footprint_declaration: Some(
             crate::test_support::sample_carbon_footprint_declaration(),
         ),
+        minimal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: -10.0,
+            max_c: 40.0,
+        }),
+        nominal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 0.0,
+            max_c: 35.0,
+        }),
+        maximum_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 10.0,
+            max_c: 45.0,
+        }),
+        separate_collection_symbol_applied: Some(true),
     };
 
     let registry = VersionedSchemaRegistry::new();

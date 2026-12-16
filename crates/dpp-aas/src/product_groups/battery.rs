@@ -90,6 +90,8 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
     //   `euDeclarationOfConformityDocument`, `markingInformation`,
     //   `wasteBatteryInformation`, `wasteBatteryManagement`,
+    //   `separateCollectionSymbolApplied` (the statement about a marking, beside
+    //   `markingInformation`),
     //   `dueDiligenceAssurances` (a list of references to assurance documents) and
     //   `carbonFootprintDeclaration` (a declaration whose study and review are documents,
     //   and which the guidance has not filled yet).
@@ -236,6 +238,18 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // as a collection rather than two loose properties named by convention.
     for (label, opt_range) in [
         ("voltageTemperatureRange", b.voltage_temperature_range),
+        (
+            "minimalVoltageTemperatureRange",
+            b.minimal_voltage_temperature_range,
+        ),
+        (
+            "nominalVoltageTemperatureRange",
+            b.nominal_voltage_temperature_range,
+        ),
+        (
+            "maximumVoltageTemperatureRange",
+            b.maximum_voltage_temperature_range,
+        ),
         ("powerTemperatureRange", b.power_temperature_range),
         ("notInUseTemperatureRange", b.not_in_use_temperature_range),
     ] {
