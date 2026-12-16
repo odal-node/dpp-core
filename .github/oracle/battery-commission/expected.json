@@ -15,7 +15,7 @@
         "v2" : [ "SEM-MSG-009" ]
       },
       "waste-information-one-item" : {
-        "v1" : [ "SEM-BAT-MSG-048", "SEM-BAT-MSG-058" ],
+        "v1" : [ "SEM-BAT-MSG-048", "SEM-BAT-MSG-049", "SEM-BAT-MSG-050", "SEM-BAT-MSG-052", "SEM-BAT-MSG-053", "SEM-BAT-MSG-054", "SEM-BAT-MSG-055", "SEM-BAT-MSG-057", "SEM-BAT-MSG-058" ],
         "v2" : [ "SEM-BAT-MSG-046" ]
       },
       "waste-information-as-text" : {
