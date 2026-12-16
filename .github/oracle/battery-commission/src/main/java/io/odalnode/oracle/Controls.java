@@ -22,6 +22,11 @@ import tools.jackson.databind.JsonNode;
  *   <li>{@code vacuous}: per control and gate, the verdict an input that matches nothing must get.
  *   <li>{@code assumption}: per control and gate, the message ids and the verdict of an input whose
  *       only differences are ones a template assumes.
+ *   <li>{@code tracked}: the gaps a projected document may still fail on, one rule per gap, each naming
+ *       the open GitHub issues that track it and the message ids it accounts for. A projected document
+ *       that fails on an id no rule names fails the run, and so does a rule naming an id that no
+ *       projected document fails on any more: the change that closes an issue deletes its rule, and the
+ *       list can only shrink.
  * </ul>
  */
 final class Controls {
@@ -98,6 +103,38 @@ final class Controls {
                     if (!observed.contains(key(kind, control, gate))) {
                         failures.add(kind + " rule " + control + "/" + gate + " matches no observation");
                     }
+                }
+            }
+        }
+
+        failures.addAll(checkTracked(observations, rules.path("tracked")));
+        return failures;
+    }
+
+    /** The projected documents may fail only on the ids a tracked rule names, and every named id must still fail. */
+    private static List<String> checkTracked(Collection<Observation> observations, JsonNode tracked) {
+        List<String> failures = new ArrayList<>();
+        Set<String> named = new HashSet<>();
+        for (JsonNode rule : tracked) {
+            if (rule.path("issues").isEmpty()) failures.add("a tracked rule names no issue: " + rule);
+            if (rule.path("messages").isEmpty()) failures.add("a tracked rule names no message id: " + rule);
+            rule.path("messages").forEach(id -> named.add(id.asString()));
+        }
+        Set<String> failing = new HashSet<>();
+        for (Observation o : observations) {
+            if (!"projection".equals(o.kind())) continue;
+            for (String id : o.messages()) {
+                failing.add(id);
+                if (!named.contains(id)) {
+                    failures.add("projection " + o.id() + " fails on " + id + ", which no tracked rule names");
+                }
+            }
+        }
+        for (JsonNode rule : tracked) {
+            for (JsonNode id : rule.path("messages")) {
+                if (!failing.contains(id.asString())) {
+                    failures.add("tracked rule " + rule.path("issues") + " names " + id.asString()
+                        + ", which no projected document fails on");
                 }
             }
         }

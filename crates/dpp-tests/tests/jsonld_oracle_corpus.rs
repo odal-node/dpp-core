@@ -71,6 +71,8 @@ use serde_json::{Value, json};
 
 #[path = "jsonld_support/envelope_instance.rs"]
 mod envelope_instance;
+#[path = "jsonld_support/projected_battery.rs"]
+mod projected_battery;
 #[path = "jsonld_support/schema_instance.rs"]
 mod schema_instance;
 
@@ -161,6 +163,21 @@ fn did_documents() -> Vec<(String, Value)> {
 
 /// A thing the corpus holds, and the words that name it in a failure.
 type Labelled = Vec<(String, Value)>;
+
+/// The Commission projection of a battery passport per subgroup, as `(subgroup, level,
+/// document)`: one document for each access level, judged as that subgroup and level.
+fn projections() -> Vec<(&'static str, &'static str, Value)> {
+    let mut out = Vec::new();
+    for category in ["ev", "industrial", "lmt"] {
+        let passport = projected_battery::passport(category);
+        let projection =
+            dpp_registry::semantic::project_battery(&passport).expect("the battery projects");
+        for (level, document) in projection.documents {
+            out.push((projection.subgroup.key(), level.key(), document));
+        }
+    }
+    out
+}
 
 /// The corpus: every context, then every document.
 fn corpus() -> (Labelled, Labelled) {
@@ -347,6 +364,12 @@ fn the_corpus_covers_every_context_and_product_group() {
         );
     }
 
+    assert_eq!(
+        projections().len(),
+        12,
+        "every battery subgroup projects one document for each of the four access levels"
+    );
+
     let registry = VersionedSchemaRegistry::new();
     for (group, version) in registry.list() {
         let label = full_label(group, version);
@@ -369,7 +392,19 @@ fn the_corpus_covers_every_context_and_product_group() {
 
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/jsonld-oracle");
     std::fs::create_dir_all(&dir).expect("create the oracle output directory");
+    let projected: Vec<Value> = projections()
+        .into_iter()
+        .map(|(subgroup, level, document)| {
+            json!({
+                "label": format!("a projected battery passport, {subgroup} subgroup, {level} level"),
+                "subgroup": subgroup,
+                "level": level,
+                "document": document,
+            })
+        })
+        .collect();
     let body = json!({
+        "projections": projected,
         "contexts": contexts
             .iter()
             .map(|(label, context)| json!({ "label": label, "context": context }))

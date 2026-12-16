@@ -90,6 +90,7 @@ public final class BatteryCommissionOracle {
         plantedDefects();
         cirpass2.run(commission, this::add);
         baseline(corpus);
+        projected(corpus);
     }
 
     void add(Observation o) {
@@ -181,6 +182,32 @@ public final class BatteryCommissionOracle {
         if (found == 0) {
             throw new IllegalStateException("no document in " + corpus + " is labelled \"" + BATTERY_LABEL
                 + "…\": the corpus has changed how it names battery passports");
+        }
+    }
+
+    /**
+     * The Commission projection of each subgroup's battery passport, one document per access level. Each
+     * document is judged as the subgroup and level it was projected for: by that level's JSON Schema (V1),
+     * and by that level's shapes, framed through the subgroup's context chain (V2).
+     */
+    private void projected(Path corpus) {
+        JsonNode projections = Commission.read(corpus).get("projections");
+        int found = 0;
+        if (projections != null) {
+            for (JsonNode entry : projections) {
+                found++;
+                String sub = entry.get("subgroup").asString();
+                String level = entry.get("level").asString();
+                String subject = sub + "/" + level;
+                JsonNode doc = entry.get("document");
+                schema("projection", "", sub, level, subject, "", doc);
+                shapes("projection", "", sub, level, subject, "", doc, null);
+            }
+        }
+        // As with the baseline: a corpus that holds no projection must not let the run pass without them.
+        if (found == 0) {
+            throw new IllegalStateException("the corpus in " + corpus + " holds no \"projections\": the corpus"
+                + " has changed how it carries the Commission projection");
         }
     }
 
