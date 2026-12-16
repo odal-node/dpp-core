@@ -224,6 +224,49 @@ fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
     }
 }
 
+/// A key holding `null` states nothing: the declaration is flagged when it is an object and
+/// not when it is `null`, and the same holds for the other fields the table bars.
+#[test]
+fn a_barred_field_holding_null_is_not_flagged() {
+    const CODE: &str = "battery.annex_xiii.carbonFootprintDeclaration_not_applicable";
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+
+        data["carbonFootprintDeclaration"] = json!(null);
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result).contains(&CODE),
+            "{category}: null states nothing: {:?}",
+            codes(&result)
+        );
+
+        data["carbonFootprintDeclaration"] = json!({"carbonFootprintKgCo2ePerKwh": 52.4});
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result).contains(&CODE),
+            "{category}: an object is a declaration: {:?}",
+            codes(&result)
+        );
+    }
+
+    let mut data = valid_battery();
+    data["batteryType"] = json!("lmt");
+    data["capacityThresholdForExhaustionPct"] = json!(null);
+    data["co2ePerUnitKg"] = json!(null);
+    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    for code in [
+        "battery.annex_xiii.capacityThresholdForExhaustionPct_not_applicable",
+        "battery.annex_xiii.co2ePerUnitKg_not_applicable",
+    ] {
+        assert!(
+            !codes(&result).contains(&code),
+            "{code}: {:?}",
+            codes(&result)
+        );
+    }
+}
+
 // ── Row 19: the due diligence report, by date and Art. 47 ────────────────
 
 fn message<'a>(result: &'a PluginResult, code: &str) -> Option<&'a str> {

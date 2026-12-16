@@ -245,7 +245,13 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     // absence.
     let present: Vec<&str> = input
         .as_object()
-        .map(|o| o.keys().map(String::as_str).collect())
+        .map(|o| {
+            // A key holding `null` states nothing, as at publish, so it is not carried.
+            o.iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, _)| k.as_str())
+                .collect()
+        })
         .unwrap_or_default();
     for field in fields_not_applicable(&present, battery_type, facts) {
         out.push(PluginFinding::new(

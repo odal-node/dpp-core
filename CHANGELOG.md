@@ -434,6 +434,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
+  A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
+  declaration, though the publish gate already reads `null` as nothing. The plugin now agrees
+  with the gate. (#835)
+
 - **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
   and `https://user@/x` have user information and no host, and `https://:443/x` has a port and
   no host, so each named nothing to resolve but passed because the authority was not empty. The
