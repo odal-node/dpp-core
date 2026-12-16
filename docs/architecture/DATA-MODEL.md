@@ -403,7 +403,8 @@ The bins are the ones the recorder chose and are never rebuilt from the dated re
 schema language cannot compare a bin's two bounds, so neither does the type. A plain
 figure, such as the hours or a measured value, is refused by the schema when negative and
 read by the type as the number it is, as for every neighbouring figure; a document that
-validates is one the type reads.
+validates is one the type reads. The schema declares the same maximum, 4294967295, on every
+count the type reads as a 32-bit integer, so that holds for them at the top of the range too.
 
 **Helper types:**
 

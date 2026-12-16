@@ -208,7 +208,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   types refuse the same documents, and neither compares one bound with another, because the
   schema language cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
   or not, beside the two totals, which are not read as the sum of their halves, and
-  `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum.
+  `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum. It now does so for
+  the five counts that were already there, `chargeDischargeCycles`, `deepDischargeEvents`,
+  `commercialWarrantyPeriodMonths`, `expectedLifetimeCycles` and
+  `dynamicPerformance.expectedLifetimeCycles`, which refuses only values the type already could
+  not read.
 
   The state of health of a stationary or light-means battery gains `remainingCapacityAh` and
   `remainingPowerCapabilityW`, the values as measured, beside the two percentages, which stay,

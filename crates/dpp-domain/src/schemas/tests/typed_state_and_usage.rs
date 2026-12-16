@@ -10,7 +10,7 @@
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};
-use crate::product_group::{ExpectedLifetime, StateOfHealth, UsageHistory};
+use crate::product_group::{BatteryData, ExpectedLifetime, StateOfHealth, UsageHistory};
 
 /// A histogram written as the schema words it.
 fn histogram(range_unit: &str, value_unit: &str, bins: Value) -> Value {
@@ -87,11 +87,6 @@ fn the_schema_and_the_type_agree_on_what_a_count_holds() {
         "chargeDischargeCycles",
     ] {
         for count in &counts {
-            // chargeDischargeCycles has no maximum in the schema: it is not new, and the
-            // type's width is its own business. It is compared only below the width.
-            if key == "chargeDischargeCycles" && count == &json!(4_294_967_296_u64) {
-                continue;
-            }
             usage_agrees(key, count);
         }
     }
@@ -291,4 +286,63 @@ fn the_schema_and_the_type_pin_each_histograms_range_unit_to_its_key() {
             }
         }
     }
+}
+
+/// A count read into a 32-bit integer is refused by the schema above that integer's maximum,
+/// so that a document that validates is one the type reads. The key, a path to it, and the
+/// document it sits in.
+#[test]
+fn the_schema_and_the_type_agree_at_the_maximum_of_every_32_bit_count() {
+    const MAX: u64 = u32::MAX as u64;
+    let lifetime = |harmful: Value| {
+        json!({
+            "energyThroughputKwh": 1.0,
+            "capacityThroughputAh": 1.0,
+            "fullEquivalentCycles": 1.0,
+            "harmfulEvents": harmful
+        })
+    };
+    type Place = fn(Value) -> (&'static str, Value);
+    let places: [(&str, Place); 7] = [
+        ("commercialWarrantyPeriodMonths", |n| {
+            ("commercialWarrantyPeriodMonths", n)
+        }),
+        ("expectedLifetimeCycles", |n| ("expectedLifetimeCycles", n)),
+        ("dynamicPerformance.expectedLifetimeCycles", |n| {
+            ("dynamicPerformance", json!({ "expectedLifetimeCycles": n }))
+        }),
+        ("usageHistory.chargeDischargeCycles", |n| {
+            ("usageHistory", json!({ "chargeDischargeCycles": n }))
+        }),
+        ("usageHistory.chargingCycles", |n| {
+            ("usageHistory", json!({ "chargingCycles": n }))
+        }),
+        ("usageHistory.dischargingCycles", |n| {
+            ("usageHistory", json!({ "dischargingCycles": n }))
+        }),
+        ("harmfulEvents.deepDischargeEvents", |n| {
+            (
+                "expectedLifetime",
+                json!({ "harmfulEvents": { "deepDischargeEvents": n } }),
+            )
+        }),
+    ];
+    for (name, place) in places {
+        for (count, accepted) in [(MAX, true), (MAX + 1, false)] {
+            let (key, mut member) = place(json!(count));
+            if key == "expectedLifetime" {
+                member = lifetime(member["harmfulEvents"].clone());
+            }
+            let value = battery_with(key, member);
+            assert_eq!(schema_accepts(&value), accepted, "schema: {name} = {count}");
+            assert_eq!(
+                serde_json::from_value::<BatteryData>(value).is_ok(),
+                accepted,
+                "type: {name} = {count}"
+            );
+        }
+    }
+    // The newest counts in harmfulEvents are held to the same bound.
+    let member = lifetime(json!({ "overchargeEvents": MAX + 1 }));
+    assert!(!schema_accepts(&battery_with("expectedLifetime", member)));
 }
