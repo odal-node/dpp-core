@@ -156,8 +156,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `separate_collection_symbol_applied`, each optional and omitted when absent, so a passport
   written before them reads as it did and one that carries them reads on a build that knows
   only the earlier keys. `dpp-domain` gains the types `SelfDischargeRate`,
-  `DueDiligenceAssurances` (with `DueDiligenceAssurancesError`), `CarbonFootprintDeclaration`,
-  `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`.
+  `CarbonFootprintDeclaration`, `CarbonFootprintByStage`, `CarbonFootprintReview` and
+  `CarbonFootprintReviewType`; `due_diligence_assurances` holds a `DocumentList` (see the entry on
+  document lists).
   **Migration:** add `cycle_life_discharge_c_rate: None`, `battery_product_number: None`,
   `battery_other_identification_element: None`, `certified_usable_energy_kwh: None`,
   `power_to_energy_ratio_w_per_wh: None`, `initial_self_discharge_rate: None`,
@@ -304,7 +305,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   The AAS battery submodel projects the dismantling information as one reference element for each
   document, in a collection of the key's name. The Commission projection's element holds one
   resource, so it emits the reference of a list of one, and leaves the element out, with its
-  reason, for a list of several: it neither chooses one nor drops the others silently. **Migration:**
+  reason, for a list of several: it neither chooses one nor drops the others silently.
+  `due_diligence_assurances` holds the same list, one reference to each assurance. **Migration:**
   wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array.
 
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of

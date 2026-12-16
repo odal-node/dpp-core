@@ -161,8 +161,8 @@ pub(crate) fn sample_self_discharge_series() -> Vec<crate::product_group::SelfDi
 }
 
 /// Two different third-party assurance documents.
-pub(crate) fn sample_due_diligence_assurances() -> crate::product_group::DueDiligenceAssurances {
-    crate::product_group::DueDiligenceAssurances::new(vec![
+pub(crate) fn sample_due_diligence_assurances() -> crate::document::DocumentList {
+    crate::document::DocumentList::new(vec![
         sample_document("assurance-a"),
         sample_document("assurance-b"),
     ])

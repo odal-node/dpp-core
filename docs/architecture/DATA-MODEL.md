@@ -455,7 +455,7 @@ optional. Each is stored as declared and never computed from a figure beside it:
 | `certifiedUsableEnergyKwh` | `ratedCapacityKwh`, `ratedEnergyWh` | `public` | the certified usable energy of the model, in kilowatt-hours |
 | `powerToEnergyRatioWPerWh` | `originalPowerCapabilityW`, `ratedEnergyWh` | `public` | the ratio of Annex IV Part B point 2, in watts per watt-hour, as declared |
 | `initialSelfDischargeRate.value`, `initialSelfDischargeRate.unit` | `stateOfHealth.selfDischargeRatePctPerMonth` and the series, which belong to one battery | `restricted` | the rate of the model when new and the unit it is stated in, percent per month or per year |
-| `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
+| `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | a `DocumentList`: one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
 
 The registered trade mark of Art. 38(7) is `manufacturer.registeredTradeMark` on the
 envelope and needs no key here. The Commission's guidance does not list the points of the
@@ -537,7 +537,6 @@ Yes/No), where either answer satisfies it.
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in
 - `SelfDischargeRate { value, unit }`: the same without the date, for the rate of the model when new
-- `DueDiligenceAssurances`: the third-party assurances, one `DocumentReference` each, never empty and never repeating
 - `CarbonFootprintDeclaration`, `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`: the declaration of Art. 7, its four stages, and the review of its study
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
   distribution as recorded, refused on read when it has no bin or a negative value;

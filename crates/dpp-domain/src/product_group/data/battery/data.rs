@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use super::super::common::CriticalRawMaterial;
 use super::carbon_footprint_declaration::CarbonFootprintDeclaration;
 use super::chemical_symbols::ChemicalSymbols;
-use super::due_diligence_assurances::DueDiligenceAssurances;
 use super::dynamic_performance::DynamicPerformance;
 use super::expected_lifetime::ExpectedLifetime;
 use super::hazardous_substance::{HazardSymbol, HazardousSubstance};
@@ -758,9 +757,10 @@ pub struct BatteryData {
     /// report of Art. 52(3). A list, each assurance stated once: a repeat is
     /// refused on construction and on read, as the schema's `uniqueItems` refuses
     /// it. An empty list is refused, since it states nothing: a battery with no
-    /// assurance leaves the key out. See [`DueDiligenceAssurances`].
+    /// assurance leaves the key out. See [`DocumentList`], the list the document
+    /// keys of guidance data points 47 to 50 use too.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub due_diligence_assurances: Option<DueDiligenceAssurances>,
+    pub due_diligence_assurances: Option<DocumentList>,
 
     // ── v2.12.0 — the carbon footprint declaration ───────────────────────────
     /// The carbon footprint declaration of Art. 7 of Regulation (EU) 2023/1542 for

@@ -10,8 +10,10 @@ use super::{DocumentListError, DocumentReference};
 ///
 /// Version 4 of the Commission's guidance asks for a "web link(s) to the document(s)" for the
 /// spare parts, the dismantling information, the safety measures and the test reports, so a data
-/// point may be several documents. One [`DocumentReference`] to each, so the media type and the
-/// integrity of a document travel with its link. The list never holds a reference twice: the
+/// point may be several documents. A battery's due diligence assurances are a list of the same
+/// kind, one document for each third-party assurance. One [`DocumentReference`] to each, so the
+/// media type and the integrity of a document travel with its link. The list never holds a
+/// reference twice: the
 /// schema declares `uniqueItems`, and this type refuses a repeat on construction and on read, so
 /// the two agree on what a valid list is. Order is kept as given. A list that is empty states
 /// nothing, and is refused by the schema's `minItems` and by this type alike.

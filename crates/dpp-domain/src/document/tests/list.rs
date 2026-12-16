@@ -77,6 +77,29 @@ fn references_that_differ_in_any_member_are_different() {
     );
 }
 
+/// Where several references repeat, the first repeat in order is named, and a long list of
+/// distinct references is checked in one pass.
+#[test]
+fn the_first_repeat_is_named_when_several_repeat() {
+    assert_eq!(
+        DocumentList::new(vec![
+            reference("a"),
+            reference("b"),
+            reference("b"),
+            reference("a")
+        ]),
+        Err(DocumentListError::Repeated { at: 2 })
+    );
+    let distinct: Vec<_> = (0..2_000).map(|n| reference(&format!("doc-{n}"))).collect();
+    assert_eq!(
+        DocumentList::new(distinct)
+            .expect("all distinct")
+            .as_slice()
+            .len(),
+        2_000
+    );
+}
+
 /// The list is the array it holds on the wire, and a lone object is not a list.
 #[test]
 fn a_list_is_written_and_read_as_a_plain_array() {
