@@ -24,14 +24,14 @@ const DOCUMENT_KEYS: [&str; 5] = [
 ];
 
 /// A battery that validates against the current schema, with `member` set at `key`.
-fn battery_with(key: &str, member: Value) -> Value {
+pub(super) fn battery_with(key: &str, member: Value) -> Value {
     let mut value =
         serde_json::to_value(crate::test_support::sample_battery_data()).expect("serialises");
     value[key] = member;
     value
 }
 
-fn schema_accepts(instance: &Value) -> bool {
+pub(super) fn schema_accepts(instance: &Value) -> bool {
     let registry = VersionedSchemaRegistry::new();
     let (version, _) = registry.latest("battery").expect("battery schema exists");
     registry.validate("battery", version, instance).is_ok()

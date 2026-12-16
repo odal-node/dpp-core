@@ -70,16 +70,14 @@ context chain as the baseline's `commission-context` check is. Its observations 
 baseline, and what is left failing is accounted for in the `tracked` rules of `expected.json`: one rule per gap,
 each naming the open issues that track it and the message ids it accounts for. A projected document that fails on
 an id no rule names fails the run, and so does a rule that names an id no projected document fails on any more,
-so the change that closes an issue deletes its rule and the list can only shrink. The gaps are:
+so the change that closes an issue deletes its rule and the list can only shrink. The self-discharge set, the
+remaining capacity and the remaining power of LMT batteries were gaps, closed by the dated series and the measured
+values core now stores; their rules are gone and the LMT `res3` document is valid and conformant. One gap is left:
 
-- **#788**: `SEM-BAT-MSG-078`, the dated self-discharge set of LMT batteries.
 - **#814**: language-keyed text, which core holds without a language: `SEM-BAT-MSG-025` (extinguishing agent),
   `SEM-BAT-MSG-032` (cycle-life reference test), `SEM-BAT-MSG-034` (the not-in-use range's test, which the
   model requires with its range), `SEM-BAT-MSG-046` (the ten waste-information items, which core holds as plain
   text) and `SEM-BAT-MSG-059` (detailed composition).
-- **#811**: `SEM-BAT-MSG-075` and `SEM-BAT-MSG-076`, the remaining capacity and power of LMT batteries, which the
-  model states in ampere hours and watts where core holds percentages. They are optional for the industrial
-  subgroup, which passes V1, and mandatory for LMT.
 
 `SEM-MSG-003` is not among them: the projection states item level, which Art. 77 of Regulation (EU) 2023/1542
 fixes for a battery.

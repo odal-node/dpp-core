@@ -126,9 +126,46 @@ fn make_battery_passport() -> Passport {
                 spare_parts_contacts: None,
                 safety_measures: None,
                 test_report_results: None,
-                dynamic_performance: None,
+                dynamic_performance: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "ratedCapacityAh": 98.0,
+                        "expectedLifetimeCycles": 2800,
+                        "remainingUsableEnergyKwh": 61.5
+                    }))
+                    .expect("the dynamic performance"),
+                )),
                 battery_status: None,
-                usage_history: None,
+                usage_history: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "chargeDischargeCycles": 120,
+                        "chargingCycles": 125,
+                        "dischargingCycles": 118,
+                        "negativeEvents": [],
+                        "operatingConditions": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 22.0 }
+                        ],
+                        "stateOfCharge": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
+                        ],
+                        "temperatureHistogram": {
+                            "rangeUnit": "celsius",
+                            "valueUnit": "hours",
+                            "bins": [
+                                { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
+                                { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
+                            ]
+                        },
+                        "stateOfChargeHistogram": {
+                            "rangeUnit": "percent",
+                            "valueUnit": "percent",
+                            "bins": [
+                                { "lowerBound": 0.0, "upperBound": 50.0, "value": 35.0 },
+                                { "lowerBound": 50.0, "upperBound": 100.0, "value": 65.0 }
+                            ]
+                        }
+                    }))
+                    .expect("the usage history"),
+                )),
                 due_diligence_operator_scope: None,
                 eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
                 dismantling_information_document: Some(document("dismantling")),
@@ -150,7 +187,27 @@ fn make_battery_passport() -> Passport {
                 detailed_composition: Some(
                     "LiFePO4 cathode, graphite anode, LiPF6 electrolyte".into(),
                 ),
-                expected_lifetime: None,
+                // The blocks are non-exhaustive or carry validated members, so they are read
+                // from their wire forms.
+                expected_lifetime: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "putIntoServiceDate": "2026-04-01",
+                        "energyThroughputKwh": 1250.0,
+                        "capacityThroughputAh": 9000.0,
+                        "harmfulEvents": {
+                            "deepDischargeEvents": 1,
+                            "hoursInExtremeTemperature": 12.0,
+                            "hoursChargingInExtremeTemperature": 2.0,
+                            "hoursAboveTemperatureRange": 8.0,
+                            "hoursBelowTemperatureRange": 4.0,
+                            "hoursChargingAboveTemperatureRange": 1.5,
+                            "hoursChargingBelowTemperatureRange": 0.5,
+                            "overchargeEvents": 2
+                        },
+                        "fullEquivalentCycles": 850.0
+                    }))
+                    .expect("the expected lifetime"),
+                )),
                 recycled_content_reporting_year: None,
                 rated_capacity_kwh: Some(0.32),
                 carbon_footprint_class: Some(CarbonFootprintClass::new("B").expect("valid label")),
@@ -436,6 +493,118 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     let conf_obj = authority.as_object().unwrap();
     assert!(conf_obj.contains_key("disassemblyInstructionsUrl"));
     assert!(conf_obj.contains_key("dueDiligenceUrl"));
+}
+
+/// What the individual-battery tier of this schema version adds is served to a reader with a
+/// legitimate interest and to no other: not to the public, and, as Annex XIII point 4 has it,
+/// not to an authority.
+#[test]
+fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    let mut data = serde_json::to_value(passport.product_group_data.as_ref().unwrap())
+        .expect("product group data serialises");
+    // The fixture is an electric-vehicle battery; the stationary set holds the new state members.
+    data["stateOfHealth"] = serde_json::json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 90.0,
+        "remainingCapacityAh": 88.5,
+        "remainingPowerCapabilityPct": 88.0,
+        "remainingPowerCapabilityW": 3100.0,
+        "selfDischargeRatePctPerMonth": 1.0,
+        "selfDischargeRateSeries": [
+            { "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0, "unit": "percentPerMonth" },
+            { "recordedAt": "2026-09-01T08:30:00Z", "value": 12.5, "unit": "percentPerYear" }
+        ]
+    });
+    // The schema describes the payload and not the tag that says which product group it is.
+    let mut payload = data.clone();
+    payload
+        .as_object_mut()
+        .expect("an object")
+        .remove("productGroup");
+    let verdict = dpp_domain::schemas::VersionedSchemaRegistry::new().validate_strict(
+        "battery",
+        &passport.schema_version,
+        &payload,
+    );
+    assert!(
+        verdict.is_ok(),
+        "the fixture, with the stationary set, is valid under its declared version: {verdict:?}"
+    );
+
+    let at = |audience| {
+        filter_by_audience_in_scope(&data, &policy, audience, DocumentScope::ProductGroupData)
+            .filtered_data
+    };
+    let interested = at(Audience::LegitimateInterest);
+    assert_eq!(
+        interested["stateOfHealth"]["remainingCapacityAh"],
+        serde_json::json!(88.5)
+    );
+    assert_eq!(
+        interested["stateOfHealth"]["selfDischargeRateSeries"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["dynamicPerformance"]["remainingUsableEnergyKwh"],
+        serde_json::json!(61.5)
+    );
+    assert_eq!(
+        interested["usageHistory"]["temperatureHistogram"]["bins"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["expectedLifetime"]["harmfulEvents"]["overchargeEvents"],
+        serde_json::json!(2)
+    );
+
+    for audience in [Audience::Public, Audience::Authority] {
+        let view = at(audience);
+        for key in [
+            "stateOfHealth",
+            "dynamicPerformance",
+            "usageHistory",
+            "expectedLifetime",
+        ] {
+            assert!(
+                view.get(key).is_none(),
+                "{key} is withheld from {audience:?}"
+            );
+        }
+    }
+}
+
+/// Every member of the two histograms, reached through the shared bin definition, carries its
+/// own class in the policy built from the schema, and it is the individual tier's.
+#[test]
+fn every_histogram_member_is_classified_individual_by_path() {
+    use dpp_domain::Disclosure;
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
+        for member in [
+            "rangeUnit",
+            "valueUnit",
+            "bins",
+            "bins.lowerBound",
+            "bins.upperBound",
+            "bins.value",
+        ] {
+            let path = format!("usageHistory.{key}.{member}");
+            assert_eq!(
+                policy.field_disclosure.get(&path),
+                Some(&Disclosure::Individual),
+                "{path}"
+            );
+        }
+    }
 }
 
 #[test]

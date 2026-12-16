@@ -373,6 +373,39 @@ checked as an absolute `http` or `https` URL. The media type is stored as the op
 declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restricted
 names, and never fetched or guessed from the extension of the link.
 
+**The individual-battery tier gains optional members in v2.12.0, and none is derived.**
+Every one is optional and carries `individual`. Each sits beside the member that carries
+the point in Annex XIII point 4 or Annex VII, which stays as it is, or is a voluntary point
+no member carries:
+
+| New key | Beside | Holds |
+|---|---|---|
+| `usageHistory.chargingCycles`, `.dischargingCycles` | `chargeDischargeCycles`, the count of full cycles | each count on its own |
+| `usageHistory.temperatureHistogram`, `.stateOfChargeHistogram` | `operatingConditions`, `stateOfCharge` | a histogram as recorded, its range unit pinned to the key |
+| `expectedLifetime.harmfulEvents.hoursAboveTemperatureRange`, `.hoursBelowTemperatureRange`, `.hoursChargingAboveTemperatureRange`, `.hoursChargingBelowTemperatureRange` | the two totals of hours | the split of each total |
+| `expectedLifetime.harmfulEvents.overchargeEvents` | `deepDischargeEvents` | the number of overcharge events |
+| `stateOfHealth.remainingCapacityAh`, `.remainingPowerCapabilityW` (stationary and light-means set) | `remainingCapacityPct`, `remainingPowerCapabilityPct` | the measured value, in ampere-hours and watts |
+| `stateOfHealth.selfDischargeRateSeries` (stationary and light-means set) | `selfDischargeRatePctPerMonth`, still required and the current rate | dated rates, each with its unit, percent per month or per year |
+| `dynamicPerformance.remainingUsableEnergyKwh` | the other measured figures of the block | the usable energy now, in kilowatt-hours |
+
+A total and its halves are separate statements: a reader is not told that one is the sum of
+the others, and the type does not check it. A measured value is stored and never computed
+from a percentage, and a series is kept as it was recorded. The remaining usable energy sits
+in `dynamicPerformance` because the electric-vehicle state of health holds the state of
+certified energy and nothing else, and the stationary set is the annex's own list of five.
+
+A histogram has a range unit, a value unit and at least one bin of a lower bound, an upper
+bound and a non-negative value. The key fixes the quantity and so the range unit: the bounds
+of `temperatureHistogram` are in `celsius` and those of `stateOfChargeHistogram` in `percent`,
+and each key refuses the other's unit, in the schema and in the types `TemperatureHistogram`
+and `StateOfChargeHistogram`, on construction and on read. `rangeUnit` stays in the document.
+The bins are the ones the recorder chose and are never rebuilt from the dated readings. The schema and the type refuse the same histograms: the
+schema language cannot compare a bin's two bounds, so neither does the type. A plain
+figure, such as the hours or a measured value, is refused by the schema when negative and
+read by the type as the number it is, as for every neighbouring figure; a document that
+validates is one the type reads. The schema declares the same maximum, 4294967295, on every
+count the type reads as a 32-bit integer, so that holds for them at the top of the range too.
+
 **Helper types:**
 
 - `MaterialComposition { name, weight_pct, cas_number }`
@@ -383,6 +416,11 @@ names, and never fetched or guessed from the extension of the link.
   Art. 74(1) points (a) to (f)
 - `DocumentReference { url, media_type, title }`: shared by every product group
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
+- `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
+  measured in
+- `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
+  distribution as recorded, refused on read when it has no bin or a negative value;
+  `TemperatureHistogram` and `StateOfChargeHistogram` wrap it with the range unit its key fixes
 
 Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.12.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own

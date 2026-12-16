@@ -108,6 +108,52 @@ pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBa
     }
 }
 
+/// A temperature histogram of three bins, in degrees Celsius and hours.
+pub(crate) fn sample_temperature_histogram() -> crate::product_group::TemperatureHistogram {
+    use crate::product_group::{HistogramBin, HistogramValueUnit};
+    crate::product_group::TemperatureHistogram::new(
+        HistogramValueUnit::Hours,
+        vec![
+            HistogramBin::new(-20.0, 0.0, 12.5),
+            HistogramBin::new(0.0, 25.0, 4100.0),
+            HistogramBin::new(25.0, 60.0, 310.25),
+        ],
+    )
+    .expect("a valid histogram")
+}
+
+/// A state-of-charge histogram of two bins, in percent and percent of the recorded time.
+pub(crate) fn sample_state_of_charge_histogram() -> crate::product_group::StateOfChargeHistogram {
+    use crate::product_group::{HistogramBin, HistogramValueUnit};
+    crate::product_group::StateOfChargeHistogram::new(
+        HistogramValueUnit::Percent,
+        vec![
+            HistogramBin::new(0.0, 50.0, 35.0),
+            HistogramBin::new(50.0, 100.0, 65.0),
+        ],
+    )
+    .expect("a valid histogram")
+}
+
+/// Two self-discharge rates, the later one first and in a different unit from the earlier.
+pub(crate) fn sample_self_discharge_series() -> Vec<crate::product_group::SelfDischargeReading> {
+    use chrono::TimeZone;
+
+    use crate::product_group::{SelfDischargeReading, SelfDischargeUnit};
+    vec![
+        SelfDischargeReading::new(
+            Utc.with_ymd_and_hms(2026, 9, 1, 8, 30, 0).unwrap(),
+            10.5,
+            SelfDischargeUnit::PercentPerYear,
+        ),
+        SelfDischargeReading::new(
+            Utc.with_ymd_and_hms(2026, 3, 1, 8, 30, 0).unwrap(),
+            0.75,
+            SelfDischargeUnit::PercentPerMonth,
+        ),
+    ]
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {

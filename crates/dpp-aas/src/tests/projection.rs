@@ -155,6 +155,60 @@ fn the_point_1_conditions_and_safety_data_project() {
     assert!(json.contains("7786-81-4"));
 }
 
+/// The remaining usable energy joins the measured figures of the individual tier and
+/// reaches a reader who may see them. The state-of-health and use-history members added
+/// beside it stay where the mapper states them to be: not projected.
+#[test]
+fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not() {
+    let mut data = battery_data_with_due_diligence();
+    data.dynamic_performance = Some(Box::new(
+        serde_json::from_value(json!({ "remainingUsableEnergyKwh": 61.5 })).expect("performance"),
+    ));
+    data.usage_history = Some(Box::new(
+        serde_json::from_value(json!({
+            "chargingCycles": 125,
+            "temperatureHistogram": {
+                "rangeUnit": "celsius",
+                "valueUnit": "hours",
+                "bins": [{ "lowerBound": 0.0, "upperBound": 40.0, "value": 10.0 }]
+            }
+        }))
+        .expect("usage"),
+    ));
+    data.state_of_health = Some(Box::new(
+        serde_json::from_value(json!({
+            "parameterSet": "stationaryOrLmt",
+            "remainingCapacityPct": 90.0,
+            "remainingCapacityAh": 88.5,
+            "selfDischargeRatePctPerMonth": 1.0,
+            "selfDischargeRateSeries": [
+                { "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0, "unit": "percentPerMonth" }
+            ]
+        }))
+        .expect("state of health"),
+    ));
+
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let projected = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+
+    let interested = projected(Audience::LegitimateInterest);
+    assert!(interested.contains("remainingUsableEnergyKwh"));
+    for id in [
+        "chargingCycles",
+        "temperatureHistogram",
+        "remainingCapacityAh",
+        "selfDischargeRateSeries",
+    ] {
+        assert!(!interested.contains(id), "{id} is not projected");
+    }
+    assert!(!projected(Audience::Public).contains("remainingUsableEnergyKwh"));
+}
+
 /// The dismantling information is projected as a reference, like the bare link it
 /// supersedes, and stays in the restricted tier: a public reader does not receive it.
 #[test]

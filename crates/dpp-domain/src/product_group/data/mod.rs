@@ -24,8 +24,10 @@ pub use aluminium::AluminiumData;
 pub use battery::{
     BatteryChemistry, BatteryData, BatteryStatus, BatteryType, ChemicalSymbols,
     ChemicalSymbolsError, DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading,
-    ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, MaterialComposition,
-    StateOfChargeReading, StateOfHealth, TemperatureRange, UsageHistory, WasteBatteryManagement,
+    ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
+    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+    StateOfHealth, TemperatureHistogram, TemperatureRange, UsageHistory, WasteBatteryManagement,
 };
 pub use common::{CriticalRawMaterial, ProductionRoute, SvhcSubstance};
 pub use construction::ConstructionData;

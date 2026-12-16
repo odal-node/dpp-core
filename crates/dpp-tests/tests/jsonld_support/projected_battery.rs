@@ -73,9 +73,17 @@ fn battery(category: &str) -> BatteryData {
         json!({
             "parameterSet": "stationaryOrLmt",
             "remainingCapacityPct": 91.0,
+            "remainingCapacityAh": 88.5,
             "remainingPowerCapabilityPct": 88.0,
+            "remainingPowerCapabilityW": 3100.0,
             "remainingRoundTripEfficiencyPct": 90.0,
             "selfDischargeRatePctPerMonth": 1.2,
+            // The later rate first and in the other unit, so that the order and the
+            // conversion are both exercised.
+            "selfDischargeRateSeries": [
+                { "recordedAt": "2026-09-01T08:30:00Z", "value": 10.5, "unit": "percentPerYear" },
+                { "recordedAt": "2026-03-01T08:30:00Z", "value": 0.75, "unit": "percentPerMonth" }
+            ],
             "ohmicResistanceMohm": 12.0
         })
     };
@@ -193,17 +201,52 @@ fn battery(category: &str) -> BatteryData {
                 "roundTripEfficiencyPct": 94.0,
                 "roundTripEfficiencyFadePct": 1.1,
                 "expectedLifetimeCycles": 2800,
-                "expectedLifetimeYears": 8
+                "expectedLifetimeYears": 8,
+                "remainingUsableEnergyKwh": 61.5
+            },
+            "expectedLifetime": {
+                "putIntoServiceDate": "2026-04-01",
+                "energyThroughputKwh": 1250.0,
+                "capacityThroughputAh": 9000.0,
+                "harmfulEvents": {
+                    "deepDischargeEvents": 1,
+                    "hoursInExtremeTemperature": 12.0,
+                    "hoursChargingInExtremeTemperature": 2.0,
+                    "hoursAboveTemperatureRange": 8.0,
+                    "hoursBelowTemperatureRange": 4.0,
+                    "hoursChargingAboveTemperatureRange": 1.5,
+                    "hoursChargingBelowTemperatureRange": 0.5,
+                    "overchargeEvents": 2
+                },
+                "fullEquivalentCycles": 850.0
             },
             "usageHistory": {
                 "chargeDischargeCycles": 412,
+                "chargingCycles": 420,
+                "dischargingCycles": 409,
                 "negativeEvents": ["None recorded"],
                 "operatingConditions": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
                 ],
                 "stateOfCharge": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
-                ]
+                ],
+                "temperatureHistogram": {
+                    "rangeUnit": "celsius",
+                    "valueUnit": "hours",
+                    "bins": [
+                        { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
+                        { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
+                    ]
+                },
+                "stateOfChargeHistogram": {
+                    "rangeUnit": "percent",
+                    "valueUnit": "percent",
+                    "bins": [
+                        { "lowerBound": 0.0, "upperBound": 50.0, "value": 35.0 },
+                        { "lowerBound": 50.0, "upperBound": 100.0, "value": 65.0 }
+                    ]
+                }
             },
             "stateOfHealth": health
         }),

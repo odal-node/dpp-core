@@ -68,6 +68,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
   to existing `BatteryData` struct literals. (#787, #810, #825)
 
+- **`HarmfulEvents` gains five fields, and the stationary and light-means state of health three.**
+  Battery schema v2.12.0 adds to `harmfulEvents` the hours above and below the temperature range,
+  in any state and while charging, and `overchargeEvents`. The `StationaryOrLmt` set of
+  `StateOfHealth` gains `remaining_capacity_ah`, `remaining_power_capability_w` and
+  `self_discharge_rate_series`. A struct literal of `HarmfulEvents`, or of that set, that names
+  every field no longer compiles. Every new member is optional and omitted when absent, so a
+  passport written before them reads as it did, and one that carries them reads on a build that
+  knows only the earlier members, which ignores a key it does not know. No existing member
+  changes its type or becomes optional: `self_discharge_rate_pct_per_month` stays required in
+  its set. **Migration:** end existing `HarmfulEvents` literals with `..HarmfulEvents::default()`
+  and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
+  `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -181,6 +194,41 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
   two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
 
+  The same schema also records more of one battery's use, every member optional, none derived
+  from another, and each labelled `individual` as the member it stands beside is.
+  `usageHistory` gains `chargingCycles` and `dischargingCycles` beside `chargeDischargeCycles`,
+  which is now documented as the count of full cycles, and `temperatureHistogram` and
+  `stateOfChargeHistogram` beside the dated readings, which stay. A histogram is stored as its
+  recorder made it: a range unit, a value unit and at least one bin of a lower bound, an upper
+  bound and a value that is not negative. The key fixes the quantity, so it fixes the range
+  unit: the bounds of `temperatureHistogram` are in `celsius` and those of
+  `stateOfChargeHistogram` in `percent`, and each is refused in the other's unit by the schema
+  and by the types `TemperatureHistogram` and `StateOfChargeHistogram`, on construction and on
+  read. `rangeUnit` stays in the document, which keeps it self-describing. The schema and the
+  types refuse the same documents, and neither compares one bound with another, because the
+  schema language cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
+  or not, beside the two totals, which are not read as the sum of their halves, and
+  `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum. It now does so for
+  the five counts that were already there, `chargeDischargeCycles`, `deepDischargeEvents`,
+  `commercialWarrantyPeriodMonths`, `expectedLifetimeCycles` and
+  `dynamicPerformance.expectedLifetimeCycles`, which refuses only values the type already could
+  not read.
+
+  The state of health of a stationary or light-means battery gains `remainingCapacityAh` and
+  `remainingPowerCapabilityW`, the values as measured, beside the two percentages, which stay,
+  and `selfDischargeRateSeries`, the dated rates, each with the unit it was measured in (percent
+  per month or per year), beside `selfDischargeRatePctPerMonth`, which stays the current rate and
+  stays required. `dynamicPerformance` gains `remainingUsableEnergyKwh`, in the block of the other
+  measured figures, because the electric-vehicle set of the state of health holds the state of
+  certified energy and nothing else. The values are stored and never derived: a percentage
+  times a rated figure would hold only if both were measured under the same conditions, and
+  nothing in a passport shows that. The self-discharge series is read as recorded, in the order
+  it was written. Each of these is voluntary beside the member that carries the point, or has
+  no existing member to carry it, and no requirement row is added. The AAS battery submodel
+  projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
+  health, the use history and the harmful events where they were, not projected.
+  (#788, #804, #811, #817)
+
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part
   replacement details, the safety measures and the compliance test report results as the model's
@@ -190,6 +238,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
   and the detailed composition stay out, each with the reason that the model keys them by
   language and core records none. (#787, #810, #825)
+
+  It also emits what the individual-battery tier now stores. `selfDischargingRateSet` is the
+  dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
+  and `recordedTime` is the time of the newest rate. A rate stored per month is multiplied by
+  twelve, a conversion `percent_per_year` names and states where the value is emitted, as
+  `ohms_from_milliohms` does for a resistance. A series in which any rate is not a finite
+  number once converted is not stated at all, because leaving one rate out would leave a hole
+  in the evolution; the set is listed as omitted, with that reason. `remainingCapacity` and `remainingPowerCapability` are emitted only from the
+  values stored in ampere-hours and watts, and never computed from a percentage; where only the
+  percentages are stored the elements are listed as omitted, with that reason.
+  `numberOfChargingCycles` and `numberOfDischargingCycles` are each stored count as the model's
+  one-element array, and the full cycle count is neither split nor taken for either. The
+  temperature histogram becomes the `environmentalConditionHistogramSet`, with the temperature
+  as the characteristic it observes, and the state-of-charge histogram the model's
+  `stateOfChargeHistogram`, each with its units as the model's measurement-unit concepts. The
+  dated readings are never turned into histograms. The LMT battery's `res3` document is now
+  valid and conformant under the Commission's schemas and shapes, and the two gaps the oracle
+  tracked for it are closed. (#788, #804, #811)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
