@@ -28,6 +28,12 @@
       },
       "no-unique-product-identifier" : {
         "v3" : [ "attribute-6", "attribute-7", "attribute-8" ]
+      },
+      "unhandled-inverse-path" : {
+        "v3" : [ "unhandled-construct:sh:inversePath" ]
+      },
+      "unhandled-sh-and" : {
+        "v3" : [ "unhandled-construct:sh:and" ]
       }
     },
     "vacuous" : {
@@ -933,6 +939,21 @@
       "focusNodes" : 5,
       "results" : 3,
       "messages" : "attribute-6 attribute-7 attribute-8"
+    },
+    "v3/negative/unhandled-inverse-path/cirpass2/shapes" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unhandled-construct:sh:inversePath"
+    },
+    "v3/negative/unhandled-sh-and/cirpass2/shapes" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unhandled-construct:sh:and"
+    },
+    "v3/paths/cirpass2" : {
+      "verdict" : "ENUMERATED",
+      "results" : 120,
+      "messages" : ""
     },
     "v3/positive/cirpass2/ev" : {
       "verdict" : "CONFORMS",

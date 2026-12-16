@@ -89,6 +89,7 @@ public final class BatteryCommissionOracle {
         positiveControls();
         plantedDefects();
         cirpass2.run(commission, this::add);
+        cirpass2.enumerate(this::add);
         baseline(corpus);
         projected(corpus);
     }
