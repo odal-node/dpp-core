@@ -11,7 +11,7 @@
 use serde_json::{Value, json};
 
 use crate::document::DocumentReference;
-use crate::product_group::{BatteryData, ChemicalSymbols};
+use crate::product_group::{BatteryData, ChemicalSymbols, WasteBatteryManagement};
 use crate::schemas::VersionedSchemaRegistry;
 
 /// The five properties that hold a document reference.
@@ -155,4 +155,23 @@ fn the_schema_and_the_type_agree_that_a_symbol_is_stated_once() {
         let by_type = serde_json::from_value::<ChemicalSymbols>(symbols.clone()).is_ok();
         assert_eq!(by_schema, by_type, "{symbols}");
     }
+}
+
+/// A waste item that is blank states nothing, and the schema refuses it, as the content gate
+/// treats it as absent. One that says something validates and reads.
+#[test]
+fn a_blank_waste_item_is_refused_by_the_schema() {
+    for blank in ["", " ", "\t\n"] {
+        let block = json!({ "separateCollectionPoints": blank });
+        assert!(
+            !schema_accepts(&battery_with("wasteBatteryManagement", block)),
+            "{blank:?}"
+        );
+    }
+    let block = json!({ "separateCollectionPoints": "Municipal collection points." });
+    assert!(schema_accepts(&battery_with(
+        "wasteBatteryManagement",
+        block.clone()
+    )));
+    assert!(serde_json::from_value::<WasteBatteryManagement>(block).is_ok());
 }

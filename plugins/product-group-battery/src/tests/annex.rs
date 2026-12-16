@@ -88,6 +88,29 @@ fn a_waste_item_is_owed_by_its_own_path() {
     assert!(message(&data).contains("wasteBatteryManagement.takeBackCollectionPoints"));
 }
 
+/// Text that is only whitespace states nothing, so a mandatory path holding it is listed as
+/// missing, as an absent one is.
+#[test]
+fn a_blank_mandatory_text_is_listed_as_missing() {
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    data["usableExtinguishingAgent"] = json!("   ");
+    data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": "\t" });
+    let message = BatteryPlugin
+        .calculate_metrics(&data)
+        .unwrap()
+        .warnings
+        .into_iter()
+        .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+        .expect("content is missing")
+        .message;
+    assert!(message.contains("usableExtinguishingAgent"), "{message}");
+    assert!(
+        message.contains("wasteBatteryManagement.separateCollectionPoints"),
+        "{message}"
+    );
+}
+
 /// The guidance covers EV, LMT and industrial batteries and says nothing
 /// about portable or SLI ones. Silence is not a requirement to invent.
 #[test]

@@ -132,3 +132,38 @@ fn a_republish_is_not_held_to_the_declared_version_again() {
     p.transition_to(PassportStatus::Published)
         .expect("a republish is not re-gated");
 }
+
+/// Text that is only whitespace states nothing, so a mandatory path holding it is absent: a
+/// blank waste item, and a string field that was mandatory before v2.12.0.
+#[test]
+fn a_mandatory_text_that_is_only_whitespace_is_absent() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    battery_field(&mut p, |b| {
+        if let Some(management) = b.waste_battery_management.as_mut() {
+            management.take_back_collection_points = Some("  \t\n".into());
+        }
+        b.usable_extinguishing_agent = Some("   ".into());
+    });
+    let paths = refusal_paths(&p);
+    assert_eq!(
+        paths,
+        [
+            "/productGroupData/usableExtinguishingAgent",
+            "/productGroupData/wasteBatteryManagement/takeBackCollectionPoints",
+        ],
+        "{paths:?}"
+    );
+    let message = p.check_mandatory_content().unwrap_err().to_string();
+    assert!(message.contains("absent or blank"), "{message}");
+    assert!(!p.retention_locked);
+
+    // Stating them publishes.
+    battery_field(&mut p, |b| {
+        if let Some(management) = b.waste_battery_management.as_mut() {
+            management.take_back_collection_points = Some("Retailers.".into());
+        }
+        b.usable_extinguishing_agent = Some("Class D dry powder".into());
+    });
+    p.transition_to(PassportStatus::Published)
+        .expect("stated, so present");
+}

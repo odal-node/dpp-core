@@ -1350,6 +1350,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The role of end-users in contributing to waste prevention."
         },
@@ -1359,6 +1360,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The role of end-users in contributing to the separate collection of waste batteries."
         },
@@ -1368,6 +1370,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The separate collection points available to end-users."
         },
@@ -1377,6 +1380,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The take-back and collection points available to end-users."
         },
@@ -1386,6 +1390,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The facilities for preparation for re-use."
         },
@@ -1395,6 +1400,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The facilities for preparation for repurposing."
         },
@@ -1404,6 +1410,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The facilities that treat waste batteries."
         },
@@ -1413,6 +1420,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The safety instructions for handling waste batteries."
         },
@@ -1422,6 +1430,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The meaning of the labels and symbols on the battery."
         },
@@ -1431,6 +1440,7 @@
             "null"
           ],
           "minLength": 1,
+          "pattern": "\\S",
           "x-disclosure": "public",
           "description": "The impact of the substances in the battery on the environment, on human health and on safety."
         }

@@ -29,6 +29,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   not. **Migration:** declare the schema version the data was written for before publishing a
   draft. (#835)
 
+- **The mandatory-content gate treats text that is only whitespace as absent.**
+  `Passport::check_category_content`, which a first publish runs, and the battery plugin's
+  content findings read a mandatory path holding a string that trims to nothing as missing,
+  for every mandatory path and not only the new ones, and say it is "absent or blank". The
+  ten `wasteBatteryManagement` members of battery schema v2.12.0 carry the same rule in
+  the schema, so a blank item no longer validates either. **Migration:** state the text, or
+  leave the field out. (#835)
+
 - **`BatteryData` gains eight fields, and the battery content table asks for the typed forms.**
   Battery schema v2.12.0 states five pointers to documents as typed references, the ten
   waste-battery items of Art. 74(1) points (a) to (f) of Regulation (EU) 2023/1542 one by one,

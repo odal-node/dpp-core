@@ -1551,17 +1551,20 @@ impl Passport {
         // A key present but null is absent: `skip_serializing_if` means a `None`
         // never reaches the wire, so an explicit null came from somewhere else
         // and carries no value either way. A dotted name is a member of an
-        // object, absent when the object or the member is.
+        // object, absent when the object or the member is. Text that is only
+        // whitespace states nothing, so it is absent too, for every path.
         let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
             .filter(|f| {
                 f.split('.')
                     .try_fold(&value, |at, key| at.get(key))
-                    .is_none_or(serde_json::Value::is_null)
+                    .is_none_or(|v| {
+                        v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
+                    })
             })
             .map(|f| FieldError {
                 field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
-                    "'{f}' is mandatory for a '{battery_type}' battery and is absent; \
+                    "'{f}' is mandatory for a '{battery_type}' battery and is absent or blank; \
                      a passport omitting it does not carry the content the Battery \
                      Regulation requires of this category"
                 ),
