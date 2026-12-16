@@ -5,7 +5,8 @@
 use serde_json::{Value, json};
 
 use super::comparison::{
-    Direction, Mismatch, compare, current_schema, empty_arrays, mismatches, payload_of,
+    Direction, Mismatch, assert_alternatives_covered, compare, current_schema, empty_arrays,
+    mismatches, payload_of,
 };
 use super::samples::battery;
 
@@ -155,6 +156,46 @@ fn a_keyword_that_declares_properties_and_is_not_modelled_is_reported() {
         found,
         vec![Mismatch::new(Direction::Unmodelled, "$", "allOf")]
     );
+}
+
+#[test]
+fn a_keyword_that_is_not_modelled_inside_a_selected_alternative_is_reported() {
+    let mut schema = union_schema();
+    schema["oneOf"][1]["allOf"] = json!([ { "properties": { "issuer": { "type": "string" } } } ]);
+    schema["oneOf"][1]["additionalProperties"] = json!({ "type": "string" });
+    let found = compared(
+        &schema,
+        &json!({ "scheme": "did", "did": "did:web:example.com" }),
+    );
+    assert_eq!(
+        found,
+        vec![
+            Mismatch::new(Direction::Unmodelled, "$", "allOf"),
+            Mismatch::new(
+                Direction::Unmodelled,
+                "$",
+                "additionalProperties (schema form)"
+            ),
+        ]
+    );
+}
+
+#[test]
+#[should_panic(expected = "selects one of its anyOf alternatives")]
+fn an_any_of_alternative_beside_a_one_of_that_no_value_selects_fails() {
+    // `stateOfHealth` keeps its `oneOf`, and gains an `anyOf` whose second alternative
+    // neither listed value selects: each carries a key whose `const` it contradicts.
+    let mut schema = current_schema("battery");
+    let node = &mut schema["properties"]["stateOfHealth"];
+    let mut any_of = node["oneOf"].clone();
+    any_of.as_array_mut().expect("an array").push(json!({
+        "properties": {
+            "socePct": { "const": -1 },
+            "remainingCapacityPct": { "const": -1 }
+        }
+    }));
+    node["anyOf"] = any_of;
+    assert_alternatives_covered(&schema, "battery");
 }
 
 #[test]

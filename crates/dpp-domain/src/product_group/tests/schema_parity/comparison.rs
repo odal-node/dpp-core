@@ -92,21 +92,9 @@ fn selects(alternative: &Value, map: &Map<String, Value>) -> bool {
         })
 }
 
-/// Compares one value with the schema node it must satisfy, and everything beneath it.
-pub(super) fn compare(
-    root: &Value,
-    schema: &Value,
-    value: &Value,
-    path: &str,
-    out: &mut Vec<Mismatch>,
-) {
-    let node = match resolve(root, schema) {
-        Ok(node) => node,
-        Err(detail) => {
-            out.push(Mismatch::new(Direction::Unmodelled, path, &detail));
-            return;
-        }
-    };
+/// Reports each keyword of a schema node that can declare properties and that this
+/// comparison does not model.
+fn report_unmodelled(node: &Value, path: &str, out: &mut Vec<Mismatch>) {
     for keyword in UNMODELLED_KEYWORDS {
         if node.get(*keyword).is_some() {
             out.push(Mismatch::new(Direction::Unmodelled, path, keyword));
@@ -122,6 +110,24 @@ pub(super) fn compare(
             "additionalProperties (schema form)",
         ));
     }
+}
+
+/// Compares one value with the schema node it must satisfy, and everything beneath it.
+pub(super) fn compare(
+    root: &Value,
+    schema: &Value,
+    value: &Value,
+    path: &str,
+    out: &mut Vec<Mismatch>,
+) {
+    let node = match resolve(root, schema) {
+        Ok(node) => node,
+        Err(detail) => {
+            out.push(Mismatch::new(Direction::Unmodelled, path, &detail));
+            return;
+        }
+    };
+    report_unmodelled(node, path, out);
     match value {
         Value::Object(map) => compare_object(root, node, map, path, out),
         Value::Array(items) => match node.get("items") {
@@ -201,6 +207,7 @@ fn collect_declared<'a>(
             out.push(Mismatch::new(Direction::NoAlternative, path, &detail));
         }
         for alternative in selected {
+            report_unmodelled(alternative, path, out);
             collect_declared(root, alternative, map, path, declared, out);
         }
     }
@@ -329,19 +336,19 @@ pub(super) fn assert_alternatives_covered(schema: &Value, group: &str) {
             .get("properties")
             .and_then(|p| p.get(*name))
             .expect("checked above");
-        let alternatives = node
-            .get("oneOf")
-            .or_else(|| node.get("anyOf"))
-            .and_then(Value::as_array)
-            .expect("a combinator node");
-        for alternative in alternatives {
-            let alternative = resolve(schema, alternative).expect("a resolvable alternative");
-            assert!(
-                values.iter().any(|value| value
-                    .as_object()
-                    .is_some_and(|map| selects(alternative, map))),
-                "{group}: no value listed for {name} selects one of its alternatives"
-            );
+        for keyword in ["oneOf", "anyOf"] {
+            let Some(alternatives) = node.get(keyword).and_then(Value::as_array) else {
+                continue;
+            };
+            for alternative in alternatives {
+                let alternative = resolve(schema, alternative).expect("a resolvable alternative");
+                assert!(
+                    values.iter().any(|value| value
+                        .as_object()
+                        .is_some_and(|map| selects(alternative, map))),
+                    "{group}: no value listed for {name} selects one of its {keyword} alternatives"
+                );
+            }
         }
     }
 }
