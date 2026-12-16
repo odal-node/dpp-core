@@ -128,7 +128,37 @@ fn make_battery_passport() -> Passport {
                 test_report_results: None,
                 dynamic_performance: None,
                 battery_status: None,
-                usage_history: None,
+                usage_history: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "chargeDischargeCycles": 120,
+                        "chargingCycles": 125,
+                        "dischargingCycles": 118,
+                        "negativeEvents": [],
+                        "operatingConditions": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 22.0 }
+                        ],
+                        "stateOfCharge": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
+                        ],
+                        "temperatureHistogram": {
+                            "rangeUnit": "celsius",
+                            "valueUnit": "hours",
+                            "bins": [
+                                { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
+                                { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
+                            ]
+                        },
+                        "stateOfChargeHistogram": {
+                            "rangeUnit": "percent",
+                            "valueUnit": "percent",
+                            "bins": [
+                                { "lowerBound": 0.0, "upperBound": 50.0, "value": 35.0 },
+                                { "lowerBound": 50.0, "upperBound": 100.0, "value": 65.0 }
+                            ]
+                        }
+                    }))
+                    .expect("the usage history"),
+                )),
                 due_diligence_operator_scope: None,
                 eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
                 dismantling_information_document: Some(document("dismantling")),
@@ -150,7 +180,27 @@ fn make_battery_passport() -> Passport {
                 detailed_composition: Some(
                     "LiFePO4 cathode, graphite anode, LiPF6 electrolyte".into(),
                 ),
-                expected_lifetime: None,
+                // The blocks are non-exhaustive or carry validated members, so they are read
+                // from their wire forms.
+                expected_lifetime: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "putIntoServiceDate": "2026-04-01",
+                        "energyThroughputKwh": 1250.0,
+                        "capacityThroughputAh": 9000.0,
+                        "harmfulEvents": {
+                            "deepDischargeEvents": 1,
+                            "hoursInExtremeTemperature": 12.0,
+                            "hoursChargingInExtremeTemperature": 2.0,
+                            "hoursAboveTemperatureRange": 8.0,
+                            "hoursBelowTemperatureRange": 4.0,
+                            "hoursChargingAboveTemperatureRange": 1.5,
+                            "hoursChargingBelowTemperatureRange": 0.5,
+                            "overchargeEvents": 2
+                        },
+                        "fullEquivalentCycles": 850.0
+                    }))
+                    .expect("the expected lifetime"),
+                )),
                 recycled_content_reporting_year: None,
                 rated_capacity_kwh: Some(0.32),
                 carbon_footprint_class: Some(CarbonFootprintClass::new("B").expect("valid label")),

@@ -108,6 +108,35 @@ pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBa
     }
 }
 
+/// A temperature histogram of three bins, in degrees Celsius and hours.
+pub(crate) fn sample_temperature_histogram() -> crate::product_group::Histogram {
+    use crate::product_group::{HistogramBin, HistogramRangeUnit, HistogramValueUnit};
+    crate::product_group::Histogram::new(
+        HistogramRangeUnit::Celsius,
+        HistogramValueUnit::Hours,
+        vec![
+            HistogramBin::new(-20.0, 0.0, 12.5),
+            HistogramBin::new(0.0, 25.0, 4100.0),
+            HistogramBin::new(25.0, 60.0, 310.25),
+        ],
+    )
+    .expect("a valid histogram")
+}
+
+/// A state-of-charge histogram of two bins, in percent and percent of the recorded time.
+pub(crate) fn sample_state_of_charge_histogram() -> crate::product_group::Histogram {
+    use crate::product_group::{HistogramBin, HistogramRangeUnit, HistogramValueUnit};
+    crate::product_group::Histogram::new(
+        HistogramRangeUnit::Percent,
+        HistogramValueUnit::Percent,
+        vec![
+            HistogramBin::new(0.0, 50.0, 35.0),
+            HistogramBin::new(50.0, 100.0, 65.0),
+        ],
+    )
+    .expect("a valid histogram")
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {

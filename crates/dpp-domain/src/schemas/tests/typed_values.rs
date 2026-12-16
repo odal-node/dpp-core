@@ -1,5 +1,5 @@
-//! The schema and the Rust types agree on what a document reference, a symbol list and a
-//! waste item may hold.
+//! The schema and the Rust types agree on what a document reference, a symbol list, a
+//! waste item, a histogram and a count may hold.
 //!
 //! Each case is judged twice, by the current battery schema and by the type that reads it,
 //! and the two must give one answer. A value the schema accepts and the type refuses makes a
@@ -11,7 +11,9 @@
 use serde_json::{Value, json};
 
 use crate::document::DocumentReference;
-use crate::product_group::{BatteryData, ChemicalSymbols, WasteBatteryManagement};
+use crate::product_group::{
+    BatteryData, ChemicalSymbols, ExpectedLifetime, UsageHistory, WasteBatteryManagement,
+};
 use crate::schemas::VersionedSchemaRegistry;
 
 /// The five properties that hold a document reference.
@@ -174,4 +176,133 @@ fn a_blank_waste_item_is_refused_by_the_schema() {
         block.clone()
     )));
     assert!(serde_json::from_value::<WasteBatteryManagement>(block).is_ok());
+}
+
+/// A histogram written as the schema words it.
+fn histogram(range_unit: &str, value_unit: &str, bins: Value) -> Value {
+    json!({ "rangeUnit": range_unit, "valueUnit": value_unit, "bins": bins })
+}
+
+/// A bin that holds `value` over a range of 0 to 1.
+fn bin(value: Value) -> Value {
+    json!({ "lowerBound": 0.0, "upperBound": 1.0, "value": value })
+}
+
+/// A battery whose usage history holds `member` at `key`, judged by the schema, and the
+/// same usage history judged by the type that reads it.
+fn usage_agrees(key: &str, member: &Value) {
+    let usage = json!({ key: member });
+    let by_schema = schema_accepts(&battery_with("usageHistory", usage.clone()));
+    let by_type = serde_json::from_value::<UsageHistory>(usage).is_ok();
+    assert_eq!(by_schema, by_type, "{key}: {member}");
+}
+
+#[test]
+fn the_schema_and_the_type_agree_on_what_a_histogram_holds() {
+    let good = histogram("celsius", "hours", json!([bin(json!(2.5))]));
+    for member in [
+        json!(null),
+        good.clone(),
+        histogram("percent", "percent", json!([bin(json!(0))])),
+        histogram("celsius", "hours", json!([])),
+        histogram("celsius", "hours", json!([bin(json!(-0.1))])),
+        histogram("celsius", "hours", json!([bin(json!("1"))])),
+        histogram("kelvin", "hours", json!([bin(json!(1))])),
+        histogram("celsius", "days", json!([bin(json!(1))])),
+        histogram("Celsius", "hours", json!([bin(json!(1))])),
+        // The bounds are not compared with each other, by either.
+        histogram(
+            "celsius",
+            "hours",
+            json!([{ "lowerBound": 5.0, "upperBound": -5.0, "value": 1.0 }]),
+        ),
+        json!({ "rangeUnit": "celsius", "valueUnit": "hours" }),
+        json!({ "rangeUnit": "celsius", "bins": [bin(json!(1))] }),
+        json!({ "valueUnit": "hours", "bins": [bin(json!(1))] }),
+        json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [{ "lowerBound": 0.0, "upperBound": 1.0 }] }),
+        json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [{ "upperBound": 1.0, "value": 1.0 }] }),
+        json!([]),
+        json!("celsius"),
+    ] {
+        for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
+            usage_agrees(key, &member);
+        }
+    }
+    // A key the type does not know is ignored by it, as in every other object, and refused
+    // by the schema: the type is the lenient side.
+    let unknown = json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [bin(json!(1))], "extra": 1 });
+    let usage = json!({ "temperatureHistogram": unknown });
+    assert!(!schema_accepts(&battery_with("usageHistory", usage)));
+}
+
+#[test]
+fn the_schema_and_the_type_agree_on_what_a_count_holds() {
+    let counts = [
+        json!(null),
+        json!(0),
+        json!(7),
+        json!(4_294_967_295_u64),
+        json!(4_294_967_296_u64),
+        json!(-1),
+        json!(1.5),
+        json!("3"),
+    ];
+    for key in [
+        "chargingCycles",
+        "dischargingCycles",
+        "chargeDischargeCycles",
+    ] {
+        for count in &counts {
+            // chargeDischargeCycles has no maximum in the schema: it is not new, and the
+            // type's width is its own business. It is compared only below the width.
+            if key == "chargeDischargeCycles" && count == &json!(4_294_967_296_u64) {
+                continue;
+            }
+            usage_agrees(key, count);
+        }
+    }
+
+    let lifetime = |events: Value| {
+        json!({
+            "energyThroughputKwh": 1.0,
+            "capacityThroughputAh": 1.0,
+            "fullEquivalentCycles": 1.0,
+            "harmfulEvents": events
+        })
+    };
+    for count in &counts {
+        let member = lifetime(json!({ "overchargeEvents": count }));
+        let by_schema = schema_accepts(&battery_with("expectedLifetime", member.clone()));
+        let by_type = serde_json::from_value::<ExpectedLifetime>(member).is_ok();
+        assert_eq!(by_schema, by_type, "overchargeEvents: {count}");
+    }
+}
+
+/// A figure that is negative is refused by the schema, which is the safe side: a
+/// document that validates is one the type reads. The type reads the number as it is.
+#[test]
+fn a_negative_time_is_refused_by_the_schema() {
+    for key in [
+        "hoursAboveTemperatureRange",
+        "hoursBelowTemperatureRange",
+        "hoursChargingAboveTemperatureRange",
+        "hoursChargingBelowTemperatureRange",
+    ] {
+        for (hours, accepted) in [(json!(0), true), (json!(12.5), true), (json!(-0.5), false)] {
+            let member = json!({
+                "energyThroughputKwh": 1.0,
+                "capacityThroughputAh": 1.0,
+                "fullEquivalentCycles": 1.0,
+                "harmfulEvents": { key: hours }
+            });
+            assert_eq!(
+                schema_accepts(&battery_with("expectedLifetime", member.clone())),
+                accepted,
+                "{key}: {hours}"
+            );
+            if accepted {
+                assert!(serde_json::from_value::<ExpectedLifetime>(member).is_ok());
+            }
+        }
+    }
 }

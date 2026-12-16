@@ -373,6 +373,24 @@ checked as an absolute `http` or `https` URL. The media type is stored as the op
 declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restricted
 names, and never fetched or guessed from the extension of the link.
 
+**The individual-battery tier gains optional members in v2.12.0, and none is derived.**
+Every one is optional, carries `individual`, and sits beside the member that carries the
+point in Annex XIII point 4 or Annex VII, which stays as it is:
+
+| New key | Beside | Holds |
+|---|---|---|
+| `usageHistory.chargingCycles`, `.dischargingCycles` | `chargeDischargeCycles`, the count of full cycles | each count on its own |
+| `usageHistory.temperatureHistogram`, `.stateOfChargeHistogram` | `operatingConditions`, `stateOfCharge` | a `Histogram` as recorded |
+| `harmfulEvents.hoursAboveTemperatureRange`, `.hoursBelowTemperatureRange`, `.hoursChargingAboveTemperatureRange`, `.hoursChargingBelowTemperatureRange` | the two totals of hours | the split of each total |
+| `harmfulEvents.overchargeEvents` | `deepDischargeEvents` | the number of overcharge events |
+
+A total and its halves are separate statements: a reader is not told that one is the sum of
+the others, and the type does not check it. A `Histogram` has a range unit, a value unit and
+at least one bin of a lower bound, an upper bound and a non-negative value. The bins are the
+ones the recorder chose and are never rebuilt from the dated readings. The schema and the
+type refuse the same histograms: the schema language cannot compare a bin's two bounds, so
+neither does the type.
+
 **Helper types:**
 
 - `MaterialComposition { name, weight_pct, cas_number }`
@@ -383,6 +401,8 @@ names, and never fetched or guessed from the extension of the link.
   Art. 74(1) points (a) to (f)
 - `DocumentReference { url, media_type, title }`: shared by every product group
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
+- `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
+  distribution as recorded, refused on read when it has no bin or a negative value
 
 Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.12.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own

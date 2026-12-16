@@ -189,9 +189,18 @@ No property or requirement changed.
 | `detailedComposition` | added | absent | `string\|null` |
 | `dismantlingInformationDocument` | added | absent | `object\|null` |
 | `euDeclarationOfConformityDocument` | added | absent | `object\|null` |
+| `expectedLifetime/harmfulEvents/hoursAboveTemperatureRange` | added | absent | `number\|null` |
+| `expectedLifetime/harmfulEvents/hoursBelowTemperatureRange` | added | absent | `number\|null` |
+| `expectedLifetime/harmfulEvents/hoursChargingAboveTemperatureRange` | added | absent | `number\|null` |
+| `expectedLifetime/harmfulEvents/hoursChargingBelowTemperatureRange` | added | absent | `number\|null` |
+| `expectedLifetime/harmfulEvents/overchargeEvents` | added | absent | `integer\|null` |
 | `safetyMeasuresDocument` | added | absent | `object\|null` |
 | `sparePartsDocument` | added | absent | `object\|null` |
 | `testReportDocument` | added | absent | `object\|null` |
+| `usageHistory/chargingCycles` | added | absent | `integer\|null` |
+| `usageHistory/dischargingCycles` | added | absent | `integer\|null` |
+| `usageHistory/stateOfChargeHistogram` | added | absent | none |
+| `usageHistory/temperatureHistogram` | added | absent | none |
 | `wasteBatteryManagement` | added | absent | `object\|null` |
 
 ## construction

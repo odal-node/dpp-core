@@ -100,6 +100,7 @@ fn expected_lifetime_round_trips_with_illustrative_harmful_events() {
             // Annex VII Part B item 4 lists its examples "such as", so an
             // untracked one is an omission, not a malformed record.
             hours_charging_in_extreme_temperature: None,
+            ..HarmfulEvents::default()
         },
         full_equivalent_cycles: 812.0,
     };

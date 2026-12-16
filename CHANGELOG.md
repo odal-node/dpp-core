@@ -68,6 +68,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
   to existing `BatteryData` struct literals. (#787, #810, #825)
 
+- **`HarmfulEvents` gains five fields.** Battery schema v2.12.0 adds four optional members to
+  `harmfulEvents` that split each total of hours into the time above and below the temperature
+  range, and `overchargeEvents`. A struct literal of `HarmfulEvents` that names every field no longer
+  compiles. Every new member is optional and omitted when absent, so a passport written before
+  them reads as it did, and one that carries them reads on a build that knows only the earlier
+  members, which ignores a key it does not know. **Migration:** end existing `HarmfulEvents`
+  literals with `..HarmfulEvents::default()`. (#817)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -180,6 +188,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   on read, and the draft-07 suite file for `uniqueItems` is vendored beside the others. The AAS battery
   submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
   two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
+
+  The same schema also records more of one battery's use, every member optional, none derived
+  from another, and each labelled `individual` as the member it stands beside is.
+  `usageHistory` gains `chargingCycles` and `dischargingCycles` beside `chargeDischargeCycles`,
+  which is now documented as the count of full cycles, and `temperatureHistogram` and
+  `stateOfChargeHistogram` beside the dated readings, which stay. A histogram is stored as its
+  recorder made it: a range unit, a value unit and at least one bin of a lower bound, an upper
+  bound and a value that is not negative. The schema and the new `Histogram` type refuse the
+  same documents, and neither compares one bound with another, because the schema language
+  cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
+  or not, beside the two totals, which are not read as the sum of their halves, and
+  `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum.
+  (#804, #817)
 
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part

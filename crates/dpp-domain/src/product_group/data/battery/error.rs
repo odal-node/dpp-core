@@ -1,4 +1,4 @@
-//! [`ChemicalSymbolsError`] — why a list of chemical symbols was refused.
+//! [`ChemicalSymbolsError`] and [`HistogramError`] — why a list of symbols or a histogram was refused.
 
 use super::hazardous_substance::HazardSymbol;
 
@@ -10,4 +10,26 @@ pub enum ChemicalSymbolsError {
     /// symbol at most once, and the schema's `uniqueItems` refuses the same list.
     #[error("chemical symbol {0:?} is stated more than once")]
     Repeated(HazardSymbol),
+}
+
+/// Error from constructing a [`Histogram`](super::Histogram).
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum HistogramError {
+    /// A histogram with no bin states nothing, and the schema's `minItems` refuses the same list.
+    #[error("a histogram has at least one bin")]
+    NoBins,
+    /// A bin holds a negative value, which the schema's `minimum` refuses as well.
+    #[error("bin {bin} holds a negative value")]
+    NegativeBinValue {
+        /// The position of the first bin at fault.
+        bin: usize,
+    },
+    /// A bound or a value is not a finite number. JSON has no such number, so a document
+    /// cannot carry one.
+    #[error("bin {bin} holds a figure that is not a finite number")]
+    NotFinite {
+        /// The position of the first bin at fault.
+        bin: usize,
+    },
 }

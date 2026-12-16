@@ -11,7 +11,10 @@ use crate::product_group::data::electronics::{
     IndexScopeExclusion, PriorityPartScores, RepairabilityIndexDeclaration,
 };
 use crate::product_group::*;
-use crate::test_support::{sample_document, sample_waste_battery_management};
+use crate::test_support::{
+    sample_document, sample_state_of_charge_histogram, sample_temperature_histogram,
+    sample_waste_battery_management,
+};
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
     ProductIdentifier::gs1(crate::Gtin::parse("09506000134352").expect("valid GTIN literal"))
@@ -106,6 +109,11 @@ pub(super) fn battery() -> ProductGroupData {
                 deep_discharge_events: Some(1),
                 hours_in_extreme_temperature: Some(12.0),
                 hours_charging_in_extreme_temperature: Some(2.0),
+                hours_above_temperature_range: Some(8.0),
+                hours_below_temperature_range: Some(4.0),
+                hours_charging_above_temperature_range: Some(1.5),
+                hours_charging_below_temperature_range: Some(0.5),
+                overcharge_events: Some(2),
             },
             full_equivalent_cycles: 850.0,
         })),
@@ -163,6 +171,8 @@ pub(super) fn battery() -> ProductGroupData {
         battery_status: Some(BatteryStatus::Original),
         usage_history: Some(Box::new(UsageHistory {
             charge_discharge_cycles: Some(120),
+            charging_cycles: Some(125),
+            discharging_cycles: Some(118),
             negative_events: Some(vec!["overcurrent".into()]),
             operating_conditions: Some(vec![EnvironmentalReading {
                 recorded_at: at(),
@@ -173,6 +183,8 @@ pub(super) fn battery() -> ProductGroupData {
                 recorded_at: at(),
                 state_of_charge_pct: 80.0,
             }]),
+            temperature_histogram: Some(sample_temperature_histogram()),
+            state_of_charge_histogram: Some(sample_state_of_charge_histogram()),
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::BelowTurnoverThreshold),
         eu_declaration_of_conformity_document: Some(sample_document("declaration-of-conformity")),
