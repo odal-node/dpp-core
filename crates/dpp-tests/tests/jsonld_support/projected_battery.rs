@@ -16,7 +16,7 @@ pub fn passport(category: &str) -> Passport {
     let mut passport = base_passport(
         ProductGroup::Battery,
         ProductGroupData::Battery(Box::new(battery(category))),
-        "2.11.0",
+        "2.12.0",
     );
     passport.status = PassportStatus::Published;
     passport.serial_number = Some("SN-0001".into());
@@ -133,6 +133,51 @@ fn battery(category: &str) -> BatteryData {
             "testReportResults": "Passed the reference test set",
             "disassemblyInstructionsUrl": "https://example.com/docs/dismantling-0001",
             "cathodeMaterial": [{ "name": "LFP", "weightPct": 32.0 }]
+        }),
+    );
+    // The v2.12.0 keys, beside the earlier ones they supersede or stand beside.
+    merge(
+        &mut value,
+        json!({
+            "euDeclarationOfConformityDocument": {
+                "url": "https://example.com/docs/eu-doc-0001.pdf",
+                "mediaType": "application/pdf",
+                "title": "EU declaration of conformity file"
+            },
+            "dismantlingInformationDocument": {
+                "url": "https://example.com/docs/dismantling-0001",
+                "mediaType": "application/pdf",
+                "title": "Dismantling document"
+            },
+            "sparePartsDocument": {
+                "url": "https://example.com/docs/spare-parts-0001",
+                "mediaType": "application/pdf",
+                "title": "Spare part replacements"
+            },
+            "safetyMeasuresDocument": {
+                "url": "https://example.com/docs/safety-0001",
+                "mediaType": "application/pdf",
+                "title": "Safety measures document"
+            },
+            "testReportDocument": {
+                "url": "https://example.com/docs/test-report-0001",
+                "mediaType": "application/pdf",
+                "title": "Compliance test report"
+            },
+            "wasteBatteryManagement": {
+                "endUserRoleInWastePrevention": "Avoid mechanical damage and follow the usage instructions.",
+                "endUserRoleInSeparateCollection": "Do not dispose of batteries as unsorted municipal waste.",
+                "separateCollectionPoints": "Municipal collection points.",
+                "takeBackCollectionPoints": "Retailers that sell batteries.",
+                "preparationForReuseFacilities": "Authorised refurbishers.",
+                "preparationForRepurposingFacilities": "Authorised repurposers.",
+                "wasteBatteryTreatmentFacilities": "Authorised treatment plants.",
+                "wasteBatterySafetyInstructions": "Isolate damaged units in a dry container.",
+                "batteryLabelSymbolMeaning": "The crossed-out bin means separate collection.",
+                "batterySubstancesImpact": "Lithium compounds can harm waters if released."
+            },
+            "chemicalSymbols": ["cadmium", "lead"],
+            "detailedComposition": "Cathode: LiFePO4; anode: graphite; electrolyte: LiPF6 in organic carbonates"
         }),
     );
     merge(
