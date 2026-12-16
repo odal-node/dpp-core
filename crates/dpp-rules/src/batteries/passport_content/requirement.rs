@@ -203,19 +203,76 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // outside the three categories the guidance covers at all.
     ("markingInformation", M, M, M),
     // 1(q), guidance row 41, Art. 13(5): "cadmium or lead symbol if
-    // applicable" — the same words for all three categories.
-    ("hazardSymbol", C, C, C),
-    ("euDeclarationOfConformity", M, M, M),
-    ("wasteBatteryInformation", M, M, M),
+    // applicable" — the same words for all three categories. `chemicalSymbols`
+    // lists every symbol; the single `hazardSymbol` it supersedes has no row,
+    // like the other superseded fields that stay readable.
+    ("chemicalSymbols", C, C, C),
+    // 1(r). The typed reference supersedes the bare `euDeclarationOfConformity`.
+    ("euDeclarationOfConformityDocument", M, M, M),
+    // 1(s): the ten Art. 74(1) items, each mandatory for every category. A row
+    // names its member by a dotted path from the top of the data. The single
+    // `wasteBatteryInformation` text they supersede has no row, and is never
+    // read as any one of them.
+    (
+        "wasteBatteryManagement.endUserRoleInWastePrevention",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.endUserRoleInSeparateCollection",
+        M,
+        M,
+        M,
+    ),
+    ("wasteBatteryManagement.separateCollectionPoints", M, M, M),
+    ("wasteBatteryManagement.takeBackCollectionPoints", M, M, M),
+    (
+        "wasteBatteryManagement.preparationForReuseFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.preparationForRepurposingFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.wasteBatteryTreatmentFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.wasteBatterySafetyInstructions",
+        M,
+        M,
+        M,
+    ),
+    ("wasteBatteryManagement.batteryLabelSymbolMeaning", M, M, M),
+    ("wasteBatteryManagement.batterySubstancesImpact", M, M, M),
     // ── Annex XIII points 2 and 3 ──────────────────────────────────────────
+    // 2(a): the structured active materials, and the detailed composition as
+    // text beside them.
     ("cathodeMaterial", M, M, M),
     ("anodeMaterial", M, M, M),
     ("electrolyteMaterial", M, M, M),
+    ("detailedComposition", M, M, M),
+    // 2(b): the part numbers and the contacts state their content themselves, and
+    // the document giving the replacement details is a third row beside them.
     ("componentPartNumbers", M, M, M),
     ("sparePartsContacts", M, M, M),
-    ("disassemblyInstructionsUrl", M, M, M),
+    ("sparePartsDocument", M, M, M),
+    // 2(c). The typed reference supersedes the bare `disassemblyInstructionsUrl`.
+    ("dismantlingInformationDocument", M, M, M),
+    // 2(d) and 3: the text states the measures and the results, and the document
+    // is a row beside it.
     ("safetyMeasures", M, M, M),
+    ("safetyMeasuresDocument", M, M, M),
     ("testReportResults", M, M, M),
+    ("testReportDocument", M, M, M),
     // ── Annex XIII point 4 — the individual-battery tier ───────────────────
     // 4(a): mandatory for EV and LMT, "if applicable" for industrial.
     ("dynamicPerformance", M, M, C),
@@ -260,7 +317,9 @@ fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
 /// What a battery of `battery_type` owes for the passport field `field`.
 ///
 /// `field` is the **wire** name — `expectedLifetimeCycles`, not
-/// `expected_lifetime_cycles` — because this crate is `no_std` and zero-dep and
+/// `expected_lifetime_cycles`. A member of an object is named by its dotted path
+/// from the top of the data, `wasteBatteryManagement.separateCollectionPoints`,
+/// where the block's members are owed one by one. It is the wire name because this crate is `no_std` and zero-dep and
 /// is consumed both by the domain types and by the Wasm product group plugins, which
 /// see JSON and never the Rust struct.
 ///
@@ -311,7 +370,9 @@ fn requirements(
     })
 }
 
-/// Every field this category must carry, in table order.
+/// Every field this category must carry, in table order. A name may be a dotted
+/// path to a member of an object (see [`annex_xiii_requirement`]), which a caller
+/// reads by walking the path.
 ///
 /// The publish gate's input. Iterating the table rather than exposing it keeps
 /// the rows private, so a caller cannot come to depend on their order or arity.

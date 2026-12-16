@@ -19,6 +19,10 @@ use proptest::prelude::*;
 use serde_json::{Map, Number, Value};
 
 const KEY_ID: &str = "issuer";
+/// The pattern a document reference's `mediaType` declares: it takes no marker, since a
+/// media type is a bare `type/subtype`, so it gets one that reads.
+const MEDIA_TYPE_PATTERN: &str =
+    "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
 const ISSUED_AT: i64 = 1_789_000_000;
 const PUBLIC_ONLY_GROUPS: &[(&str, &str)] = &[
     (
@@ -664,6 +668,7 @@ fn schema_instance(
                 _ if timestamp => "2026-01-01T00:00:00Z",
                 _ if url => "https://example.com/",
                 (_, Some("^[0-9]{14}$")) => "09506000134352",
+                (_, Some(media_type)) if media_type == MEDIA_TYPE_PATTERN => "application/pdf",
                 (_, Some("^[A-Z]{2}$")) => "DE",
                 (_, Some(did)) if did.starts_with("^did:") => "did:web:example.com",
                 _ => "public",

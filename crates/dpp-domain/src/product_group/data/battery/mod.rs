@@ -18,6 +18,7 @@ mod temperature_range;
 #[cfg(test)]
 mod tests;
 mod usage_history;
+mod waste_battery_management;
 
 pub use category::BatteryType;
 pub use chemistry::BatteryChemistry;
@@ -34,3 +35,4 @@ pub use state_of_health::StateOfHealth;
 pub use status::BatteryStatus;
 pub use temperature_range::TemperatureRange;
 pub use usage_history::UsageHistory;
+pub use waste_battery_management::WasteBatteryManagement;

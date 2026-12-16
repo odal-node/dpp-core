@@ -95,7 +95,7 @@ pub use crate::{
         MattressData, ProductGroup, ProductGroupData, ProductionRoute, RepairCriterion,
         RepairabilityScore, StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry,
         SvhcSubstance, SystemBoundary, TemperatureRange, TextileData, ToyData, TyreData,
-        UnmodelledPayload, UsageHistory,
+        UnmodelledPayload, UsageHistory, WasteBatteryManagement,
     },
     status::PassportStatus,
     transfer::{

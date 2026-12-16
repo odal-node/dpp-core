@@ -25,7 +25,7 @@ pub use battery::{
     BatteryChemistry, BatteryData, BatteryStatus, BatteryType, DueDiligenceOperatorScope,
     DynamicPerformance, EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol,
     HazardousSubstance, MaterialComposition, StateOfChargeReading, StateOfHealth, TemperatureRange,
-    UsageHistory,
+    UsageHistory, WasteBatteryManagement,
 };
 pub use common::{CriticalRawMaterial, ProductionRoute, SvhcSubstance};
 pub use construction::ConstructionData;

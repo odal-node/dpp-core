@@ -15,6 +15,31 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`BatteryData` gains eight fields, and the battery content table asks for the typed forms.**
+  Battery schema v2.12.0 states five pointers to documents as typed references, the ten
+  waste-battery items of Art. 74(1) points (a) to (f) of Regulation (EU) 2023/1542 one by one,
+  every Art. 13(5) symbol as a list, and the detailed composition of Annex XIII point 2(a) as
+  text. Each goes under a **new key**, beside the key it improves on, which keeps its type and
+  stays readable as a legacy field: a passport written by this build is read by a build that
+  knows only the earlier keys, and such a build refuses a known key in a new shape. The new
+  keys are `euDeclarationOfConformityDocument` (public) beside `euDeclarationOfConformity`,
+  `dismantlingInformationDocument` (restricted) beside `disassemblyInstructionsUrl`,
+  `wasteBatteryManagement` (public) beside `wasteBatteryInformation`, `chemicalSymbols`
+  (public) beside `hazardSymbol`, `sparePartsDocument`, `safetyMeasuresDocument` (restricted)
+  and `testReportDocument` (conformity), and `detailedComposition` (restricted). The last three
+  stand beside `componentPartNumbers` and `sparePartsContacts`, `safetyMeasures` and
+  `testReportResults`, which state part numbers, contacts, measures and results themselves and
+  stay current. `wasteBatteryInformation` is never read as any one of the ten items. No new
+  text member records a language. The content table drops the rows of `euDeclarationOfConformity`,
+  `disassemblyInstructionsUrl`, `wasteBatteryInformation` and `hazardSymbol`, and adds a row for
+  each new key (each of the ten waste items has its own, named by its dotted path): a battery
+  draft that states only a superseded key is refused at first publish until it states the typed
+  form, though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
+  `dismantling_information_document: None`, `spare_parts_document: None`,
+  `safety_measures_document: None`, `test_report_document: None`,
+  `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
+  to existing `BatteryData` struct literals. (#787, #810, #825)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -100,6 +125,39 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
 ### Added
+
+- **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
+  can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
+  names, and carries no language. The `url` is a locator and is checked with
+  `check_web_locator`: an absolute `http` or `https` URL with a host, in printable ASCII, the
+  scheme in any letter case. The media type is stored as the operator declares it, and is never
+  fetched and never guessed from the extension of the link. A blank title is refused. The checks
+  run on construction and on reading, so a stored reference that could not have been built cannot
+  be read, and a member this build does not know is ignored, so a reference a later build writes
+  still reads. Battery uses it first. (#810)
+
+- **`dpp-rules` gains `check_media_type` and `is_media_type`.** In `dpp_rules::common::media_type`,
+  they check a bare `type/subtype` of RFC 6838 section 4.2 restricted names, up to 127
+  characters each, and refuse parameters. They check syntax only: that a type is registered is
+  IANA's to say. (#810)
+
+- **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
+  chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
+  an earlier key and not in its place, are under Breaking. Every new property carries
+  `x-disclosure`, the schema and the type are checked against each other by the schema
+  parity tests, and a pass-through lens reads a v2.11.0 document forward. The AAS battery
+  submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
+  two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
+
+- **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
+  now emits the EU declaration of conformity, the dismantling information, the spare part
+  replacement details, the safety measures and the compliance test report results as the model's
+  related resource, with its `contentType` from the stored media type, its `url` and its
+  `resourceTitle` from the title. A passport that states only the superseded bare reference
+  leaves the element out, with the reason, and no content type is invented. `chemicalSymbol`
+  lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
+  and the detailed composition stay out, each with the reason that the model keys them by
+  language and core records none. (#787, #810, #825)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.

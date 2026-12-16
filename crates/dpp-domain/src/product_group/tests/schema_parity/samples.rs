@@ -11,6 +11,7 @@ use crate::product_group::data::electronics::{
     IndexScopeExclusion, PriorityPartScores, RepairabilityIndexDeclaration,
 };
 use crate::product_group::*;
+use crate::test_support::{sample_document, sample_waste_battery_management};
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
     ProductIdentifier::gs1(crate::Gtin::parse("09506000134352").expect("valid GTIN literal"))
@@ -174,6 +175,14 @@ pub(super) fn battery() -> ProductGroupData {
             }]),
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::BelowTurnoverThreshold),
+        eu_declaration_of_conformity_document: Some(sample_document("declaration-of-conformity")),
+        dismantling_information_document: Some(sample_document("dismantling")),
+        spare_parts_document: Some(sample_document("spare-parts")),
+        safety_measures_document: Some(sample_document("safety-measures")),
+        test_report_document: Some(sample_document("test-report")),
+        waste_battery_management: Some(sample_waste_battery_management()),
+        chemical_symbols: Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead]),
+        detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
     }))
 }
 

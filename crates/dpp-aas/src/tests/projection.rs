@@ -103,6 +103,7 @@ fn the_point_1_conditions_and_safety_data_project() {
     let mut data = battery_data_with_due_diligence();
     data.usable_extinguishing_agent = Some("Class D dry powder".into());
     data.hazard_symbol = Some(HazardSymbol::Cadmium);
+    data.chemical_symbols = Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead]);
     data.commercial_warranty_period_months = Some(96);
     data.recycled_content_reporting_year = Some(2026);
     data.expected_lifetime_reference_test = Some("IEC 62660-1:2018".into());
@@ -131,6 +132,8 @@ fn the_point_1_conditions_and_safety_data_project() {
     for id in [
         "usableExtinguishingAgent",
         "hazardSymbol",
+        "chemicalSymbols",
+        "chemicalSymbol_1",
         "commercialWarrantyPeriodMonths",
         "recycledContentReportingYear",
         "expectedLifetimeReferenceTest",
@@ -145,4 +148,33 @@ fn the_point_1_conditions_and_safety_data_project() {
     assert!(json.contains("minC") && json.contains("maxC"));
     // Nickel sulfate is Annex VI Part A point 8 content and public.
     assert!(json.contains("7786-81-4"));
+}
+
+/// The dismantling information is projected as a reference, like the bare link it
+/// supersedes, and stays in the restricted tier: a public reader does not receive it.
+#[test]
+fn the_dismantling_document_projects_to_a_restricted_audience_only() {
+    let mut data = battery_data_with_due_diligence();
+    data.dismantling_information_document = Some(
+        dpp_domain::DocumentReference::new(
+            "https://example.invalid/docs/dismantling.pdf",
+            "application/pdf",
+            None,
+        )
+        .expect("a valid document reference"),
+    );
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+
+    let rendered = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+    let restricted = rendered(Audience::LegitimateInterest);
+    assert!(restricted.contains("dismantlingInformationDocument"));
+    assert!(restricted.contains("https://example.invalid/docs/dismantling.pdf"));
+    let public = rendered(Audience::Public);
+    assert!(!public.contains("dismantlingInformationDocument"));
+    assert!(!public.contains("dismantling.pdf"));
 }

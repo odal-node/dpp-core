@@ -168,6 +168,16 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             }]),
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::Subject),
+        eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
+            "declaration-of-conformity",
+        )),
+        dismantling_information_document: Some(crate::test_support::sample_document("dismantling")),
+        spare_parts_document: Some(crate::test_support::sample_document("spare-parts")),
+        safety_measures_document: Some(crate::test_support::sample_document("safety-measures")),
+        test_report_document: Some(crate::test_support::sample_document("test-report")),
+        waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
+        chemical_symbols: Some(vec![HazardSymbol::Cadmium, HazardSymbol::Lead]),
+        detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
     };
 
     let registry = VersionedSchemaRegistry::new();

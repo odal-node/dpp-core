@@ -38,7 +38,7 @@ pub use data::{
     FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, MaterialComposition,
     MattressData, ProductGroupData, ProductionRoute, StateOfChargeReading, StateOfHealth,
     SteelData, SurfactantEntry, SvhcSubstance, TemperatureRange, TextileData, ToyData, TyreData,
-    UnmodelledPayload, UsageHistory,
+    UnmodelledPayload, UsageHistory, WasteBatteryManagement,
 };
 pub use group::ProductGroup;
 pub use payload::ProductGroupPayload;

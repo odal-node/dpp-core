@@ -12,6 +12,8 @@ use super::operator_scope::DueDiligenceOperatorScope;
 use super::state_of_health::StateOfHealth;
 use super::temperature_range::TemperatureRange;
 use super::usage_history::UsageHistory;
+use super::waste_battery_management::WasteBatteryManagement;
+use crate::document::DocumentReference;
 use crate::identifier::ProductIdentifier;
 use crate::product_group::{BatteryChemistry, BatteryStatus, BatteryType, CarbonFootprintClass};
 
@@ -162,7 +164,14 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub critical_raw_materials: Option<Vec<CriticalRawMaterial>>,
 
-    /// URL or text for disassembly / dismantling instructions (Annex XIII §6).
+    /// **Legacy.** URL or text for disassembly / dismantling instructions
+    /// (Annex XIII §6).
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value
+    /// under its own name, and so a build that knows only this key still reads a
+    /// passport that carries it. New passports populate
+    /// [`dismantling_information_document`](Self::dismantling_information_document),
+    /// which states the media type of the document beside its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disassembly_instructions_url: Option<String>,
 
@@ -435,19 +444,40 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marking_information: Option<String>,
 
-    /// The Art. 13(5) chemical symbol, where one applies — **an Annex XIII point
-    /// 1(q) item**, since corrigendum C4 brought Art. 13(5) inside that point.
-    /// The article names exactly two symbols, so this is closed.
+    /// **Legacy.** The Art. 13(5) chemical symbol, where one applies — **an
+    /// Annex XIII point 1(q) item**, since corrigendum C4 brought Art. 13(5)
+    /// inside that point. The article names exactly two symbols, so this is
+    /// closed.
+    ///
+    /// It holds **one** symbol, and a battery over both the cadmium and the lead
+    /// threshold carries both, so it could not state that battery. Retained so a
+    /// record written against v2.11.0 or earlier keeps its value, and so a build
+    /// that knows only this key still reads a passport that carries it. New
+    /// passports populate [`chemical_symbols`](Self::chemical_symbols).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hazard_symbol: Option<HazardSymbol>,
 
-    /// Reference to the EU declaration of conformity under Art. 18 — Annex XIII
-    /// point 1(r).
+    /// **Legacy.** Reference to the EU declaration of conformity under Art. 18 —
+    /// Annex XIII point 1(r), as one bare string.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`eu_declaration_of_conformity_document`](Self::eu_declaration_of_conformity_document),
+    /// which states the media type of the declaration beside its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity: Option<String>,
 
-    /// Information on the prevention and management of waste batteries required
-    /// by Art. 74(1) points (a) to (f) — Annex XIII point 1(s).
+    /// **Legacy.** Information on the prevention and management of waste batteries
+    /// required by Art. 74(1) points (a) to (f) — Annex XIII point 1(s), as one
+    /// text.
+    ///
+    /// That information is several distinct items, and one text cannot say which
+    /// answers which. Retained so a record written against v2.11.0 or earlier
+    /// keeps its value under its own name, and **never read as any one of the
+    /// items**: a rule that picked one would manufacture the distinction the
+    /// split exists to record. New passports populate
+    /// [`waste_battery_management`](Self::waste_battery_management).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waste_battery_information: Option<String>,
 
@@ -510,6 +540,79 @@ pub struct BatteryData {
     /// until it is declared. See [`DueDiligenceOperatorScope`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_diligence_operator_scope: Option<DueDiligenceOperatorScope>,
+
+    // ── v2.12.0 — typed document references, waste items, symbols ────────
+    // Each new key sits beside the one it improves on, which stays as it was: a
+    // passport written by this build is read by a build that knows only the
+    // earlier keys, and a build refuses a known key in a new shape. A key goes
+    // under a new name, never into a new type.
+    /// The EU declaration of conformity under Art. 18 — Annex XIII point 1(r) —
+    /// as a typed reference to the declaration. Supersedes
+    /// [`eu_declaration_of_conformity`](Self::eu_declaration_of_conformity).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eu_declaration_of_conformity_document: Option<DocumentReference>,
+
+    /// The dismantling information — Annex XIII point 2(c) — as a typed reference
+    /// to the document. `restricted`. Supersedes
+    /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dismantling_information_document: Option<DocumentReference>,
+
+    /// The document giving the spare part replacement details — Annex XIII point
+    /// 2(b) — as a typed reference. `restricted`.
+    ///
+    /// **Added beside**, not in place of,
+    /// [`component_part_numbers`](Self::component_part_numbers) and
+    /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
+    /// part numbers and the contacts themselves, and are not pointers to a
+    /// document, so both stay current.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spare_parts_document: Option<DocumentReference>,
+
+    /// The document setting out the safety measures — Annex XIII point 2(d) — as
+    /// a typed reference. `restricted`.
+    ///
+    /// **Added beside** [`safety_measures`](Self::safety_measures), which states
+    /// the measures as text and stays current: it is not a pointer to a document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub safety_measures_document: Option<DocumentReference>,
+
+    /// The test reports proving compliance with the Regulation and any act
+    /// adopted under it — **Annex XIII point 3** — as a typed reference to the
+    /// document. `conformity`.
+    ///
+    /// **Added beside** [`test_report_results`](Self::test_report_results), which
+    /// states the results as text and stays current: it is not a pointer to a
+    /// document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_report_document: Option<DocumentReference>,
+
+    /// The Art. 74(1) points (a) to (f) waste-battery information, one text per
+    /// item — Annex XIII point 1(s). Supersedes
+    /// [`waste_battery_information`](Self::waste_battery_information). See
+    /// [`WasteBatteryManagement`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waste_battery_management: Option<WasteBatteryManagement>,
+
+    /// Every Art. 13(5) chemical symbol the battery is marked with — Annex XIII
+    /// point 1(q). A battery over both the cadmium and the lead threshold carries
+    /// both. Supersedes [`hazard_symbol`](Self::hazard_symbol).
+    ///
+    /// A list, each symbol stated once. An empty list states nothing: a battery
+    /// that carries no symbol leaves the key out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chemical_symbols: Option<Vec<HazardSymbol>>,
+
+    /// The detailed composition of the battery, as plain text — Annex XIII point
+    /// 2(a). `restricted`.
+    ///
+    /// Beside, and not instead of, the structured
+    /// [`cathode_material`](Self::cathode_material),
+    /// [`anode_material`](Self::anode_material) and
+    /// [`electrolyte_material`](Self::electrolyte_material), which carry the
+    /// active materials by weight. The text holds no language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detailed_composition: Option<String>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

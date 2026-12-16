@@ -49,6 +49,45 @@ fn a_covered_category_is_warned_about_missing_mandatory_content() {
     );
 }
 
+/// A member of an object is named by its dotted path, and is absent when the object or the
+/// member is: the ten waste items are owed one by one, and one stated item takes only itself
+/// off the list.
+#[test]
+fn a_waste_item_is_owed_by_its_own_path() {
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    let message = |data: &serde_json::Value| {
+        BatteryPlugin
+            .calculate_metrics(data)
+            .unwrap()
+            .warnings
+            .into_iter()
+            .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+            .expect("content is missing")
+            .message
+    };
+    let none = message(&data);
+    assert!(
+        none.contains("wasteBatteryManagement.endUserRoleInWastePrevention")
+            && none.contains("wasteBatteryManagement.batterySubstancesImpact"),
+        "{none}"
+    );
+
+    data["wasteBatteryManagement"] = json!({ "endUserRoleInWastePrevention": "Avoid damage." });
+    let one = message(&data);
+    assert!(
+        !one.contains("wasteBatteryManagement.endUserRoleInWastePrevention"),
+        "{one}"
+    );
+    assert!(
+        one.contains("wasteBatteryManagement.separateCollectionPoints"),
+        "{one}"
+    );
+    // The superseded text names no item and takes none off the list.
+    data["wasteBatteryInformation"] = json!("Return to a collection point.");
+    assert!(message(&data).contains("wasteBatteryManagement.takeBackCollectionPoints"));
+}
+
 /// The guidance covers EV, LMT and industrial batteries and says nothing
 /// about portable or SLI ones. Silence is not a requirement to invent.
 #[test]

@@ -88,12 +88,16 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // oversight — a distinction the absence itself cannot make:
     //
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
-    //   `markingInformation`, `wasteBatteryInformation`. This submodel is a
+    //   `euDeclarationOfConformityDocument`, `markingInformation`,
+    //   `wasteBatteryInformation`, `wasteBatteryManagement`. This submodel is a
     //   technical-data snapshot, and a reference to a document is not a
     //   property of the asset.
     // - **Annex XIII points 2 and 3** — `componentPartNumbers`,
-    //   `sparePartsContacts`, `safetyMeasures`, `testReportResults`. Same
-    //   reason: documents and contacts. They are still carried on the passport
+    //   `sparePartsContacts`, `sparePartsDocument`, `safetyMeasures`,
+    //   `safetyMeasuresDocument`, `testReportResults`, `testReportDocument`,
+    //   `detailedComposition`. Same reason: documents and contacts. The one
+    //   exception is the dismantling information, projected as a reference
+    //   like the `disassemblyInstructionsUrl` it supersedes. They are still carried on the passport
     //   and still gated by their disclosure classes; they just do not project.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
@@ -166,6 +170,24 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     );
     if let Some(ref sym) = b.hazard_symbol {
         elements.push(string_property("hazardSymbol", &enum_wire_str(sym), None));
+    }
+    // Annex XIII point 1(q), Art. 13(5): every symbol the battery is marked with.
+    // The symbols themselves, so a property of the asset like the single one above.
+    if let Some(symbols) = b.chemical_symbols.as_ref().filter(|s| !s.is_empty()) {
+        let items = symbols
+            .iter()
+            .enumerate()
+            .map(|(i, sym)| {
+                string_property(&format!("chemicalSymbol_{i}"), &enum_wire_str(sym), None)
+            })
+            .collect();
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "chemicalSymbols".to_owned(),
+                value: items,
+                semantic_id: None,
+            },
+        ));
     }
     if let Some(months) = b.commercial_warranty_period_months {
         elements.push(integer_property(
@@ -250,6 +272,11 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     if let Some(ref url) = b.disassembly_instructions_url {
         elements.push(AasSubmodelElement::ReferenceElement(
             AasReference::external("disassemblyInstructionsUrl", url),
+        ));
+    }
+    if let Some(ref document) = b.dismantling_information_document {
+        elements.push(AasSubmodelElement::ReferenceElement(
+            AasReference::external("dismantlingInformationDocument", document.url()),
         ));
     }
 
