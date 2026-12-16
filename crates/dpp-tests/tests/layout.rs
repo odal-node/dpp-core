@@ -593,6 +593,7 @@ const TIERS: &[(&str, u8)] = &[
     ("compliance", 2),
     ("credential", 2),
     ("disclosure", 2),
+    ("document", 2),
     ("facility", 2),
     ("field_error", 2),
     ("manufacturer", 2),

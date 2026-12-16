@@ -14,9 +14,10 @@
     "2.8.0",
     "2.9.0",
     "2.10.0",
-    "2.11.0"
+    "2.11.0",
+    "2.12.0"
   ],
-  "currentSchemaVersion": "2.11.0",
+  "currentSchemaVersion": "2.12.0",
   "productCategories": [
     "portable",
     "industrial",
@@ -26,6 +27,7 @@
   ],
   "disclosure": {
     "disassemblyInstructionsUrl": "restricted",
+    "dismantlingInformationDocument": "restricted",
     "cathodeMaterial": "restricted",
     "anodeMaterial": "restricted",
     "electrolyteMaterial": "restricted",
@@ -38,8 +40,12 @@
     "usageHistory": "individual",
     "componentPartNumbers": "restricted",
     "sparePartsContacts": "restricted",
+    "sparePartsDocument": "restricted",
     "safetyMeasures": "restricted",
-    "testReportResults": "conformity"
+    "safetyMeasuresDocument": "restricted",
+    "testReportResults": "conformity",
+    "testReportDocument": "conformity",
+    "detailedComposition": "restricted"
   },
   "plugin": "product-group-battery"
 }

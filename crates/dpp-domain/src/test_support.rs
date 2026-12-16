@@ -71,6 +71,43 @@ pub(crate) fn sample_passport() -> Passport {
     }
 }
 
+/// The schema version the catalog marks current for `product_group`, which a draft carrying
+/// that product group's data declares when it is to be published: first publish holds the
+/// data to the declared version.
+pub(crate) fn current_schema_version(product_group: &str) -> String {
+    crate::catalog::ProductGroupCatalog::new()
+        .current_schema_version(product_group)
+        .expect("the catalog knows the product group")
+        .to_owned()
+}
+
+/// A valid document reference to `https://example.invalid/docs/<name>.pdf`.
+pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference {
+    crate::document::DocumentReference::new(
+        format!("https://example.invalid/docs/{name}.pdf"),
+        "application/pdf",
+        Some(format!("Document {name}")),
+    )
+    .expect("a valid document reference")
+}
+
+/// All ten waste-battery items, each stated.
+pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBatteryManagement {
+    let text = |item: &str| Some(format!("Text of {item}"));
+    crate::product_group::WasteBatteryManagement {
+        end_user_role_in_waste_prevention: text("waste prevention"),
+        end_user_role_in_separate_collection: text("separate collection"),
+        separate_collection_points: text("separate collection points"),
+        take_back_collection_points: text("take-back points"),
+        preparation_for_reuse_facilities: text("re-use facilities"),
+        preparation_for_repurposing_facilities: text("repurposing facilities"),
+        waste_battery_treatment_facilities: text("treatment facilities"),
+        waste_battery_safety_instructions: text("safety instructions"),
+        battery_label_symbol_meaning: text("label meaning"),
+        battery_substances_impact: text("substances impact"),
+    }
+}
+
 /// A minimal, valid `BatteryData` (LFP chemistry, a real check-digit-valid GTIN).
 pub(crate) fn sample_battery_data() -> BatteryData {
     BatteryData {
@@ -117,6 +154,14 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         battery_status: None,
         usage_history: None,
         due_diligence_operator_scope: None,
+        eu_declaration_of_conformity_document: None,
+        dismantling_information_document: None,
+        spare_parts_document: None,
+        safety_measures_document: None,
+        test_report_document: None,
+        waste_battery_management: None,
+        chemical_symbols: None,
+        detailed_composition: None,
         recycled_content_reporting_year: None,
         rated_capacity_kwh: None,
         carbon_footprint_class: None,

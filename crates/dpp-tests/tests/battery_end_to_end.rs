@@ -21,9 +21,9 @@ use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_audi
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
-    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass, Gtin,
-    ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
-    RepairabilityScore,
+    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
+    ChemicalSymbols, DocumentReference, Gtin, HazardSymbol, ManufacturerInfo, MaterialComposition,
+    MaterialEntry, Passport, ProductGroup, ProductGroupData, RepairabilityScore,
 };
 use dpp_tests::fixtures::base_passport;
 use dpp_vc::credential::{
@@ -130,6 +130,26 @@ fn make_battery_passport() -> Passport {
                 battery_status: None,
                 usage_history: None,
                 due_diligence_operator_scope: None,
+                eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
+                dismantling_information_document: Some(document("dismantling")),
+                spare_parts_document: Some(document("spare-parts")),
+                safety_measures_document: Some(document("safety-measures")),
+                test_report_document: Some(document("test-report")),
+                // The block is non-exhaustive, so it is read from its wire form.
+                waste_battery_management: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "endUserRoleInWastePrevention": "Use the battery as the manual says.",
+                        "separateCollectionPoints": "Municipal collection points."
+                    }))
+                    .expect("the waste items"),
+                ),
+                chemical_symbols: Some(
+                    ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+                        .expect("two different symbols"),
+                ),
+                detailed_composition: Some(
+                    "LiFePO4 cathode, graphite anode, LiPF6 electrolyte".into(),
+                ),
                 expected_lifetime: None,
                 recycled_content_reporting_year: None,
                 rated_capacity_kwh: Some(0.32),
@@ -185,6 +205,16 @@ fn make_battery_passport() -> Passport {
     }
 }
 
+/// A typed reference to `https://voltdynamics.example.com/docs/<name>.pdf`.
+fn document(name: &str) -> DocumentReference {
+    DocumentReference::new(
+        format!("https://voltdynamics.example.com/docs/{name}.pdf"),
+        "application/pdf",
+        None,
+    )
+    .expect("a valid document reference")
+}
+
 #[test]
 fn battery_passport_serialisation_round_trip() {
     let passport = make_battery_passport();
@@ -202,6 +232,16 @@ fn battery_passport_serialisation_round_trip() {
         assert_eq!(bd.battery_chemistry, BatteryChemistry::Lfp);
         assert_eq!(bd.expected_lifetime_cycles, Some(6000));
         assert_eq!(bd.battery_type, BatteryType::Ev);
+        assert_eq!(
+            bd.chemical_symbols.as_ref().map(ChemicalSymbols::as_slice),
+            Some([HazardSymbol::Cadmium, HazardSymbol::Lead].as_slice())
+        );
+        assert_eq!(
+            bd.test_report_document
+                .as_ref()
+                .map(DocumentReference::media_type),
+            Some("application/pdf")
+        );
         assert_eq!(bd.cathode_material.as_ref().unwrap().len(), 1);
         assert_eq!(bd.critical_raw_materials.as_ref().unwrap().len(), 1);
         assert_eq!(

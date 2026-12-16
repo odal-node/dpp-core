@@ -181,6 +181,19 @@ No property or requirement changed.
 | `usageHistory/operatingConditions/[]/recordedAt` | constraint changed | none | `format="date-time"` |
 | `usageHistory/stateOfCharge/[]/recordedAt` | constraint changed | none | `format="date-time"` |
 
+### v2.11.0 → v2.12.0 · additive
+
+| Property | Change | Before | After |
+|---|---|---|---|
+| `chemicalSymbols` | added | absent | `array\|null` |
+| `detailedComposition` | added | absent | `string\|null` |
+| `dismantlingInformationDocument` | added | absent | `object\|null` |
+| `euDeclarationOfConformityDocument` | added | absent | `object\|null` |
+| `safetyMeasuresDocument` | added | absent | `object\|null` |
+| `sparePartsDocument` | added | absent | `object\|null` |
+| `testReportDocument` | added | absent | `object\|null` |
+| `wasteBatteryManagement` | added | absent | `object\|null` |
+
 ## construction
 
 

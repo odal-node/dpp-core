@@ -59,13 +59,14 @@ fn battery_descriptor_is_complete() {
     // replaced the mandatory gtin with the EN 18219 clause 5 productIdentifier;
     // v2.8.0 follows the battery passport guidance v2.0; v2.9.0 labels the
     // members of materialComposition as restricted as their arrays; v2.10.0 adds
-    // the operator's Art. 47 due diligence declaration; v2.11.0 is current and
-    // declares the format of its typed date fields.
+    // the operator's Art. 47 due diligence declaration; v2.11.0 declares the
+    // format of its typed date fields; v2.12.0 is current and adds typed document
+    // references, the ten waste-battery items and the list of chemical symbols.
     // Older versions stay registered so passports already validated against
     // them remain verifiable.
     assert!(battery.schema_versions.contains(&"2.8.0".to_string()));
     assert!(battery.schema_versions.contains(&"2.9.0".to_string()));
-    assert_eq!(battery.current_schema_version, "2.11.0");
+    assert_eq!(battery.current_schema_version, "2.12.0");
     assert_eq!(battery.plugin.as_deref(), Some("product-group-battery"));
 }
 
@@ -75,7 +76,7 @@ fn resolve_schema_version_new_vs_existing() {
     // New passport (stored = None) → catalog current version.
     assert_eq!(
         catalog.resolve_schema_version("battery", None).as_deref(),
-        Some("2.11.0")
+        Some("2.12.0")
     );
     // Existing passport → its stored version is authoritative, even if old.
     assert_eq!(
