@@ -102,50 +102,64 @@ fn a_rate_is_stated_at_the_instant_it_was_measured_in_utc() {
 }
 
 #[test]
-fn a_rate_that_does_not_convert_to_a_finite_number_is_not_stated() {
-    let mut data: BatteryData = battery("lmt");
-    let Some(health) = data.state_of_health.as_deref_mut() else {
-        panic!("the fixture states a state of health");
+fn a_series_with_a_rate_that_does_not_convert_is_not_stated_at_all() {
+    let at = |text: &str| {
+        chrono::DateTime::parse_from_rfc3339(text)
+            .expect("a time")
+            .to_utc()
     };
-    let at = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
-        .expect("a time")
-        .to_utc();
-    let later = chrono::DateTime::parse_from_rfc3339("2026-02-01T00:00:00Z")
-        .expect("a time")
-        .to_utc();
-    if let dpp_domain::StateOfHealth::StationaryOrLmt {
-        self_discharge_rate_series,
-        ..
-    } = health
-    {
-        *self_discharge_rate_series = Some(vec![
-            SelfDischargeReading::new(at, 2.0, SelfDischargeUnit::PercentPerYear),
-            // Twelve times this overflows, and the figure is left out with its time.
-            SelfDischargeReading::new(later, f64::MAX, SelfDischargeUnit::PercentPerMonth),
-        ]);
+    // Twelve times the later rate overflows. Stating the rest would leave a hole in the
+    // evolution it describes, so the set is left out whole, with the not-finite reason.
+    for series in [
+        vec![
+            SelfDischargeReading::new(
+                at("2026-01-01T00:00:00Z"),
+                2.0,
+                SelfDischargeUnit::PercentPerYear,
+            ),
+            SelfDischargeReading::new(
+                at("2026-02-01T00:00:00Z"),
+                f64::MAX,
+                SelfDischargeUnit::PercentPerMonth,
+            ),
+        ],
+        vec![SelfDischargeReading::new(
+            at("2026-02-01T00:00:00Z"),
+            f64::MAX,
+            SelfDischargeUnit::PercentPerMonth,
+        )],
+        vec![
+            SelfDischargeReading::new(
+                at("2026-02-01T00:00:00Z"),
+                f64::NAN,
+                SelfDischargeUnit::PercentPerYear,
+            ),
+            SelfDischargeReading::new(
+                at("2026-03-01T00:00:00Z"),
+                1.0,
+                SelfDischargeUnit::PercentPerYear,
+            ),
+        ],
+    ] {
+        let mut data: BatteryData = battery("lmt");
+        if let Some(dpp_domain::StateOfHealth::StationaryOrLmt {
+            self_discharge_rate_series,
+            ..
+        }) = data.state_of_health.as_deref_mut()
+        {
+            *self_discharge_rate_series = Some(series);
+        }
+        let projection = project(&passport_with(data));
+        assert_eq!(
+            omitted(&projection, AccessLevel::Res3, "selfDischargingRateSet").reason,
+            "the recorded value is not a finite number"
+        );
+        assert!(!is_emitted(
+            &projection,
+            AccessLevel::Res3,
+            "selfDischargingRateSet"
+        ));
     }
-    let projection = project(&passport_with(data.clone()));
-    let set = res3(&projection, "selfDischargingRateSet");
-    assert_eq!(set["recordedTime"], json!("2026-01-01T00:00:00Z"));
-    assert_eq!(set["selfDischargingRate"], json!([percent(2.0)]));
-
-    if let Some(dpp_domain::StateOfHealth::StationaryOrLmt {
-        self_discharge_rate_series: Some(series),
-        ..
-    }) = data.state_of_health.as_deref_mut()
-    {
-        series.remove(0);
-    }
-    let projection = project(&passport_with(data));
-    assert_eq!(
-        omitted(&projection, AccessLevel::Res3, "selfDischargingRateSet").reason,
-        "the recorded value is not a finite number"
-    );
-    assert!(!is_emitted(
-        &projection,
-        AccessLevel::Res3,
-        "selfDischargingRateSet"
-    ));
 }
 
 #[test]

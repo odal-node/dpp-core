@@ -243,8 +243,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
   and `recordedTime` is the time of the newest rate. A rate stored per month is multiplied by
   twelve, a conversion `percent_per_year` names and states where the value is emitted, as
-  `ohms_from_milliohms` does for a resistance. A rate that is not a finite number once converted
-  is left out. `remainingCapacity` and `remainingPowerCapability` are emitted only from the
+  `ohms_from_milliohms` does for a resistance. A series in which any rate is not a finite
+  number once converted is not stated at all, because leaving one rate out would leave a hole
+  in the evolution; the set is listed as omitted, with that reason. `remainingCapacity` and `remainingPowerCapability` are emitted only from the
   values stored in ampere-hours and watts, and never computed from a percentage; where only the
   percentages are stored the elements are listed as omitted, with that reason.
   `numberOfChargingCycles` and `numberOfDischargingCycles` are each stored count as the model's

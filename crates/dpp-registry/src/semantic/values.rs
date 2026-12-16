@@ -124,12 +124,13 @@ pub(super) fn percent_per_year(reading: &SelfDischargeReading) -> Result<f64, Pr
     }
 }
 
-/// The model's `selfDischargingRateSet` for a series of dated rates, or `None` when no rate
-/// of the series converts to a finite number: such a rate is not stated.
+/// The model's `selfDischargingRateSet` for a series of dated rates, or `None` when any rate
+/// of the series does not convert to a finite number.
 ///
-/// `recordedTime` is the newest stated rate's time, and `selfDischargingRate` is the series in
-/// time order, each rate in percent per year by [`percent_per_year`]. Rates of one moment keep
-/// the order they were stored in.
+/// `recordedTime` is the newest rate's time, and `selfDischargingRate` is the series in time
+/// order, each rate in percent per year by [`percent_per_year`]. Rates of one moment keep the
+/// order they were stored in. A series is stated whole or not at all: leaving one rate out
+/// would leave a hole in the evolution the set describes.
 ///
 /// # Errors
 ///
@@ -140,9 +141,10 @@ pub(super) fn self_discharging_rate_set(
     let mut stated: Vec<(DateTime<Utc>, f64)> = Vec::with_capacity(readings.len());
     for reading in readings {
         let rate = percent_per_year(reading)?;
-        if rate.is_finite() {
-            stated.push((reading.recorded_at, rate));
+        if !rate.is_finite() {
+            return Ok(None);
         }
+        stated.push((reading.recorded_at, rate));
     }
     // `sort_by_key` is stable.
     stated.sort_by_key(|(at, _)| *at);
