@@ -339,7 +339,8 @@ not sit side by side under near-identical names.
 
 **Legacy fields.** `state_of_health_pct`, `round_trip_efficiency_pct`,
 `internal_resistance_mohm`, `eu_declaration_of_conformity`, `disassembly_instructions_url`,
-`waste_battery_information` and `hazard_symbol` are superseded but kept: a stored record
+`waste_battery_information`, `hazard_symbol`, `safety_measures` and `test_report_results`
+are superseded but kept: a stored record
 keeps its value under the name it was written with. The type's own doc comment gives the
 rule, and explains why deletion is reserved for cases where keeping the field is itself
 the defect.
@@ -348,22 +349,24 @@ the defect.
 build is read by an older one, and an older build ignores a key it does not know but
 refuses a known key in a shape it does not accept. A fetched passport is signed and cannot
 be rewritten, so a changed type would make it unreadable for good. Schema v2.12.0 follows
-the rule for five fields:
+the rule for six fields:
 
 | New key | Supersedes | Holds |
 |---|---|---|
 | `euDeclarationOfConformityDocument` | `euDeclarationOfConformity` | a `DocumentReference` |
 | `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentReference` |
+| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentReference` |
+| `testReportDocument` | `testReportResults` | a `DocumentReference` |
 | `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each plain text |
 | `chemicalSymbols` | `hazardSymbol` | every Art. 13(5) symbol, as a list |
 
 `wasteBatteryInformation` is never read as any one of the ten items: it holds one text and
-says nothing about which item it answers. Three more fields are added beside fields that
-stay current, because the existing ones state content and are not pointers to a document:
-`sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`),
-`safetyMeasuresDocument` (beside `safetyMeasures`) and `testReportDocument` (beside
-`testReportResults`). `detailedComposition` is plain text beside the structured material
-arrays. None of the text fields records a language.
+says nothing about which item it answers. Two more fields are added beside fields that
+stay current: `sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`)
+and `detailedComposition`, plain text beside the structured material arrays. Each Annex XIII
+point is owed once in the content table: the part numbers and contacts owe point 2(b), and
+the structured materials owe point 2(a), so those two new fields are optional and have no
+row. None of the text fields records a language.
 
 A `DocumentReference` is a link, a media type and an optional title. The link is a locator,
 checked as an absolute `http` or `https` URL. The media type is stored as the operator

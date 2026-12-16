@@ -22,19 +22,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   text. Each goes under a **new key**, beside the key it improves on, which keeps its type and
   stays readable as a legacy field: a passport written by this build is read by a build that
   knows only the earlier keys, and such a build refuses a known key in a new shape. The new
-  keys are `euDeclarationOfConformityDocument` (public) beside `euDeclarationOfConformity`,
-  `dismantlingInformationDocument` (restricted) beside `disassemblyInstructionsUrl`,
-  `wasteBatteryManagement` (public) beside `wasteBatteryInformation`, `chemicalSymbols`
-  (public) beside `hazardSymbol`, `sparePartsDocument`, `safetyMeasuresDocument` (restricted)
-  and `testReportDocument` (conformity), and `detailedComposition` (restricted). The last three
-  stand beside `componentPartNumbers` and `sparePartsContacts`, `safetyMeasures` and
-  `testReportResults`, which state part numbers, contacts, measures and results themselves and
-  stay current. `wasteBatteryInformation` is never read as any one of the ten items. No new
-  text member records a language. The content table drops the rows of `euDeclarationOfConformity`,
-  `disassemblyInstructionsUrl`, `wasteBatteryInformation` and `hazardSymbol`, and adds a row for
-  each new key (each of the ten waste items has its own, named by its dotted path): a battery
-  draft that states only a superseded key is refused at first publish until it states the typed
-  form, though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
+  keys are `euDeclarationOfConformityDocument` (public) superseding `euDeclarationOfConformity`,
+  `dismantlingInformationDocument` (restricted) superseding `disassemblyInstructionsUrl`,
+  `safetyMeasuresDocument` (restricted) superseding `safetyMeasures`, `testReportDocument`
+  (conformity) superseding `testReportResults`, `wasteBatteryManagement` (public) superseding
+  `wasteBatteryInformation`, `chemicalSymbols` (public) superseding `hazardSymbol`,
+  `sparePartsDocument` (restricted) beside `componentPartNumbers` and `sparePartsContacts`, and
+  `detailedComposition` (restricted) beside the structured material arrays. `safetyMeasures`
+  and `testReportResults` are now superseded: they keep their type and their class and still
+  read. `wasteBatteryInformation` is never read as any one of the ten items. No new text member
+  records a language. Each Annex XIII point is owed once in the content table. The table drops
+  the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
+  `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
+  a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
+  `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
+  dotted path) and `chemicalSymbols`. `sparePartsDocument` and `detailedComposition` carry no
+  row and are optional: point 2(b) is owed through `componentPartNumbers` and
+  `sparePartsContacts`, and point 2(a) through the structured composition. A battery draft that
+  states only a superseded key is refused at first publish until it states the typed form,
+  though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
   `dismantling_information_document: None`, `spare_parts_document: None`,
   `safety_measures_document: None`, `test_report_document: None`,
   `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`

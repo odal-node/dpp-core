@@ -254,24 +254,24 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("wasteBatteryManagement.batteryLabelSymbolMeaning", M, M, M),
     ("wasteBatteryManagement.batterySubstancesImpact", M, M, M),
     // ── Annex XIII points 2 and 3 ──────────────────────────────────────────
-    // 2(a): the structured active materials, and the detailed composition as
-    // text beside them.
+    // Each point is owed once. Where a field stands beside another for the same
+    // point and does not supersede it, only the one that states the law's own
+    // words has a row, and the other is optional.
+    //
+    // 2(a): the structured active materials. `detailedComposition`, the same
+    // point as plain text, has no row: the point is owed through these three.
     ("cathodeMaterial", M, M, M),
     ("anodeMaterial", M, M, M),
     ("electrolyteMaterial", M, M, M),
-    ("detailedComposition", M, M, M),
-    // 2(b): the part numbers and the contacts state their content themselves, and
-    // the document giving the replacement details is a third row beside them.
+    // 2(b): the part numbers and the contacts. `sparePartsDocument`, a document
+    // giving the replacement details, has no row: the point is owed through these.
     ("componentPartNumbers", M, M, M),
     ("sparePartsContacts", M, M, M),
-    ("sparePartsDocument", M, M, M),
     // 2(c). The typed reference supersedes the bare `disassemblyInstructionsUrl`.
     ("dismantlingInformationDocument", M, M, M),
-    // 2(d) and 3: the text states the measures and the results, and the document
-    // is a row beside it.
-    ("safetyMeasures", M, M, M),
+    // 2(d) and 3. The typed references supersede the texts `safetyMeasures` and
+    // `testReportResults`, which have no row.
     ("safetyMeasuresDocument", M, M, M),
-    ("testReportResults", M, M, M),
     ("testReportDocument", M, M, M),
     // ── Annex XIII point 4 — the individual-battery tier ───────────────────
     // 4(a): mandatory for EV and LMT, "if applicable" for industrial.

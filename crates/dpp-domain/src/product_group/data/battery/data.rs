@@ -498,7 +498,13 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spare_parts_contacts: Option<String>,
 
-    /// Safety measures — Annex XIII point 2(d). `restricted`.
+    /// **Legacy.** Safety measures as one text — Annex XIII point 2(d).
+    /// `restricted`.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`safety_measures_document`](Self::safety_measures_document).
     ///
     /// Distinct from [`BatteryData::usable_extinguishing_agent`], which Annex VI
     /// Part A point 9 makes *public*: the same subject matter sits in two tiers
@@ -506,8 +512,14 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub safety_measures: Option<String>,
 
-    /// Results of the test reports proving compliance with this Regulation and
-    /// any act adopted under it — **Annex XIII point 3**.
+    /// **Legacy.** Results of the test reports proving compliance with this
+    /// Regulation and any act adopted under it — **Annex XIII point 3**, as one
+    /// text.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`test_report_document`](Self::test_report_document).
     ///
     /// `conformity`: point 3 is the one tier reserved to authorities alone. A
     /// holder of a legitimate interest does not receive it, and neither does the
@@ -564,26 +576,21 @@ pub struct BatteryData {
     /// **Added beside**, not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
     /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
-    /// part numbers and the contacts themselves, and are not pointers to a
-    /// document, so both stay current.
+    /// part numbers and the contacts themselves, and both stay current. The
+    /// document is optional, because the point is owed through them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spare_parts_document: Option<DocumentReference>,
 
     /// The document setting out the safety measures — Annex XIII point 2(d) — as
-    /// a typed reference. `restricted`.
-    ///
-    /// **Added beside** [`safety_measures`](Self::safety_measures), which states
-    /// the measures as text and stays current: it is not a pointer to a document.
+    /// a typed reference. `restricted`. Supersedes
+    /// [`safety_measures`](Self::safety_measures).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub safety_measures_document: Option<DocumentReference>,
 
     /// The test reports proving compliance with the Regulation and any act
     /// adopted under it — **Annex XIII point 3** — as a typed reference to the
-    /// document. `conformity`.
-    ///
-    /// **Added beside** [`test_report_results`](Self::test_report_results), which
-    /// states the results as text and stays current: it is not a pointer to a
-    /// document.
+    /// document. `conformity`. Supersedes
+    /// [`test_report_results`](Self::test_report_results).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_report_document: Option<DocumentReference>,
 
@@ -610,7 +617,8 @@ pub struct BatteryData {
     /// [`cathode_material`](Self::cathode_material),
     /// [`anode_material`](Self::anode_material) and
     /// [`electrolyte_material`](Self::electrolyte_material), which carry the
-    /// active materials by weight. The text holds no language.
+    /// active materials by weight. The text is optional, because the point is
+    /// owed through the structured composition. It holds no language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_composition: Option<String>,
 }
