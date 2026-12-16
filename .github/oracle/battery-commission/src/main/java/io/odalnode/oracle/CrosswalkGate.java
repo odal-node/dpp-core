@@ -102,7 +102,8 @@ final class CrosswalkGate {
     /** Replace the first core path that starts with {@code prefix}, in the first entry that has one. */
     private static ObjectNode replaceCore(ObjectNode crosswalk, String prefix, String with) {
         for (JsonNode entry : entries(crosswalk)) {
-            ArrayNode core = (ArrayNode) entry.path("core");
+            // A not-carried or out-of-core entry has no core paths to replace.
+            if (!(entry.path("core") instanceof ArrayNode core)) continue;
             for (int i = 0; i < core.size(); i++) {
                 if (core.get(i).asString().startsWith(prefix)) {
                     core.set(i, with);

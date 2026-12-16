@@ -23,7 +23,8 @@ import tools.jackson.databind.JsonNode;
  *       battery JSON Schema under the schemas directory. A path is dotted from the root of
  *       {@code productGroupData}, with {@code []} for each array item, as {@code
  *       usageHistory.stateOfCharge[].stateOfChargePct}. A path through a {@code oneOf} or a
- *       {@code $ref} definition is declared when any alternative declares it. What this proves: the
+ *       {@code $ref} definition is declared when any alternative declares it. A {@code $ref} is followed
+ *       by its whole JSON Pointer into the same schema, and any other form is refused. What this proves: the
  *       schema names that member at that position. It does not prove the member is required, nor that
  *       it has the CIRPASS-2 meaning.
  *   <li>{@code envelope:} The passport's own members, against the JSON-LD context the corpus carries as
@@ -61,7 +62,7 @@ final class CoreDeclarations {
         Path latest = latest(schemas);
         JsonNode schema = Commission.read(latest);
         Set<String> battery = new TreeSet<>();
-        schemaPaths(schema, schema.path("definitions"), "", new ArrayList<>(), battery);
+        schemaPaths(schema, schema, "", new ArrayList<>(), battery);
         if (battery.isEmpty()) throw new IllegalStateException(latest + " declares no member");
         return new CoreDeclarations(latest.getFileName().toString(), battery, contextPaths(corpus));
     }
@@ -108,7 +109,7 @@ final class CoreDeclarations {
     // -- the battery schema ------------------------------------------------------------------
 
     /** Collect the dotted paths a (sub)schema declares beneath {@code prefix}; {@code refs} breaks a cycle. */
-    private static void schemaPaths(JsonNode node, JsonNode definitions, String prefix, List<String> refs,
+    private static void schemaPaths(JsonNode node, JsonNode root, String prefix, List<String> refs,
             Set<String> into) {
         for (String keyword : node.propertyNames()) {
             if (REFUSED.contains(keyword)) {
@@ -120,41 +121,51 @@ final class CoreDeclarations {
         }
         JsonNode ref = node.path("$ref");
         if (ref.isString()) {
-            String name = ref.asString().substring(ref.asString().lastIndexOf('/') + 1);
-            if (refs.contains(name)) return;
-            JsonNode target = definitions.path(name);
-            if (target.isMissingNode()) throw new IllegalStateException("a $ref to a definition that is not there: " + name);
-            refs.add(name);
-            schemaPaths(target, definitions, prefix, refs, into);
+            // The whole pointer names the target, not its last segment: "#/$defs/x" and
+            // "#/definitions/x" are different schemas. Only a pointer into this document is read.
+            String pointer = ref.asString();
+            if (!pointer.startsWith("#/")) {
+                throw new ShapePaths.Unhandled("a $ref that is not a JSON Pointer into this schema (" + pointer + ")",
+                    "at " + (prefix.isEmpty() ? "the root" : prefix));
+            }
+            if (refs.contains(pointer)) return;
+            JsonNode target = root.at(pointer.substring(1));
+            if (target.isMissingNode()) throw new IllegalStateException("a $ref to a location that is not there: " + pointer);
+            refs.add(pointer);
+            schemaPaths(target, root, prefix, refs, into);
             refs.removeLast();
         }
-        for (JsonNode alternative : node.path("oneOf")) schemaPaths(alternative, definitions, prefix, refs, into);
+        for (JsonNode alternative : node.path("oneOf")) schemaPaths(alternative, root, prefix, refs, into);
         for (var member : node.path("properties").properties()) {
             String path = prefix.isEmpty() ? member.getKey() : prefix + "." + member.getKey();
             into.add(path);
-            schemaPaths(member.getValue(), definitions, path, refs, into);
+            schemaPaths(member.getValue(), root, path, refs, into);
         }
         JsonNode items = node.path("items");
-        if (items.isObject()) schemaPaths(items, definitions, prefix + "[]", refs, into);
+        if (items.isObject()) schemaPaths(items, root, prefix + "[]", refs, into);
     }
 
     // -- the passport context ------------------------------------------------------------------
 
     private static Set<String> contextPaths(JsonNode corpus) {
+        Set<String> paths = new TreeSet<>();
+        for (var term : passportTerms(corpus).properties()) {
+            String key = term.getKey();
+            // Keywords and the prefix declarations ("dpp": "https://...#") are not members.
+            if (key.startsWith("@") || isNamespace(term.getValue()) || PRODUCT_DATA.equals(key)) continue;
+            paths.add(key);
+            scope(term.getValue().path("@context"), key, paths);
+        }
+        if (paths.isEmpty()) throw new IllegalStateException("the passport context declares no member");
+        return paths;
+    }
+
+    /** The inline term map of the context labelled {@link #CONTEXT_LABEL}: its first object with "@version". */
+    private static JsonNode passportTerms(JsonNode corpus) {
         for (JsonNode entry : corpus.path("contexts")) {
             if (!CONTEXT_LABEL.equals(entry.path("label").asString(""))) continue;
             for (JsonNode terms : entry.path("context")) {
-                if (!terms.isObject() || !terms.has("@version")) continue;
-                Set<String> paths = new TreeSet<>();
-                for (var term : terms.properties()) {
-                    String key = term.getKey();
-                    // Keywords and the prefix declarations ("dpp": "https://...#") are not members.
-                    if (key.startsWith("@") || isNamespace(term.getValue()) || PRODUCT_DATA.equals(key)) continue;
-                    paths.add(key);
-                    scope(term.getValue().path("@context"), key, paths);
-                }
-                if (paths.isEmpty()) throw new IllegalStateException("the passport context declares no member");
-                return paths;
+                if (terms.isObject() && terms.has("@version")) return terms;
             }
         }
         throw new IllegalStateException("the corpus has no context labelled \"" + CONTEXT_LABEL + "\" with an inline term map");

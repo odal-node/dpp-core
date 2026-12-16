@@ -167,7 +167,8 @@ item, as `battery:usageHistory.stateOfCharge[].stateOfChargePct`.
 
 - **`battery:`** is checked against the highest `vMAJOR.MINOR.PATCH.json` under
   `crates/dpp-domain/schemas/battery/`, chosen by version number and not by name. A path through a `oneOf` or a `$ref`
-  definition is declared when any alternative declares it. This proves the schema names that member at that position.
+  definition is declared when any alternative declares it. A `$ref` is followed by its whole JSON Pointer into the same
+  schema, and any other form is refused. This proves the schema names that member at that position.
   It does not prove the member is required, or that it means what CIRPASS-2's does.
 - **`envelope:`** is checked against the JSON-LD context core publishes, which the corpus carries as "the passport
   context". Core has no JSON Schema for the passport envelope, and the context is core's own machine-readable
