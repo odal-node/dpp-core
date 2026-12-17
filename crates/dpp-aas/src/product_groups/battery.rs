@@ -2,7 +2,8 @@ use dpp_domain::BatteryData;
 
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
-    double_property, enum_wire_str, integer_property, opt_enum_wire_str, string_property,
+    double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
+    string_property,
 };
 use crate::semantic_ids;
 
@@ -107,6 +108,11 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     //   of its list. Only the link projects: the media type, the title and the integrity
     //   of a reference do not. They are still carried on the passport
     //   and still gated by their disclosure classes; they just do not project.
+    // - **Texts keyed by language that are not properties of the asset** — the ten items
+    //   of `wasteBatteryManagement` and `detailedComposition` are the document-shaped
+    //   items listed above, and `usageHistory.negativeEventsDescription` is point 4(d)
+    //   below. Only the extinguishing agent and the two reference tests project as a
+    //   `MultiLanguageProperty`.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
     //
@@ -187,6 +193,20 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         b.not_in_use_temperature_reference_test,
         "notInUseTemperatureReferenceTest"
     );
+    // The texts keyed by language, beside the plain strings they supersede. A plain string is
+    // projected as it is stored and is never given a language here.
+    for (id_short, text) in [
+        ("extinguishingAgent", &b.extinguishing_agent),
+        ("cycleLifeReferenceTest", &b.cycle_life_reference_test),
+        (
+            "notInUseTemperatureRangeTest",
+            &b.not_in_use_temperature_range_test,
+        ),
+    ] {
+        if let Some(text) = text {
+            elements.push(multi_language_property(id_short, text, None));
+        }
+    }
     if let Some(ref sym) = b.hazard_symbol {
         elements.push(string_property("hazardSymbol", &enum_wire_str(sym), None));
     }

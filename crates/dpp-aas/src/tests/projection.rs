@@ -155,6 +155,55 @@ fn the_point_1_conditions_and_safety_data_project() {
     assert!(json.contains("7786-81-4"));
 }
 
+/// The extinguishing agent and the two reference tests project as a `MultiLanguageProperty` when
+/// they are stated by language, beside the plain strings they supersede, which project as they
+/// are and are never given a language. The other twelve texts keyed by language are not
+/// projected.
+#[test]
+fn the_texts_keyed_by_language_project_as_multi_language_properties() {
+    use dpp_domain::LocalizedText;
+    let text = |t: &str| LocalizedText::new([("en-IE", t), ("de-DE", "Deutsch")]).expect("a text");
+
+    let mut data = battery_data_with_due_diligence();
+    data.usable_extinguishing_agent = Some("Class D dry powder".into());
+    data.extinguishing_agent = Some(text("Dry powder"));
+    data.cycle_life_reference_test = Some(text("IEC 62660-1:2018"));
+    data.not_in_use_temperature_range_test = Some(text("IEC 62660-1 storage"));
+    data.detailed_composition = Some(text("LiFePO4"));
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let (_, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            .expect("masking");
+    let json = serde_json::to_value(&submodels).expect("serialises");
+    let battery = json
+        .as_array()
+        .and_then(|all| all.iter().find(|s| s["idShort"] == "BatteryTechnicalData"))
+        .expect("the battery submodel");
+    let elements = battery["submodelElements"].as_array().expect("elements");
+    let find = |id: &str| elements.iter().find(|e| e["idShort"] == id);
+
+    let agent = find("extinguishingAgent").expect("the agent projects");
+    assert_eq!(agent["modelType"], "MultiLanguageProperty");
+    assert_eq!(
+        agent["value"],
+        serde_json::json!([
+            { "language": "de-DE", "text": "Deutsch" },
+            { "language": "en-IE", "text": "Dry powder" }
+        ])
+    );
+    for id in ["cycleLifeReferenceTest", "notInUseTemperatureRangeTest"] {
+        assert_eq!(find(id).expect(id)["modelType"], "MultiLanguageProperty");
+    }
+    // The plain string is a plain property, with no language.
+    let legacy = find("usableExtinguishingAgent").expect("the legacy string projects");
+    assert_eq!(legacy["modelType"], "Property");
+    assert_eq!(legacy["value"], "Class D dry powder");
+    assert!(legacy.get("language").is_none());
+    // A text that is not a property of the asset is not projected.
+    assert!(find("detailedComposition").is_none());
+}
+
 /// The remaining usable energy joins the measured figures of the individual tier and
 /// reaches a reader who may see them. The state-of-health and use-history members added
 /// beside it stay where the mapper states them to be: not projected.

@@ -1,6 +1,11 @@
 //! Builders for AAS property elements.
 
-use crate::model::{AasCollection, AasDataType, AasProperty, AasSemId, AasSubmodelElement};
+use dpp_domain::LocalizedText;
+
+use crate::model::{
+    AasCollection, AasDataType, AasLangString, AasMultiLanguageProperty, AasProperty, AasSemId,
+    AasSubmodelElement,
+};
 
 /// The serde wire string for `value` — factors out the
 /// `serde_json::to_value(...).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default()`
@@ -60,6 +65,26 @@ pub fn string_property(
         id_short: id_short.into(),
         value_type: AasDataType::String,
         value: value.into(),
+        semantic_id: semantic_id.map(AasSemId::external),
+    })
+}
+
+/// Create a `MultiLanguageProperty` element from a text keyed by language: one
+/// `LangStringTextType` for each entry, in the order of the tags, the tag as the language.
+pub fn multi_language_property(
+    id_short: &str,
+    text: &LocalizedText,
+    semantic_id: Option<&str>,
+) -> AasSubmodelElement {
+    AasSubmodelElement::MultiLanguageProperty(AasMultiLanguageProperty {
+        id_short: id_short.into(),
+        value: text
+            .iter()
+            .map(|(language, text)| AasLangString {
+                language: language.to_owned(),
+                text: text.to_owned(),
+            })
+            .collect(),
         semantic_id: semantic_id.map(AasSemId::external),
     })
 }
