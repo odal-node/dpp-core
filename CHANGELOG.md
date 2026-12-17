@@ -308,12 +308,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
   dependency. (#814)
 
-- **The access policy classifies a language tag by the field that holds its map.** A key that is a
-  language tag under a parent takes that field's class. It was compared as a field name with the
-  separators dropped, which read `se-AL` as `seal`, an authority-only envelope field: a public
-  `extinguishingAgent` lost its `se-AL` entry, or became `{}` when that was the only one, and the
-  AAS projection then refused to read it back. The audience filter and the SD-JWT VC issuer both
-  classify through that lookup. (#814)
+- **The access policy classifies a language tag by the field that holds its map, unless a rule
+  names the tag.** A key that is a language tag under a parent takes that field's class. It was
+  compared as a field name with the separators dropped, which read `se-AL` as `seal`, an
+  authority-only envelope field: a public `extinguishingAgent` lost its `se-AL` entry, or became
+  `{}` when that was the only one, and the AAS projection then refused to read it back. A rule
+  that names the tag governs it, whatever the class of the field above: a custom schema that
+  classes `container.en-IE` as restricted under a public `container` has that class applied, and
+  the public audience does not receive the value, in the audience filter and in an SD-JWT VC,
+  where it is selectively disclosable. Tags are compared as tags, in either case, so `en-ie`
+  names `en-IE`, and `seal` is never a rule for `se-AL`. Only a tag that no rule names inherits.
+  The audience filter, the passport view and the SD-JWT VC issuer all classify through that
+  lookup. (#814)
 
 - **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
   case, writes it in canonical case, and refuses a tag that is not one through
@@ -327,10 +333,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   items, `detailedComposition` and `usageHistory.negativeEventsDescription`, are not projected to
   the AAS, as their plain-text forms were not. `multi_language_property` refuses a text longer
   than the 1023 characters an AAS language string holds with the new
-  `AasError::LanguageTextTooLong`, and never cuts it to fit. The registry projection emits all
-  fifteen as the Commission's language map, and `relatedResource.language` from a document's
-  language. A battery that holds only a legacy plain string still omits that element, with a reason
-  saying the text has no language. (#814)
+  `AasError::LanguageTextTooLong`, and never cuts it to fit. That refuses the whole export of the
+  passport, the shell and every submodel, and falls back to no plain string. A passport is
+  published without an AAS being built, and `LocalizedText` has no length limit, so a text no AAS
+  can carry is found when an export is asked for. **Integrations that need the AAS** build it
+  before they publish, and answer the refusal by correcting the text in a new revision, never by
+  rewriting the signed record. The registry projection emits all fifteen as the Commission's
+  language map, and `relatedResource.language` from a document's language. A battery that holds
+  only a legacy plain string still omits that element, with a reason saying the text has no
+  language. (#814)
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
   agrees with that comparison. A due diligence assurance list is now checked for a repeated

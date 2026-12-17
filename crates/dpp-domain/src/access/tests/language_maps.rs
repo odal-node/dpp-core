@@ -90,8 +90,122 @@ fn a_tag_with_no_field_above_it_is_still_classified_by_name() {
     );
 }
 
-/// What lets a tag take its parent's class is that no field is called one. A schema that
-/// named a field `se-AL` would have that field classed as its map.
+/// A custom schema: a public `container`, and one property of it named like a language tag
+/// that the schema classes as `child_class`.
+fn container_policy(tag: &str, child_class: &str) -> ProductGroupAccessPolicy {
+    let mut policy = ProductGroupAccessPolicy::from_schema(
+        "test",
+        "1.0.0",
+        &json!({
+            "properties": {
+                "container": {
+                    "type": "object",
+                    "x-disclosure": "public",
+                    "properties": {
+                        tag: { "type": "string", "x-disclosure": child_class }
+                    }
+                }
+            }
+        })
+        .to_string(),
+    )
+    .expect("schema has a root properties map");
+    // The envelope's keys apply anywhere, `seal` among them, as they do to a served passport.
+    policy.envelope_disclosure = ProductGroupAccessPolicy::passport_default().envelope_disclosure;
+    policy
+}
+
+/// A rule a schema states for a tag-named property governs that property. The tag is inherited
+/// from the map's field only where no rule names it: a restricted `container.en-IE` under a
+/// public `container` is withheld, as it was before tags were read as map entries.
+#[test]
+fn an_explicit_rule_for_a_tag_named_child_governs_it() {
+    let policy = container_policy("en-IE", "restricted");
+    let payload = json!({ "container": { "en-IE": "secret" } });
+
+    let public = filter_payload(&payload, &policy, Audience::Public);
+
+    assert!(
+        !public.filtered_data.to_string().contains("secret"),
+        "the public audience must not receive a restricted child: {:?}",
+        public.filtered_data
+    );
+    assert_eq!(public.redacted_fields, ["container.en-IE"]);
+
+    let interested = filter_payload(&payload, &policy, Audience::LegitimateInterest);
+
+    assert_eq!(
+        interested.filtered_data, payload,
+        "an audience the class is open to still receives it"
+    );
+}
+
+/// The rule is the child's own: a sibling tag the schema says nothing about is an entry of the
+/// map and keeps its parent's class.
+#[test]
+fn a_sibling_tag_with_no_rule_of_its_own_inherits_its_parent() {
+    let policy = container_policy("en-IE", "restricted");
+    let payload = json!({ "container": { "en-IE": "secret", "se-AL": "open" } });
+
+    let public = filter_payload(&payload, &policy, Audience::Public);
+
+    assert_eq!(
+        public.filtered_data,
+        json!({ "container": { "se-AL": "open" } })
+    );
+    assert_eq!(public.redacted_fields, ["container.en-IE"]);
+}
+
+/// A name that matches only once the separators are dropped is not a rule for the tag. `seal`
+/// is authority-only, and `container.se-AL` is a rule of its own, public: the child is
+/// classified by that rule, not floored by the envelope key it spells.
+#[test]
+fn an_explicit_rule_is_not_overruled_by_an_envelope_key_it_spells() {
+    let policy = container_policy("se-AL", "public");
+
+    assert_eq!(
+        policy.disclosure_for_path(&["container", "se-AL"], DocumentScope::ProductGroupData),
+        Disclosure::Public
+    );
+    assert_eq!(
+        policy.disclosure_for_path(&["seal"], DocumentScope::ProductGroupData),
+        Disclosure::Conformity,
+        "the envelope field itself is still what it was"
+    );
+}
+
+/// A bare rule names the tag at any depth, and a tag is read in either case, so a rule written
+/// `en-ie` governs a key written `en-IE`.
+#[test]
+fn a_bare_rule_for_a_tag_governs_it_whatever_the_case() {
+    let mut policy = served_policy();
+    policy
+        .field_disclosure
+        .insert("en-ie".to_owned(), Disclosure::Restricted);
+
+    assert_eq!(
+        policy.disclosure_for_path(&["container", "en-IE"], DocumentScope::ProductGroupData),
+        Disclosure::Restricted
+    );
+}
+
+/// The issuer pads an object's `_sd` array to what the policy can hide there, and it hides what
+/// this lookup says to hide, so a restricted tag-named child must be counted.
+#[test]
+fn a_restricted_tag_named_child_is_counted_as_concealable() {
+    let policy = container_policy("en-IE", "restricted");
+
+    assert_eq!(
+        policy.concealable_members(&["container"], DocumentScope::ProductGroupData),
+        1
+    );
+}
+
+/// A shipped passport has no field called like a language tag, so a tag key in one is always an
+/// entry of a map and takes its parent's class. A schema that named a field like a tag would
+/// have a rule of its own govern that field (`an_explicit_rule_for_a_tag_named_child_governs_it`),
+/// and whoever adds one should decide that is what they mean, since the same key could as well
+/// be an entry of a map.
 #[test]
 fn no_shipped_schema_names_a_field_like_a_language_tag() {
     let registry = crate::schemas::VersionedSchemaRegistry::new();
@@ -136,6 +250,6 @@ fn no_shipped_schema_names_a_field_like_a_language_tag() {
     assert!(checked > 0, "no policy keys were checked at all");
     assert!(
         named.is_empty(),
-        "a field is named like a language tag, and would be classed as the map above it: {named:?}"
+        "a field is named like a language tag, which the entries of a map are also called: {named:?}"
     );
 }

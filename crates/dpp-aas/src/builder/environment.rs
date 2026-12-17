@@ -36,6 +36,13 @@ pub enum AasError {
     /// [`MAX_LANG_STRING_TEXT_CHARS`](crate::property::MAX_LANG_STRING_TEXT_CHARS) characters.
     /// The text is not cut to fit: a shortened text would state less than the passport does,
     /// under the passport's name.
+    ///
+    /// **The whole export is refused, not the one element.** The domain accepts a text of any
+    /// length, and publishing does not build an AAS, so a passport can be signed and stored
+    /// with a translation that no AAS can carry, and the refusal then comes when a consumer
+    /// asks for the export. An integration that needs the AAS builds it before it publishes,
+    /// and treats this error as a reason to correct the text in a new revision. The signed
+    /// record is never rewritten to make an export fit.
     LanguageTextTooLong {
         /// The `idShort` of the element the text belongs to.
         id_short: String,
@@ -121,6 +128,14 @@ impl std::error::Error for AasError {}
 /// [`AasError::Masking`] if the filtered document no longer deserialises into a
 /// `Passport` — a required field was classified non-public, which is a policy
 /// defect rather than a caller error.
+///
+/// [`AasError::LanguageTextTooLong`] if a text the battery states by language, in
+/// `extinguishingAgent`, `cycleLifeReferenceTest` or `notInUseTemperatureRangeTest`, has an
+/// entry longer than an AAS language string holds. It refuses the whole result: the shell and
+/// every submodel, not that element alone, and no part of it falls back to the plain string
+/// a battery may also state. A text is never cut to fit. The passport is valid and stays so;
+/// only its AAS export is refused, and a caller that needs one checks by building it before
+/// it publishes, since publishing does not.
 pub fn build_aas_from_passport(
     passport: &Passport,
     identity: AssetIdentity<'_>,

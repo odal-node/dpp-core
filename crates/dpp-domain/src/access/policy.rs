@@ -718,25 +718,43 @@ impl ProductGroupAccessPolicy {
     ///
     /// # Language maps
     ///
-    /// A key that is a language tag (`en-IE`) under a parent is an entry of a
-    /// language map, a value of the field that holds the map, and takes that
-    /// field's class. It is never matched as a field name: names are compared with
-    /// the separators dropped, so `se-AL` would read as `seal`, an authority-only
-    /// envelope field, and a public text would lose its Swedish-Albanian entry, or
-    /// be left as `{}` when that was the only one.
+    /// A key that is a language tag (`en-IE`) under a parent is, unless a rule
+    /// says otherwise, an entry of a language map: a value of the field that holds
+    /// the map, and it takes that field's class. It is not matched as a field
+    /// name. Names are compared with the separators dropped, so `se-AL` would read
+    /// as `seal`, an authority-only envelope field, and a public text would lose
+    /// its Swedish-Albanian entry, or be left as `{}` when that was the only one.
     ///
-    /// A tag names no field, since a tag must be assigned by ISO and no schema
-    /// property is named like one
-    /// (`no_shipped_schema_names_a_field_like_a_language_tag`). The parent is
-    /// classified first by the caller, and the entry is reached only when the
-    /// parent is visible, so this widens nothing a reader could not already see.
+    /// **A rule that names the tag governs it.** A policy key whose last segment
+    /// is the same language tag — compared as a tag, in either case, so `en-ie`
+    /// names `en-IE` — is a rule for that child, and the rules that name it decide
+    /// its class exactly as they would any other field's: the most specific wins,
+    /// and a tie resolves to the most restrictive. Only those rules are consulted.
+    /// `seal` matches `se-AL` once the hyphen is dropped and is not a tag, so it
+    /// is never one of them. A custom schema may name a property like a tag
+    /// (`container.en-IE`), and the class it gives that property holds whatever
+    /// the class of `container`; inheriting past it would serve a restricted value
+    /// to an audience the schema withholds it from.
+    ///
+    /// Only a tag no rule names inherits. The parent is classified first by the
+    /// caller, and the entry is reached only when the parent is visible, so
+    /// inheriting widens nothing a reader could not already see. A tag with no
+    /// parent, at the root of a document, is a name and is read as one.
     #[must_use]
     pub fn disclosure_for_path(&self, path: &[&str], scope: DocumentScope) -> Disclosure {
-        if let [parent @ .., tag] = path
+        if let [parent @ .., key] = path
             && !parent.is_empty()
-            && canonical_language_tag(tag).is_ok()
+            && let Ok(tag) = canonical_language_tag(key)
         {
-            return self.disclosure_for_path(parent, scope);
+            let names_this_tag = |policy_key: &str| {
+                policy_key
+                    .rsplit('.')
+                    .next()
+                    .is_some_and(|leaf| canonical_language_tag(leaf).is_ok_and(|t| t == tag))
+            };
+            return self
+                .class_by_rules(path, scope, names_this_tag)
+                .unwrap_or_else(|| self.disclosure_for_path(parent, scope));
         }
 
         if scope == DocumentScope::Envelope
@@ -746,6 +764,20 @@ impl ProductGroupAccessPolicy {
             return Disclosure::Public;
         }
 
+        self.class_by_rules(path, scope, |_| true)
+            .unwrap_or(self.default_disclosure)
+    }
+
+    /// The class the policy keys that `applies` selects give `path`, by the rules
+    /// [`Self::disclosure_for_path`] describes, or `None` when none of them
+    /// reaches it. The universal conformity fields are a floor under whichever
+    /// are selected.
+    fn class_by_rules(
+        &self,
+        path: &[&str],
+        scope: DocumentScope,
+        applies: impl Fn(&str) -> bool,
+    ) -> Option<Disclosure> {
         let scoped = match scope {
             DocumentScope::ProductGroupData => Some(&self.field_disclosure),
             DocumentScope::Envelope => None,
@@ -757,6 +789,9 @@ impl ProductGroupAccessPolicy {
             .chain(std::iter::once(&self.envelope_disclosure))
             .flat_map(|map| map.iter())
         {
+            if !applies(policy_key) {
+                continue;
+            }
             let Some(depth) = path_suffix_depth(policy_key, path) else {
                 continue;
             };
@@ -772,11 +807,15 @@ impl ProductGroupAccessPolicy {
 
         // The universal conformity fields are a floor. A product rule that names one
         // of them more openly does not make it visible to a wider audience.
-        let class = best.map_or(self.default_disclosure, |(_, class)| class);
-        self.envelope_disclosure
-            .iter()
-            .filter(|(policy_key, _)| path_suffix_depth(policy_key, path).is_some())
-            .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor))
+        let (_, class) = best?;
+        Some(
+            self.envelope_disclosure
+                .iter()
+                .filter(|(policy_key, _)| {
+                    applies(policy_key) && path_suffix_depth(policy_key, path).is_some()
+                })
+                .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor)),
+        )
     }
 
     /// Get the disclosure class for a field, matched by normalized key name
