@@ -23,6 +23,11 @@ URL staying up. They are the evidence behind the JSON Schema row of
   under `tests/draft7/`, plus the repository's `LICENSE`.
 - Commit: `5b0ee1613e45fcc2bddac00e07c19cd49b00d8a8`.
 - Retrieved: 2026-10-06, except `uniqueItems.json`, retrieved 2026-12-16 at the same commit.
+- `minProperties.json` and `propertyNames.json` were **copied on 2026-12-17 from the copy of the suite
+  bundled in the `jsonschema` 0.58.5 crate**, the validator this workspace tests with, and were not
+  fetched from the commit above. The 20 other files in the table are byte-identical to that crate's
+  copies of them, which is why the pair is taken to be of the same revision. Compare the two with the
+  pinned commit the next time the table is refreshed.
 - Licence: MIT, in `test-suite/LICENSE`.
 
 | File | Size (bytes) | SHA-256 |
@@ -41,6 +46,7 @@ URL staying up. They are the evidence behind the JSON Schema row of
 | `test-suite/draft7/maximum.json` | 1474 | `b3094bf70bea8df1eb17c22a9afb47af1bcf3b8d6616bfb8bce95c1ee874e2e3` |
 | `test-suite/draft7/minItems.json` | 1116 | `706f786718b5af39ca447d006909aa3adba53ebffe450d97cc7773f47d97bb46` |
 | `test-suite/draft7/minLength.json` | 1287 | `6faf7b73d1eac9615da33147a05e0fdde90737b62a175d1ce2a9a0bc98eaaaa5` |
+| `test-suite/draft7/minProperties.json` | 1727 | `c958aade9248bf33ae2670171379671f0484aeec434c44c9f2adf4b87f39bcf7` |
 | `test-suite/draft7/minimum.json` | 1930 | `8e13e2a245ecffc0c39481430583ef3b11ce1ac3eb5d02617bfe6f8a022b1579` |
 | `test-suite/draft7/oneOf.json` | 7254 | `0eff07bc5ec108eb324aeb61d9ff130a3e689b0ab4b26af40561e6b1eda3a26c` |
 | `test-suite/draft7/optional/format/date-time.json` | 7997 | `704a361f215c08de56c9aac3ba9b1db674ba7ad097fe286b4bbe5ed8f19a79b6` |
@@ -48,6 +54,7 @@ URL staying up. They are the evidence behind the JSON Schema row of
 | `test-suite/draft7/optional/format/uri.json` | 8802 | `b35144c96aa5042d1464b14cabfdff5cf7d761bb34b84eb9b07ec54a68ffe1f9` |
 | `test-suite/draft7/pattern.json` | 1539 | `92f42bdbf24f20b2b6378a8dfa882a8b40746170303f5dbe5b4cade420599507` |
 | `test-suite/draft7/properties.json` | 7305 | `b8246287c2b214d0e17ed4b1904b92cfde803d52546a901ce123a7ecce5b75cb` |
+| `test-suite/draft7/propertyNames.json` | 4657 | `847e2fb9ba870632c9a13c04133511a3af9d98165de56df64c99b1d6f2eac355` |
 | `test-suite/draft7/ref.json` | 30314 | `217aebe267fab77ff9bb3332d559054cf1602077abb3395dae417c0b6db6d789` |
 | `test-suite/draft7/required.json` | 4527 | `66946289772a5e931835060187b18e63bc215fbebf981b2d40d1c945145676f4` |
 | `test-suite/draft7/type.json` | 13408 | `091aa31e688df20891de7884878b527745ddac0a3ced6d19a5ea4aa075dbbe00` |
