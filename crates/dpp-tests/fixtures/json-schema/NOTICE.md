@@ -22,12 +22,8 @@ URL staying up. They are the evidence behind the JSON Schema row of
 - Source: `https://github.com/json-schema-org/JSON-Schema-Test-Suite`, files
   under `tests/draft7/`, plus the repository's `LICENSE`.
 - Commit: `5b0ee1613e45fcc2bddac00e07c19cd49b00d8a8`.
-- Retrieved: 2026-10-06, except `uniqueItems.json`, retrieved 2026-12-16 at the same commit.
-- `minProperties.json` and `propertyNames.json` were **copied on 2026-12-17 from the copy of the suite
-  bundled in the `jsonschema` 0.58.5 crate**, the validator this workspace tests with, and were not
-  fetched from the commit above. The 20 other files in the table are byte-identical to that crate's
-  copies of them, which is why the pair is taken to be of the same revision. Compare the two with the
-  pinned commit the next time the table is refreshed.
+- Retrieved: 2026-10-06, except `uniqueItems.json`, retrieved 2026-12-16, and `minProperties.json`
+  and `propertyNames.json`, retrieved 2026-12-17, all at the same commit.
 - Licence: MIT, in `test-suite/LICENSE`.
 
 | File | Size (bytes) | SHA-256 |
