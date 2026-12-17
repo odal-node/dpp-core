@@ -184,10 +184,38 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
     //
     // `redact_passport` now owns policy resolution, the filter, both backstops
     // and the proof strip. Everything downstream of this line is projection.
+    let unread = match passport.product_group_data.as_ref() {
+        Some(dpp_domain::ProductGroupData::Unread {
+            product_group,
+            reason,
+            ..
+        }) => Some((product_group.clone(), reason.clone())),
+        _ => None,
+    };
     let view = redact_passport(passport, audience).into_value();
 
+    if let Some((product_group, reason)) = unread {
+        // The redacted view is intentionally allowed to omit schema-required
+        // fields. Preserve exactly the audience-filtered payload without
+        // attempting to turn it back into typed product-group data.
+        let mut envelope = view.clone();
+        let payload = envelope
+            .as_object_mut()
+            .and_then(|object| object.remove("productGroupData"));
+        let mut masked: Passport = serde_json::from_value(envelope)
+            .map_err(|error| AasError::Masking(format!("redacted envelope is invalid: {error}")))?;
+        if let Some(payload) = payload.filter(|payload| !payload.is_null()) {
+            masked.product_group_data = Some(dpp_domain::ProductGroupData::Unread {
+                product_group,
+                payload,
+                reason,
+            });
+        }
+        return Ok(masked);
+    }
+
     serde_json::from_value(view)
-        .map_err(|e| AasError::Masking(format!("redacted document no longer valid: {e}")))
+        .map_err(|error| AasError::Masking(format!("redacted document no longer valid: {error}")))
 }
 
 /// Build a complete [`AasEnvironment`] — the self-contained document form,

@@ -121,10 +121,27 @@ A non-additive change to `product_group_data` is allowed when it ships with:
 `Passport::from_stored` then upcasts a stored document through the registered lens chain
 before deserialising it.
 
-**A lens may refuse.** Battery documents before `v2.5.0` are a documented refusal: `v2.5.0`
-made `batteryType` required, because Annex VI Part A point 2 makes the battery category
-mandatory public content, and no lens can invent a category for a record that predates the
-requirement. Refusing is correct; inventing a value would be a fabricated regulatory claim.
+If the direct read and lens-upcast read both fail, `from_stored` has one narrower fallback:
+for a **known** product group, it validates the complete `productGroupData` payload against
+the schema version recorded on that document. If that schema accepts the payload, the read
+keeps the original tagged object and the typed deserialization error as
+`ProductGroupData::Unread`. This covers, for example, a thirteen- or fourteen-digit GS1
+identifier whose shape passes JSON Schema but whose check digit the typed identifier refuses
+(GS1 General Specifications Standard, Release 26.0, §7.9.1). The payload is serialised back
+unchanged; it is not upgraded or repaired.
+
+This is a stored-read fallback, not an input relaxation: deserialising a request body into
+`ProductGroupData` still refuses a bad GTIN. A payload the recorded schema rejects, an unknown
+product group, or an envelope failure is still refused by `from_stored`. `Unread` is never
+eligible for a write: first publish and typed validation refuse it as **not evaluated**, and a
+registry coherence check does the same rather than passing with no typed fields to compare.
+
+**A lens may refuse, and the schema gate decides whether the raw fallback applies.** Battery
+documents before `v2.5.0` may lack `batteryType`, which `v2.5.0` made required because Annex VI
+Part A point 2 makes the category mandatory public content. If the recorded older schema
+accepts such a document but no lens can supply the category, the read retains it as `Unread`;
+it does not invent a regulatory claim, and the write gate refuses the unevaluated data. If the
+recorded schema rejects it, `from_stored` still refuses it.
 
 **None of this reaches the envelope.** There is no envelope lens, so an envelope change
 has exactly one allowed form: additive, per §3.
@@ -161,8 +178,10 @@ the two surfaces need opposite failure behaviour.
 | Can it be rewritten? | **yes**, by its owner | **never, by anyone** |
 | Right failure mode | **loud**: name a problem its owner can fix | **tolerant**: it must keep parsing indefinitely |
 
-For a stored document, refusing to read is a good failure: it is visible, and the owner of
-the bytes can migrate them.
+For a stored document that fails its recorded schema, refusing to read is a good failure: it
+is visible, and the owner of the bytes can migrate them. A schema-valid payload that only the
+current typed model cannot read is instead retained as `Unread`, but cannot be written or
+given a passing typed check.
 
 For a fetched one it is not. A passport fetched from another operator is signed and
 belongs to them. It cannot be migrated into a new shape, not by us, and not by them

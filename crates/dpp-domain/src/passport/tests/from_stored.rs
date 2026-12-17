@@ -5,6 +5,7 @@ use super::super::*;
 use crate::catalog::ProductGroupCatalog;
 use crate::error::dpp::DppError;
 use crate::product_group::{ProductGroup, ProductGroupData};
+use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
 use semver::Version;
 
@@ -31,6 +32,98 @@ fn from_stored_reads_current_shape_directly() {
     let back = Passport::from_stored(doc, &lenses, &catalog).expect("current shape reads as-is");
     assert_eq!(back.id, passport.id);
     assert_eq!(back.product_group_data, passport.product_group_data);
+}
+
+#[test]
+fn from_stored_reads_a_schema_valid_battery_with_a_wrong_gtin_check_digit() {
+    let passport = Passport {
+        product_group: ProductGroup::Battery,
+        product_group_data: Some(ProductGroupData::Battery(Box::new(
+            crate::test_support::sample_battery_data(),
+        ))),
+        schema_version: crate::test_support::current_schema_version("battery"),
+        ..crate::test_support::sample_passport()
+    };
+    let mut doc = serde_json::to_value(&passport).expect("serialise");
+    doc["productGroupData"]["productIdentifier"]["gtin"] = "09506000134351".into();
+
+    let mut schema_instance = doc["productGroupData"].clone();
+    schema_instance
+        .as_object_mut()
+        .expect("product group data is an object")
+        .remove("productGroup");
+    assert!(
+        VersionedSchemaRegistry::new()
+            .validate_strict("battery", &passport.schema_version, &schema_instance)
+            .is_ok()
+    );
+    assert!(
+        serde_json::from_value::<Passport>(doc.clone()).is_err(),
+        "ordinary input deserialization remains strict"
+    );
+
+    let mut back = Passport::from_stored(
+        doc.clone(),
+        &LensRegistry::new(),
+        &ProductGroupCatalog::new(),
+    )
+    .expect("a schema-valid stored passport remains readable");
+    assert_eq!(serde_json::to_value(&back).expect("serialise back"), doc);
+    assert!(matches!(
+        back.product_group_data.as_ref(),
+        Some(ProductGroupData::Unread { .. })
+    ));
+    let Some(ProductGroupData::Unread { reason, .. }) = back.product_group_data.as_ref() else {
+        panic!("the wrong GTIN check digit must be retained as unread")
+    };
+    assert!(reason.contains("GTIN check digit invalid"), "{reason}");
+    assert!(crate::product::ProductIdentity::from_passport(&back).is_none());
+
+    for check in [
+        back.check_declared_schema(),
+        back.check_mandatory_content(),
+        back.check_category_content(),
+        back.validate(),
+        back.transition_to(crate::status::PassportStatus::Published),
+    ] {
+        let error = check.expect_err("an unread payload is never a passing verdict");
+        assert!(error.to_string().contains("not evaluated"), "{error}");
+    }
+    let validation = crate::validation::validate_product_group_data(
+        back.product_group_data.as_ref().expect("unread data"),
+    )
+    .expect_err("typed validation cannot pass unread data");
+    assert!(
+        validation
+            .errors
+            .iter()
+            .any(|error| error.message.contains("not evaluated")),
+        "{validation:?}"
+    );
+
+    let mut schema_invalid = doc.clone();
+    schema_invalid["productGroupData"]["productIdentifier"]["gtin"] = "0950600013435".into();
+    assert!(
+        Passport::from_stored(
+            schema_invalid,
+            &LensRegistry::new(),
+            &ProductGroupCatalog::new(),
+        )
+        .is_err(),
+        "a payload the recorded schema refuses is still refused"
+    );
+
+    let mut envelope_invalid = doc;
+    envelope_invalid["manufacturer"] = serde_json::json!(null);
+    assert!(
+        Passport::from_stored(
+            envelope_invalid,
+            &LensRegistry::new(),
+            &ProductGroupCatalog::new(),
+        )
+        .is_err(),
+        "the fallback does not hide an envelope failure"
+    );
 }
 
 #[test]

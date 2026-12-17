@@ -11,8 +11,9 @@ use semver::Version;
 use serde_json::{Map, Value};
 
 use crate::catalog::ProductGroupCatalog;
+use crate::error::dpp::DppError;
 use crate::passport::Passport;
-use crate::product_group::ProductGroup;
+use crate::product_group::{ProductGroup, ProductGroupData};
 use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
 
@@ -23,7 +24,8 @@ pub(super) enum PathPart {
     Item(usize),
 }
 
-/// Versions whose frozen document no stored read can return as a passport, with the reason.
+/// Versions whose frozen document no stored read returns with typed product-group data, with the
+/// reason.
 ///
 /// Battery documents before v2.5.0 have no `batteryType`. v2.5.0 made it required, and no lens
 /// can supply a category for a record that predates the requirement. Listed exactly, so the set
@@ -124,17 +126,36 @@ pub(super) fn stored_passport(group: &str, version: &str, mut payload: Value) ->
     })
 }
 
-/// Whether a stored read of `payload`, recorded under `version`, returns a passport.
+/// A stored read of `payload`, recorded under `version`, as `Passport::from_stored` returns it.
 ///
 /// An older version reaches the current types through its lens, which is how a stored document of
 /// that version is read.
-pub(super) fn stored_read_accepts(group: &str, version: &str, payload: Value) -> bool {
+pub(super) fn stored_read(
+    group: &str,
+    version: &str,
+    payload: Value,
+) -> Result<Passport, DppError> {
     Passport::from_stored(
         stored_passport(group, version, payload),
         &LensRegistry::new(),
         &ProductGroupCatalog::new(),
     )
-    .is_ok()
+}
+
+/// Whether a read passport carries its product-group data typed.
+pub(super) fn is_typed(passport: &Passport) -> bool {
+    !matches!(
+        passport.product_group_data,
+        Some(ProductGroupData::Unread { .. })
+    )
+}
+
+/// Whether a stored read of `payload` returns a passport with typed product-group data.
+///
+/// A payload the recorded schema accepts but the typed model refuses is returned as
+/// `ProductGroupData::Unread`. That is a read, not a typed one, so it does not count.
+pub(super) fn stored_read_accepts(group: &str, version: &str, payload: Value) -> bool {
+    stored_read(group, version, payload).is_ok_and(|passport| is_typed(&passport))
 }
 
 /// A copy of `frozen` with `leaf` at `parts`, materialised against `schema`.
@@ -182,7 +203,11 @@ fn materialise(root: &Value, node: &Value, doc: &mut Value, parts: &[PathPart], 
 }
 
 /// The schema of property `name` on `node`, looking through `allOf`, `anyOf` and `oneOf`.
-fn property_schema<'a>(root: &'a Value, node: &'a Value, name: &str) -> Option<&'a Value> {
+pub(super) fn property_schema<'a>(
+    root: &'a Value,
+    node: &'a Value,
+    name: &str,
+) -> Option<&'a Value> {
     let node = resolve(root, node);
     if let Some(child) = node.get("properties").and_then(|p| p.get(name)) {
         return Some(child);
@@ -203,7 +228,7 @@ fn property_schema<'a>(root: &'a Value, node: &'a Value, name: &str) -> Option<&
 }
 
 /// The schema of array item `index` on `node`: the single `items` schema, or a tuple member.
-fn item_schema(node: &Value, index: usize) -> &Value {
+pub(super) fn item_schema(node: &Value, index: usize) -> &Value {
     match node.get("items") {
         Some(Value::Array(tuple)) => tuple
             .get(index)
@@ -233,7 +258,7 @@ pub(super) fn resolve<'a>(root: &'a Value, node: &'a Value) -> &'a Value {
 
 /// The smallest value a property schema accepts: a first enum or const member, the first
 /// alternative of a combinator, or the required members of an object.
-fn minimal_value(prop: &Value, root: &Value) -> Value {
+pub(super) fn minimal_value(prop: &Value, root: &Value) -> Value {
     if prop.get("$ref").is_some() {
         return minimal_value(resolve(root, prop), root);
     }

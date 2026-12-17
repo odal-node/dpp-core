@@ -19,6 +19,21 @@ fn a_passport_without_battery_data_is_not_a_battery() {
 }
 
 #[test]
+fn an_unread_battery_uses_the_no_typed_battery_refusal() {
+    let mut passport = passport("ev");
+    passport.product_group_data = Some(dpp_domain::ProductGroupData::Unread {
+        product_group: dpp_domain::ProductGroup::Battery,
+        payload: json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    });
+
+    assert_eq!(refused(&passport), ProjectionError::NotABattery);
+}
+
+#[test]
 fn portable_and_starting_lighting_ignition_batteries_have_no_subgroup() {
     assert_eq!(
         refused(&passport_with(with_field(

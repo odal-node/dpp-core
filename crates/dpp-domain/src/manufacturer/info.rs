@@ -192,10 +192,10 @@ pub struct ManufacturerInfo {
     /// battery shapes (0.4.1) require a unique manufacturer identifier, long-list
     /// attribute 10, at `dpp:hasManufacturer / dpp:hasUniqueOperatorIdentifier`.
     ///
-    /// The same type the responsible operator uses, and read the same way: an
-    /// identifier in a scheme this build does not know is kept as it came and is
-    /// not refused, and [`ActorIdentifier::validate`] says whether the one held is
-    /// well formed.
+    /// The same type the responsible operator uses, and read the same way: a
+    /// schema-valid GLN with a wrong check digit is kept as unverified, and a
+    /// scheme this build does not know is kept as it came. Both are refused by
+    /// [`ActorIdentifier::validate`] on a write path.
     ///
     /// `Option`, because the envelope is additive-only: a document written before
     /// this field existed deserialises as `None`, which means **not stated**.
