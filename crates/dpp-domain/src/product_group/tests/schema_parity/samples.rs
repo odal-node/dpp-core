@@ -14,7 +14,7 @@ use crate::product_group::*;
 use crate::test_support::{
     sample_carbon_footprint_declaration, sample_document, sample_documents,
     sample_due_diligence_assurances, sample_state_of_charge_histogram,
-    sample_temperature_histogram, sample_waste_battery_management,
+    sample_temperature_histogram, sample_text, sample_waste_battery_management,
 };
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
@@ -176,6 +176,7 @@ pub(super) fn battery() -> ProductGroupData {
             charging_cycles: Some(125),
             discharging_cycles: Some(118),
             negative_events: Some(vec!["overcurrent".into()]),
+            negative_events_description: Some(sample_text("Overcurrent on 2026-05-03")),
             operating_conditions: Some(vec![EnvironmentalReading {
                 recorded_at: at(),
                 temperature_c: Some(22.0),
@@ -199,7 +200,12 @@ pub(super) fn battery() -> ProductGroupData {
             ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
                 .expect("two different symbols"),
         ),
-        detailed_composition: Some("Cathode LiFePO4, anode graphite, electrolyte LiPF6".into()),
+        detailed_composition: Some(sample_text(
+            "Cathode LiFePO4, anode graphite, electrolyte LiPF6",
+        )),
+        extinguishing_agent: Some(sample_text("Dry powder")),
+        cycle_life_reference_test: Some(sample_text("IEC 62660-1:2018")),
+        not_in_use_temperature_range_test: Some(sample_text("IEC 62620")),
         cycle_life_discharge_c_rate: Some(0.5),
         battery_product_number: Some("PN-4680-LFP".into()),
         battery_other_identification_element: Some("Series 4680, cell format B".into()),

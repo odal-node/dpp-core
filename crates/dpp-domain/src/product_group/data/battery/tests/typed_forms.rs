@@ -60,11 +60,11 @@ fn the_new_keys_round_trip_beside_the_legacy_ones() {
         },
         "sparePartsDocument": [{ "url": "https://example.invalid/s", "mediaType": "text/html" }],
         "wasteBatteryManagement": {
-            "endUserRoleInWastePrevention": "Avoid damage.",
-            "batterySubstancesImpact": "Lithium harms waters."
+            "endUserRoleInWastePrevention": { "en-IE": "Avoid damage." },
+            "batterySubstancesImpact": { "en-IE": "Lithium harms waters." }
         },
         "chemicalSymbols": ["cadmium", "lead"],
-        "detailedComposition": "Cathode LiFePO4"
+        "detailedComposition": { "en-IE": "Cathode LiFePO4" }
     }));
     let battery = read(stored.clone());
     assert_eq!(
@@ -85,7 +85,10 @@ fn the_new_keys_round_trip_beside_the_legacy_ones() {
         .as_ref()
         .expect("the items");
     assert_eq!(
-        waste.end_user_role_in_waste_prevention.as_deref(),
+        waste
+            .end_user_role_in_waste_prevention
+            .as_ref()
+            .and_then(|text| text.get("en-IE")),
         Some("Avoid damage.")
     );
     assert!(waste.separate_collection_points.is_none());

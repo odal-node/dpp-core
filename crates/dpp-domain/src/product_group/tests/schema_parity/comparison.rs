@@ -127,6 +127,20 @@ pub(super) fn compare(
             return;
         }
     };
+    // A language map is a leaf: the keys of its object are language tags chosen by the
+    // document, which the schema declares by `propertyNames` and `additionalProperties`
+    // and not by `properties`, so there is no declared member to compare. The value must
+    // still be an object.
+    if node.get("x-multilingual") == Some(&Value::Bool(true)) {
+        if !value.is_object() {
+            out.push(Mismatch::new(
+                Direction::Unmodelled,
+                path,
+                "x-multilingual on a value that is not an object",
+            ));
+        }
+        return;
+    }
     report_unmodelled(node, path, out);
     match value {
         Value::Object(map) => compare_object(root, node, map, path, out),

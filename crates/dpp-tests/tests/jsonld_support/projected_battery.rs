@@ -157,6 +157,7 @@ fn battery(category: &str) -> BatteryData {
                 "url": "https://example.com/docs/dismantling-0001",
                 "mediaType": "application/pdf",
                 "title": "Dismantling document",
+                "language": "en-IE",
                 "integrity": "sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb"
             }],
             "sparePartsDocument": [{
@@ -174,20 +175,31 @@ fn battery(category: &str) -> BatteryData {
                 "mediaType": "application/pdf",
                 "title": "Compliance test report"
             }],
+            // Each text is stated by language. The Commission's shapes allow one language for each
+            // of these ten items, for the detailed composition and for the not-in-use range's test,
+            // and any number for the extinguishing agent, so only that one is stated twice.
             "wasteBatteryManagement": {
-                "endUserRoleInWastePrevention": "Avoid mechanical damage and follow the usage instructions.",
-                "endUserRoleInSeparateCollection": "Do not dispose of batteries as unsorted municipal waste.",
-                "separateCollectionPoints": "Municipal collection points.",
-                "takeBackCollectionPoints": "Retailers that sell batteries.",
-                "preparationForReuseFacilities": "Authorised refurbishers.",
-                "preparationForRepurposingFacilities": "Authorised repurposers.",
-                "wasteBatteryTreatmentFacilities": "Authorised treatment plants.",
-                "wasteBatterySafetyInstructions": "Isolate damaged units in a dry container.",
-                "batteryLabelSymbolMeaning": "The crossed-out bin means separate collection.",
-                "batterySubstancesImpact": "Lithium compounds can harm waters if released."
+                "endUserRoleInWastePrevention": { "en-IE": "Avoid mechanical damage and follow the usage instructions." },
+                "endUserRoleInSeparateCollection": { "en-IE": "Do not dispose of batteries as unsorted municipal waste." },
+                "separateCollectionPoints": { "en-IE": "Municipal collection points." },
+                "takeBackCollectionPoints": { "en-IE": "Retailers that sell batteries." },
+                "preparationForReuseFacilities": { "en-IE": "Authorised refurbishers." },
+                "preparationForRepurposingFacilities": { "en-IE": "Authorised repurposers." },
+                "wasteBatteryTreatmentFacilities": { "en-IE": "Authorised treatment plants." },
+                "wasteBatterySafetyInstructions": { "en-IE": "Isolate damaged units in a dry container." },
+                "batteryLabelSymbolMeaning": { "en-IE": "The crossed-out bin means separate collection." },
+                "batterySubstancesImpact": { "en-IE": "Lithium compounds can harm waters if released." }
             },
             "chemicalSymbols": ["cadmium", "lead"],
-            "detailedComposition": "Cathode: LiFePO4; anode: graphite; electrolyte: LiPF6 in organic carbonates"
+            "detailedComposition": {
+                "en-IE": "Cathode: LiFePO4; anode: graphite; electrolyte: LiPF6 in organic carbonates"
+            },
+            "extinguishingAgent": {
+                "en-IE": "Dry powder for small fires",
+                "de-DE": "Trockenpulver für kleine Brände"
+            },
+            "cycleLifeReferenceTest": { "en-IE": "IEC 62660-1, 1 C charge at 25 C" },
+            "notInUseTemperatureRangeTest": { "en-IE": "IEC 62660-1, storage" }
         }),
     );
     // The model-level values, the footprint declaration, a range for each voltage and the
@@ -281,6 +293,7 @@ fn battery(category: &str) -> BatteryData {
                 "chargingCycles": 420,
                 "dischargingCycles": 409,
                 "negativeEvents": ["None recorded"],
+                "negativeEventsDescription": { "en-IE": "None recorded" },
                 "operatingConditions": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
                 ],

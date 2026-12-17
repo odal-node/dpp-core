@@ -52,7 +52,7 @@ fn point_1_k_is_ev_only() {
 
 #[test]
 fn cycle_lifetime_is_conditional_for_industrial_only() {
-    for f in ["expectedLifetimeCycles", "expectedLifetimeReferenceTest"] {
+    for f in ["expectedLifetimeCycles", "cycleLifeReferenceTest"] {
         assert_eq!(
             annex_xiii_requirement(f, "ev", NO_FACTS),
             Requirement::Mandatory

@@ -64,8 +64,8 @@ fn the_waste_information_is_left_out_whole_and_item_by_item_for_want_of_a_langua
     // Whether core holds the ten items or only the one legacy text, the model's
     // language-keyed items are not stated, because core records no language.
     let items = json!({ "wasteBatteryManagement": {
-        "endUserRoleInWastePrevention": "Avoid damage.",
-        "batterySubstancesImpact": "Lithium can harm waters."
+        "endUserRoleInWastePrevention": { "en-IE": "Avoid damage." },
+        "batterySubstancesImpact": { "en-IE": "Lithium can harm waters." }
     } });
     for data in [
         super::common::battery("ev"),

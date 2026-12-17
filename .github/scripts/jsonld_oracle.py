@@ -175,6 +175,12 @@ def expand(document):
     return expanded, len(dropped)
 
 
+# A key of a language map is a language tag, and a tag is not case-sensitive: the processor
+# may write `en-IE` as `en-ie` on expansion. A key of this shape is compared in lower case,
+# so a tag that comes back in another case is not reported as lost.
+LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2}-[A-Za-z]{2}$")
+
+
 def paths(node, prefix=""):
     """Every key path in a JSON tree, array positions ignored.
 
@@ -186,7 +192,8 @@ def paths(node, prefix=""):
         for key, value in node.items():
             if key == "@context" or value is None:
                 continue
-            path = f"{prefix}/{key}"
+            name = key.lower() if LANGUAGE_TAG.match(key) else key
+            path = f"{prefix}/{name}"
             found.add(path)
             found |= paths(value, path)
     elif isinstance(node, list):

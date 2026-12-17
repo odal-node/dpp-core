@@ -18,6 +18,7 @@ use super::usage_history::UsageHistory;
 use super::waste_battery_management::WasteBatteryManagement;
 use crate::document::{DocumentList, DocumentReference};
 use crate::identifier::ProductIdentifier;
+use crate::localized_text::LocalizedText;
 use crate::product_group::{BatteryChemistry, BatteryStatus, BatteryType, CarbonFootprintClass};
 
 /// Battery-specific fields required by the EU Battery Regulation 2023/1542.
@@ -369,7 +370,15 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hazardous_substances: Option<Vec<HazardousSubstance>>,
 
-    /// Extinguishing agent usable on this battery — Annex VI Part A point 9.
+    /// **Legacy.** Extinguishing agent usable on this battery — Annex VI Part A point 9,
+    /// as plain text with no language.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`extinguishing_agent`](Self::extinguishing_agent), which keys the text by
+    /// language. It carries no row in the content table, so it is optional and never
+    /// barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usable_extinguishing_agent: Option<String>,
 
@@ -414,11 +423,17 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power_temperature_range: Option<TemperatureRange>,
 
-    /// The reference test the declared cycle lifetime was measured under —
+    /// **Legacy.** The reference test the declared cycle lifetime was measured under —
     /// Annex XIII point 1(j), the other half of the requirement whose figure is
-    /// [`BatteryData::expected_lifetime_cycles`]. A cycle count without its
-    /// test is not comparable between manufacturers, which is why the annex
-    /// asks for both.
+    /// [`BatteryData::expected_lifetime_cycles`], as plain text with no language. A cycle
+    /// count without its test is not comparable between manufacturers, which is why the
+    /// annex asks for both.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`cycle_life_reference_test`](Self::cycle_life_reference_test). It carries
+    /// no row in the content table, so it is optional and never barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_lifetime_reference_test: Option<String>,
 
@@ -437,8 +452,14 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_in_use_temperature_range: Option<TemperatureRange>,
 
-    /// The reference test the not-in-use range was measured under — the second
-    /// half of Annex XIII point 1(l).
+    /// **Legacy.** The reference test the not-in-use range was measured under — the second
+    /// half of Annex XIII point 1(l), as plain text with no language.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`not_in_use_temperature_range_test`](Self::not_in_use_temperature_range_test).
+    /// It carries no row in the content table, so it is optional and never barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_in_use_temperature_reference_test: Option<String>,
 
@@ -552,7 +573,7 @@ pub struct BatteryData {
     /// carries it. New passports populate
     /// [`safety_measures_document`](Self::safety_measures_document).
     ///
-    /// Distinct from [`BatteryData::usable_extinguishing_agent`], which Annex VI
+    /// Distinct from [`BatteryData::extinguishing_agent`], which Annex VI
     /// Part A point 9 makes *public*: the same subject matter sits in two tiers
     /// because two annexes ask for it at two levels of detail.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -673,8 +694,8 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chemical_symbols: Option<ChemicalSymbols>,
 
-    /// The detailed composition of the battery, as plain text — Annex XIII point
-    /// 2(a). `restricted`.
+    /// The detailed composition of the battery, as free text keyed by language — Annex XIII
+    /// point 2(a). `restricted`.
     ///
     /// Beside, and not instead of, the structured
     /// [`cathode_material`](Self::cathode_material),
@@ -683,9 +704,44 @@ pub struct BatteryData {
     /// active materials by weight and stay readable as optional detail. Version 4 of
     /// the Commission's guidance gives the detailed composition (data point 46) as
     /// "free text", so this is the key that carries the point in the content table.
-    /// It holds no language.
+    /// The Commission's semantic model keys it by language, and so does this field. See
+    /// [`LocalizedText`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub detailed_composition: Option<String>,
+    pub detailed_composition: Option<LocalizedText>,
+
+    /// The extinguishing agent usable on this battery — Annex VI Part A point 9, as text
+    /// keyed by language. Supersedes
+    /// [`usable_extinguishing_agent`](Self::usable_extinguishing_agent), which holds the
+    /// text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `extinguishingAgent`. It carries the row of the
+    /// point in the content table. See [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extinguishing_agent: Option<LocalizedText>,
+
+    /// The reference test the declared cycle lifetime was measured under — Annex XIII
+    /// point 1(j), as text keyed by language. Supersedes
+    /// [`expected_lifetime_reference_test`](Self::expected_lifetime_reference_test), which
+    /// holds the text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `cycleLifeReferenceTest`, beside
+    /// [`cycle_life_test_c_rate`](Self::cycle_life_test_c_rate) and
+    /// [`cycle_life_discharge_c_rate`](Self::cycle_life_discharge_c_rate), the two C-rates
+    /// of the same test. It carries the row of the point in the content table. See
+    /// [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle_life_reference_test: Option<LocalizedText>,
+
+    /// The reference test the not-in-use temperature range was measured under — the second
+    /// half of Annex XIII point 1(l), as text keyed by language. Supersedes
+    /// [`not_in_use_temperature_reference_test`](Self::not_in_use_temperature_reference_test),
+    /// which holds the text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `notInUseTemperatureRangeTest`. The Commission's
+    /// model states it inside the range, and requires both. It carries the row of the point
+    /// in the content table. See [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_in_use_temperature_range_test: Option<LocalizedText>,
 
     // ── v2.12.0 — model-level values, all optional ───────────────────────────
     // Each is stored as declared. None is computed from another, from the

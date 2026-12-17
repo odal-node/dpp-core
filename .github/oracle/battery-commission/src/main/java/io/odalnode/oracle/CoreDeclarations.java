@@ -111,6 +111,10 @@ final class CoreDeclarations {
     /** Collect the dotted paths a (sub)schema declares beneath {@code prefix}; {@code refs} breaks a cycle. */
     private static void schemaPaths(JsonNode node, JsonNode root, String prefix, List<String> refs,
             Set<String> into) {
+        // A property marked x-multilingual is a language map: an object whose keys are language tags the
+        // document chooses, described by propertyNames and additionalProperties. It declares no member
+        // of its own, and the path that names it was added by the property that holds it.
+        if (node.path("x-multilingual").asBoolean(false)) return;
         for (String keyword : node.propertyNames()) {
             if (REFUSED.contains(keyword)) {
                 throw new ShapePaths.Unhandled("the JSON Schema keyword " + keyword, "at " + (prefix.isEmpty() ? "the root" : prefix));

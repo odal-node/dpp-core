@@ -42,6 +42,15 @@ fn accident() -> UsageHistory {
     }
 }
 
+fn description() -> UsageHistory {
+    UsageHistory {
+        negative_events_description: Some(crate::test_support::sample_text(
+            "Collision; pack housing deformed",
+        )),
+        ..UsageHistory::default()
+    }
+}
+
 fn textile_with_repairs(repairs: Option<&str>) -> Passport {
     Passport {
         product_group: ProductGroup::Textile,
@@ -77,6 +86,25 @@ fn battery_marks_the_two_free_text_fields_of_the_individual_tier() {
             "usageHistory.negativeEvents",
             "usageHistory.operatingConditions.note",
         ]),
+    );
+}
+
+/// v2.12.0 gives the negative events a successor that keys one text by language. It is marked
+/// as the key it supersedes is, and the earlier versions do not hold it.
+#[test]
+fn battery_marks_the_successor_of_the_negative_events_from_v2_12_0() {
+    assert_eq!(
+        personal_data_marks("battery", "2.12.0").unwrap(),
+        set(&[
+            "usageHistory.negativeEvents",
+            "usageHistory.negativeEventsDescription",
+            "usageHistory.operatingConditions.note",
+        ]),
+    );
+    assert!(
+        !personal_data_marks("battery", "2.11.0")
+            .unwrap()
+            .contains("usageHistory.negativeEventsDescription")
     );
 }
 
@@ -212,6 +240,58 @@ fn required_measurements_are_not_asked_about() {
         ..UsageHistory::default()
     };
     assert_eq!(check_personal_data(&battery_with_usage(usage)), Vec::new());
+}
+
+/// The successor is a field of its own: a value in it needs its own statement, and a statement
+/// about the legacy key answers for the legacy key alone.
+#[test]
+fn a_statement_about_the_legacy_negative_events_does_not_cover_their_successor() {
+    let mut passport = battery_with_usage(description());
+    assert_eq!(
+        fields(&check_personal_data(&passport)),
+        ["/productGroupData/usageHistory/negativeEventsDescription"]
+    );
+
+    passport.personal_data.insert(
+        "usageHistory.negativeEvents".into(),
+        PersonalDataStatement::NothingHeld,
+    );
+    assert_eq!(
+        fields(&check_personal_data(&passport)),
+        ["/productGroupData/usageHistory/negativeEventsDescription"],
+        "a statement made on the legacy path applies to the legacy key only"
+    );
+
+    passport.personal_data.insert(
+        "usageHistory.negativeEventsDescription".into(),
+        held_outside(LawfulBasis::Consent),
+    );
+    assert_eq!(check_personal_data(&passport), Vec::new());
+}
+
+/// Both keys at once need both statements, and each statement answers for its own key.
+#[test]
+fn each_of_the_two_keys_needs_its_own_statement() {
+    let usage = UsageHistory {
+        negative_events: accident().negative_events,
+        ..description()
+    };
+    let mut passport = battery_with_usage(usage);
+    assert_eq!(
+        fields(&check_personal_data(&passport)),
+        [
+            "/productGroupData/usageHistory/negativeEvents",
+            "/productGroupData/usageHistory/negativeEventsDescription"
+        ]
+    );
+    passport.personal_data.insert(
+        "usageHistory.negativeEventsDescription".into(),
+        PersonalDataStatement::NothingHeld,
+    );
+    assert_eq!(
+        fields(&check_personal_data(&passport)),
+        ["/productGroupData/usageHistory/negativeEvents"]
+    );
 }
 
 // ── Statements refused ───────────────────────────────────────────────────
