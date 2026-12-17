@@ -26,8 +26,8 @@ fn the_official_languages_of_the_union_are_all_held() {
 }
 
 #[test]
-fn the_table_holds_184_codes() {
-    assert_eq!(ISO_639_1.len(), 184);
+fn the_table_holds_183_codes() {
+    assert_eq!(ISO_639_1.len(), 183);
 }
 
 #[test]
@@ -46,6 +46,8 @@ fn withdrawn_and_deprecated_codes_are_rejected() {
     }
     // Serbo-Croatian, replaced by `hr`, `sr` and `bs`.
     assert!(!language_code_valid("sh"));
+    // Bihari languages, deprecated in 2021 in favour of the three-letter `bih`.
+    assert!(!language_code_valid("bh"));
     for successor in ["id", "he", "yi", "jv", "ro", "hr", "sr", "bs"] {
         assert!(language_code_valid(successor), "{successor}");
     }

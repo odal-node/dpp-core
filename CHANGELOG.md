@@ -296,7 +296,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **`LocalizedText`, a text keyed by language.** It holds at least one entry, refuses a blank
   text, canonicalises each tag, refuses two tags that differ only in case, and serialises as
   `{"en-IE": "..."}` in the order of the tags. `dpp_rules::common::language` carries the check it
-  uses, `canonical_language_tag` and `language_code_valid`, against 184 assigned ISO 639-1
+  uses, `canonical_language_tag` and `language_code_valid`, against 183 assigned ISO 639-1
   language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
   dependency. (#814)
 
