@@ -1223,7 +1223,9 @@ impl Passport {
         })
     }
 
-    fn check_unread_product_group_data(&self) -> Result<(), crate::error::dpp::DppError> {
+    pub(crate) fn check_unread_product_group_data(
+        &self,
+    ) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::ValidationErrors;
 
         match self.unread_product_group_error() {
