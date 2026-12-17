@@ -295,8 +295,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   public, never empty and never repeating, in the schema and in the type. A figure is
   refused when negative by the schema, and read by the type as the number it is; a text is
   refused when blank by the schema, and every unit is fixed by its key except the rate's,
-  which states its own. None has a requirement row: the Commission's guidance lists none of
-  these points.
+  which states its own. The identification elements are the exception: each has a Mandatory
+  row, as one of the alternatives that any one of the group satisfies. None of the other new
+  keys has a requirement row: the Commission's guidance lists none of these points.
   The AAS battery submodel projects the figures and the identification elements as it
   projects their neighbours, and the initial self-discharge rate as a collection of its figure
   and its unit, and leaves the list of assurances out with the other document-shaped items. (#804, #817)

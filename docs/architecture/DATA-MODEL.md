@@ -425,13 +425,15 @@ optional. Each is stored as declared and never computed from a figure beside it:
 | `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
 
 The registered trade mark of Art. 38(7) is `manufacturer.registeredTradeMark` on the
-envelope and needs no key here. The Commission's guidance does not list these points, and
-lists the charge C-rate alone, which `cycleLifeTestCRate` carries. So none has a row in the
-content table: an unlisted field answers `Unknown`, which says nobody has read the
-guidance against it. The unit of
-a figure is fixed by its key. A self-discharge rate is the one figure that states its own
-unit, because a rate per month and a rate per year are both in use, and the two are never
-converted into each other when stored. The schema refuses a negative figure, and the type
+envelope and needs no key here. The Commission's guidance does not list the points of the
+other new keys, and lists the charge C-rate alone, which `cycleLifeTestCRate` carries. So
+none of those has a row in the content table: an unlisted field answers `Unknown`, which
+says nobody has read the guidance against it. The two identification elements are the
+exception. Each has a `Mandatory` row as one of the alternatives in `ANY_ONE_OF`, and any
+one of the group satisfies it. The unit of a figure is fixed by its key. A self-discharge
+rate is the one figure that states its own unit, because a rate per month and a rate per
+year are both in use, and the two are never converted into each other when stored. The
+schema refuses a negative figure, and the type
 reads any number, as for every neighbouring figure: a document that validates is one the
 type reads. The list of assurances is refused when it is empty or holds one reference
 twice, by the schema (`minItems` and `uniqueItems`) and by the type, on construction and on
