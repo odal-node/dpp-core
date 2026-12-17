@@ -97,6 +97,128 @@ run fails a control whatever `observations` says, so re-recording cannot hide a 
 It also fails when a rule matches no observation (a control renamed or dropped), and when the corpus holds
 no battery passport, so neither can quietly fall out of the run.
 
+## The CIRPASS-2 crosswalk
+
+`crosswalk.json` maps every property path of CIRPASS-2's battery and carbon-footprint shapes to the core path that
+carries it, or says why none does. The oracle checks it in both directions on every run, so it cannot go stale
+without a red build. **It maps and states; it makes no claim that a passport, or this workspace, conforms to
+anything.** CIRPASS-2's shapes are a draft, and its disclaimer says its artifacts are not normative.
+
+### Where the paths come from
+
+The oracle computes the path set from the pinned shapes with Jena (`ShapePaths.java`); no list of paths is kept
+by hand. The algorithm is defined once, in that class, and is this:
+
+1. **Roots.** Each node shape that is not `sh:deactivated` and that Jena reports as a target shape, which is
+   what the V3 gate judges with, is a root once for each of its targets, named by it: `bat:Battery` for
+   `sh:targetClass`, `objectsOf(dpp:hasLCAStudy)` for `sh:targetObjectsOf`. The deactivated carbon-footprint shapes
+   (per-stage values, functional unit, compliance declaration, performance class) are not walked. They validate
+   nothing today, and a shape that becomes active adds its paths, which then fail as missing.
+2. **Paths.** Each `sh:property` is one path: the root's name, then its `sh:path` IRIs in order, compacted with the
+   prefixes the shapes declare, joined by `/`. A sequence path contributes its IRIs in order. An
+   `sh:alternativePath` is one step, written `(a|b)` with its IRIs sorted, because the data point is the union
+   and no alternative is the point alone. Where a property's `sh:qualifiedValueShape` names a `sh:class`, the last
+   step carries it, as `dpp:hasProperty[bat:SafetyInstruction]`: the shapes tell the items one property holds apart
+   by that class, and without it ten data points would be one path. Paths that come out the same are one path.
+3. **Recursion.** The walk continues into `sh:node`, into the qualified value shape, into nested `sh:property`, and
+   into every active shape whose `sh:targetClass` is the property's `sh:class` (exactly: no subclass reasoning). It
+   also continues, at the node each step of a path reaches, into every active shape that has `sh:targetObjectsOf`
+   that step. A shape already on the current chain is not entered again, so a cycle ends. A root that another root
+   reaches, and that does not reach it back, has no paths of its own: the path that reached it is the path.
+4. **Branches.** The members of `sh:or` are walked as further shapes of the same node. A shape under `sh:not` is
+   walked and its paths are paths, but it counts for no requirement.
+5. **Refusals.** The run fails, naming the construct and where it was found, on anything the walk does not handle:
+   an `sh:` term on a shape that the walk neither reads nor knows to constrain a value only (for example `sh:and`,
+   `sh:xone`, `sh:closed`, `sh:sparql`), a path operator (`sh:inversePath`, `sh:zeroOrMorePath`, `sh:oneOrMorePath`,
+   `sh:zeroOrOnePath`), an alternative whose member is not an IRI, more than one `sh:class` on a qualified value shape,
+   and a target the walk cannot name. Nothing is skipped silently. The controls `unhandled-inverse-path` and
+   `unhandled-sh-and` plant two of them.
+
+**Required.** `cirpass2Requires` is true when some property shape that names the path, outside `sh:not`, has
+`sh:minCount` or `sh:qualifiedMinCount` of 1 or more. That is the shapes' own cardinality, read as written. It does not
+say for which battery category the requirement applies (many are inside an `sh:or` that applies them to one category),
+nor that a nested path is owed only once its parent exists, and it does not read the idiom `sh:qualifiedMaxCount 0`
+that the shapes use for the recycled share of each declared metal. Each entry's note says where that matters.
+
+### An entry
+
+One entry for each path, sorted by path. Fields:
+
+| Field | Meaning |
+|---|---|
+| `path` | The path as the walk writes it. |
+| `cirpass2Requires` | `true` or `false`. Checked against the shapes. |
+| `outcome` | Exactly one of the three below. |
+| `core` | For `carried`: the core paths that hold the data point. |
+| `reason` | For `not-carried` and `out-of-core`: why. |
+| `issue` | Optional, for `not-carried`: the issue that tracks it, as `#number`. |
+| `disagreement` | Optional, only where `cirpass2Requires` is true: where core's requirement table does not owe the point as the shapes do. |
+| `note` | Optional, for `carried`: how the two differ in value or shape. |
+
+- **carried**: one or more core paths hold the data point. The match is of meaning, not of value: a note says when
+  core holds a number of months where the shapes ask for a duration, a text where they ask for an IRI, or one undivided
+  figure where they ask for two.
+- **not-carried**: no core path holds it, with the reason, and the issue where one tracks it.
+- **out-of-core**: the data point is not one a product passport holds (for example a bookkeeping node of CIRPASS-2's
+  own model), with the reason. The shapes give no such path today, and the outcome is kept so that one can be recorded.
+
+A core path is `battery:` or `envelope:` then a dotted path from the root of the document, with `[]` for each array
+item, as `battery:usageHistory.stateOfCharge[].stateOfChargePct`.
+
+- **`battery:`** is checked against the highest `vMAJOR.MINOR.PATCH.json` under
+  `crates/dpp-domain/schemas/battery/`, chosen by version number and not by name. A path through a `oneOf` or a `$ref`
+  definition is declared when any alternative declares it. A `$ref` is followed by its whole JSON Pointer into the same
+  schema, and any other form is refused. This proves the schema names that member at that position.
+  It does not prove the member is required, or that it means what CIRPASS-2's does.
+- **`envelope:`** is checked against the JSON-LD context core publishes, which the corpus carries as "the passport
+  context". Core has no JSON Schema for the passport envelope, and the context is core's own machine-readable
+  declaration of it: its nested terms are held, in both directions, to what the serialiser writes for a passport with
+  every member set (`jsonld_envelope_terms.rs`). The context does not say which members are arrays, so an envelope path
+  has no `[]`. The members of `productGroupData` are the schema's and are left out. This proves core's context declares
+  that key at that position. It does not prove that a passport validates, that the key is required, or that its value
+  means what CIRPASS-2's does. No list of envelope keys is kept here.
+
+### What fails
+
+The run fails, naming each case, when:
+
+- `missing-entry`: a path of the shapes has no entry;
+- `stale-entry`: an entry names a path the shapes no longer have;
+- `unknown-core-path`: an entry names a core path that the current battery schema, or the passport context, does not
+  declare, or one with no known prefix;
+- `wrong-requires-flag`: `cirpass2Requires` disagrees with the shapes;
+- `malformed-entry`: an entry has two outcomes or none, a `carried` entry with no core path, a `not-carried` or
+  `out-of-core` entry with no reason, an unknown field, a repeated path, an issue that is not `#number`, or a
+  `disagreement` on a path the shapes do not require.
+
+The result is `v3/crosswalk/cirpass2` in `results.json` and `expected.json`: `CONSISTENT`, which `controls.crosswalk`
+requires whatever `observations` says, so re-recording cannot hide a broken crosswalk. The counts (paths, carried, not
+carried, out of core, disagreements) are the observations `v3/crosswalk/count/...`. Each failure above is also planted
+in a copy of the crosswalk and must fail with its own id (`crosswalk-missing-entry`, `crosswalk-stale-entry`,
+`crosswalk-unknown-battery-path`, `crosswalk-unknown-envelope-path`, `crosswalk-unknown-prefix`,
+`crosswalk-wrong-requires-flag`, `crosswalk-two-outcomes`).
+
+### Requirement disagreements
+
+Where the shapes require a data point that core's requirement table (`dpp-rules`, `passport_content`) does not owe
+the same way, the entry's `disagreement` says so and names the row. The oracle checks `cirpass2Requires`, so the
+claim about CIRPASS-2 cannot go stale. It does not read the table, which is Rust: the statement about core is the
+author's, and so is the count of disagreements. Core's own requirements are never changed by this file. The table covers
+the battery data only. Where the carrying field is on the envelope, and core's type leaves it optional, the entry's
+`note` says so and it is not counted as a disagreement.
+
+### When CIRPASS-2 or core changes
+
+- **A new commit of the CIRPASS-2 shapes** (edit `cirpass2-pins.txt`): run the oracle. A new path fails as
+  `missing-entry`; a removed one as `stale-entry`; a changed cardinality as `wrong-requires-flag`. Add, delete or fix
+  the entries, then re-record `expected.json` once for the counts.
+- **A new battery schema version**: a core path that the schema no longer declares fails as `unknown-core-path`.
+  Re-point the entry at the field that now carries the point. A field that now carries a point which was `not-carried`
+  turns that entry into `carried`, and its `reason` and `issue` go.
+- **A new envelope member**: add the entry with its `envelope:` path once the context declares it.
+- **A path that no core field can carry**: record it as `not-carried` with the reason. Never remove the entry, and never
+  change what core requires to make an entry agree.
+
 ## Running it
 
 From the repository root, with Java 25, Maven, `jq`, `curl`, `unzip`, `git` and the Rust toolchain:
@@ -109,7 +231,9 @@ mvn -q -B -C -f .github/oracle/battery-commission/pom.xml package
 java -cp ".github/oracle/battery-commission/target/classes:.github/oracle/battery-commission/target/lib/*" \
   io.odalnode.oracle.BatteryCommissionOracle \
   --inputs target/battery-commission/inputs --corpus target/jsonld-oracle/corpus.json \
-  --expected .github/oracle/battery-commission/expected.json --out target/battery-commission/results
+  --expected .github/oracle/battery-commission/expected.json \
+  --crosswalk .github/oracle/battery-commission/crosswalk.json \
+  --battery-schemas crates/dpp-domain/schemas/battery --out target/battery-commission/results
 ```
 
 The fetch needs the network, and so does a first build while Cargo and Maven fill their caches. After that
