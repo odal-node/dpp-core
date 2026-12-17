@@ -7,8 +7,6 @@ use serde_json::{Value, json};
 use super::draft::Draft;
 use super::{AccessLevel, ProjectionError, Subgroup, values, vocabulary};
 
-const NO_LANGUAGE: &str =
-    "the model keys this text by language, and core records no language for its text";
 const NOT_RECORDED: &str = "the measured figure is not recorded for this battery";
 const NO_HISTOGRAM: &str =
     "no histogram is recorded for this battery, and the dated readings are never turned into bins";
@@ -19,7 +17,13 @@ pub(super) fn emit(
     battery: &BatteryData,
     subgroup: Subgroup,
 ) -> Result<(), ProjectionError> {
-    draft.omit(AccessLevel::Res1, "detailedComposition", NO_LANGUAGE);
+    draft.put_text(
+        AccessLevel::Res1,
+        "detailedComposition",
+        battery.detailed_composition.as_ref(),
+        false,
+        "the detailed composition is not recorded",
+    );
     draft.put_documents(
         AccessLevel::Res1,
         "sparePartReplacementDetails",
@@ -93,7 +97,14 @@ fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), Projecti
             .map(|cycles| json!([cycles])),
         "the number of discharging cycles is not recorded as a count of its own",
     );
-    draft.omit(level, "negativeEvents", NO_LANGUAGE);
+    // The legacy list of texts records no language and is never read as the one text.
+    draft.put_text(
+        level,
+        "negativeEvents",
+        usage.and_then(|u| u.negative_events_description.as_ref()),
+        usage.is_some_and(|u| u.negative_events.as_ref().is_some_and(|e| !e.is_empty())),
+        "no negative events are recorded",
+    );
     draft.put(
         level,
         "environmentalConditionHistogramSet",

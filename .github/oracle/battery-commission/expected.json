@@ -73,13 +73,7 @@
     "crosswalk" : {
       "v3" : "CONSISTENT"
     },
-    "tracked" : [ {
-      "issues" : [ "#814" ],
-      "messages" : [ "SEM-BAT-MSG-046" ]
-    }, {
-      "issues" : [ "#814" ],
-      "messages" : [ "SEM-BAT-MSG-025", "SEM-BAT-MSG-032", "SEM-BAT-MSG-034", "SEM-BAT-MSG-059" ]
-    } ]
+    "tracked" : [ ]
   },
   "observations" : {
     "v1/baseline/a-framed-battery-passport" : {
@@ -338,14 +332,14 @@
       "messages" : ""
     },
     "v1/projection/evb/pub" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/evb/res1" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/evb/res2" : {
       "verdict" : "VALID",
@@ -358,14 +352,14 @@
       "messages" : ""
     },
     "v1/projection/ind/pub" : {
-      "verdict" : "INVALID",
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/ind/res1" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/ind/res2" : {
       "verdict" : "VALID",
@@ -378,14 +372,14 @@
       "messages" : ""
     },
     "v1/projection/lmt/pub" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/lmt/res1" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/lmt/res2" : {
       "verdict" : "VALID",
@@ -800,16 +794,16 @@
       "messages" : ""
     },
     "v2/projection/evb/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/evb/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/evb/res2" : {
       "verdict" : "CONFORMS",
@@ -824,16 +818,16 @@
       "messages" : ""
     },
     "v2/projection/ind/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/res2" : {
       "verdict" : "CONFORMS",
@@ -848,16 +842,16 @@
       "messages" : ""
     },
     "v2/projection/lmt/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-059"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/res2" : {
       "verdict" : "CONFORMS",

@@ -15,8 +15,10 @@
 //! a refusal says the passport cannot be expressed at all, an omission says which
 //! parts of it are not yet stated.
 //!
-//! The model's text fields are keyed by language tag, and core records no language
-//! for its text. Those elements are therefore omitted, not tagged with a guess.
+//! The model's text fields are keyed by language tag, and core stores that text as a
+//! [`LocalizedText`](dpp_domain::LocalizedText), so each is emitted as the object from tag to
+//! text it holds. A text a passport states only as plain text records no language, and the
+//! element is omitted with a reason that says so, not tagged with a guess.
 //!
 //! Core's stored passports, their schemas and their native model do not change.
 //! This module only reads them.

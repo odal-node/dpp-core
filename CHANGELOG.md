@@ -15,6 +15,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
+  v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
+  from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
+  not yet released. The three prose strings `usableExtinguishingAgent`,
+  `expectedLifetimeReferenceTest` and `notInUseTemperatureReferenceTest`, and the list
+  `usageHistory.negativeEvents`, are already released as plain text, so each stays under its key,
+  marked Legacy, and its successor is a new key beside it: `extinguishingAgent`,
+  `cycleLifeReferenceTest`, `notInUseTemperatureRangeTest` and
+  `usageHistory.negativeEventsDescription`, the last one text for the whole history, not a list.
+  Each successor carries the disclosure of its legacy key, and the last also carries its
+  personal-data mark. The requirement rows move to the new keys, so a first publish refuses a
+  battery that omits the three and no longer refuses one that omits the legacy strings, which stay
+  readable and optional. In the typed battery the ten waste items and `detailed_composition` are
+  `Option<LocalizedText>` instead of `Option<String>`, and four fields are added. A tag is a
+  two-letter ISO 639-1 language and a two-letter ISO 3166-1 country, read in either case and
+  written in canonical case. **Migration:** write each of the fifteen values as a language map,
+  and state the three new keys before a first publish. A plain string under a changed key no
+  longer reads. (#814)
+
 - **The battery content table follows version 4 of the Commission's guidance, and three points move
   to the key that states their format.** *Digital Batteries Passport, data points by category*,
   version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
@@ -273,6 +292,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   read it, or retire it and publish a corrected passport. (#840)
 
 ### Added
+
+- **`LocalizedText`, a text keyed by language.** It holds at least one entry, refuses a blank
+  text, canonicalises each tag, refuses two tags that differ only in case, and serialises as
+  `{"en-IE": "..."}` in the order of the tags. `dpp_rules::common::language` carries the check it
+  uses, `canonical_language_tag` and `language_code_valid`, against 184 assigned ISO 639-1
+  language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
+  dependency. (#814)
+
+- **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
+  case, writes it in canonical case, and refuses a tag that is not one through
+  `DocumentReference::with_language`. A reference without one reads and writes as before. (#814)
+
+- **The battery's language-keyed text reaches the three projections.** A schema property marked
+  `x-multilingual` is a JSON-LD `@container: @language` term, and the context generator fails the
+  build on a position that is a language map in one schema version and a plain value in another.
+  The AAS projection states each as a `MultiLanguageProperty`. The registry projection emits each
+  as the Commission's language map, and `relatedResource.language` from a document's language. A
+  battery that holds only a legacy plain string still omits that element, with a reason saying the
+  text has no language. (#814)
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
   agrees with that comparison. A due diligence assurance list is now checked for a repeated
