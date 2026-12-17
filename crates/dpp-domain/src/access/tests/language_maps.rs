@@ -101,6 +101,7 @@ fn container_policy(tag: &str, child_class: &str) -> ProductGroupAccessPolicy {
                 "container": {
                     "type": "object",
                     "x-disclosure": "public",
+                    "x-multilingual": true,
                     "properties": {
                         tag: { "type": "string", "x-disclosure": child_class }
                     }
@@ -251,5 +252,111 @@ fn no_shipped_schema_names_a_field_like_a_language_tag() {
     assert!(
         named.is_empty(),
         "a field is named like a language tag, which the entries of a map are also called: {named:?}"
+    );
+}
+
+fn ordinary_container_policy() -> ProductGroupAccessPolicy {
+    let mut policy = ProductGroupAccessPolicy::from_schema(
+        "test",
+        "1.0.0",
+        &json!({
+            "properties": {
+                "container": { "type": "object", "x-disclosure": "public" }
+            }
+        })
+        .to_string(),
+    )
+    .expect("schema has a root properties map");
+    policy.default_disclosure = Disclosure::Restricted;
+    policy
+}
+
+#[test]
+fn a_tag_shaped_child_of_an_ordinary_object_uses_the_default_class() {
+    let policy = ordinary_container_policy();
+    let payload = json!({ "container": { "en-IE": "secret" } });
+
+    let public = filter_payload(&payload, &policy, Audience::Public);
+
+    assert_eq!(public.filtered_data, json!({ "container": {} }));
+    assert_eq!(public.redacted_fields, ["container.en-IE"]);
+}
+
+#[test]
+fn a_tag_shaped_child_of_an_ordinary_object_keeps_normalized_rule_matching() {
+    let mut policy = ordinary_container_policy();
+    policy.default_disclosure = Disclosure::Public;
+    policy
+        .field_disclosure
+        .insert("seal".to_owned(), Disclosure::Restricted);
+
+    assert_eq!(
+        policy.disclosure_for_path(&["container", "se-AL"], DocumentScope::ProductGroupData),
+        Disclosure::Restricted
+    );
+}
+
+#[test]
+fn a_definition_only_map_does_not_mark_a_same_named_document_field() {
+    let mut policy = ProductGroupAccessPolicy::from_schema(
+        "test",
+        "1.0.0",
+        &json!({
+            "properties": {
+                "note": { "type": "object", "x-disclosure": "public" }
+            },
+            "definitions": {
+                "localized": {
+                    "type": "object",
+                    "properties": {
+                        "note": {
+                            "type": "object",
+                            "x-disclosure": "public",
+                            "x-multilingual": true
+                        }
+                    }
+                }
+            }
+        })
+        .to_string(),
+    )
+    .expect("schema has a root properties map");
+    policy.default_disclosure = Disclosure::Restricted;
+    let payload = json!({ "note": { "en-IE": "secret" } });
+
+    let public = filter_payload(&payload, &policy, Audience::Public);
+
+    assert_eq!(public.filtered_data, json!({ "note": {} }));
+    assert_eq!(public.redacted_fields, ["note.en-IE"]);
+}
+
+#[test]
+fn declared_map_paths_survive_policy_serialization() {
+    let mut policy = ProductGroupAccessPolicy::from_schema(
+        "test",
+        "1.0.0",
+        &json!({
+            "properties": {
+                "note": {
+                    "type": "object",
+                    "x-disclosure": "public",
+                    "x-multilingual": true
+                }
+            }
+        })
+        .to_string(),
+    )
+    .expect("schema has a root properties map");
+    policy.default_disclosure = Disclosure::Restricted;
+    let serialized = serde_json::to_value(&policy).expect("serialize policy");
+
+    assert_eq!(serialized["languageMapPaths"], json!(["note"]));
+    let restored: ProductGroupAccessPolicy =
+        serde_json::from_value(serialized).expect("deserialize policy");
+
+    assert_eq!(restored.language_map_paths, policy.language_map_paths);
+    assert_eq!(
+        restored.disclosure_for_path(&["note", "en-IE"], DocumentScope::ProductGroupData),
+        Disclosure::Public
     );
 }
