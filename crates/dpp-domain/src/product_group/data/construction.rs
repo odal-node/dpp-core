@@ -33,6 +33,11 @@ pub struct ConstructionData {
 }
 
 impl ProductGroupPayload for ConstructionData {
+    /// This act's data names no economic operator or facility by identifier.
+    fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        Vec::new()
+    }
+
     fn product_identifier(&self) -> Option<&ProductIdentifier> {
         Some(&self.product_identifier)
     }

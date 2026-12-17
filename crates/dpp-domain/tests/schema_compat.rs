@@ -192,10 +192,16 @@ fn every_frozen_document_still_reads_through_from_stored() {
         let doc = stored_passport(&product_group, &version, fixture);
         match Passport::from_stored(doc, &lenses, &catalog) {
             Ok(passport) => {
-                if matches!(
-                    passport.product_group_data.as_ref(),
-                    Some(dpp_domain::product_group::ProductGroupData::Unread { .. })
-                ) {
+                if let Some(dpp_domain::product_group::ProductGroupData::Unread {
+                    reason, ..
+                }) = passport.product_group_data.as_ref()
+                {
+                    // The reason is the lens's refusal, which says why no build can read
+                    // the document, not the direct read's complaint about its old shape.
+                    assert!(
+                        reason.starts_with("stored data does not match the current schema"),
+                        "{product_group} v{version}: {reason}"
+                    );
                     unread_battery_versions.push(format!("{product_group} v{version}"));
                     let error = passport
                         .check_declared_schema()

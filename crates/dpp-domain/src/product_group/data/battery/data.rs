@@ -810,6 +810,21 @@ pub struct BatteryData {
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {
+    /// The manufacturing plant the carbon footprint declaration names, when it
+    /// names one by identifier.
+    fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        self.carbon_footprint_declaration
+            .as_ref()
+            .and_then(|declaration| declaration.manufacturing_plant_identifier.as_ref())
+            .map(|identifier| {
+                vec![(
+                    "/carbonFootprintDeclaration/manufacturingPlantIdentifier",
+                    identifier,
+                )]
+            })
+            .unwrap_or_default()
+    }
+
     fn product_identifier(&self) -> Option<&ProductIdentifier> {
         Some(&self.product_identifier)
     }

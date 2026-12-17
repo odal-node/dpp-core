@@ -401,6 +401,18 @@ impl ProductGroupData {
         self.payload()?.gtin()
     }
 
+    /// Every actor identifier this product group's typed data carries, each with the
+    /// JSON Pointer of its place under `productGroupData`, as the group's own file
+    /// answers it.
+    ///
+    /// `Unread` answers with none: its data has no typed reading, and it is refused
+    /// at the write gate on its own account.
+    pub fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        self.payload()
+            .map(ProductGroupPayload::actor_identifiers)
+            .unwrap_or_default()
+    }
+
     /// Substances of very high concern declared by this product group's typed
     /// data, where its schema carries them.
     ///

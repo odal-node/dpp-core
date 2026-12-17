@@ -652,6 +652,41 @@ pub const RETENTION_MUTABLE_FIELDS: &[&str] = &[
     "lintResult",
 ];
 
+/// The embedded schema registry, built once and shared: a stored read may need it
+/// for every row it reads, and the first-publish schema gate for every passport.
+#[cfg(not(target_arch = "wasm32"))]
+fn schema_registry() -> &'static crate::schemas::VersionedSchemaRegistry {
+    static REGISTRY: std::sync::OnceLock<crate::schemas::VersionedSchemaRegistry> =
+        std::sync::OnceLock::new();
+    REGISTRY.get_or_init(crate::schemas::VersionedSchemaRegistry::new)
+}
+
+/// Whether the schema version a stored document records accepts its product-group
+/// payload, which is what lets [`Passport::from_stored`] keep a payload it cannot
+/// read as [`ProductGroupData::Unread`].
+#[cfg(not(target_arch = "wasm32"))]
+fn recorded_schema_accepts(
+    product_group_key: &str,
+    recorded: &str,
+    instance: &serde_json::Value,
+) -> bool {
+    schema_registry()
+        .validate_strict(product_group_key, recorded, instance)
+        .is_ok()
+}
+
+/// A wasm32 build carries no schema validator, so it cannot establish that the
+/// recorded schema accepts the payload. It answers no, and the stored read refuses
+/// the document as it did before the fallback existed: never `Unread` unchecked.
+#[cfg(target_arch = "wasm32")]
+fn recorded_schema_accepts(
+    _product_group_key: &str,
+    _recorded: &str,
+    _instance: &serde_json::Value,
+) -> bool {
+    false
+}
+
 /// The catalog product group key and recorded schema version a stored document's
 /// `productGroupData` was written under, read without assuming the document
 /// deserializes into the current shape. `None` if either is absent or
@@ -798,10 +833,7 @@ impl Passport {
             return Err(typed_error);
         };
         schema_object.remove("productGroup");
-        if crate::schemas::VersionedSchemaRegistry::new()
-            .validate_strict(&product_group_key, &recorded, &schema_instance)
-            .is_err()
-        {
+        if !recorded_schema_accepts(&product_group_key, &recorded, &schema_instance) {
             return Err(typed_error);
         }
 
@@ -812,7 +844,10 @@ impl Passport {
         passport.product_group_data = Some(ProductGroupData::Unread {
             product_group,
             payload,
-            reason: direct_err.to_string(),
+            // The last typed failure, not the first: for a document behind the current
+            // version that is the lens's refusal or the upcast read's error, which says
+            // why this build cannot read it; the direct read only fails on the old shape.
+            reason: typed_error.to_string(),
         });
         Ok(passport)
     }
@@ -1125,18 +1160,6 @@ impl Passport {
             matches!(scheme, Some("lei" | "duns" | "gln"))
         }
 
-        let battery_manufacturing_plant_identifier =
-            self.product_group_data
-                .as_ref()
-                .and_then(|data| match data {
-                    ProductGroupData::Battery(battery) => battery
-                        .carbon_footprint_declaration
-                        .as_ref()
-                        .and_then(|declaration| {
-                            declaration.manufacturing_plant_identifier.as_ref()
-                        }),
-                    _ => None,
-                });
         let mut errors = Vec::new();
         if let Some(identifier) = self.manufacturer.identifier.as_ref() {
             push_if_invalid(
@@ -1170,10 +1193,18 @@ impl Passport {
                     .and_then(|identifier| identifier.validate()),
             );
         }
-        if let Some(identifier) = battery_manufacturing_plant_identifier {
+        // Where a product group's data names an actor is the group's own answer, so a
+        // group that gains an identifier field is checked here without this file
+        // knowing its name.
+        let in_product_group_data = self
+            .product_group_data
+            .as_ref()
+            .map(ProductGroupData::actor_identifiers)
+            .unwrap_or_default();
+        for (pointer, identifier) in in_product_group_data {
             push_if_invalid(
                 &mut errors,
-                "/productGroupData/carbonFootprintDeclaration/manufacturingPlantIdentifier",
+                &format!("/productGroupData{pointer}"),
                 identifier.validate(),
             );
         }
@@ -1512,14 +1543,12 @@ impl Passport {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn check_declared_schema(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
-        use std::sync::OnceLock;
 
         let Some(data) = self.product_group_data.as_ref() else {
             return Ok(());
         };
         self.check_unread_product_group_data()?;
-        static REGISTRY: OnceLock<crate::schemas::VersionedSchemaRegistry> = OnceLock::new();
-        let registry = REGISTRY.get_or_init(crate::schemas::VersionedSchemaRegistry::new);
+        let registry = schema_registry();
 
         let mut instance = serde_json::to_value(data).expect("ProductGroupData serializes");
         if let Some(object) = instance.as_object_mut() {
