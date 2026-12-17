@@ -17,6 +17,59 @@ use super::unmodelled::UnmodelledPayload;
 use crate::product_group::ProductGroup;
 use crate::product_group::payload::ProductGroupPayload;
 
+/// The largest integer in RFC 8785's interoperable exact-integer range.
+const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_991.0;
+
+/// Convert integral floating-point JSON numbers to integer JSON numbers before a typed read.
+///
+/// JSON Schema Validation draft-07 §6.1.1 defines an integer as a number with no fractional
+/// part, not as a number written without a decimal point or exponent. A fetched passport can
+/// therefore validate with `7.0` or `7e0` but fail a fixed-width integer read; that passport is
+/// signed and cannot be rewritten. Normalizing here keeps the typed read consistent with the
+/// schema without changing serialization.
+///
+/// Values above 2^53 − 1 stay floating-point numbers. RFC 8785's canonical number rules do not
+/// preserve every larger integer exactly, so converting one could change its canonical bytes.
+/// The bound is restated here to avoid a dependency on a canonicalization crate. Negative values
+/// become signed integers and are still refused by unsigned fields; non-integral and out-of-range
+/// values likewise remain subject to serde's normal checks.
+///
+/// This also applies when `ProductGroupData` is used to parse input: an integral decimal or
+/// exponent spelling is accepted and stored as an integer, as the schema already allows. The
+/// recursive walk is bounded by serde_json's input nesting limit. Only fixed-width unsigned
+/// integer fields gain anything; `f64` fields already read these spellings alike, and a decimal
+/// such as `1.0000000000000001` is the same `1.0` to both serde_json and the schema. Proofs over
+/// the received document are unaffected because RFC 8785 already canonicalizes `7.0` as `7`.
+pub(super) fn integral_numbers(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(object) => {
+            for value in object.values_mut() {
+                integral_numbers(value);
+            }
+        }
+        serde_json::Value::Array(values) => {
+            for value in values {
+                integral_numbers(value);
+            }
+        }
+        serde_json::Value::Number(number) if number.is_f64() => {
+            let Some(float) = number.as_f64() else {
+                return;
+            };
+            if !float.is_finite() || float.fract() != 0.0 || float.abs() > MAX_EXACT_INTEGER {
+                return;
+            }
+            let integer = if float < 0.0 {
+                serde_json::Number::from(float as i64)
+            } else {
+                serde_json::Number::from(float as u64)
+            };
+            *value = serde_json::Value::Number(integer);
+        }
+        _ => {}
+    }
+}
+
 /// Typed, product group-specific DPP data — replaces the opaque `compliance_data: Value`.
 ///
 /// Serialises as an internally-tagged object where `"productGroup"` is the
@@ -126,11 +179,13 @@ impl<'de> Deserialize<'de> for ProductGroupData {
         // A typed variant ignores the `product_group` key it does not declare, so the
         // whole object can be handed to it unchanged.
         macro_rules! typed {
-            ($variant:ident) => {
-                serde_json::from_value(value.clone())
+            ($variant:ident) => {{
+                let mut typed_value = value.clone();
+                integral_numbers(&mut typed_value);
+                serde_json::from_value(typed_value)
                     .map(Self::$variant)
                     .map_err(D::Error::custom)
-            };
+            }};
         }
 
         match ProductGroup::from_wire_tag(&tag) {
