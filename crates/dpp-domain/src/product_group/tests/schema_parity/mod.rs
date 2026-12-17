@@ -24,3 +24,4 @@ mod integer_reads;
 mod parity;
 mod planted;
 mod samples;
+mod shipped;

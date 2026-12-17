@@ -1,4 +1,5 @@
-//! Draft-07 integer notation and typed-read boundary parity for current schemas.
+//! Draft-07 integer notation and typed-read boundary parity: the current schemas in full, and every
+//! shipped schema version through its frozen document.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,12 +11,7 @@ use crate::schemas::VersionedSchemaRegistry;
 
 use super::comparison::{current_schema, current_version, group_key};
 use super::samples::fully_populated_samples;
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum PathPart {
-    Property(String),
-    Item(usize),
-}
+use super::shipped::{PathPart, resolve};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct IntegerPath {
@@ -37,25 +33,9 @@ struct KnownBoundaryMismatch {
     reason: &'static str,
 }
 
+mod every_version;
 mod known_boundaries;
-use known_boundaries::KNOWN_BOUNDARY_MISMATCHES;
-
-fn resolve<'a>(root: &'a Value, node: &'a Value) -> &'a Value {
-    let mut node = node;
-    for _ in 0..16 {
-        let Some(reference) = node.get("$ref") else {
-            return node;
-        };
-        let target = reference
-            .as_str()
-            .and_then(|reference| reference.strip_prefix('#'))
-            .unwrap_or_else(|| panic!("integer-path walker found a non-local $ref: {reference}"));
-        node = root
-            .pointer(target)
-            .unwrap_or_else(|| panic!("integer-path walker could not resolve $ref {reference}"));
-    }
-    panic!("integer-path walker found a $ref chain longer than 16 hops")
-}
+use known_boundaries::{covers, known_entries, table_shape_problems};
 
 fn has_integer_type(node: &Value) -> bool {
     match node.get("type") {
@@ -385,33 +365,20 @@ fn integer_width_and_schema_maximum_differences_are_reconciled() {
         }
     }
 
-    let mut listed = BTreeSet::new();
-    let mut problems = Vec::new();
-    for known in KNOWN_BOUNDARY_MISMATCHES {
-        if known.reason.is_empty() {
-            problems.push(format!("{} at {} has no reason", known.group, known.path));
-        }
-        if !listed.insert((
-            known.group.to_owned(),
-            known.direction,
-            known.path.to_owned(),
-        )) {
-            problems.push(format!("{} at {} is listed twice", known.group, known.path));
-        }
-    }
+    let known = known_entries();
+    let mut problems = table_shape_problems();
     for ((group, direction, path), detail) in &found {
-        if !listed.contains(&(group.clone(), *direction, path.clone())) {
+        let version: Version = current_version(group)
+            .parse()
+            .expect("the current schema version is semver");
+        if !covers(&known, group, &version, *direction, path) {
             problems.push(format!(
                 "{group}: {direction:?} at {path}: {detail} is not listed"
             ));
         }
     }
-    for (group, direction, path) in listed {
-        if !found.contains_key(&(group.clone(), direction, path.clone())) {
-            problems.push(format!(
-                "{group}: {direction:?} at {path} is listed but no longer disagrees"
-            ));
-        }
-    }
+    // An entry need not disagree in the current version: an older version can be the only one
+    // where a path has no maximum. The stale check is judged over every shipped version in
+    // `every_shipped_version_reads_integers_like_its_schema`.
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
