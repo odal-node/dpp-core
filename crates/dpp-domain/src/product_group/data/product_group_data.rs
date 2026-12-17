@@ -395,7 +395,7 @@ impl ProductGroupData {
     /// [`Other`](Self::Other) identifier that cannot be validated as a GTIN, or
     /// is [`Unread`](Self::Unread) and has no typed identifier. A caller using
     /// this as a "does this identify a product?" check is asking the wrong
-    /// question — [`Self::product_identifier`] is the one to use when the data
+    /// question: [`Self::product_identifier`] is the one to use when the data
     /// is typed.
     pub fn gtin(&self) -> Option<&str> {
         self.payload()?.gtin()

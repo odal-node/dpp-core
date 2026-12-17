@@ -259,18 +259,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   outside this crate stops compiling. `Passport::validate` now checks the identifiers of the
   manufacturer, the responsible operator, the facility and those the method names, and refuses
   one read as `Unrecognised` or `Gs1Unverified`. A facility identifier under a scheme this
-  build does not know used to pass. **Migration:** answer `actor_identifiers`, with an empty
-  list where the act names no operator or facility by identifier, and replace an unrecognised
-  or unverified identifier before writing.
-  `find_by_identity` now fails with the "not evaluated" validation error when a draft or
-  published passport of the identity's product group holds product-group data this build cannot
-  read, where it used to answer `None`. Records of other product groups are not checked. A
-  republish from `Suspended` refuses the same unread data and an actor identifier that fails its
-  check, and does not run the content requirements again. **Migration:** handle the error from
-  `find_by_identity`, and treat the row it was looking up as one that cannot be classified, not
-  as a new row. Correct the unverified identifier or the unreadable data on a suspended passport
-  before republishing it. An implementation that overrides `find_by_identity` must not report
-  an unreadable record as absent. (#840)
+  build does not know used to pass. The default `find_by_identity` now fails with the "not
+  evaluated" validation error when a draft or published passport of the identity's product
+  group holds product-group data this build cannot read, where it answered `None`; records of
+  other product groups are not checked. A republish from `Suspended` refuses the same unread
+  data and an actor identifier that fails its check, and does not run the content requirements
+  again. **Migration:** answer `actor_identifiers`, with an empty list where the act names no
+  operator or facility by identifier, and replace an unrecognised or unverified identifier
+  before writing. Treat a row whose `find_by_identity` lookup fails as one that cannot be
+  classified, not as a new row, and do not report an unreadable record as absent in an
+  override. A suspended passport that holds unread data or an unverified identifier stays
+  suspended, since a published record cannot be edited: keep it suspended until a build can
+  read it, or retire it and publish a corrected passport. (#840)
 
 ### Added
 

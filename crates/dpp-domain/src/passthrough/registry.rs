@@ -60,7 +60,7 @@ impl PassthroughRegistry {
         registry
     }
 
-    /// Build a registry with no strategies at all — every readable product group takes the
+    /// Build a registry with no strategies at all: every readable product group takes the
     /// bare-passthrough fallback.
     ///
     /// For a host that wants the fallback behaviour and intends to register its
