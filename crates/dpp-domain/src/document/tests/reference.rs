@@ -165,7 +165,7 @@ fn a_member_this_build_does_not_know_is_tolerated() {
     let read: DocumentReference = serde_json::from_value(json!({
         "url": "https://example.com/doc.pdf",
         "mediaType": "application/pdf",
-        "language": "en-GB"
+        "revision": "2"
     }))
     .expect("an unknown member is ignored");
     assert_eq!(read.url(), "https://example.com/doc.pdf");

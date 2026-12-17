@@ -259,6 +259,15 @@
               "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
               "x-disclosure": "public",
               "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+              "x-disclosure": "public",
+              "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
             }
           },
           "additionalProperties": false,
@@ -350,6 +359,15 @@
                   "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
                   "x-disclosure": "public",
                   "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+                },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+                  "x-disclosure": "public",
+                  "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
                 }
               },
               "additionalProperties": false,
@@ -613,6 +631,12 @@
             "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
             "x-disclosure": "restricted",
             "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "restricted",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
           }
         },
         "additionalProperties": false
@@ -681,6 +705,12 @@
             "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
             "x-disclosure": "public",
             "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "public",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
           }
         },
         "additionalProperties": false
@@ -865,6 +895,15 @@
           "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
           "x-disclosure": "public",
           "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+          "x-disclosure": "public",
+          "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
         }
       },
       "additionalProperties": false,
@@ -1535,6 +1574,12 @@
             "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
             "x-disclosure": "restricted",
             "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "restricted",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
           }
         },
         "additionalProperties": false
@@ -1597,6 +1642,12 @@
             "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
             "x-disclosure": "restricted",
             "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "restricted",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
           }
         },
         "additionalProperties": false
@@ -1795,6 +1846,12 @@
             "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
             "x-disclosure": "conformity",
             "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "conformity",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
           }
         },
         "additionalProperties": false

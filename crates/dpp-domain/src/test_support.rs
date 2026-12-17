@@ -89,6 +89,7 @@ pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference 
         Some(format!("Document {name}")),
         Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
     )
+    .and_then(|document| document.with_language("en-IE"))
     .expect("a valid document reference")
 }
 
