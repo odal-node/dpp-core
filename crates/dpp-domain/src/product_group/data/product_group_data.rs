@@ -28,9 +28,11 @@ const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_991.0;
 /// signed and cannot be rewritten. Normalizing here keeps the typed read consistent with the
 /// schema without changing serialization.
 ///
-/// Values above 2^53 − 1 stay floating-point numbers. RFC 8785's canonical number rules do not
-/// preserve every larger integer exactly, so converting one could change its canonical bytes.
-/// The bound is restated here to avoid a dependency on a canonicalization crate. Negative values
+/// Values above 2^53 − 1 stay floating-point numbers. That is the bound the workspace's RFC 8785
+/// canonicaliser enforces: it refuses an integer above it, because two such integers can share
+/// one canonical form, but it prints a double of the same value. Converting one would make a
+/// document that canonicalised before refuse to canonicalise after. The bound is restated here
+/// to avoid a dependency on a canonicalization crate. Negative values
 /// become signed integers and are still refused by unsigned fields; non-integral and out-of-range
 /// values likewise remain subject to serde's normal checks.
 ///

@@ -65,6 +65,38 @@ fn has_integer_type(node: &Value) -> bool {
     }
 }
 
+/// Fail on a keyword that can hold a value's subschema and that the walker does not follow.
+///
+/// An integer declared under one of these would otherwise never be driven, and the test would
+/// pass without having looked at it. Reported, never skipped, as in the type and schema parity.
+fn refuse_unwalked_keywords(node: &Value, parts: &[PathPart]) {
+    const UNWALKED: [&str; 8] = [
+        "patternProperties",
+        "if",
+        "then",
+        "else",
+        "not",
+        "contains",
+        "dependencies",
+        "additionalItems",
+    ];
+    let found = UNWALKED
+        .iter()
+        .find(|keyword| node.get(**keyword).is_some())
+        .copied()
+        .or_else(|| {
+            node.get("additionalProperties")
+                .filter(|value| value.is_object())
+                .map(|_| "additionalProperties")
+        });
+    if let Some(keyword) = found {
+        panic!(
+            "integer-path walker does not follow `{keyword}` at {}; teach it before relying on it",
+            path_string(parts)
+        );
+    }
+}
+
 fn collect_integer_paths(
     root: &Value,
     node: &Value,
@@ -72,6 +104,7 @@ fn collect_integer_paths(
     paths: &mut BTreeSet<IntegerPath>,
 ) {
     let node = resolve(root, node);
+    refuse_unwalked_keywords(node, parts);
     if has_integer_type(node) {
         paths.insert(IntegerPath {
             parts: parts.clone(),
@@ -174,7 +207,18 @@ fn bounded_probe(path: &IntegerPath) -> u64 {
                 .floor()
         })
         .unwrap_or(f64::INFINITY);
-    let probe = 7.0_f64.max(minimum).min(maximum);
+    // 7 where the bounds allow it, else the minimum: the probe then sits at the bottom of the
+    // range, so `probe.5` is refused for its fraction alone and not also for passing a maximum.
+    let probe = if (minimum..=maximum).contains(&7.0) {
+        7.0
+    } else {
+        minimum
+    };
+    assert!(
+        probe + 0.5 <= maximum,
+        "{} leaves no room above its probe for a fractional case within its bounds",
+        path_string(&path.parts)
+    );
     assert!(
         probe.is_finite()
             && probe >= 0.0
