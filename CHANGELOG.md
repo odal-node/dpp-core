@@ -251,6 +251,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   A field named `source` is reserved as an error's cause under the standard error convention,
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
+- **`ProductGroupPayload` gains a required method, and `Passport::validate` checks every
+  actor identifier.** `actor_identifiers` names each economic operator or facility identifier
+  a product group's data holds, with its JSON pointer. Each group answers in its own file, and
+  only the battery's answer can be non-empty: the manufacturing plant of its carbon footprint
+  declaration. The method has no default and the trait is not sealed, so an implementation
+  outside this crate stops compiling. `Passport::validate` now checks the identifiers of the
+  manufacturer, the responsible operator, the facility and those the method names, and refuses
+  one read as `Unrecognised` or `Gs1Unverified`. A facility identifier under a scheme this
+  build does not know used to pass. **Migration:** answer `actor_identifiers`, with an empty
+  list where the act names no operator or facility by identifier, and replace an unrecognised
+  or unverified identifier before writing. (#840)
+
 ### Added
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
