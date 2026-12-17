@@ -1,5 +1,6 @@
 //! ProductGroup access policy types and disclosure-class lookup.
 
+use dpp_rules::common::language::canonical_language_tag;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -714,8 +715,30 @@ impl ProductGroupAccessPolicy {
     /// [`Self::public_envelope_fields`] — is `Public`, ahead of everything
     /// above. Anchored to that one position: the same name one level down, or
     /// inside `productGroupData`, is classified as it always was.
+    ///
+    /// # Language maps
+    ///
+    /// A key that is a language tag (`en-IE`) under a parent is an entry of a
+    /// language map, a value of the field that holds the map, and takes that
+    /// field's class. It is never matched as a field name: names are compared with
+    /// the separators dropped, so `se-AL` would read as `seal`, an authority-only
+    /// envelope field, and a public text would lose its Swedish-Albanian entry, or
+    /// be left as `{}` when that was the only one.
+    ///
+    /// A tag names no field, since a tag must be assigned by ISO and no schema
+    /// property is named like one
+    /// (`no_shipped_schema_names_a_field_like_a_language_tag`). The parent is
+    /// classified first by the caller, and the entry is reached only when the
+    /// parent is visible, so this widens nothing a reader could not already see.
     #[must_use]
     pub fn disclosure_for_path(&self, path: &[&str], scope: DocumentScope) -> Disclosure {
+        if let [parent @ .., tag] = path
+            && !parent.is_empty()
+            && canonical_language_tag(tag).is_ok()
+        {
+            return self.disclosure_for_path(parent, scope);
+        }
+
         if scope == DocumentScope::Envelope
             && let [key] = path
             && self.public_envelope_fields.contains(*key)

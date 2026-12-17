@@ -34,6 +34,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and state the three new keys before a first publish. A plain string under a changed key no
   longer reads. (#814)
 
+- **`AasSubmodelElement` gains a variant, `MultiLanguageProperty`.** The enum is not
+  `#[non_exhaustive]`, so a `match` over its variants with no wildcard arm stops compiling. The arm
+  is reached as well as required: the battery projection returns one for each of
+  `extinguishingAgent`, `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest` that a battery
+  states. Its `value` is a non-empty list of `AasLangString`, a language and a text. **Migration:**
+  add an arm for `AasSubmodelElement::MultiLanguageProperty`, or a wildcard arm where the element
+  is of no interest. (#814)
+
 - **The battery content table follows version 4 of the Commission's guidance, and three points move
   to the key that states their format.** *Digital Batteries Passport, data points by category*,
   version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
@@ -299,6 +307,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   uses, `canonical_language_tag` and `language_code_valid`, against 183 assigned ISO 639-1
   language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
   dependency. (#814)
+
+- **The access policy classifies a language tag by the field that holds its map.** A key that is a
+  language tag under a parent takes that field's class. It was compared as a field name with the
+  separators dropped, which read `se-AL` as `seal`, an authority-only envelope field: a public
+  `extinguishingAgent` lost its `se-AL` entry, or became `{}` when that was the only one, and the
+  AAS projection then refused to read it back. The audience filter and the SD-JWT VC issuer both
+  classify through that lookup. (#814)
 
 - **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
   case, writes it in canonical case, and refuses a tag that is not one through
