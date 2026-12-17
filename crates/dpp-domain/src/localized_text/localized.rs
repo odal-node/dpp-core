@@ -1,4 +1,4 @@
-//! [`LocalizedText`] — one text, stated in one or more languages.
+//! [`LocalizedText`]: one text, stated in one or more languages.
 
 use std::collections::BTreeMap;
 

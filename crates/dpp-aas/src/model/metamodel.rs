@@ -122,7 +122,7 @@ pub struct AasLangString {
     pub text: String,
 }
 
-/// An AAS MultiLanguageProperty — a text stated in one or more languages.
+/// An AAS MultiLanguageProperty: a text stated in one or more languages.
 ///
 /// `value` is a non-empty array of [`AasLangString`], so a property is never built with none:
 /// the builder takes a text that holds at least one entry.
@@ -175,7 +175,7 @@ impl AasReference {
     }
 }
 
-/// AAS SubmodelElement — a property, a text by language, a collection, or an external reference.
+/// AAS SubmodelElement: a property, a text by language, a collection, or an external reference.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "modelType")]
 pub enum AasSubmodelElement {

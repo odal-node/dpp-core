@@ -49,7 +49,7 @@ pub struct UsageHistory {
     /// alone: the successor has a statement of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub negative_events: Option<Vec<String>>,
-    /// The negative events, such as accidents, as **one** text keyed by language — Annex
+    /// The negative events, such as accidents, as **one** text keyed by language, for Annex
     /// XIII point 4(d). Supersedes [`negative_events`](Self::negative_events).
     ///
     /// One text for each language, as the Commission's semantic model holds the value, and

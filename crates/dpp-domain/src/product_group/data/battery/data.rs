@@ -370,7 +370,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hazardous_substances: Option<Vec<HazardousSubstance>>,
 
-    /// **Legacy.** Extinguishing agent usable on this battery — Annex VI Part A point 9,
+    /// **Legacy.** Extinguishing agent usable on this battery, for Annex VI Part A point 9,
     /// as plain text with no language.
     ///
     /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
@@ -423,7 +423,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power_temperature_range: Option<TemperatureRange>,
 
-    /// **Legacy.** The reference test the declared cycle lifetime was measured under —
+    /// **Legacy.** The reference test the declared cycle lifetime was measured under, for
     /// Annex XIII point 1(j), the other half of the requirement whose figure is
     /// [`BatteryData::expected_lifetime_cycles`], as plain text with no language. A cycle
     /// count without its test is not comparable between manufacturers, which is why the
@@ -452,7 +452,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_in_use_temperature_range: Option<TemperatureRange>,
 
-    /// **Legacy.** The reference test the not-in-use range was measured under — the second
+    /// **Legacy.** The reference test the not-in-use range was measured under, for the second
     /// half of Annex XIII point 1(l), as plain text with no language.
     ///
     /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
@@ -694,7 +694,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chemical_symbols: Option<ChemicalSymbols>,
 
-    /// The detailed composition of the battery, as free text keyed by language — Annex XIII
+    /// The detailed composition of the battery, as free text keyed by language, for Annex XIII
     /// point 2(a). `restricted`.
     ///
     /// Beside, and not instead of, the structured
@@ -709,7 +709,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_composition: Option<LocalizedText>,
 
-    /// The extinguishing agent usable on this battery — Annex VI Part A point 9, as text
+    /// The extinguishing agent usable on this battery, for Annex VI Part A point 9, as text
     /// keyed by language. Supersedes
     /// [`usable_extinguishing_agent`](Self::usable_extinguishing_agent), which holds the
     /// text with no language and stays readable.
@@ -719,7 +719,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extinguishing_agent: Option<LocalizedText>,
 
-    /// The reference test the declared cycle lifetime was measured under — Annex XIII
+    /// The reference test the declared cycle lifetime was measured under, for Annex XIII
     /// point 1(j), as text keyed by language. Supersedes
     /// [`expected_lifetime_reference_test`](Self::expected_lifetime_reference_test), which
     /// holds the text with no language and stays readable.
@@ -732,7 +732,7 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cycle_life_reference_test: Option<LocalizedText>,
 
-    /// The reference test the not-in-use temperature range was measured under — the second
+    /// The reference test the not-in-use temperature range was measured under, for the second
     /// half of Annex XIII point 1(l), as text keyed by language. Supersedes
     /// [`not_in_use_temperature_reference_test`](Self::not_in_use_temperature_reference_test),
     /// which holds the text with no language and stays readable.

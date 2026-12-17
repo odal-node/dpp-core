@@ -1,4 +1,4 @@
-//! [`LocalizedTextError`] — why a text keyed by language was refused.
+//! [`LocalizedTextError`]: why a text keyed by language was refused.
 
 use dpp_rules::common::language::LanguageTagRejection;
 use thiserror::Error;

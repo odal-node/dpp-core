@@ -108,7 +108,7 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     //   of its list. Only the link projects: the media type, the title and the integrity
     //   of a reference do not. They are still carried on the passport
     //   and still gated by their disclosure classes; they just do not project.
-    // - **Texts keyed by language that are not properties of the asset** — the ten items
+    // - **Texts keyed by language that are not properties of the asset**: the ten items
     //   of `wasteBatteryManagement` and `detailedComposition` are the document-shaped
     //   items listed above, and `usageHistory.negativeEventsDescription` is point 4(d)
     //   below. Only the extinguishing agent and the two reference tests project as a
