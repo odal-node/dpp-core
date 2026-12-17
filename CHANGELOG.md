@@ -513,6 +513,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **Typed product-group reads normalize integral decimal and exponent numbers.** JSON Schema
+  draft-07 §6.1.1 treats `7.0` and `7e0` as integers, but serde's fixed-width unsigned fields
+  refused them after schema validation. Typed reads now convert exact integral floats within
+  2^53 − 1 to integer JSON numbers; fractions and larger magnitudes remain floats, while negative
+  values become signed integers that unsigned fields refuse. Input parsing accepts and stores an
+  integral spelling as an integer, as the schema already allows. RFC 8785 already canonicalizes
+  `7.0` as `7`, serialization is unchanged, and the recursive walk is bounded by serde_json's
+  parse limit; `f64` fields are unaffected. (#838)
+
 - **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
   A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
   declaration, though the publish gate already reads `null` as nothing. The plugin now agrees
