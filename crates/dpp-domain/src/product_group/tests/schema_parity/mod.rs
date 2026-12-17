@@ -21,6 +21,8 @@
 
 mod comparison;
 mod identifier_check_digits;
+mod identifier_every_version;
+mod identifier_paths;
 mod integer_reads;
 mod parity;
 mod planted;

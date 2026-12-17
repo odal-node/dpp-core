@@ -1,5 +1,5 @@
-//! Every current schema path carrying a GS1 identifier keeps the schema/read/write
-//! boundary in parity, including paths reached through local `$ref`s.
+//! The GS1 identifier paths of the current schemas, and the envelope's actor identifiers, keep the
+//! schema, the stored read and the publish gate in parity.
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -14,153 +14,8 @@ use crate::product_group::{ProductGroup, ProductGroupData};
 use crate::schemas::{LensRegistry, VersionedSchemaRegistry};
 use crate::status::PassportStatus;
 
+use super::identifier_paths::{IdentifierKind, schema_identifier_paths, wrong_check_digit};
 use super::samples::fully_populated_samples;
-
-const MAX_REF_HOPS: usize = 16;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum IdentifierKind {
-    Gln,
-    Gtin,
-}
-
-impl IdentifierKind {
-    fn value_member(self) -> &'static str {
-        match self {
-            Self::Gln => "gln",
-            Self::Gtin => "gtin",
-        }
-    }
-
-    fn digits(self) -> usize {
-        match self {
-            Self::Gln => 13,
-            Self::Gtin => 14,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct IdentifierPath {
-    path: Vec<String>,
-    kind: IdentifierKind,
-}
-
-fn resolve_schema<'a>(root: &'a Value, mut node: &'a Value) -> &'a Value {
-    for _ in 0..MAX_REF_HOPS {
-        let Some(reference) = node.get("$ref").and_then(Value::as_str) else {
-            return node;
-        };
-        let pointer = reference
-            .strip_prefix('#')
-            .unwrap_or_else(|| panic!("identifier parity only supports local $refs: {reference}"));
-        node = root
-            .pointer(pointer)
-            .unwrap_or_else(|| panic!("unresolved schema $ref {reference}"));
-    }
-    panic!("schema $ref chain exceeds {MAX_REF_HOPS} hops")
-}
-
-fn digit_pattern(root: &Value, schema: &Value, digits: usize) -> bool {
-    let schema = resolve_schema(root, schema);
-    schema
-        .get("pattern")
-        .and_then(Value::as_str)
-        .is_some_and(|pattern| pattern.contains(&format!("[0-9]{{{digits}}}")))
-}
-
-fn identifier_kinds(root: &Value, node: &Value, out: &mut BTreeSet<IdentifierKind>, depth: usize) {
-    assert!(
-        depth <= MAX_REF_HOPS,
-        "identifier schema nesting is too deep"
-    );
-    let node = resolve_schema(root, node);
-
-    if let Some(properties) = node.get("properties").and_then(Value::as_object) {
-        let scheme = properties
-            .get("scheme")
-            .map(|schema| resolve_schema(root, schema));
-        if scheme.and_then(|schema| schema.get("const")) == Some(&Value::String("gs1".into())) {
-            if properties
-                .get("gtin")
-                .is_some_and(|schema| digit_pattern(root, schema, IdentifierKind::Gtin.digits()))
-            {
-                out.insert(IdentifierKind::Gtin);
-            }
-            if properties
-                .get("gln")
-                .is_some_and(|schema| digit_pattern(root, schema, IdentifierKind::Gln.digits()))
-            {
-                out.insert(IdentifierKind::Gln);
-            }
-        }
-    }
-
-    for keyword in ["oneOf", "anyOf", "allOf"] {
-        if let Some(alternatives) = node.get(keyword).and_then(Value::as_array) {
-            for alternative in alternatives {
-                identifier_kinds(root, alternative, out, depth + 1);
-            }
-        }
-    }
-}
-
-fn walk_schema(
-    root: &Value,
-    node: &Value,
-    path: &mut Vec<String>,
-    ref_stack: &mut Vec<String>,
-    found: &mut BTreeSet<IdentifierPath>,
-) {
-    if let Some(reference) = node.get("$ref").and_then(Value::as_str) {
-        if ref_stack.iter().any(|seen| seen == reference) {
-            return;
-        }
-        let pointer = reference
-            .strip_prefix('#')
-            .unwrap_or_else(|| panic!("identifier parity only supports local $refs: {reference}"));
-        let target = root
-            .pointer(pointer)
-            .unwrap_or_else(|| panic!("unresolved schema $ref {reference}"));
-        ref_stack.push(reference.to_owned());
-        walk_schema(root, target, path, ref_stack, found);
-        ref_stack.pop();
-        return;
-    }
-
-    let mut kinds = BTreeSet::new();
-    identifier_kinds(root, node, &mut kinds, 0);
-    found.extend(kinds.into_iter().map(|kind| IdentifierPath {
-        path: path.clone(),
-        kind,
-    }));
-
-    if let Some(properties) = node.get("properties").and_then(Value::as_object) {
-        for (name, property) in properties {
-            path.push(name.clone());
-            walk_schema(root, property, path, ref_stack, found);
-            path.pop();
-        }
-    }
-    if let Some(items) = node.get("items") {
-        path.push("*".to_owned());
-        walk_schema(root, items, path, ref_stack, found);
-        path.pop();
-    }
-    for keyword in ["oneOf", "anyOf", "allOf"] {
-        if let Some(alternatives) = node.get(keyword).and_then(Value::as_array) {
-            for alternative in alternatives {
-                walk_schema(root, alternative, path, ref_stack, found);
-            }
-        }
-    }
-}
-
-fn schema_identifier_paths(schema: &Value) -> Vec<IdentifierPath> {
-    let mut paths = BTreeSet::new();
-    walk_schema(schema, schema, &mut Vec::new(), &mut Vec::new(), &mut paths);
-    paths.into_iter().collect()
-}
 
 fn value_at_path<'a>(mut value: &'a Value, path: &[String]) -> &'a Value {
     for segment in path {
@@ -178,12 +33,6 @@ fn value_at_path_mut<'a>(mut value: &'a mut Value, path: &[String]) -> &'a mut V
             .unwrap_or_else(|| panic!("missing mutable data at {}", path.join("/")));
     }
     value
-}
-
-fn wrong_check_digit(value: &str) -> String {
-    let (body, last) = value.split_at(value.len() - 1);
-    let replacement = if last == "0" { "1" } else { "0" };
-    format!("{body}{replacement}")
 }
 
 fn set_wrong_check_digit(value: &mut Value, path: &[String], kind: IdentifierKind) {
@@ -292,6 +141,13 @@ fn current_schema_check_digit_paths_agree_with_stored_read_and_publish_gate() {
         );
 
         for identifier_path in paths {
+            // Bare identifiers are exercised by `every_shipped_version_checks_check_digits_...`.
+            // Current schemas declare every identifier as an object, and this test drives objects.
+            assert!(
+                !identifier_path.bare,
+                "{key} v{version}: a bare identifier at {} is not driven by this test",
+                identifier_path.dotted()
+            );
             schema_path_count += 1;
             let member = value_at_path(&original, &identifier_path.path)
                 .get(identifier_path.kind.value_member())
