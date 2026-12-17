@@ -522,6 +522,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `7.0` as `7`, serialization is unchanged, and the recursive walk is bounded by serde_json's
   parse limit; `f64` fields are unaffected. (#838)
 
+- **A wrong GS1 check digit no longer makes a schema-valid signed passport unreadable.** A
+  wrong GLN is read as `ActorIdentifier::Gs1Unverified`, retains its wire members, and fails
+  `validate()` at every write gate. `ProductIdentifier` and GTIN deserialization remain strict;
+  if a known product group's payload passes its recorded schema but its typed read fails,
+  `Passport::from_stored` keeps the tagged payload as `ProductGroupData::Unread` with the typed
+  error reason. It serialises unchanged, is refused at first publish, and typed checks answer
+  not evaluated rather than passing vacuously. No schema or core-written identifier changes.
+  (#840)
+
 - **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
   A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
   declaration, though the publish gate already reads `null` as nothing. The plugin now agrees

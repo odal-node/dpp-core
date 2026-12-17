@@ -1,6 +1,6 @@
 //! [`RegistrationPayload::check_coherence`] — the registration data against the passport.
 
-use dpp_domain::Passport;
+use dpp_domain::{Passport, ProductGroupData};
 
 use crate::error::RegistryValidationError;
 use crate::granularity::Granularity;
@@ -36,7 +36,15 @@ impl RegistrationPayload {
     /// disagrees, or for a required link left out.
     /// [`RegistryValidationError::UnmappedIdentifierScheme`] if the passport's
     /// identifier is under a scheme this crate has no registry value for.
+    /// [`RegistryValidationError::NotEvaluated`] if the passport's stored
+    /// product-group payload has no typed representation in this build.
     pub fn check_coherence(&self, passport: &Passport) -> Result<(), RegistryValidationError> {
+        if let Some(ProductGroupData::Unread { reason, .. }) = passport.product_group_data.as_ref()
+        {
+            return Err(RegistryValidationError::NotEvaluated {
+                reason: reason.clone(),
+            });
+        }
         let level = self.level.granularity;
 
         // The carrier the registration is filed under is the passport's own.

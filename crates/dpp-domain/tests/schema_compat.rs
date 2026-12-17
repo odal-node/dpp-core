@@ -171,8 +171,9 @@ fn stored_passport(product_group: &str, version: &str, mut product_group_data: V
 /// would assert a contract that does not exist — old documents are *meant* to
 /// arrive through a lens, and a product group whose rename ships one is not broken.
 ///
-/// So this fails for exactly one reason: a stored document that no longer reads
-/// and has no lens carrying it forward.
+/// A schema-valid payload whose typed read no longer succeeds is retained as
+/// `ProductGroupData::Unread`; this fails only for a stored document that the
+/// recorded schema or envelope still prevents from being read.
 #[test]
 fn every_frozen_document_still_reads_through_from_stored() {
     let lenses = LensRegistry::new();
@@ -182,34 +183,39 @@ fn every_frozen_document_still_reads_through_from_stored() {
     // how much stored data a change orphans, and stopping at the first hides
     // that one rename swept several product groups at once.
     let mut broken: Vec<String> = Vec::new();
+    let mut unread_battery_versions: Vec<String> = Vec::new();
 
     for (product_group, version) in declared_versions() {
         let Some(fixture) = load_fixture(&product_group, &version) else {
             continue; // reported by the fixture-presence test
         };
         let doc = stored_passport(&product_group, &version, fixture);
-        if let Err(e) = Passport::from_stored(doc, &lenses, &catalog) {
-            broken.push(format!("{product_group} v{version}: {e}"));
+        match Passport::from_stored(doc, &lenses, &catalog) {
+            Ok(passport) => {
+                if matches!(
+                    passport.product_group_data.as_ref(),
+                    Some(dpp_domain::product_group::ProductGroupData::Unread { .. })
+                ) {
+                    unread_battery_versions.push(format!("{product_group} v{version}"));
+                    let error = passport
+                        .check_declared_schema()
+                        .expect_err("unread historical data is not publishable");
+                    assert!(error.to_string().contains("not evaluated"), "{error}");
+                }
+            }
+            Err(error) => broken.push(format!("{product_group} v{version}: {error}")),
         }
     }
 
-    // Battery before v2.5.0 is a deliberate, documented refusal rather than an
-    // oversight: v2.5.0 made `batteryType` required because Annex VI Part A
-    // point 2 makes the battery category mandatory public content, and the
-    // v2.4.0 → v2.5.0 lens refuses rather than inventing a category for a record
-    // that predates the mandate. There is no correct value to supply, so the
-    // honest outcome is a refusal.
-    //
-    // 🚨 That reason is now true of all six. It was not: v2.0.0–v2.3.0 had no
-    // lens chain to v2.4.0 at all, so four of these refused for a completely
-    // different reason than the one written here, and the comment covered the
-    // hole rather than exposing it. The hops are registered now, and
-    // `every_consecutive_version_pair_has_a_hop_or_a_refusal` is what keeps a
-    // missing one from hiding behind an expected refusal again.
-    //
-    // Listed exactly, so this fails if the set grows *or* shrinks. A new orphan
-    // is a regression; a fixed one that stays listed is a stale exemption.
-    let expected_refusals = [
+    assert!(
+        broken.is_empty(),
+        "every frozen document must remain readable when its recorded schema accepts it: {broken:#?}"
+    );
+
+    // These six historical battery payloads have no typed representation in
+    // this build, but their recorded schemas accept them. They remain readable
+    // as `Unread` and are refused by the write-time schema gate above.
+    let expected_unread_battery_versions = [
         "battery v1.0.0",
         "battery v2.0.0",
         "battery v2.1.0",
@@ -217,29 +223,26 @@ fn every_frozen_document_still_reads_through_from_stored() {
         "battery v2.3.0",
         "battery v2.4.0",
     ];
-    let unexpected: Vec<&String> = broken
+    let unexpected: Vec<&String> = unread_battery_versions
         .iter()
-        .filter(|b| !expected_refusals.iter().any(|e| b.starts_with(e)))
+        .filter(|version| !expected_unread_battery_versions.contains(&version.as_str()))
         .collect();
     assert!(
         unexpected.is_empty(),
-        "documents written under these schema versions can no longer be read, and \
-         no lens carries them forward. Every passport stored under one of them is \
-         undeserialisable — a runtime failure against data, per request, with no \
-         compile-time signal. Make the change additive (`Option<T>` plus \
-         `#[serde(default)]`, or a rename that still accepts the old key), or ship \
-         a lens.\n{unexpected:#?}"
+        "unexpected schema-valid historical payloads were retained as unread: {unexpected:#?}"
     );
-    let missing: Vec<&str> = expected_refusals
+    let missing: Vec<&str> = expected_unread_battery_versions
         .iter()
-        .filter(|e| !broken.iter().any(|b| b.starts_with(*e)))
+        .filter(|version| {
+            !unread_battery_versions
+                .iter()
+                .any(|actual| actual == **version)
+        })
         .copied()
         .collect();
     assert!(
         missing.is_empty(),
-        "these versions are listed as deliberate refusals but now read \
-         successfully. If that is intended, remove them from the list so it keeps \
-         describing reality: {missing:?}"
+        "these schema-valid historical versions must remain readable as unread data: {missing:?}"
     );
 }
 

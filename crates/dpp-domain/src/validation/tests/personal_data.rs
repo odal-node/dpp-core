@@ -340,3 +340,20 @@ fn validate_passport_accepts_the_same_passport_with_its_statement() {
     );
     validate_passport(&passport).expect("stated, and otherwise valid");
 }
+
+#[test]
+fn personal_data_check_does_not_pass_for_unread_product_group_data() {
+    let mut passport = textile_with_repairs(Some("repair history"));
+    passport.product_group_data = Some(ProductGroupData::Unread {
+        product_group: ProductGroup::Textile,
+        payload: serde_json::json!({
+            "productGroup": "textile",
+            "repairHistoryUrl": "repair history"
+        }),
+        reason: "typed textile payload could not be read".to_owned(),
+    });
+
+    let errors = check_personal_data(&passport);
+    assert_eq!(fields(&errors), ["/productGroupData"]);
+    assert!(errors[0].message.contains("not evaluated"), "{errors:?}");
+}

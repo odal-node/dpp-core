@@ -93,3 +93,34 @@ fn restricted_audience_receives_the_restricted_battery_field() {
         "a legitimate-interest caller must still receive dueDiligenceUrl"
     );
 }
+
+#[test]
+fn unread_battery_data_uses_the_generic_submodel_without_typed_battery_projection() {
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    let mut payload = serde_json::to_value(battery_data_with_due_diligence())
+        .expect("battery fixture serialises");
+    payload["productGroup"] = serde_json::Value::String("battery".into());
+    payload["productIdentifier"]["gtin"] = serde_json::Value::String("09506000134351".into());
+    passport.product_group_data = Some(ProductGroupData::Unread {
+        product_group: ProductGroup::Battery,
+        payload,
+        reason: "GTIN check digit failed".to_owned(),
+    });
+
+    let (_, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            .expect("the stored raw payload is projected without claiming typed data");
+
+    assert!(
+        submodels
+            .iter()
+            .any(|submodel| submodel.id_short == "ProductGroupData"),
+        "unread data follows the generic projection used for unmodelled groups"
+    );
+    assert!(
+        !submodels
+            .iter()
+            .any(|submodel| submodel.id_short == "BatteryTechnicalData"),
+        "the typed battery mapper must not consume unread data"
+    );
+}

@@ -698,7 +698,10 @@ impl Passport {
     /// additively since its last lens has no hop ending at the current version,
     /// and requiring one would refuse every document the lenses it *does* have
     /// would have made readable. The additive remainder needs no transform by
-    /// definition, so the deserialize below closes it.
+    /// definition, so the deserialize below closes it. If that typed read still
+    /// fails, a known product group's original payload is retained as
+    /// [`ProductGroupData::Unread`] only when it validates against the schema
+    /// version the document records.
     ///
     /// **Envelope fields (everything outside `productGroupData`) are not lensed —
     /// deliberately, not an oversight.** A lens transforms one product group's
@@ -711,19 +714,17 @@ impl Passport {
     /// that licence is temporary. A stored document that
     /// still fails to deserialize after its `productGroupData` has been upcast is
     /// therefore either genuinely malformed or violates that rule, and this
-    /// method does not try to guess which.
+    /// method does not try to guess which. The unread-payload fallback does not
+    /// apply to an envelope failure: the envelope must still deserialize with
+    /// `productGroupData` absent.
     ///
     /// Two distinct failure shapes, both typed rather than a generic error:
     /// - [`crate::error::dpp::DppError::SchemaIncompatible`] — the recorded `schemaVersion` is
-    ///   older than current and no registered lens bridges any of the gap.
-    ///   This is not always fixable by writing one: a required field the
-    ///   document predates (no source data anywhere in the document to derive
-    ///   it from) has no honest transform, and this crate will not synthesize
-    ///   one.
+    ///   older than current, no registered lens bridges any of the gap, and the
+    ///   original payload does not validate against its recorded schema.
     /// - [`crate::error::dpp::DppError::Serialisation`] — the direct attempt failed for a reason
-    ///   unrelated to a bridgeable version gap (no product group data, product group
-    ///   unknown to the catalog, already at the current version, or the
-    ///   upcast document still does not match the current shape).
+    ///   unrelated to a bridgeable version gap and no schema-valid typed-read
+    ///   fallback applies (for example, an envelope failure).
     pub fn from_stored(
         doc: serde_json::Value,
         lenses: &crate::schemas::lens::LensRegistry,
@@ -757,21 +758,63 @@ impl Passport {
         let Some(current) = catalog.current_schema_version(&product_group_key) else {
             return Err(DppError::Serialisation(direct_err.to_string()));
         };
-        if recorded == current {
-            return Err(DppError::Serialisation(direct_err.to_string()));
+        let mut typed_error = DppError::Serialisation(direct_err.to_string());
+        if recorded != current {
+            let product_group_data = doc["productGroupData"].clone();
+            match lenses.upcast_str_toward(
+                &product_group_key,
+                &product_group_data,
+                &recorded,
+                current,
+            ) {
+                Ok(derived) => {
+                    let mut upcast_doc = doc.clone();
+                    upcast_doc["productGroupData"] = derived.data;
+                    match serde_json::from_value(upcast_doc) {
+                        Ok(passport) => return Ok(passport),
+                        Err(error) => typed_error = DppError::Serialisation(error.to_string()),
+                    }
+                }
+                Err(error) => typed_error = DppError::SchemaIncompatible(error),
+            }
         }
 
-        let product_group_data = doc["productGroupData"].clone();
-        let derived = lenses.upcast_str_toward(
-            &product_group_key,
-            &product_group_data,
-            &recorded,
-            current,
-        )?;
-        let mut doc = doc;
-        doc["productGroupData"] = derived.data;
+        let payload = doc["productGroupData"].clone();
+        let Some(tag) = payload
+            .get("productGroup")
+            .and_then(serde_json::Value::as_str)
+        else {
+            return Err(typed_error);
+        };
+        let product_group = ProductGroup::from_wire_tag(tag);
+        if matches!(&product_group, ProductGroup::Other(_))
+            || product_group.catalog_key() != product_group_key
+        {
+            return Err(typed_error);
+        }
 
-        serde_json::from_value(doc).map_err(|e| DppError::Serialisation(e.to_string()))
+        let mut schema_instance = payload.clone();
+        let Some(schema_object) = schema_instance.as_object_mut() else {
+            return Err(typed_error);
+        };
+        schema_object.remove("productGroup");
+        if crate::schemas::VersionedSchemaRegistry::new()
+            .validate_strict(&product_group_key, &recorded, &schema_instance)
+            .is_err()
+        {
+            return Err(typed_error);
+        }
+
+        let mut envelope_doc = doc;
+        envelope_doc["productGroupData"] = serde_json::Value::Null;
+        let mut passport: Passport = serde_json::from_value(envelope_doc)
+            .map_err(|error| DppError::Serialisation(error.to_string()))?;
+        passport.product_group_data = Some(ProductGroupData::Unread {
+            product_group,
+            payload,
+            reason: direct_err.to_string(),
+        });
+        Ok(passport)
     }
 
     /// The serial this passport's data carrier prints in AI 21: the one the
@@ -849,6 +892,8 @@ impl Passport {
     ///   alpha-2 code
     /// - `responsible_operator.operator.country`, if a responsible operator is
     ///   present, is an assigned ISO 3166-1 alpha-2 code
+    /// - every typed `ActorIdentifier` passes its write-time validation
+    /// - a stored-only unread product-group payload is refused
     /// - `schema_version` follows semver pattern (x.y.z)
     /// - `co2e_per_unit` is non-negative if present
     /// - `repairability_score` is in range [0.0, 10.0] if present
@@ -894,6 +939,10 @@ impl Passport {
 
         self.check_content_specifications(&mut errors);
         self.check_granularity_carries_its_identifiers(&mut errors);
+        errors.extend(self.actor_identifier_errors());
+        if let Some(error) = self.unread_product_group_error() {
+            errors.push(error);
+        }
 
         if self.product_name.trim().is_empty() {
             errors.push(FieldError {
@@ -1055,6 +1104,118 @@ impl Passport {
         }
     }
 
+    fn actor_identifier_errors(&self) -> Vec<crate::field_error::FieldError> {
+        use crate::field_error::FieldError;
+        use crate::identifier::ActorIdentifierError;
+
+        fn push_if_invalid(
+            errors: &mut Vec<FieldError>,
+            field: &str,
+            result: Result<(), ActorIdentifierError>,
+        ) {
+            if let Err(error) = result {
+                errors.push(FieldError {
+                    field: field.to_owned(),
+                    message: error.to_string(),
+                });
+            }
+        }
+
+        fn is_clause_6_scheme(scheme: Option<&str>) -> bool {
+            matches!(scheme, Some("lei" | "duns" | "gln"))
+        }
+
+        let battery_manufacturing_plant_identifier =
+            self.product_group_data
+                .as_ref()
+                .and_then(|data| match data {
+                    ProductGroupData::Battery(battery) => battery
+                        .carbon_footprint_declaration
+                        .as_ref()
+                        .and_then(|declaration| {
+                            declaration.manufacturing_plant_identifier.as_ref()
+                        }),
+                    _ => None,
+                });
+        let mut errors = Vec::new();
+        if let Some(identifier) = self.manufacturer.identifier.as_ref() {
+            push_if_invalid(
+                &mut errors,
+                "/manufacturer/identifier",
+                identifier.validate(),
+            );
+        }
+        if let Some(operator) = self
+            .responsible_operator
+            .as_ref()
+            .map(|snapshot| &snapshot.operator)
+            && (operator.identifier.is_some()
+                || is_clause_6_scheme(operator.eu_operator_id_scheme.as_deref()))
+            && let Some(identifier) = operator.actor_identifier()
+        {
+            push_if_invalid(
+                &mut errors,
+                "/responsibleOperator/operator/identifier",
+                identifier.and_then(|identifier| identifier.validate()),
+            );
+        }
+        if let Some(facility) = self.facility.as_ref()
+            && (facility.identifier.is_some() || is_clause_6_scheme(Some(facility.scheme.as_str())))
+        {
+            push_if_invalid(
+                &mut errors,
+                "/facility/identifier",
+                facility
+                    .actor_identifier()
+                    .and_then(|identifier| identifier.validate()),
+            );
+        }
+        if let Some(identifier) = battery_manufacturing_plant_identifier {
+            push_if_invalid(
+                &mut errors,
+                "/productGroupData/carbonFootprintDeclaration/manufacturingPlantIdentifier",
+                identifier.validate(),
+            );
+        }
+        errors
+    }
+
+    fn unread_product_group_error(&self) -> Option<crate::field_error::FieldError> {
+        let Some(ProductGroupData::Unread { reason, .. }) = self.product_group_data.as_ref() else {
+            return None;
+        };
+        Some(crate::field_error::FieldError {
+            field: "/productGroupData".to_owned(),
+            message: format!(
+                "not evaluated: this build could not deserialize the stored product-group payload as typed data: {reason}"
+            ),
+        })
+    }
+
+    fn check_unread_product_group_data(&self) -> Result<(), crate::error::dpp::DppError> {
+        use crate::field_error::ValidationErrors;
+
+        match self.unread_product_group_error() {
+            Some(error) => Err(crate::error::dpp::DppError::Validation(ValidationErrors {
+                errors: vec![error],
+            })),
+            None => Ok(()),
+        }
+    }
+
+    fn check_actor_identifiers(&self) -> Result<(), crate::error::dpp::DppError> {
+        use crate::field_error::ValidationErrors;
+
+        let errors = self.actor_identifier_errors();
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(crate::error::dpp::DppError::Validation(ValidationErrors {
+                errors,
+            }))
+        }
+    }
+
     /// The level-dependent half of [`Self::validate`]: a stated
     /// [`granularity`](Self::granularity) and the identifiers the record
     /// carries must agree, because the carrier is built from the two together.
@@ -1160,11 +1321,13 @@ impl Passport {
     ///
     /// # Errors
     /// Returns a [`DppError::Validation`](crate::error::dpp::DppError::Validation) on
-    /// `/productGroupData` when the content cannot be hashed.
+    /// `/productGroupData` when the content cannot be hashed or is unread and therefore
+    /// cannot be evaluated.
     pub fn attach_compliance_result(
         &mut self,
         result: ComplianceResult,
     ) -> Result<(), crate::error::dpp::DppError> {
+        self.check_unread_product_group_data()?;
         let input_hash = self.bound_input_hash()?;
         self.compliance_result = Some(ComplianceResult {
             input_hash: Some(input_hash),
@@ -1311,6 +1474,8 @@ impl Passport {
     /// it is deliberate; it closes when a source covering those categories
     /// exists.
     pub fn check_mandatory_content(&self) -> Result<(), crate::error::dpp::DppError> {
+        self.check_unread_product_group_data()?;
+        self.check_actor_identifiers()?;
         if self.art_77_1_exempts_this_record() {
             return Ok(());
         }
@@ -1352,6 +1517,7 @@ impl Passport {
         let Some(data) = self.product_group_data.as_ref() else {
             return Ok(());
         };
+        self.check_unread_product_group_data()?;
         static REGISTRY: OnceLock<crate::schemas::VersionedSchemaRegistry> = OnceLock::new();
         let registry = REGISTRY.get_or_init(crate::schemas::VersionedSchemaRegistry::new);
 
@@ -1530,6 +1696,7 @@ impl Passport {
             undetermined_fields,
         };
 
+        self.check_unread_product_group_data()?;
         if self.product_group != ProductGroup::Battery {
             return Ok(());
         }

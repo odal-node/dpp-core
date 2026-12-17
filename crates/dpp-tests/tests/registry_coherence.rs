@@ -168,6 +168,27 @@ fn a_registration_built_from_its_passport_coheres_at_every_level() {
     }
 }
 
+#[test]
+fn coherence_is_not_passed_when_product_group_data_is_unread() {
+    let mut passport = published_battery();
+    let registration = registration_for(&passport, RegistrationGranularity::Item);
+    passport.product_group_data = Some(ProductGroupData::Unread {
+        product_group: ProductGroup::Battery,
+        payload: serde_json::json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    });
+
+    assert_eq!(
+        registration.check_coherence(&passport),
+        Err(RegistryValidationError::NotEvaluated {
+            reason: "GTIN check digit failed".to_owned()
+        })
+    );
+}
+
 /// Art. 8(7)(b): a registered value the passport states differently.
 #[test]
 fn a_value_the_passport_states_differently_is_incoherent() {

@@ -1,6 +1,6 @@
 //! Open-source passthrough compliance registry.
 //!
-//! Returns manufacturer-supplied data verbatim for **every** product group, computing
+//! Returns manufacturer-supplied data verbatim for every readable product group, computing
 //! nothing. A *determination* (computed metrics, pass/fail) is the job of the
 //! Wasm product group plugins (the canonical OSS determination path) or a proprietary
 //! tier.
@@ -17,16 +17,16 @@ use chrono::NaiveDate;
 
 use super::strategies::{PassthroughBatteryStrategy, PassthroughTextileStrategy};
 use crate::{
-    compliance::{ComplianceError, ComplianceResult},
+    compliance::{ComplianceError, ComplianceErrorKind, ComplianceResult},
     ports::compliance::{ComplianceRegistry, ComplianceStrategy},
     product_group::ProductGroupData,
 };
 
 /// Open-source passthrough compliance registry.
 ///
-/// Makes no determination for any product group and computes no metrics: every product group
-/// yields
-/// [`ComplianceStatus::PassthroughNoValidation`](crate::compliance::ComplianceStatus::PassthroughNoValidation).
+/// Makes no determination for typed product-group data and computes no metrics: readable data
+/// yields [`ComplianceStatus::PassthroughNoValidation`](crate::compliance::ComplianceStatus::PassthroughNoValidation).
+/// An unread stored payload is refused as not evaluated.
 ///
 /// # Dispatch
 ///
@@ -35,7 +35,9 @@ use crate::{
 /// [`ComplianceResult::passthrough`]. Both paths produce the same *status* — the
 /// difference is that a strategy lifts that product group's declared metrics into the
 /// result's product group-agnostic fields, and the fallback has no way to know which
-/// field of an arbitrary payload is a CO₂e figure.
+/// field of an arbitrary payload is a CO₂e figure. `ProductGroupData::Unread` is refused before
+/// dispatch: neither a registered strategy nor the bare fallback may turn missing typed fields
+/// into a `PassthroughNoValidation` result.
 ///
 /// **An unregistered product group is not an error.** The catalog is open by design —
 /// a product group can be added as manifest plus schema, with no Rust — so
@@ -58,7 +60,7 @@ impl PassthroughRegistry {
         registry
     }
 
-    /// Build a registry with no strategies at all — every product group takes the
+    /// Build a registry with no strategies at all — every readable product group takes the
     /// bare-passthrough fallback.
     ///
     /// For a host that wants the fallback behaviour and intends to register its
@@ -104,6 +106,20 @@ impl ComplianceRegistry for PassthroughRegistry {
         data: &ProductGroupData,
         law_in_force_on: Option<NaiveDate>,
     ) -> Result<ComplianceResult, ComplianceError> {
+        if let ProductGroupData::Unread {
+            product_group,
+            reason,
+            ..
+        } = data
+        {
+            return Err(ComplianceError {
+                kind: ComplianceErrorKind::InvalidInput,
+                message: format!(
+                    "compliance was not evaluated for unread {} data: {reason}",
+                    product_group.catalog_key()
+                ),
+            });
+        }
         match self.strategies.get(product_group_key) {
             Some(strategy) => strategy.compute(data, law_in_force_on),
             None => Ok(ComplianceResult::passthrough()),

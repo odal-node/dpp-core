@@ -1,5 +1,6 @@
 //! Tests of `publish_gate`, by subject.
 
+mod actor_identifiers;
 mod battery_content;
 mod not_applicable;
 mod scope;
