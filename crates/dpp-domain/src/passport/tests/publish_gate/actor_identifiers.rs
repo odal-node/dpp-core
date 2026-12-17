@@ -30,7 +30,7 @@ fn unrecognised_identifier() -> ActorIdentifier {
     .expect("an unrecognised scheme is read")
 }
 
-fn wrong_gln() -> ActorIdentifier {
+pub(super) fn wrong_gln() -> ActorIdentifier {
     serde_json::from_value(serde_json::json!({
         "scheme": "gs1",
         "ai": "414",

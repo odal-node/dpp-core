@@ -67,7 +67,10 @@ stateDiagram-v2
 - `Draft -> Published` requires every `strict` field for the declared product group to be
   present and valid.
 - `Published -> Suspended` requires an authenticated action with a stated reason.
-- `Suspended -> Published` requires re-validation of every `strict` field.
+- `Suspended -> Published` requires the product-group data to be readable as typed data, and
+  every actor identifier to pass its check. The content requirements are not run again: they are
+  judged at first publish, so a later change to them cannot strand a passport that was lawfully
+  published under an earlier one.
 - `Retired`, `Superseded` and `Deactivated` are terminal and accept no transition.
 
 The domain's `Published` serialises to the wire value `"active"` and back, which matches

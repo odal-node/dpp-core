@@ -261,7 +261,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   one read as `Unrecognised` or `Gs1Unverified`. A facility identifier under a scheme this
   build does not know used to pass. **Migration:** answer `actor_identifiers`, with an empty
   list where the act names no operator or facility by identifier, and replace an unrecognised
-  or unverified identifier before writing. (#840)
+  or unverified identifier before writing.
+  `find_by_identity` now fails with the "not evaluated" validation error when a draft or
+  published passport of the identity's product group holds product-group data this build cannot
+  read, where it used to answer `None`. Records of other product groups are not checked. A
+  republish from `Suspended` refuses the same unread data and an actor identifier that fails its
+  check, and does not run the content requirements again. **Migration:** handle the error from
+  `find_by_identity`, and treat the row it was looking up as one that cannot be classified, not
+  as a new row. Correct the unverified identifier or the unreadable data on a suspended passport
+  before republishing it. An implementation that overrides `find_by_identity` must not report
+  an unreadable record as absent. (#840)
 
 ### Added
 

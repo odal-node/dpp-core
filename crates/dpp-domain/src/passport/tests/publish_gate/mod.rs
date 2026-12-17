@@ -3,5 +3,6 @@
 mod actor_identifiers;
 mod battery_content;
 mod not_applicable;
+mod republish;
 mod scope;
 mod typed_forms;

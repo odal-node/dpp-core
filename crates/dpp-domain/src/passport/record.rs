@@ -1387,6 +1387,12 @@ impl Passport {
     /// - Sets `retention_locked = true` (ESPR retention obligation).
     /// - Sets `published_at` to the current timestamp.
     /// - Updates `updated_at`.
+    ///
+    /// On a republish from `Suspended` it refuses product-group data this build cannot read as
+    /// typed data, and an actor identifier that fails [`Self::validate`]: a record stored before
+    /// this build could read those could not have been checked for them. It does not run the
+    /// content requirements again. Those are judged at first publish only, for the reason
+    /// [`Self::check_mandatory_content`] gives.
     pub fn transition_to(
         &mut self,
         next: PassportStatus,
@@ -1427,6 +1433,13 @@ impl Passport {
             return Err(crate::error::dpp::DppError::Validation(
                 "a suspended passport must carry published_at".into(),
             ));
+        }
+
+        // A republish checks what this build can read now but could not check before. The
+        // content requirements are not run again: `check_mandatory_content` says why.
+        if next == PassportStatus::Published && self.status == PassportStatus::Suspended {
+            self.check_unread_product_group_data()?;
+            self.check_actor_identifiers()?;
         }
 
         self.status = next;
@@ -1491,12 +1504,13 @@ impl Passport {
     ///
     /// # Why only on the *first* publish
     ///
-    /// `transition_to` also runs on `Suspended → Published`. Gating a republish
-    /// would let a later change to the requirements table strand a passport
-    /// that was lawfully published under the earlier one — the same hazard as a
-    /// lens that refuses, and worse, because the operator cannot fix a
-    /// retention-locked document. The content is fixed at first publish; that is
-    /// where it is judged.
+    /// `transition_to` also runs on a republish from `Suspended`, which does not run this gate.
+    /// Gating it would let a later change to the requirements table strand a passport that was
+    /// lawfully published under the earlier one, the same hazard as a lens that refuses, and worse,
+    /// because the operator cannot fix a retention-locked document. The content is fixed at first
+    /// publish, which is where it is judged. A republish checks only what this build can read and
+    /// an earlier build could not check: product-group data that is unread, and actor identifiers
+    /// that fail validation.
     ///
     /// # Scope
     ///
