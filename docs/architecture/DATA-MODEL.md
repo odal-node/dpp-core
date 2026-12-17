@@ -409,8 +409,9 @@ guidance (19 November 2026) links "web link(s) to the document(s)" for them:
 schema declares as `minItems` and `uniqueItems` and the type refuses on construction and on
 read. `euDeclarationOfConformityDocument` is one reference, as the guidance links one document
 there. The Commission's model takes one resource for each of these elements, so its projection
-emits a list of one and leaves the element out, with its reason, for a list of several. The
-AAS projection of the dismantling information carries one reference element for each document.
+emits the one resource of a one-item list and leaves the element out, with its reason, for a
+list of several. The AAS projection of the dismantling information carries one reference element
+for each document.
 
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
 Every one is optional and carries `individual`. Each sits beside the member that carries
