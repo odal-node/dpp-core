@@ -8,6 +8,7 @@ mod error_messages;
 mod figures;
 mod mapping;
 mod materials;
+mod model_and_footprint;
 mod omission;
 mod place;
 mod refusal;

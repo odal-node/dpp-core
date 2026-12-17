@@ -4,12 +4,15 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
+use super::carbon_footprint_declaration::CarbonFootprintDeclaration;
 use super::chemical_symbols::ChemicalSymbols;
+use super::due_diligence_assurances::DueDiligenceAssurances;
 use super::dynamic_performance::DynamicPerformance;
 use super::expected_lifetime::ExpectedLifetime;
 use super::hazardous_substance::{HazardSymbol, HazardousSubstance};
 use super::material_composition::MaterialComposition;
 use super::operator_scope::DueDiligenceOperatorScope;
+use super::self_discharge_rate::SelfDischargeRate;
 use super::state_of_health::StateOfHealth;
 use super::temperature_range::TemperatureRange;
 use super::usage_history::UsageHistory;
@@ -124,8 +127,14 @@ pub struct BatteryData {
     pub rated_capacity_kwh: Option<f64>,
 
     // ── v2.0.0 — Annex XIII compliance fields (Battery Reg. 2023/1542) ──
-    /// Carbon footprint performance class label per Battery Regulation
+    /// **Legacy.** Carbon footprint performance class label per Battery Regulation
     /// Art. 7(2), verbatim from the delegated act that established the scale.
+    ///
+    /// Held once for the model. Art. 7(2) has the class per model *per
+    /// manufacturing plant*, which is what
+    /// [`CarbonFootprintDeclaration::performance_class`] holds beside the plant's
+    /// identifier. This key and its two ruleset keys stay readable, as a record
+    /// written before the declaration keeps its value under its own name.
     ///
     /// Meaningless without the two provenance fields below: the same label
     /// denotes different thresholds under different revisions of the scale, and
@@ -369,7 +378,13 @@ pub struct BatteryData {
     pub maximum_voltage_v: Option<f64>,
 
     /// The temperature range point 1(h) attaches to the voltage figures
-    /// *"when relevant"*.
+    /// *"when relevant"*, **shared** by the three of them.
+    ///
+    /// A voltage that states a range of its own,
+    /// [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range),
+    /// [`nominal_voltage_temperature_range`](Self::nominal_voltage_temperature_range) or
+    /// [`maximum_voltage_temperature_range`](Self::maximum_voltage_temperature_range),
+    /// is read at that one, and this one stands for each voltage that states none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voltage_temperature_range: Option<TemperatureRange>,
 
@@ -427,7 +442,15 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commercial_warranty_period_months: Option<u32>,
 
-    /// C-rate of the relevant cycle-life test — Annex XIII point 1(p).
+    /// The **charge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p).
+    ///
+    /// Point 1(p) asks for the C-rate of the test, and the cycle-life test applies
+    /// two: the rate the battery is charged at and the rate it is discharged at.
+    /// This key holds the charge rate, which the Commission's guidance makes
+    /// mandatory for electric vehicle and LMT batteries and applicable to some
+    /// industrial ones. The discharge rate is
+    /// [`cycle_life_discharge_c_rate`](Self::cycle_life_discharge_c_rate).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cycle_life_test_c_rate: Option<f64>,
 
@@ -442,6 +465,9 @@ pub struct BatteryData {
     ///
     /// `battery/v2.6.0` and earlier are published and cite only Art. 13(4); see
     /// the errata note in `crate::schemas`.
+    ///
+    /// Text, and never read as the statement that the Art. 13(4) symbol is applied:
+    /// that is [`separate_collection_symbol_applied`](Self::separate_collection_symbol_applied).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marking_information: Option<String>,
 
@@ -623,6 +649,125 @@ pub struct BatteryData {
     /// owed through the structured composition. It holds no language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_composition: Option<String>,
+
+    // ── v2.12.0 — model-level values, all optional ───────────────────────────
+    // Each is stored as declared. None is computed from another, from the
+    // figures beside it, or from the passport envelope.
+    /// The **discharge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p), the half of the point that
+    /// [`cycle_life_test_c_rate`](Self::cycle_life_test_c_rate), the charge rate,
+    /// does not state. Optional for every category.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle_life_discharge_c_rate: Option<f64>,
+
+    /// The product number of the battery — Annex VI Part A point 2, which has
+    /// the label bear the information identifying the battery in accordance with
+    /// Art. 38(6): a model identification and a batch or serial number, *"or
+    /// product number or another element allowing their identification"*.
+    ///
+    /// Stands beside [`battery_model_id`](Self::battery_model_id), the passport's
+    /// `batchId` and its `serialNumber`, which carry the point; none of the three
+    /// needs this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_product_number: Option<String>,
+
+    /// Another element that allows the battery to be identified — Art. 38(6) of
+    /// Regulation (EU) 2023/1542, as for
+    /// [`battery_product_number`](Self::battery_product_number). It holds no
+    /// language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_other_identification_element: Option<String>,
+
+    /// The certified usable battery energy of the model, in kilowatt-hours.
+    ///
+    /// Beside [`rated_capacity_kwh`](Self::rated_capacity_kwh) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh), the other model-level energy
+    /// values, and not in [`DynamicPerformance`], whose
+    /// [`remaining_usable_energy_kwh`](DynamicPerformance::remaining_usable_energy_kwh)
+    /// is what **one** battery holds now. Annex VII Part A names no such figure,
+    /// and the certified energy its state of certified energy is a percentage of is
+    /// this one, so it is stated, never computed from either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub certified_usable_energy_kwh: Option<f64>,
+
+    /// The ratio between the nominal battery power and the battery energy, in
+    /// watts per watt-hour, as declared — Annex IV Part B point 2, one of the
+    /// elements that explain the measurements of Part A.
+    ///
+    /// Stored as declared, never computed from
+    /// [`original_power_capability_w`](Self::original_power_capability_w) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh): the two are not necessarily
+    /// the nominal power and the energy the ratio was declared for. A watt per
+    /// watt-hour is a reciprocal hour, the unit a C-rate is stated in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_to_energy_ratio_w_per_wh: Option<f64>,
+
+    /// The self-discharge rate of the model when new, with the unit it is stated
+    /// in. `restricted`: the rate is not in the public tier.
+    ///
+    /// Not [`StateOfHealth`]'s current rate or its series, which belong to one
+    /// battery and sit in the individual tier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_self_discharge_rate: Option<SelfDischargeRate>,
+
+    /// The third-party assurances of the recognised due diligence schemes the
+    /// operator takes part in, one reference to each assurance document. Art. 53
+    /// of Regulation (EU) 2023/1542 has the Commission recognise due diligence
+    /// schemes, and Art. 51 has a notified body verify the policy of an operator
+    /// that does not rely on one.
+    ///
+    /// Beside [`due_diligence_url`](Self::due_diligence_url), the address of the
+    /// report of Art. 52(3). A list, each assurance stated once: a repeat is
+    /// refused on construction and on read, as the schema's `uniqueItems` refuses
+    /// it. An empty list is refused, since it states nothing: a battery with no
+    /// assurance leaves the key out. See [`DueDiligenceAssurances`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_diligence_assurances: Option<DueDiligenceAssurances>,
+
+    // ── v2.12.0 — the carbon footprint declaration ───────────────────────────
+    /// The carbon footprint declaration of Art. 7 of Regulation (EU) 2023/1542 for
+    /// this battery model at one plant — **Annex XIII point 1(c)**. See
+    /// [`CarbonFootprintDeclaration`].
+    ///
+    /// The Commission's guidance has the declaration not filled or displayed as of
+    /// February 2027, until an implementing act sets its format, so the content
+    /// table bars it for every category and a first publish refuses a passport that
+    /// states it. A draft may. The legacy
+    /// [`carbon_footprint_class`](Self::carbon_footprint_class) and its ruleset stay
+    /// readable and stay barred, as does [`co2e_per_unit_kg`](Self::co2e_per_unit_kg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carbon_footprint_declaration: Option<CarbonFootprintDeclaration>,
+
+    // ── v2.12.0 — a range for each voltage, and the symbol stated ────────────
+    /// The temperature range [`minimal_voltage_v`](Self::minimal_voltage_v) is stated at —
+    /// Annex XIII point 1(h), *"when relevant"*. Stands beside
+    /// [`voltage_temperature_range`](Self::voltage_temperature_range), the one range the
+    /// three voltages share, which stays: a reader takes the range a voltage states and the
+    /// shared one where it states none. Nothing is derived: a voltage with no range of its
+    /// own is not given the shared one in the data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`nominal_voltage_v`](Self::nominal_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nominal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`maximum_voltage_v`](Self::maximum_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximum_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// Whether the symbol for separate collection is applied to the battery — the marking of
+    /// **Art. 13(4)** of Regulation (EU) 2023/1542, Annex XIII point 1(q). `true` when it is,
+    /// `false` when the operator states it is not, absent when nothing is stated.
+    ///
+    /// An explicit statement and never an inference: [`marking_information`](Self::marking_information)
+    /// holds the markings as text, and a text that says something is not the statement that
+    /// this symbol is on the battery. It has no row in the content table, because the point
+    /// is owed through `marking_information`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub separate_collection_symbol_applied: Option<bool>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

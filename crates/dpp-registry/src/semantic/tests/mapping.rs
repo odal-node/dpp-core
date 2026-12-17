@@ -273,19 +273,6 @@ fn hazardous_substance_names_are_stated_once() {
 }
 
 #[test]
-fn the_separate_collection_symbol_is_asserted_only_where_marking_is_recorded() {
-    let projection = project(&passport("ev"));
-    assert_eq!(
-        element(&projection, AccessLevel::Pub, "separateCollectionSymbol"),
-        &json!(true)
-    );
-
-    let data = with_field("ev", "markingInformation", Value::Null);
-    let projection = project(&passport_with(data));
-    assert!(!document(&projection, AccessLevel::Pub).contains_key("separateCollectionSymbol"));
-}
-
-#[test]
 fn the_chemical_symbol_follows_the_declared_hazard_symbol() {
     let projection = project(&passport("ev"));
     assert_eq!(

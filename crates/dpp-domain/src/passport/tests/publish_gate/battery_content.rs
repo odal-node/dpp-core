@@ -27,6 +27,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             cas_number: None,
         }])
     };
+    let owes_exhaustion_threshold = matches!(battery_type, crate::product_group::BatteryType::Ev);
     let data = BatteryData {
         battery_type,
         battery_weight_kg: Some(400.0),
@@ -37,10 +38,9 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         }]),
         usable_extinguishing_agent: Some("Class D dry powder".into()),
         critical_raw_materials: Some(vec![]),
-        recycled_content_cobalt_pct: Some(4.0),
-        recycled_content_lithium_pct: Some(4.0),
-        recycled_content_nickel_pct: Some(4.0),
-        recycled_content_lead_pct: Some(0.0),
+        // Not to be filled as of February 2027, so a publishable passport carries none of the
+        // recycled shares and no footprint figure: the gate refuses them.
+        co2e_per_unit_kg: None,
         renewable_content_pct: Some(10.0),
         minimal_voltage_v: Some(2.5),
         maximum_voltage_v: Some(4.2),
@@ -49,7 +49,8 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         power_limit_max_w: Some(180_000.0),
         expected_lifetime_cycles: Some(3000),
         expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
-        capacity_threshold_for_exhaustion_pct: Some(80.0),
+        // Point 1(k) is the electric-vehicle row only; the gate refuses it elsewhere.
+        capacity_threshold_for_exhaustion_pct: owes_exhaustion_threshold.then_some(80.0),
         not_in_use_temperature_range: Some(range),
         not_in_use_temperature_reference_test: Some("IEC 62660-1:2018".into()),
         initial_round_trip_efficiency_pct: Some(96.0),
@@ -224,6 +225,62 @@ fn each_identity_data_point_blocks_publish_on_its_own() {
         assert!(msg.contains(name), "the refusal must name {name}: {msg}");
         assert!(!p.retention_locked, "a refused publish must not lock");
         assert_eq!(p.status, PassportStatus::Draft);
+    }
+}
+
+/// Art. 38(6) and guidance data point 7 make the identification elements alternatives: a
+/// model identification with a batch or serial number, *or* a product number, *or* another
+/// element. Each alone meets the point, and a draft with none is refused naming all three.
+#[test]
+fn any_one_identification_field_meets_data_point_7() {
+    type Set = fn(&mut BatteryData, Option<String>);
+    let fields: [(&str, Set); 3] = [
+        ("batteryModelId", |b, v| b.battery_model_id = v),
+        ("batteryProductNumber", |b, v| b.battery_product_number = v),
+        ("batteryOtherIdentificationElement", |b, v| {
+            b.battery_other_identification_element = v;
+        }),
+    ];
+    for category in [
+        crate::product_group::BatteryType::Ev,
+        crate::product_group::BatteryType::Lmt,
+        crate::product_group::BatteryType::Industrial,
+    ] {
+        for (name, set) in fields {
+            let mut p = publishable_battery(category.clone());
+            battery_field(&mut p, |b| {
+                for (_, clear) in fields {
+                    clear(b, None);
+                }
+                set(b, Some("ID-1".into()));
+            });
+            p.check_mandatory_content()
+                .unwrap_or_else(|e| panic!("{name} alone must meet point 7: {e}"));
+        }
+
+        let mut none = publishable_battery(category.clone());
+        battery_field(&mut none, |b| {
+            for (_, clear) in fields {
+                clear(b, None);
+            }
+        });
+        assert_eq!(
+            refusal_paths(&none),
+            ["/productGroupData/batteryModelId"],
+            "{category:?}: one error for the point, not one per alternative"
+        );
+        let msg = none.check_mandatory_content().unwrap_err().to_string();
+        for (name, _) in fields {
+            assert!(msg.contains(name), "the refusal names {name}: {msg}");
+        }
+
+        // Blank text states nothing, so a blank alternative does not meet the point.
+        let mut blank = publishable_battery(category.clone());
+        battery_field(&mut blank, |b| {
+            b.battery_model_id = Some("   ".into());
+            b.battery_product_number = Some(String::new());
+        });
+        assert_eq!(refusal_paths(&blank).len(), 1, "{category:?}");
     }
 }
 

@@ -112,7 +112,18 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // Guidance data point 7 — "model identification and batch or serial
     // number, or product number or another element allowing their
     // identification", the second half of Part A point 2.
+    //
+    // **Any one of three.** Art. 38(6) has the battery bear a model identification
+    // with a batch or serial number, *"or product number or another element allowing
+    // their identification"*, and the guidance row reads the same. The three keys
+    // below are alternatives, listed in `ANY_ONE_OF`: each answers `Mandatory` by
+    // name, and the point is met when any one is present and not blank. They are
+    // therefore not in `mandatory_fields`, and `mandatory_alternatives` yields the
+    // group instead. The batch or serial number the first alternative goes with is
+    // on the passport's envelope, which this table does not read.
     ("batteryModelId", M, M, M),
+    ("batteryProductNumber", M, M, M),
+    ("batteryOtherIdentificationElement", M, M, M),
     // Guidance data point 8 — Part A point 3.
     ("manufacturingPlace", M, M, M),
     // Guidance data point 9 — Part A point 4, "month and year".
@@ -159,6 +170,13 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // the second.
     ("co2ePerUnitKg", X, X, X),
     ("carbonFootprintClass", X, X, X),
+    // Row 17, the carbon footprint declaration of Annex XIII point 1(c), is the
+    // row `carbonFootprintDeclaration` answers: the footprint per kWh, the footprint
+    // per life cycle stage, the declaration's number, the study link and the class per
+    // plant of Art. 7(1)(d) to (g) and 7(2). Row 18, the label, has no key of its own.
+    // The label shows the per-kWh figure and the class, which the declaration holds, so
+    // it is not stated twice. The legacy `carbonFootprintClass` keeps its row beside it.
+    ("carbonFootprintDeclaration", X, X, X),
     ("dueDiligenceUrl", X, X, X),
     ("recycledContentCobaltPct", X, X, X),
     ("recycledContentLithiumPct", X, X, X),
@@ -280,10 +298,37 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // is `degradation::annex_vii_parameter_set_for`; that the block is owed at
     // all is here.
     ("stateOfHealth", M, M, C),
+    // **`expectedLifetime` has no row, and that is deliberate.** Annex XIII point 4(b)
+    // asks only for "information on the state of health of the battery pursuant to
+    // Article 14", and the guidance's state-of-health data points cover the parameters
+    // of Annex VII Part A only. Annex VII Part B, the expected lifetime parameters of
+    // stationary and LMT batteries (the dates of manufacture and of putting into
+    // service, energy and capacity throughput, harmful events, and full equivalent
+    // cycles), is a duty Article 14(1) places on the battery management system, not a
+    // passport data point: no data point of the guidance carries it. Part B items the
+    // guidance does carry elsewhere keep their own rows (the date of manufacture, the
+    // charge and discharge cycles, the negative events). The field stays optional, so a
+    // passport may state it. The CIRPASS-2 data set, whose basis predates the guidance,
+    // asks for the Part B items for LMT batteries, which is a difference between the two
+    // sources and not a gap in this table. Do not add a row on the strength of it.
+    // Source: guidance v2.0, data points 61 to 66 under Annex XIII point 4(b).
     ("batteryStatus", M, M, M),
     // 4(d): "if applicable" for every category.
     ("usageHistory", C, C, C),
 ];
+
+/// Groups of fields of which **any one** meets the point they share.
+///
+/// Every member has a row of its own, so the answer by name is still its category's. What
+/// changes is the question *"which fields must a passport carry"*: a member is not owed by
+/// itself, and the group is owed once, met by a member that is present and not blank. A
+/// group is owed for a category when each of its members is mandatory there, which is the
+/// same answer for all three today.
+const ANY_ONE_OF: &[&[&str]] = &[&[
+    "batteryModelId",
+    "batteryProductNumber",
+    "batteryOtherIdentificationElement",
+]];
 
 /// The answer for a row the table cannot give alone, or `None` for a row it can.
 ///
@@ -376,12 +421,34 @@ fn requirements(
 ///
 /// The publish gate's input. Iterating the table rather than exposing it keeps
 /// the rows private, so a caller cannot come to depend on their order or arity.
+///
+/// A field that is one of several alternatives is **not** listed here, because it is not
+/// owed by itself: see [`mandatory_alternatives`].
 pub fn mandatory_fields(
     battery_type: &str,
     facts: BatteryFacts,
 ) -> impl Iterator<Item = &'static str> {
-    requirements(battery_type, facts)
-        .filter_map(|(name, r)| (r == Requirement::Mandatory).then_some(name))
+    requirements(battery_type, facts).filter_map(|(name, r)| {
+        let alternative = ANY_ONE_OF.iter().any(|group| group.contains(&name));
+        (r == Requirement::Mandatory && !alternative).then_some(name)
+    })
+}
+
+/// Every group of fields this category owes **one of**, in table order. The point a group
+/// stands for is met when any one member is present and not blank, where blank text and
+/// `null` count as absent, as for [`mandatory_fields`].
+///
+/// The other half of the publish gate's input. A caller checks each group and names every
+/// member when none is stated.
+pub fn mandatory_alternatives(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static [&'static str]> {
+    ANY_ONE_OF.iter().copied().filter(move |group| {
+        group.iter().all(|field| {
+            annex_xiii_requirement(field, battery_type, facts) == Requirement::Mandatory
+        })
+    })
 }
 
 /// Every field whose answer is [`Requirement::Undetermined`], with the fact it

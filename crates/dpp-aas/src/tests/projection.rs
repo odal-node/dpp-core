@@ -209,6 +209,68 @@ fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not()
     assert!(!projected(Audience::Public).contains("remainingUsableEnergyKwh"));
 }
 
+/// The model-level values project beside their neighbours, the self-discharge rate as a
+/// collection of its figure and its unit. The rate is restricted, so a public reader does
+/// not receive it. The list of assurances is document-shaped, and stays where the mapper
+/// states it to be: not projected, and neither is the carbon footprint declaration.
+#[test]
+fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
+    let mut data = battery_data_with_due_diligence();
+    data.cycle_life_discharge_c_rate = Some(0.5);
+    data.certified_usable_energy_kwh = Some(0.31);
+    data.power_to_energy_ratio_w_per_wh = Some(2.5);
+    data.battery_product_number = Some("PN-4680-LFP".into());
+    data.battery_other_identification_element = Some("Cell format B".into());
+    data.initial_self_discharge_rate = Some(
+        serde_json::from_value(json!({ "value": 1.2, "unit": "percentPerMonth" })).expect("rate"),
+    );
+    data.due_diligence_assurances = Some(
+        serde_json::from_value(json!([
+            { "url": "https://example.com/assurance.pdf", "mediaType": "application/pdf" }
+        ]))
+        .expect("assurances"),
+    );
+
+    data.carbon_footprint_declaration = Some(
+        serde_json::from_value(json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        }))
+        .expect("declaration"),
+    );
+
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let projected = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+
+    let public = projected(Audience::Public);
+    for id in [
+        "cycleLifeDischargeCRate",
+        "certifiedUsableEnergyKwh",
+        "powerToEnergyRatioWPerWh",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ] {
+        assert!(public.contains(id), "{id} is public and must project");
+    }
+    assert!(!public.contains("initialSelfDischargeRate"));
+
+    let interested = projected(Audience::LegitimateInterest);
+    assert!(interested.contains("initialSelfDischargeRate"));
+    assert!(interested.contains("percentPerMonth"));
+    for audience in [Audience::Public, Audience::LegitimateInterest] {
+        let json = projected(audience);
+        assert!(!json.contains("dueDiligenceAssurances"));
+        assert!(!json.contains("assurance.pdf"));
+        assert!(!json.contains("carbonFootprintDeclaration"));
+        assert!(!json.contains("carbonFootprintKgCo2ePerKwh"));
+    }
+}
+
 /// The dismantling information is projected as a reference, like the bare link it
 /// supersedes, and stays in the restricted tier: a public reader does not receive it.
 #[test]

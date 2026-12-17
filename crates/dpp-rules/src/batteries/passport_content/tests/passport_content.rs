@@ -105,6 +105,7 @@ fn the_deferred_data_points_are_barred_for_every_category() {
     for field in [
         "co2ePerUnitKg",
         "carbonFootprintClass",
+        "carbonFootprintDeclaration",
         "dueDiligenceUrl",
         "recycledContentCobaltPct",
         "recycledContentLithiumPct",

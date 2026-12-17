@@ -258,15 +258,45 @@ pub(super) fn empty_arrays(value: &Value, path: &str, out: &mut Vec<String>) {
 
 /// The `oneOf`/`anyOf` nodes a group's samples cannot reach through their own
 /// alternative, with one value per alternative, keyed by the property the node sits
-/// under. A sample serialises one alternative of each node, so the rest are compared
+/// under, as a dotted path of property names from the top of the data. A sample serialises one alternative of each node, so the rest are compared
 /// through these values. The test fails when a schema gains a node this does not list,
 /// or an alternative that none of its values selects.
 fn alternative_values(group: &str) -> Vec<(&'static str, Vec<Value>)> {
     let mut nodes = vec![("productIdentifier", identifier_alternatives())];
     if group == "battery" {
         nodes.push(("stateOfHealth", state_of_health_alternatives()));
+        nodes.push((
+            "carbonFootprintDeclaration.manufacturingPlantIdentifier",
+            plant_alternatives(),
+        ));
     }
     nodes
+}
+
+/// The node a dotted path of property names reaches, walking each name through `properties`.
+fn node_at<'a>(schema: &'a Value, dotted: &str) -> Option<&'a Value> {
+    dotted
+        .split('.')
+        .try_fold(schema, |node, name| node.get("properties")?.get(name))
+}
+
+/// The plant identifier in each of the two schemes the type holds.
+fn plant_alternatives() -> Vec<Value> {
+    vec![
+        serde_json::to_value(
+            crate::identifier::ActorIdentifier::iso6523(
+                crate::identifier::Icd::lei(),
+                "529900T8BM49AURSDO55",
+            )
+            .expect("an LEI"),
+        )
+        .expect("serialises"),
+        serde_json::to_value(crate::identifier::ActorIdentifier::gs1(
+            crate::identifier::GlnAi::Location,
+            crate::identifier::Gln::parse("4012345000009").expect("a valid GLN"),
+        ))
+        .expect("serialises"),
+    ]
 }
 
 fn identifier_alternatives() -> Vec<Value> {
@@ -306,7 +336,7 @@ pub(super) fn mismatches(schema: &Value, group: &str, payload: &Value) -> Vec<Mi
     let mut out = Vec::new();
     compare(schema, schema, payload, "$", &mut out);
     for (name, values) in alternative_values(group) {
-        let Some(node) = schema.get("properties").and_then(|p| p.get(name)) else {
+        let Some(node) = node_at(schema, name) else {
             continue;
         };
         for value in &values {
@@ -325,7 +355,7 @@ pub(super) fn assert_alternatives_covered(schema: &Value, group: &str) {
     combinator_nodes(schema, "$", &mut found);
     let mut expected: Vec<String> = table
         .iter()
-        .map(|(name, _)| format!("$.properties.{name}"))
+        .map(|(name, _)| format!("$.properties.{}", name.replace('.', ".properties.")))
         .collect();
     found.sort();
     expected.sort();
@@ -335,10 +365,7 @@ pub(super) fn assert_alternatives_covered(schema: &Value, group: &str) {
          give a new node its values there"
     );
     for (name, values) in &table {
-        let node = schema
-            .get("properties")
-            .and_then(|p| p.get(*name))
-            .expect("checked above");
+        let node = node_at(schema, name).expect("checked above");
         for keyword in ["oneOf", "anyOf"] {
             let Some(alternatives) = node.get(keyword).and_then(Value::as_array) else {
                 continue;

@@ -49,6 +49,49 @@ fn a_covered_category_is_warned_about_missing_mandatory_content() {
     );
 }
 
+/// Art. 38(6) identifies a battery by a model identification, or a product number, or
+/// another element. Any one meets the point; none is reported once, as the group.
+#[test]
+fn any_one_identification_field_meets_the_point() {
+    const INCOMPLETE: &str = "battery.annex_xiii.mandatory_content_incomplete";
+    for field in [
+        "batteryModelId",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        let none = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&none, INCOMPLETE).unwrap();
+        assert!(
+            msg.contains(
+                "one of batteryModelId / batteryProductNumber / batteryOtherIdentificationElement"
+            ),
+            "none stated: {msg}"
+        );
+
+        data[field] = json!("X-1");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&result, INCOMPLETE).unwrap();
+        assert!(
+            !msg.contains("one of batteryModelId"),
+            "{field} alone meets the point: {msg}"
+        );
+
+        // Blank or null states nothing.
+        for empty in [json!("  "), json!(null)] {
+            data[field] = empty;
+            let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+            assert!(
+                message(&result, INCOMPLETE)
+                    .unwrap()
+                    .contains("one of batteryModelId"),
+                "{field} empty"
+            );
+        }
+    }
+}
+
 /// A member of an object is named by its dotted path, and is absent when the object or the
 /// member is: the ten waste items are owed one by one, and one stated item takes only itself
 /// off the list.
@@ -147,6 +190,81 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
         "got: {:?}",
         codes(&result)
     );
+}
+
+/// The carbon footprint declaration of Annex XIII point 1(c) is guidance row 17, not to be
+/// filled until the implementing act sets its format, in every category. A draft may state
+/// it; the plugin reports it and the passport's gate refuses it. The legacy class beside it is barred as before.
+#[test]
+fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+        data["carbonFootprintDeclaration"] = json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        });
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: {:?}",
+            codes(&result)
+        );
+
+        data.as_object_mut()
+            .unwrap()
+            .remove("carbonFootprintDeclaration");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: absent, it is not mentioned"
+        );
+    }
+}
+
+/// A key holding `null` states nothing: the declaration is flagged when it is an object and
+/// not when it is `null`, and the same holds for the other fields the table bars.
+#[test]
+fn a_barred_field_holding_null_is_not_flagged() {
+    const CODE: &str = "battery.annex_xiii.carbonFootprintDeclaration_not_applicable";
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+
+        data["carbonFootprintDeclaration"] = json!(null);
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result).contains(&CODE),
+            "{category}: null states nothing: {:?}",
+            codes(&result)
+        );
+
+        data["carbonFootprintDeclaration"] = json!({"carbonFootprintKgCo2ePerKwh": 52.4});
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result).contains(&CODE),
+            "{category}: an object is a declaration: {:?}",
+            codes(&result)
+        );
+    }
+
+    let mut data = valid_battery();
+    data["batteryType"] = json!("lmt");
+    data["capacityThresholdForExhaustionPct"] = json!(null);
+    data["co2ePerUnitKg"] = json!(null);
+    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    for code in [
+        "battery.annex_xiii.capacityThresholdForExhaustionPct_not_applicable",
+        "battery.annex_xiii.co2ePerUnitKg_not_applicable",
+    ] {
+        assert!(
+            !codes(&result).contains(&code),
+            "{code}: {:?}",
+            codes(&result)
+        );
+    }
 }
 
 // ── Row 19: the due diligence report, by date and Art. 47 ────────────────

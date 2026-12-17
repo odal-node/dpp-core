@@ -81,6 +81,52 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
   `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
 
+- **Publishing refuses a field the guidance marks not to be filled.**
+  `Passport::check_mandatory_content` and `check_category_content`, which a first publish
+  runs, now refuse a battery that states a field the content table marks not applicable for its
+  category and facts, with one error at the field, when the value is not `null` and not
+  blank. Until now only the battery plugin warned. The fields are the deferred ones
+  (`carbonFootprintDeclaration`, `carbonFootprintClass`, `co2ePerUnitKg` and the four
+  `recycledContent*Pct` shares) and the one a category does
+  not owe (`capacityThresholdForExhaustionPct` for LMT and industrial batteries).
+  `dueDiligenceUrl` is refused only while the table says it is not to be filled for the placing
+  date, and is accepted from 18 August 2027 where Art. 47 does not exempt the battery. A
+  republish is not judged again. The plugin's warning is unchanged. **Migration:** remove those
+  fields from a draft before publishing it. (#839)
+
+- **The battery identification is any one of three fields, and `mandatory_fields` no longer lists
+  `batteryModelId`.** Art. 38(6) has a battery bear a model identification with a batch or
+  serial number, or a product number, or another element allowing its identification, and the
+  Commission's guidance row for it reads the same. `batteryModelId`, `batteryProductNumber` and
+  `batteryOtherIdentificationElement` are now alternatives, each mandatory by name in every
+  category and met when any one is present and not blank, where `null` and blank text count as
+  absent. `dpp_rules::batteries::passport_content::mandatory_alternatives` yields the group
+  for a category, and `mandatory_fields` leaves its members out, since none is owed alone. The
+  publish gate refuses a battery that states none with one error naming all three, and the battery
+  plugin reports the group as one entry of its missing-content finding. A battery identified only by
+  a product number or another element no longer fails first publish. **Migration:** a caller of
+  `mandatory_fields` that checked the identification there also calls `mandatory_alternatives`
+  and accepts a group met by any member. (#839)
+
+- **`BatteryData` gains twelve fields.** Battery schema v2.12.0 adds
+  `cycle_life_discharge_c_rate`, `battery_product_number`,
+  `battery_other_identification_element`, `certified_usable_energy_kwh`,
+  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate`, `due_diligence_assurances`,
+  `carbon_footprint_declaration`, `minimal_voltage_temperature_range`,
+  `nominal_voltage_temperature_range`, `maximum_voltage_temperature_range` and
+  `separate_collection_symbol_applied`, each optional and omitted when absent, so a passport
+  written before them reads as it did and one that carries them reads on a build that knows
+  only the earlier keys. `dpp-domain` gains the types `SelfDischargeRate`,
+  `DueDiligenceAssurances` (with `DueDiligenceAssurancesError`), `CarbonFootprintDeclaration`,
+  `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`.
+  **Migration:** add `cycle_life_discharge_c_rate: None`, `battery_product_number: None`,
+  `battery_other_identification_element: None`, `certified_usable_energy_kwh: None`,
+  `power_to_energy_ratio_w_per_wh: None`, `initial_self_discharge_rate: None`,
+  `due_diligence_assurances: None`, `carbon_footprint_declaration: None`,
+  `minimal_voltage_temperature_range: None`, `nominal_voltage_temperature_range: None`,
+  `maximum_voltage_temperature_range: None` and `separate_collection_symbol_applied: None` to
+  existing `BatteryData` struct literals. (#804, #817, #818, #819)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -167,6 +213,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
+  agrees with that comparison. A due diligence assurance list is now checked for a repeated
+  reference in one pass instead of by comparing every pair. (#839)
+
 - **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
   can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
   names, and carries no language. The `url` is a locator and is checked with
@@ -229,6 +279,60 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   health, the use history and the harmful events where they were, not projected.
   (#788, #804, #811, #817)
 
+  The same schema also adds model-level values, every one optional and none derived.
+  `cycleLifeDischargeCRate` is the discharge C-rate of the cycle-life test, public, beside
+  `cycleLifeTestCRate`, which is documented as the charge C-rate and keeps its requirement row.
+  `batteryProductNumber` and `batteryOtherIdentificationElement`, public, are the two elements
+  Art. 38(6) of Regulation (EU) 2023/1542 allows in place of a model identification with a
+  batch or serial number; the registered trade mark of Art. 38(7) is already
+  `ManufacturerInfo::registered_trade_mark`. `certifiedUsableEnergyKwh` sits beside the other
+  model-level energy values, and `powerToEnergyRatioWPerWh` is the ratio of Annex IV Part B
+  point 2 as declared, in watts per watt-hour, both public. `initialSelfDischargeRate` is a
+  rate with the unit it is stated in, percent per month or per year, labelled `restricted`
+  because the list it comes from shows it to persons with a legitimate interest and to
+  authorities and not to the public. `dueDiligenceAssurances` is a list of
+  `DocumentReference`, one per third-party assurance of a recognised due diligence scheme,
+  public, never empty and never repeating, in the schema and in the type. A figure is
+  refused when negative by the schema, and read by the type as the number it is; a text is
+  refused when blank by the schema, and every unit is fixed by its key except the rate's,
+  which states its own. The identification elements are the exception: each has a Mandatory
+  row, as one of the alternatives that any one of the group satisfies. None of the other new
+  keys has a requirement row: the Commission's guidance lists none of these points.
+  The AAS battery submodel projects the figures and the identification elements as it
+  projects their neighbours, and the initial self-discharge rate as a collection of its figure
+  and its unit, and leaves the list of assurances out with the other document-shaped items. (#804, #817)
+
+  It also adds `carbonFootprintDeclaration`, the carbon footprint declaration of Art. 7 of
+  Regulation (EU) 2023/1542 (Annex XIII point 1(c)), as one public object whose members are all
+  optional and none derived. It holds the footprint in kg CO2e per kWh of the total energy
+  provided over the expected service life (Art. 7(1)(d)); the footprint per life cycle stage
+  (Art. 7(1)(e)) as an object with one member for each of the four stages of Annex II point 4,
+  so that a stage cannot be stated twice; the number of the EU declaration of conformity
+  (Art. 7(1)(f)); the public version of the supporting study as a `DocumentReference`
+  (Art. 7(1)(g)); the review of the study, its kind from the closed list of six of the ILCD data
+  format, its day, its verifier and its report; the background database; and the performance
+  class of Art. 7(2) with the ruleset that produced it. Art. 7 has the declaration, and the
+  class, per battery model per manufacturing plant, so the object names the plant by the
+  `ActorIdentifier` a `facility` carries, held by value and never compared with the passport's
+  own facility. `carbonFootprintClass` and its ruleset keys stay readable as the legacy form of
+  the class, and `co2ePerUnitKg` and the envelope's `co2ePerUnit` are untouched. The content
+  table gains one row, `carbonFootprintDeclaration`, not applicable in all three categories,
+  as the Commission's guidance has the declaration not filled or displayed as of February 2027
+  until an implementing act sets its format: the battery plugin reports a passport that states
+  it, and the publish gate refuses it (see the entry on barred fields below). The schema and the types accept and refuse the same declarations, except
+  where the schema is the strict side (a negative figure, a blank text, a key the type does not
+  know) and for a GLN with a wrong check digit, which a schema cannot compute and only the type
+  refuses. (#818)
+
+  The same schema states what the projection used to infer. `minimalVoltageTemperatureRange`,
+  `nominalVoltageTemperatureRange` and `maximumVoltageTemperatureRange` give each voltage the
+  range it is stated at, beside `voltageTemperatureRange`, which stays the one range the three
+  share, and `separateCollectionSymbolApplied` states that the symbol of Art. 13(4) is
+  applied. Both are public and optional, and neither is derived: a voltage with no range of its
+  own is not given the shared one in the data, and the statement is never read from
+  `markingInformation`, which keeps its requirement row. The statement has no row of its own. The AAS battery submodel projects the three ranges as it projects the
+  shared one. (#819)
+
 - **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
   now emits the EU declaration of conformity, the dismantling information, the spare part
   replacement details, the safety measures and the compliance test report results as the model's
@@ -256,6 +360,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   dated readings are never turned into histograms. The LMT battery's `res3` document is now
   valid and conformant under the Commission's schemas and shapes, and the two gaps the oracle
   tracked for it are closed. (#788, #804, #811)
+
+  It also emits the model-level values, and states what it used to infer.
+  `cycleLifeDischargeCRate` is the stored discharge C-rate, in the unit of the charge rate.
+  `batteryIdentification` gains `productNumber` and `otherIdentificationElement`, each of which
+  identifies the battery on its own, as the model allows. Each voltage is stated at its own
+  temperature range where core holds one, and at the range the three share otherwise. The
+  projection has no channel that says which of the two it took, so the choice is made in one
+  place, where the range is chosen, and a test pins it. A range that is stated and cannot be
+  stated, because a bound is not a finite number, leaves its voltage out and is not replaced by
+  the shared one. `separateCollectionSymbol` is read from `separateCollectionSymbolApplied`
+  and is no longer inferred from the text of `markingInformation`: stated as applied it is
+  `true`, and not stated, or stated as not applied, it is left out, with a reason for each.
+  The Commission's model names no carbon footprint element, so a stored declaration, class or
+  figure is neither emitted nor listed as omitted. The oracle's observations are unchanged: 6 of
+  the 12 projected documents are valid under the Commission's schemas and 6 conform to its
+  shapes, and every one of them judges the passport node. (#804, #818, #819)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
@@ -314,6 +434,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
+
+- **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
+  A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
+  declaration, though the publish gate already reads `null` as nothing. The plugin now agrees
+  with the gate. (#839)
 
 - **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
   and `https://user@/x` have user information and no host, and `https://:443/x` has a port and

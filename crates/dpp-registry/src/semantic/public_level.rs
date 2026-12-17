@@ -1,4 +1,11 @@
 //! The battery elements of the public document, and the public elements of each subgroup.
+//!
+//! **No carbon footprint.** The model's documents name no carbon footprint element, in any of
+//! the four documents of any subgroup, so what a passport states about it
+//! (`carbonFootprintDeclaration`, and the legacy `carbonFootprintClass`) has nothing to be
+//! emitted as, and nothing to be listed as omitted: [`Omitted`](super::Omitted) lists the
+//! elements the model names. A declaration is therefore never projected, and a test pins that
+//! no key of the documents carries it.
 
 use dpp_domain::{BatteryData, ChemicalSymbols, Passport};
 use serde_json::{Map, Value, json};
@@ -108,17 +115,14 @@ pub(super) fn emit(
             .map(values::ohms_from_milliohms),
         "the internal pack resistance is not recorded",
     );
-    draft.omit(
+    draft.put_unit(
         PUB,
         "cycleLifeDischargeCRate",
-        "core has no field for the discharge C-rate of the cycle-life test",
+        vocabulary::RECIPROCAL_HOUR,
+        battery.cycle_life_discharge_c_rate,
+        "the discharge C-rate of the cycle-life test is not recorded",
     );
-    draft.put(
-        PUB,
-        "separateCollectionSymbol",
-        separate_collection(battery),
-        "no marking information is recorded, so the separate-collection marking is not asserted",
-    );
+    separate_collection(draft, battery);
     draft.put(
         PUB,
         "chemicalSymbol",
@@ -175,7 +179,8 @@ fn waste_battery_information(draft: &mut Draft) {
 
 /// The model's `batteryIdentification`. A model identifier and a batch number are
 /// stated together or not at all, as the model's own dependency between them
-/// requires; a serial number stands alone.
+/// requires; a serial number, a product number and another identification element
+/// each stand alone.
 fn identification(draft: &mut Draft, passport: &Passport, battery: &BatteryData) {
     let model = battery
         .battery_model_id
@@ -229,21 +234,33 @@ fn identification(draft: &mut Draft, passport: &Passport, battery: &BatteryData)
             "no serial number is recorded",
         ),
     }
-    draft.omit(
-        PUB,
-        "batteryIdentification.productNumber",
-        "core has no field for the product number",
-    );
-    draft.omit(
-        PUB,
-        "batteryIdentification.otherIdentificationElement",
-        "core has no field for other identification elements",
-    );
+    // The product number and the other element each identify the battery on their own.
+    for (key, element, value, reason) in [
+        (
+            "productNumber",
+            "batteryIdentification.productNumber",
+            battery.battery_product_number.as_deref(),
+            "no product number is recorded",
+        ),
+        (
+            "otherIdentificationElement",
+            "batteryIdentification.otherIdentificationElement",
+            battery.battery_other_identification_element.as_deref(),
+            "no other identification element is recorded",
+        ),
+    ] {
+        match value.map(str::trim).filter(|v| !v.is_empty()) {
+            Some(value) => {
+                object.insert(key.to_owned(), json!(value));
+            }
+            None => draft.omit(PUB, element, reason),
+        }
+    }
     draft.put(
         PUB,
         "batteryIdentification",
         (!object.is_empty()).then_some(Value::Object(object)),
-        "neither a model identifier with a batch number nor a serial number is recorded",
+        "none of a model identifier with a batch number, a serial number, a product number or another identification element is recorded",
     );
 }
 
@@ -410,16 +427,40 @@ fn critical_raw_materials(battery: &BatteryData) -> Result<Option<Value>, Projec
 
 /// The three voltages. The model states each at a temperature range and requires it,
 /// so a voltage whose range core does not hold is left out.
+///
+/// **A voltage is stated at its own range where core holds one, and at the range the
+/// three share otherwise.** The projection has no channel that records which of the two
+/// it took: [`Omitted`](super::Omitted) lists what is left out and nothing says what was
+/// assumed, and a new output member would be one the model does not name. So the choice
+/// is made here, in one place, and the tests pin it. A range that is stated and cannot be
+/// stated in the model, because a bound is not a finite number, is the voltage's own and
+/// leaves the voltage out: it is not replaced by the shared range, which would say a
+/// temperature the passport did not give for that voltage.
 fn voltages(draft: &mut Draft, battery: &BatteryData) {
-    let range = values::temperature_range(battery.voltage_temperature_range);
-    voltage(
-        draft,
-        "nominalVoltage",
-        Some(battery.nominal_voltage_v),
-        &range,
-    );
-    voltage(draft, "minimalVoltage", battery.minimal_voltage_v, &range);
-    voltage(draft, "maximumVoltage", battery.maximum_voltage_v, &range);
+    let shared = values::temperature_range(battery.voltage_temperature_range);
+    for (element, volts, own) in [
+        (
+            "nominalVoltage",
+            Some(battery.nominal_voltage_v),
+            battery.nominal_voltage_temperature_range,
+        ),
+        (
+            "minimalVoltage",
+            battery.minimal_voltage_v,
+            battery.minimal_voltage_temperature_range,
+        ),
+        (
+            "maximumVoltage",
+            battery.maximum_voltage_v,
+            battery.maximum_voltage_temperature_range,
+        ),
+    ] {
+        let range = match values::temperature_range(own) {
+            Range::Absent => shared.clone(),
+            stated => stated,
+        };
+        voltage(draft, element, volts, &range);
+    }
 }
 
 fn voltage(draft: &mut Draft, element: &'static str, volts: Option<f64>, range: &Range) {
@@ -477,16 +518,25 @@ fn power_limits(draft: &mut Draft, battery: &BatteryData) {
     );
 }
 
-/// `separateCollectionSymbol` is asserted only where marking information is
-/// recorded: the marking the article requires is the symbol, and the model states
-/// its presence as `true`.
-fn separate_collection(battery: &BatteryData) -> Option<Value> {
-    battery
-        .marking_information
-        .as_deref()
-        .map(str::trim)
-        .filter(|marking| !marking.is_empty())
-        .map(|_| Value::Bool(true))
+/// `separateCollectionSymbol` is read from the statement that the symbol is applied, and
+/// from nothing else. The model's element is `true` or absent, so a statement that it is
+/// not applied and no statement at all are both left out, each with its own reason. The
+/// text of `markingInformation` is not read: a marking that says something is not the
+/// statement that this symbol is on the battery.
+fn separate_collection(draft: &mut Draft, battery: &BatteryData) {
+    match battery.separate_collection_symbol_applied {
+        Some(true) => draft.emit(PUB, "separateCollectionSymbol", Value::Bool(true)),
+        Some(false) => draft.omit(
+            PUB,
+            "separateCollectionSymbol",
+            "the separate-collection symbol is stated as not applied, and the model's element holds only true",
+        ),
+        None => draft.omit(
+            PUB,
+            "separateCollectionSymbol",
+            "whether the separate-collection symbol is applied is not stated",
+        ),
+    }
 }
 
 /// The public elements that differ by subgroup. The EV subgroup alone has the

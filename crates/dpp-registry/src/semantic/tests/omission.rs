@@ -197,13 +197,6 @@ fn a_cycle_count_and_histograms_are_left_out_where_none_is_recorded() {
 }
 
 #[test]
-fn the_cycle_life_discharge_rate_is_left_out_because_core_has_no_field() {
-    let projection = project(&passport("ev"));
-    let reason = omitted(&projection, AccessLevel::Pub, "cycleLifeDischargeCRate").reason;
-    assert!(reason.contains("no field"), "{reason}");
-}
-
-#[test]
 fn a_restricted_document_carries_no_core_keys() {
     let projection = project(&passport("ev"));
     for level in [AccessLevel::Res1, AccessLevel::Res2, AccessLevel::Res3] {
