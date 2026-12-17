@@ -4,9 +4,11 @@
 //! or a test report has one shape wherever it appears.
 
 mod error;
+mod list;
 mod reference;
 #[cfg(test)]
 mod tests;
 
-pub use error::DocumentReferenceError;
+pub use error::{DocumentListError, DocumentReferenceError};
+pub use list::DocumentList;
 pub use reference::DocumentReference;

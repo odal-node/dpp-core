@@ -22,8 +22,9 @@ use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
     BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
-    ChemicalSymbols, DocumentReference, Gtin, HazardSymbol, ManufacturerInfo, MaterialComposition,
-    MaterialEntry, Passport, ProductGroup, ProductGroupData, RepairabilityScore,
+    ChemicalSymbols, DocumentList, DocumentReference, Gtin, HazardSymbol, ManufacturerInfo,
+    MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
+    RepairabilityScore,
 };
 use dpp_tests::fixtures::base_passport;
 use dpp_vc::credential::{
@@ -168,10 +169,10 @@ fn make_battery_passport() -> Passport {
                 )),
                 due_diligence_operator_scope: None,
                 eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
-                dismantling_information_document: Some(document("dismantling")),
-                spare_parts_document: Some(document("spare-parts")),
-                safety_measures_document: Some(document("safety-measures")),
-                test_report_document: Some(document("test-report")),
+                dismantling_information_document: Some(documents("dismantling")),
+                spare_parts_document: Some(documents("spare-parts")),
+                safety_measures_document: Some(documents("safety-measures")),
+                test_report_document: Some(documents("test-report")),
                 // The block is non-exhaustive, so it is read from its wire form.
                 waste_battery_management: Some(
                     serde_json::from_value(serde_json::json!({
@@ -341,8 +342,14 @@ fn document(name: &str) -> DocumentReference {
         format!("https://voltdynamics.example.com/docs/{name}.pdf"),
         "application/pdf",
         None,
+        None,
     )
     .expect("a valid document reference")
+}
+
+/// A list of one typed reference to `https://voltdynamics.example.com/docs/<name>.pdf`.
+fn documents(name: &str) -> DocumentList {
+    DocumentList::new(vec![document(name)]).expect("one valid reference")
 }
 
 #[test]
@@ -369,6 +376,7 @@ fn battery_passport_serialisation_round_trip() {
         assert_eq!(
             bd.test_report_document
                 .as_ref()
+                .and_then(|list| list.as_slice().first())
                 .map(DocumentReference::media_type),
             Some("application/pdf")
         );

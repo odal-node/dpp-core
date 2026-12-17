@@ -12,7 +12,8 @@
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};
-use crate::product_group::{BatteryData, DueDiligenceAssurances, SelfDischargeRate};
+use crate::document::DocumentList;
+use crate::product_group::{BatteryData, SelfDischargeRate};
 
 /// The battery read by the type, and judged by the schema, with `member` at `key`.
 fn judged(key: &str, member: &Value) -> (bool, bool) {
@@ -160,7 +161,7 @@ fn the_schema_and_the_type_agree_on_what_a_list_of_assurances_holds() {
         assert_eq!(by_schema, accepted, "{list}");
         assert_eq!(by_type, accepted, "{list}");
         if !list.is_null() {
-            let by_list = serde_json::from_value::<DueDiligenceAssurances>(list.clone()).is_ok();
+            let by_list = serde_json::from_value::<DocumentList>(list.clone()).is_ok();
             assert_eq!(by_list, accepted, "{list}");
         }
     }

@@ -20,22 +20,22 @@ pub(super) fn emit(
     subgroup: Subgroup,
 ) -> Result<(), ProjectionError> {
     draft.omit(AccessLevel::Res1, "detailedComposition", NO_LANGUAGE);
-    draft.put_document(
+    draft.put_documents(
         AccessLevel::Res1,
         "sparePartReplacementDetails",
         battery.spare_parts_document.as_ref(),
     );
-    draft.put_document(
+    draft.put_documents(
         AccessLevel::Res1,
         "dismantlingInformation",
         battery.dismantling_information_document.as_ref(),
     );
-    draft.put_document(
+    draft.put_documents(
         AccessLevel::Res1,
         "safetyMeasures",
         battery.safety_measures_document.as_ref(),
     );
-    draft.put_document(
+    draft.put_documents(
         AccessLevel::Res2,
         "complianceTestReportResults",
         battery.test_report_document.as_ref(),

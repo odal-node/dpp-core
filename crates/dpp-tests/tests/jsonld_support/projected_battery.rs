@@ -150,28 +150,30 @@ fn battery(category: &str) -> BatteryData {
             "euDeclarationOfConformityDocument": {
                 "url": "https://example.com/docs/eu-doc-0001.pdf",
                 "mediaType": "application/pdf",
-                "title": "EU declaration of conformity file"
+                "title": "EU declaration of conformity file",
+                "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
             },
-            "dismantlingInformationDocument": {
+            "dismantlingInformationDocument": [{
                 "url": "https://example.com/docs/dismantling-0001",
                 "mediaType": "application/pdf",
-                "title": "Dismantling document"
-            },
-            "sparePartsDocument": {
+                "title": "Dismantling document",
+                "integrity": "sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb"
+            }],
+            "sparePartsDocument": [{
                 "url": "https://example.com/docs/spare-parts-0001",
                 "mediaType": "application/pdf",
                 "title": "Spare part replacements"
-            },
-            "safetyMeasuresDocument": {
+            }],
+            "safetyMeasuresDocument": [{
                 "url": "https://example.com/docs/safety-0001",
                 "mediaType": "application/pdf",
                 "title": "Safety measures document"
-            },
-            "testReportDocument": {
+            }],
+            "testReportDocument": [{
                 "url": "https://example.com/docs/test-report-0001",
                 "mediaType": "application/pdf",
                 "title": "Compliance test report"
-            },
+            }],
             "wasteBatteryManagement": {
                 "endUserRoleInWastePrevention": "Avoid mechanical damage and follow the usage instructions.",
                 "endUserRoleInSeparateCollection": "Do not dispose of batteries as unsorted municipal waste.",

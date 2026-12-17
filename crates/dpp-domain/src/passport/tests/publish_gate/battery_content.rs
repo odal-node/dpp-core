@@ -58,19 +58,28 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         internal_cell_resistance_mohm: Some(1.2),
         internal_pack_resistance_mohm: Some(30.0),
         cycle_life_test_c_rate: Some(1.0),
+        // Data point 41 is a yes or a no, and either answer is a statement: `false` states
+        // that the symbol is not applied, and the gate takes it as stated.
+        separate_collection_symbol_applied: Some(true),
         marking_information: Some("Separate collection symbol".into()),
         eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
             "declaration-of-conformity",
         )),
         waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
+        // Data points 46 and 47 are one free text and one list of links; the structured
+        // composition, the part numbers and the contacts are optional detail beside them.
+        detailed_composition: Some("Cathode LiFePO4; anode graphite; electrolyte LiPF6".into()),
+        spare_parts_document: Some(crate::test_support::sample_documents("spare-parts")),
         cathode_material: mat(),
         anode_material: mat(),
         electrolyte_material: mat(),
         component_part_numbers: Some(vec!["PN-1".into()]),
         spare_parts_contacts: Some("spares@example.invalid".into()),
-        dismantling_information_document: Some(crate::test_support::sample_document("dismantling")),
-        safety_measures_document: Some(crate::test_support::sample_document("safety-measures")),
-        test_report_document: Some(crate::test_support::sample_document("test-report")),
+        dismantling_information_document: Some(crate::test_support::sample_documents(
+            "dismantling",
+        )),
+        safety_measures_document: Some(crate::test_support::sample_documents("safety-measures")),
+        test_report_document: Some(crate::test_support::sample_documents("test-report")),
         dynamic_performance: Some(Box::new(DynamicPerformance::default())),
         state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
         battery_status: Some(BatteryStatus::Original),
@@ -304,14 +313,14 @@ fn every_missing_field_is_reported_at_once() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
     battery_field(&mut p, |b| {
         b.usable_extinguishing_agent = None;
-        b.marking_information = None;
+        b.separate_collection_symbol_applied = None;
     });
     let msg = p
         .transition_to(PassportStatus::Published)
         .unwrap_err()
         .to_string();
     assert!(msg.contains("usableExtinguishingAgent"), "{msg}");
-    assert!(msg.contains("markingInformation"), "{msg}");
+    assert!(msg.contains("separateCollectionSymbolApplied"), "{msg}");
 }
 
 #[test]
@@ -362,7 +371,7 @@ fn portable_and_sli_are_ungated_and_that_is_deliberate() {
         let mut p = publishable_battery(t);
         battery_field(&mut p, |b| {
             b.usable_extinguishing_agent = None;
-            b.marking_information = None;
+            b.separate_collection_symbol_applied = None;
             b.eu_declaration_of_conformity = None;
         });
         p.transition_to(PassportStatus::Published)

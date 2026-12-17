@@ -2,6 +2,7 @@
 //! it writes.
 
 use dpp_rules::common::identifier::WebUrlRejection;
+use dpp_rules::common::integrity::IntegrityRejection;
 use dpp_rules::common::media_type::MediaTypeRejection;
 use serde_json::json;
 
@@ -12,6 +13,7 @@ fn reference() -> DocumentReference {
         "https://example.com/docs/declaration.pdf",
         "application/pdf",
         Some("Declaration of conformity".to_owned()),
+        None,
     )
     .expect("a reference")
 }
@@ -34,8 +36,8 @@ fn it_writes_the_three_wire_keys_and_leaves_an_absent_title_out() {
             "title": "Declaration of conformity"
         })
     );
-    let untitled =
-        DocumentReference::new("https://example.com/a", "text/html", None).expect("a reference");
+    let untitled = DocumentReference::new("https://example.com/a", "text/html", None, None)
+        .expect("a reference");
     assert_eq!(
         serde_json::to_value(untitled).expect("serialises"),
         json!({ "url": "https://example.com/a", "mediaType": "text/html" })
@@ -46,8 +48,9 @@ fn it_writes_the_three_wire_keys_and_leaves_an_absent_title_out() {
 /// and the link is stored as written.
 #[test]
 fn the_url_is_a_locator_stored_as_written() {
-    let reference = DocumentReference::new("HTTPS://Example.com/Doc.PDF", "application/pdf", None)
-        .expect("a locator");
+    let reference =
+        DocumentReference::new("HTTPS://Example.com/Doc.PDF", "application/pdf", None, None)
+            .expect("a locator");
     assert_eq!(reference.url(), "HTTPS://Example.com/Doc.PDF");
 }
 
@@ -64,14 +67,14 @@ fn a_url_that_is_not_an_absolute_web_locator_is_refused() {
     ] {
         assert!(
             matches!(
-                DocumentReference::new(url, "application/pdf", None),
+                DocumentReference::new(url, "application/pdf", None, None),
                 Err(DocumentReferenceError::Url { .. })
             ),
             "{url:?}"
         );
     }
     assert_eq!(
-        DocumentReference::new("ftp://example.com/x", "application/pdf", None),
+        DocumentReference::new("ftp://example.com/x", "application/pdf", None, None),
         Err(DocumentReferenceError::Url {
             url: "ftp://example.com/x".to_owned(),
             reason: WebUrlRejection::NotAnAbsoluteWebUrl,
@@ -96,14 +99,14 @@ fn a_media_type_that_is_not_a_type_and_subtype_is_refused() {
     ] {
         assert!(
             matches!(
-                DocumentReference::new("https://example.com/doc.pdf", media_type, None),
+                DocumentReference::new("https://example.com/doc.pdf", media_type, None, None),
                 Err(DocumentReferenceError::MediaType { .. })
             ),
             "{media_type:?}"
         );
     }
     assert_eq!(
-        DocumentReference::new("https://example.com/doc.pdf", "pdf", None),
+        DocumentReference::new("https://example.com/doc.pdf", "pdf", None, None),
         Err(DocumentReferenceError::MediaType {
             media_type: "pdf".to_owned(),
             reason: MediaTypeRejection::NoSlash,
@@ -118,13 +121,17 @@ fn a_blank_title_is_refused_and_an_absent_one_is_not() {
             DocumentReference::new(
                 "https://example.com/doc.pdf",
                 "application/pdf",
-                Some(title.to_owned())
+                Some(title.to_owned()),
+                None
             ),
             Err(DocumentReferenceError::BlankTitle),
             "{title:?}"
         );
     }
-    assert!(DocumentReference::new("https://example.com/doc.pdf", "application/pdf", None).is_ok());
+    assert!(
+        DocumentReference::new("https://example.com/doc.pdf", "application/pdf", None, None)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -171,4 +178,121 @@ fn a_reference_survives_a_round_trip() {
         serde_json::from_value(serde_json::to_value(&reference).expect("serialises"))
             .expect("reads");
     assert_eq!(back, reference);
+}
+
+/// A digest of each length Subresource Integrity gives, as the algorithm prefix and a
+/// standard padded base64 string.
+const SHA256: &str = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
+const SHA384: &str = "sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb";
+const SHA512: &str = "sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==";
+
+#[test]
+fn an_integrity_value_is_stored_as_given_and_written_under_its_key() {
+    for integrity in [SHA256, SHA384, SHA512] {
+        let reference = DocumentReference::new(
+            "https://example.com/doc.pdf",
+            "application/pdf",
+            None,
+            Some(integrity.to_owned()),
+        )
+        .expect("a reference");
+        assert_eq!(reference.integrity(), Some(integrity));
+        assert_eq!(
+            serde_json::to_value(&reference).expect("serialises"),
+            json!({
+                "url": "https://example.com/doc.pdf",
+                "mediaType": "application/pdf",
+                "integrity": integrity
+            })
+        );
+        let back: DocumentReference =
+            serde_json::from_value(serde_json::to_value(&reference).expect("serialises"))
+                .expect("reads");
+        assert_eq!(back, reference);
+    }
+    // Absent is left out, and a stored null reads as absent.
+    let bare = DocumentReference::new("https://example.com/a", "text/html", None, None)
+        .expect("a reference");
+    assert_eq!(bare.integrity(), None);
+    assert!(
+        serde_json::to_value(&bare)
+            .expect("serialises")
+            .get("integrity")
+            .is_none()
+    );
+    let null: DocumentReference = serde_json::from_value(json!({
+        "url": "https://example.com/a",
+        "mediaType": "text/html",
+        "integrity": null
+    }))
+    .expect("null is absent");
+    assert_eq!(null.integrity(), None);
+}
+
+/// Two references that differ only in their integrity are two references: the digest is
+/// part of what the passport claims about the document.
+#[test]
+fn the_integrity_is_part_of_the_reference() {
+    let with = |integrity: Option<&str>| {
+        DocumentReference::new(
+            "https://example.com/doc.pdf",
+            "application/pdf",
+            None,
+            integrity.map(str::to_owned),
+        )
+        .expect("a reference")
+    };
+    assert_ne!(with(None), with(Some(SHA256)));
+    assert_ne!(with(Some(SHA256)), with(Some(SHA384)));
+    assert_eq!(with(Some(SHA256)), with(Some(SHA256)));
+}
+
+#[test]
+fn an_integrity_value_that_is_not_one_hash_is_refused_on_construction_and_on_read() {
+    for integrity in [
+        "",
+        "sha256",
+        "sha1-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "SHA256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+        "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+        "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU=",
+        "sha384-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+        "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU= ",
+        "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU= sha384-x",
+        "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=?opt",
+    ] {
+        assert!(
+            matches!(
+                DocumentReference::new(
+                    "https://example.com/doc.pdf",
+                    "application/pdf",
+                    None,
+                    Some(integrity.to_owned())
+                ),
+                Err(DocumentReferenceError::Integrity { .. })
+            ),
+            "{integrity:?}"
+        );
+        assert!(
+            serde_json::from_value::<DocumentReference>(json!({
+                "url": "https://example.com/doc.pdf",
+                "mediaType": "application/pdf",
+                "integrity": integrity
+            }))
+            .is_err(),
+            "{integrity:?}"
+        );
+    }
+    assert_eq!(
+        DocumentReference::new(
+            "https://example.com/doc.pdf",
+            "application/pdf",
+            None,
+            Some("md5-abc".to_owned())
+        ),
+        Err(DocumentReferenceError::Integrity {
+            integrity: "md5-abc".to_owned(),
+            reason: IntegrityRejection::Algorithm,
+        })
+    );
 }

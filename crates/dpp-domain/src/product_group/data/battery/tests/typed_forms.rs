@@ -58,7 +58,7 @@ fn the_new_keys_round_trip_beside_the_legacy_ones() {
             "mediaType": "application/pdf",
             "title": "Declaration"
         },
-        "sparePartsDocument": { "url": "https://example.invalid/s", "mediaType": "text/html" },
+        "sparePartsDocument": [{ "url": "https://example.invalid/s", "mediaType": "text/html" }],
         "wasteBatteryManagement": {
             "endUserRoleInWastePrevention": "Avoid damage.",
             "batterySubstancesImpact": "Lithium harms waters."
@@ -99,10 +99,60 @@ fn a_malformed_document_reference_refuses_the_battery() {
         json!({ "url": "https://example.invalid/d", "mediaType": "pdf" }),
         json!({ "url": "d.pdf", "mediaType": "application/pdf" }),
         json!({ "mediaType": "application/pdf" }),
+        json!({ "url": "https://example.invalid/d", "mediaType": "text/html", "integrity": "md5-x" }),
     ] {
-        let value = with(json!({ "testReportDocument": bad }));
+        let value = with(json!({ "euDeclarationOfConformityDocument": bad.clone() }));
         assert!(serde_json::from_value::<BatteryData>(value).is_err());
+        for key in LISTS {
+            let value = with(json!({ key: [bad.clone()] }));
+            assert!(
+                serde_json::from_value::<BatteryData>(value).is_err(),
+                "{key}"
+            );
+        }
     }
+}
+
+/// The four keys whose points link several documents.
+const LISTS: [&str; 4] = [
+    "dismantlingInformationDocument",
+    "sparePartsDocument",
+    "safetyMeasuresDocument",
+    "testReportDocument",
+];
+
+/// A document key of a list holds a list, never empty and never repeating, and a record
+/// carrying the single object of the shape before the list is refused: nothing was released
+/// in that shape.
+#[test]
+fn a_document_list_is_never_empty_never_repeating_and_never_a_single_object() {
+    let one = json!({ "url": "https://example.invalid/d", "mediaType": "text/html" });
+    let other = json!({ "url": "https://example.invalid/e", "mediaType": "text/html" });
+    for key in LISTS {
+        let two = read(with(json!({ key: [one.clone(), other.clone()] })));
+        let written = serde_json::to_value(&two).expect("serialises");
+        assert_eq!(written[key], json!([one, other]), "{key}: order is kept");
+        for refused in [
+            json!([]),
+            json!([one, one]),
+            json!([one, other, one]),
+            one.clone(),
+        ] {
+            let value = with(json!({ key: refused.clone() }));
+            assert!(
+                serde_json::from_value::<BatteryData>(value).is_err(),
+                "{key}: {refused}"
+            );
+        }
+    }
+    // A reference that differs in its integrity is another reference.
+    let sealed = json!({
+        "url": "https://example.invalid/d",
+        "mediaType": "text/html",
+        "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    });
+    let value = with(json!({ "safetyMeasuresDocument": [one, sealed] }));
+    assert!(serde_json::from_value::<BatteryData>(value).is_ok());
 }
 
 /// The waste items are named as the regulation lists them, and an unknown one is kept

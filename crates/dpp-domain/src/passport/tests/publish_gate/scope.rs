@@ -106,11 +106,13 @@ fn a_record_stating_no_placing_date_is_still_gated() {
 
 // ── Facts an obligation turns on: the placing date and Art. 47 ──────────────
 //
-// Whether `dueDiligenceUrl` is owed turns on the placing date (Art. 48(1), from
-// 18 August 2027) and on Art. 47's two exemptions. A missing fact is refused by
+// Whether `dueDiligenceUrl` is owed turns on the placing date (from 18 August 2028, the
+// date version 4 of the Commission's guidance gives for the information of the report of
+// Art. 52(3); the obligations of Art. 48(1) apply from 18 August 2027) and on Art. 47's
+// two exemptions. A missing fact is refused by
 // one rule, once per fact, naming what waits on it.
 
-const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2027, 8, 18).unwrap();
+const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2028, 8, 18).unwrap();
 
 #[test]
 fn a_complete_battery_without_a_placing_date_is_refused_for_that_alone() {
@@ -143,15 +145,15 @@ fn the_battery_s_own_placing_date_is_enough() {
 }
 
 #[test]
-fn the_day_before_18_august_2027_owes_no_report_and_no_declaration() {
+fn the_day_before_18_august_2028_owes_no_report_and_no_declaration() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Lmt);
     p.placed_on_market_date = DUE_DILIGENCE_FROM.pred_opt();
     p.transition_to(PassportStatus::Published)
-        .expect("Art. 48(1) does not reach a battery placed before it applied");
+        .expect("the passport does not carry the report of a battery placed before the date");
 }
 
 #[test]
-fn from_18_august_2027_the_report_is_owed_unless_art_47_exempts() {
+fn from_18_august_2028_the_report_is_owed_unless_art_47_exempts() {
     use crate::product_group::DueDiligenceOperatorScope as Scope;
 
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);

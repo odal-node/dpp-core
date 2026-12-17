@@ -1,9 +1,4 @@
-//! [`ChemicalSymbolsError`], [`DueDiligenceAssurancesError`] and [`HistogramError`] — why a list of symbols, a list of assurances or a histogram was refused.
-
-// LAYOUT-DEVIATION: rule 1 counts three public types as a file that is no longer about one
-// thing, and rule 14 has every error of the module live here. The three are the refusals of
-// three checked values of one module, each a few lines, and splitting one off would break
-// rule 14.
+//! [`ChemicalSymbolsError`] and [`HistogramError`] — why a list of symbols or a histogram was refused.
 
 use super::hazardous_substance::HazardSymbol;
 
@@ -15,23 +10,6 @@ pub enum ChemicalSymbolsError {
     /// symbol at most once, and the schema's `uniqueItems` refuses the same list.
     #[error("chemical symbol {0:?} is stated more than once")]
     Repeated(HazardSymbol),
-}
-
-/// Error from constructing a [`DueDiligenceAssurances`](super::DueDiligenceAssurances).
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum DueDiligenceAssurancesError {
-    /// The list holds no reference, which states nothing, and the schema's `minItems` refuses
-    /// the same list.
-    #[error("a list of due diligence assurances holds at least one reference")]
-    Empty,
-    /// A reference is stated more than once, and the schema's `uniqueItems` refuses the same
-    /// list.
-    #[error("the due diligence assurance at position {at} repeats an earlier one")]
-    Repeated {
-        /// The position of the first reference that repeats an earlier one.
-        at: usize,
-    },
 }
 
 /// Error from constructing a [`Histogram`](super::Histogram).

@@ -182,10 +182,12 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
             "declaration-of-conformity",
         )),
-        dismantling_information_document: Some(crate::test_support::sample_document("dismantling")),
-        spare_parts_document: Some(crate::test_support::sample_document("spare-parts")),
-        safety_measures_document: Some(crate::test_support::sample_document("safety-measures")),
-        test_report_document: Some(crate::test_support::sample_document("test-report")),
+        dismantling_information_document: Some(crate::test_support::sample_documents(
+            "dismantling",
+        )),
+        spare_parts_document: Some(crate::test_support::sample_documents("spare-parts")),
+        safety_measures_document: Some(crate::test_support::sample_documents("safety-measures")),
+        test_report_document: Some(crate::test_support::sample_documents("test-report")),
         waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
         chemical_symbols: Some(
             ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])

@@ -64,18 +64,92 @@ fn a_symbol_list_is_never_owed() {
         .expect("the symbol is owed only where one applies");
 }
 
-/// A point owed through one field is not owed again through the optional field beside it:
-/// a battery that states neither the spare parts document nor the plain-text composition
-/// publishes.
+/// A point is owed once, through the key that states the format version 4 of the guidance
+/// gives it. The key that loses the row is optional: a battery that leaves out the structured
+/// composition, the text of the markings, the part numbers and the contacts publishes, and one
+/// that states them publishes too.
 #[test]
-fn the_optional_fields_beside_an_owed_point_are_not_demanded() {
+fn the_keys_that_lost_their_rows_are_neither_demanded_nor_barred() {
     let mut p = publishable_battery(BatteryType::Ev);
     battery_field(&mut p, |b| {
-        b.spare_parts_document = None;
-        b.detailed_composition = None;
+        b.marking_information = None;
+        b.cathode_material = None;
+        b.anode_material = None;
+        b.electrolyte_material = None;
+        b.component_part_numbers = None;
+        b.spare_parts_contacts = None;
     });
+    assert_eq!(refusal_paths(&p), Vec::<String>::new());
     p.transition_to(PassportStatus::Published)
-        .expect("points 2(a) and 2(b) are owed through the structured fields");
+        .expect("points 41, 46 and 47 are owed through their own keys");
+
+    let p = publishable_battery(BatteryType::Industrial);
+    assert_eq!(refusal_paths(&p), Vec::<String>::new());
+}
+
+/// Data point 41, "[Yes/No]": either answer is a statement and satisfies the point, and an
+/// absent one does not. The text of the markings is not the statement.
+#[test]
+fn the_symbol_statement_is_owed_and_either_answer_satisfies_it() {
+    for answer in [true, false] {
+        let mut p = publishable_battery(BatteryType::Lmt);
+        battery_field(&mut p, |b| {
+            b.separate_collection_symbol_applied = Some(answer)
+        });
+        assert_eq!(refusal_paths(&p), Vec::<String>::new(), "{answer}");
+    }
+    let mut p = publishable_battery(BatteryType::Lmt);
+    battery_field(&mut p, |b| b.separate_collection_symbol_applied = None);
+    assert_eq!(
+        refusal_paths(&p),
+        ["/productGroupData/separateCollectionSymbolApplied"],
+        "the text of markingInformation is not the statement"
+    );
+}
+
+/// Data point 46, "[free text]": the detailed composition is owed as text. The structured
+/// composition does not stand in for it, and text that is only whitespace states nothing.
+#[test]
+fn the_detailed_composition_is_owed_as_text() {
+    let mut p = publishable_battery(BatteryType::Industrial);
+    battery_field(&mut p, |b| b.detailed_composition = None);
+    assert_eq!(
+        refusal_paths(&p),
+        ["/productGroupData/detailedComposition"],
+        "the structured materials are still stated"
+    );
+    battery_field(&mut p, |b| b.detailed_composition = Some("  \t".into()));
+    assert_eq!(
+        refusal_paths(&p),
+        ["/productGroupData/detailedComposition"],
+        "blank text is absent"
+    );
+}
+
+/// Data point 47, "[web link(s) to the document(s) and corresponding integrities]": the
+/// part numbers and the contacts are one point, given as links. The numbers and the contacts
+/// do not stand in for them, and any one reference meets the point.
+#[test]
+fn the_spare_parts_documents_are_owed_and_any_one_meets_the_point() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    battery_field(&mut p, |b| b.spare_parts_document = None);
+    assert_eq!(
+        refusal_paths(&p),
+        ["/productGroupData/sparePartsDocument"],
+        "the part numbers and the contacts are still stated"
+    );
+    battery_field(&mut p, |b| {
+        b.spare_parts_document = Some(crate::test_support::sample_documents("spare-parts"));
+    });
+    assert_eq!(refusal_paths(&p), Vec::<String>::new());
+    let several = crate::document::DocumentList::new(vec![
+        crate::test_support::sample_document("spare-a"),
+        crate::test_support::sample_document("spare-b"),
+    ])
+    .expect("two different references");
+    battery_field(&mut p, |b| b.spare_parts_document = Some(several));
+    p.transition_to(PassportStatus::Published)
+        .expect("a list of several references is stated");
 }
 
 /// A draft is never upcast on a read, so one that declares v2.11.0 can be handed a key

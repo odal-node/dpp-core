@@ -6,9 +6,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:dismantlingInformationDocument.url"
+        "battery:dismantlingInformationDocument[].url"
       ],
-      "note": "The typed reference; the bare disassemblyInstructionsUrl is superseded and still readable."
+      "note": "The typed references, one to each document; the bare disassemblyInstructionsUrl is superseded and still readable."
     },
     {
       "path": "bat:Battery/bat:dueDiligenceAudit",
@@ -26,7 +26,7 @@
       "core": [
         "battery:dueDiligenceUrl"
       ],
-      "note": "Optional in the shapes; core owes it from 18 August 2027 unless Article 47 exempts the battery."
+      "note": "Optional in the shapes; core owes it from 18 August 2028, the date version 4 of the Commission's guidance gives for it (Article 52(3)), unless Article 47 exempts the battery. The due diligence obligations of Article 48(1) apply from 18 August 2027."
     },
     {
       "path": "bat:Battery/bat:hasBatteryStatus",
@@ -44,7 +44,9 @@
       "outcome": "carried",
       "core": [
         "battery:componentPartNumbers"
-      ]
+      ],
+      "note": "A list of texts. Version 4 of the Commission's guidance gives the part numbers and the contacts of sources for replacement spares as one data point, as links to documents, and core owes it through sparePartsDocument.",
+      "disagreement": "Core's content table has no row for componentPartNumbers: it owes the point through sparePartsDocument, a list of references to documents, which is mandatory for every category. The shapes require the part numbers."
     },
     {
       "path": "bat:Battery/bat:sparePartsInformation",
@@ -52,18 +54,18 @@
       "outcome": "carried",
       "core": [
         "battery:sparePartsContacts",
-        "battery:sparePartsDocument.url"
+        "battery:sparePartsDocument[].url"
       ],
-      "note": "The contacts as text, and optionally a typed reference to a document."
+      "note": "The typed references to documents, which carry the point in core's content table, and the contacts as text, which are optional."
     },
     {
       "path": "bat:Battery/bat:testReportResults",
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:testReportDocument.url"
+        "battery:testReportDocument[].url"
       ],
-      "note": "The typed reference; the bare testReportResults text is superseded and still readable."
+      "note": "The typed references, one to each document; the bare testReportResults text is superseded and still readable."
     },
     {
       "path": "bat:Battery/bat:warrantyPeriod",
@@ -118,7 +120,7 @@
         "battery:separateCollectionSymbolApplied",
         "battery:markingInformation"
       ],
-      "note": "Core states whether the Article 13(4) symbol is applied, and the markings as text; it holds no IRI of the symbol."
+      "note": "Core states whether the Article 13(4) symbol is applied, which carries the point in its content table as version 4 of the Commission's guidance gives it (Yes/No), and the markings as text, which are optional; it holds no IRI of the symbol."
     },
     {
       "path": "bat:Battery/batmat:hasBatteryChemistry",
@@ -137,7 +139,8 @@
         "battery:anodeMaterial",
         "battery:electrolyteMaterial"
       ],
-      "note": "The active materials by location, as three lists."
+      "note": "The active materials by location, as three lists, beside detailedComposition, which carries the point in core's content table as free text.",
+      "disagreement": "Core's content table has no row for the three lists: version 4 of the Commission's guidance gives the detailed composition as free text, and core owes it through detailedComposition, which is mandatory for every category. The shapes require the materials by location."
     },
     {
       "path": "bat:Battery/batmat:renewableContentShare",
@@ -303,7 +306,7 @@
         "battery:dynamicPerformance.ratedCapacityAh"
       ],
       "note": "The model-level Ah figure is nominalCapacityAh (Annex VI Part A point 6); the measured figure of the individual battery is dynamicPerformance.ratedCapacityAh.",
-      "disagreement": "Core's content table marks the rated capacity of Annex XIII point 1(g) not to be filled for every category, and owes the Ah figure through nominalCapacityAh, which is mandatory for every category. The shapes require the rated capacity."
+      "disagreement": "Core's content table has no row for the rated capacity of Annex XIII point 1(g): version 4 of the Commission's guidance marks it not to be filled, as a repetition of data point 11, and core owes the Ah figure through nominalCapacityAh, which is mandatory for every category. The shapes require the rated capacity."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:roundTripEnergyEfficiencyAt50PercentCycleLife",
@@ -897,14 +900,14 @@
       "core": [
         "battery:safetyMeasuresDocument"
       ],
-      "note": "The typed reference; the bare safetyMeasures text is superseded and still readable."
+      "note": "The typed references, one to each document; the bare safetyMeasures text is superseded and still readable."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:SafetyInstruction]/dpp:webLink",
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:safetyMeasuresDocument.url"
+        "battery:safetyMeasuresDocument[].url"
       ]
     },
     {

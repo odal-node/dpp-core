@@ -271,18 +271,23 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
     }
 }
 
-/// The dismantling information is projected as a reference, like the bare link it
-/// supersedes, and stays in the restricted tier: a public reader does not receive it.
+/// The dismantling information is projected as a reference to each document, like the bare
+/// link it supersedes, and stays in the restricted tier: a public reader does not receive it.
 #[test]
-fn the_dismantling_document_projects_to_a_restricted_audience_only() {
-    let mut data = battery_data_with_due_diligence();
-    data.dismantling_information_document = Some(
+fn the_dismantling_documents_project_to_a_restricted_audience_only() {
+    let reference = |name: &str| {
         dpp_domain::DocumentReference::new(
-            "https://example.invalid/docs/dismantling.pdf",
+            format!("https://example.invalid/docs/{name}.pdf"),
             "application/pdf",
             None,
+            Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
         )
-        .expect("a valid document reference"),
+        .expect("a valid document reference")
+    };
+    let mut data = battery_data_with_due_diligence();
+    data.dismantling_information_document = Some(
+        dpp_domain::DocumentList::new(vec![reference("dismantling"), reference("exploded-view")])
+            .expect("two different references"),
     );
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
@@ -293,8 +298,13 @@ fn the_dismantling_document_projects_to_a_restricted_audience_only() {
         serde_json::to_string(&submodels).expect("serialises")
     };
     let restricted = rendered(Audience::LegitimateInterest);
-    assert!(restricted.contains("dismantlingInformationDocument"));
+    // One reference element for each document, with an idShort of its own.
+    assert!(restricted.contains("dismantlingInformationDocument_0"));
+    assert!(restricted.contains("dismantlingInformationDocument_1"));
     assert!(restricted.contains("https://example.invalid/docs/dismantling.pdf"));
+    assert!(restricted.contains("https://example.invalid/docs/exploded-view.pdf"));
+    // Only the link projects: the integrity stays on the passport.
+    assert!(!restricted.contains("sha256-"));
     let public = rendered(Audience::Public);
     assert!(!public.contains("dismantlingInformationDocument"));
     assert!(!public.contains("dismantling.pdf"));
