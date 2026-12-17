@@ -84,6 +84,22 @@ fn collect_integer_paths(
     paths: &mut BTreeSet<IntegerPath>,
 ) {
     let node = resolve(root, node);
+    // A language map is an object from a language tag to a text. Its `additionalProperties`
+    // describes the texts, not members to walk, and a text is a string, so it holds no integer
+    // path. Anything else under the mark would be a construct this walker does not follow.
+    if node.get("x-multilingual") == Some(&Value::Bool(true)) {
+        let texts = node
+            .get("additionalProperties")
+            .map(|texts| resolve(root, texts));
+        assert!(
+            texts.and_then(|texts| texts.get("type")) == Some(&Value::from("string"))
+                && node.get("properties").is_none()
+                && node.get("items").is_none(),
+            "{} is marked x-multilingual but is not a map of strings",
+            path_string(parts)
+        );
+        return;
+    }
     refuse_unwalked_keywords(node, parts);
     if has_integer_type(node) {
         paths.insert(IntegerPath {
