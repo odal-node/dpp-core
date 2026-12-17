@@ -74,7 +74,8 @@ pub use model::{
     AssetInformation, SpecificAssetId,
 };
 pub use property::{
-    boolean_property, double_property, integer_property, multi_language_property, string_property,
+    MAX_LANG_STRING_TEXT_CHARS, boolean_property, double_property, integer_property,
+    multi_language_property, string_property,
 };
 pub use templates::{SubmodelTemplate, placeholder_templates, product_group_submodel_template};
 pub use unsold_goods::build_unsold_goods_environment;

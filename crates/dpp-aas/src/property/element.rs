@@ -2,6 +2,7 @@
 
 use dpp_domain::LocalizedText;
 
+use crate::builder::AasError;
 use crate::model::{
     AasCollection, AasDataType, AasLangString, AasMultiLanguageProperty, AasProperty, AasSemId,
     AasSubmodelElement,
@@ -69,24 +70,45 @@ pub fn string_property(
     })
 }
 
+/// The most characters IDTA AAS Part 1 allows the `text` of a `LangStringTextType`.
+pub const MAX_LANG_STRING_TEXT_CHARS: usize = 1023;
+
 /// Create a `MultiLanguageProperty` element from a text keyed by language: one
 /// `LangStringTextType` for each entry, in the order of the tags, the tag as the language.
+///
+/// # Errors
+///
+/// [`AasError::LanguageTextTooLong`] for an entry whose text is longer than
+/// [`MAX_LANG_STRING_TEXT_CHARS`] characters. Such a text is refused, never cut to fit.
 pub fn multi_language_property(
     id_short: &str,
     text: &LocalizedText,
     semantic_id: Option<&str>,
-) -> AasSubmodelElement {
-    AasSubmodelElement::MultiLanguageProperty(AasMultiLanguageProperty {
-        id_short: id_short.into(),
-        value: text
-            .iter()
-            .map(|(language, text)| AasLangString {
+) -> Result<AasSubmodelElement, AasError> {
+    let value = text
+        .iter()
+        .map(|(language, text)| {
+            let length = text.chars().count();
+            if length > MAX_LANG_STRING_TEXT_CHARS {
+                return Err(AasError::LanguageTextTooLong {
+                    id_short: id_short.to_owned(),
+                    language: language.to_owned(),
+                    length,
+                });
+            }
+            Ok(AasLangString {
                 language: language.to_owned(),
                 text: text.to_owned(),
             })
-            .collect(),
-        semantic_id: semantic_id.map(AasSemId::external),
-    })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(AasSubmodelElement::MultiLanguageProperty(
+        AasMultiLanguageProperty {
+            id_short: id_short.into(),
+            value,
+            semantic_id: semantic_id.map(AasSemId::external),
+        },
+    ))
 }
 
 /// Create a double (float) `Property` element.

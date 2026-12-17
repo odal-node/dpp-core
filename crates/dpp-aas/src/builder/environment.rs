@@ -30,6 +30,20 @@ pub enum AasError {
     /// Checked here because nothing downstream does: the AAS reference
     /// implementation verifies `globalAssetId`'s length and not its syntax.
     UnusableAssetIdentity(String),
+    /// A text stated in one language is longer than an AAS language string can hold.
+    ///
+    /// IDTA AAS Part 1 caps the `text` of a `LangStringTextType` at
+    /// [`MAX_LANG_STRING_TEXT_CHARS`](crate::property::MAX_LANG_STRING_TEXT_CHARS) characters.
+    /// The text is not cut to fit: a shortened text would state less than the passport does,
+    /// under the passport's name.
+    LanguageTextTooLong {
+        /// The `idShort` of the element the text belongs to.
+        id_short: String,
+        /// The language tag of the text.
+        language: String,
+        /// The text's length, in characters.
+        length: usize,
+    },
 }
 
 impl std::fmt::Display for AasError {
@@ -44,6 +58,16 @@ impl std::fmt::Display for AasError {
             Self::UnusableAssetIdentity(m) => {
                 write!(f, "asset identity cannot form an identifier: {m}")
             }
+            Self::LanguageTextTooLong {
+                id_short,
+                language,
+                length,
+            } => write!(
+                f,
+                "the {language} text of '{id_short}' is {length} characters, and an AAS \
+                 language string holds at most {}",
+                crate::property::MAX_LANG_STRING_TEXT_CHARS
+            ),
         }
     }
 }
@@ -149,7 +173,7 @@ pub fn build_aas_from_passport(
         submodels.push(product_groups::build_product_group_submodel(
             sd,
             &passport_id,
-        ));
+        )?);
     }
 
     let shell = AasShell {

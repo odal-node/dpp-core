@@ -1,5 +1,6 @@
 use dpp_domain::BatteryData;
 
+use crate::builder::AasError;
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
     double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
@@ -7,7 +8,10 @@ use crate::property::{
 };
 use crate::semantic_ids;
 
-pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasSubmodel {
+pub(super) fn build_battery_submodel(
+    b: &BatteryData,
+    passport_id: &str,
+) -> Result<AasSubmodel, AasError> {
     let mut elements = vec![
         string_property("batteryChemistry", b.battery_chemistry.wire_str(), None),
         double_property("nominalVoltageV", b.nominal_voltage_v, None),
@@ -204,7 +208,7 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         ),
     ] {
         if let Some(text) = text {
-            elements.push(multi_language_property(id_short, text, None));
+            elements.push(multi_language_property(id_short, text, None)?);
         }
     }
     if let Some(ref sym) = b.hazard_symbol {
@@ -483,12 +487,12 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         ));
     }
 
-    AasSubmodel {
+    Ok(AasSubmodel {
         id: format!("urn:odal-node:dpp:{passport_id}:battery-technical-data"),
         id_short: "BatteryTechnicalData".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
         semantic_id: Some(AasSemId::external(semantic_ids::BATTERY_TECHNICAL_DATA)),
         submodel_elements: elements,
-    }
+    })
 }

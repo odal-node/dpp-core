@@ -140,6 +140,9 @@ fn a_blank_mandatory_text_is_listed_as_missing() {
     data["batteryType"] = json!("ev");
     data["manufacturingPlace"] = json!("   ");
     data["extinguishingAgent"] = json!(null);
+    // A text keyed by language states nothing with no entry, or with only blank texts.
+    data["cycleLifeReferenceTest"] = json!({});
+    data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": { "en-IE": "\t" } });
     let message = BatteryPlugin
         .calculate_metrics(&data)
         .unwrap()
@@ -150,6 +153,11 @@ fn a_blank_mandatory_text_is_listed_as_missing() {
         .message;
     assert!(message.contains("manufacturingPlace"), "{message}");
     assert!(message.contains("extinguishingAgent"), "{message}");
+    assert!(message.contains("cycleLifeReferenceTest"), "{message}");
+    assert!(
+        message.contains("wasteBatteryManagement.separateCollectionPoints"),
+        "{message}"
+    );
 }
 
 /// The three prose keys are owed by language, and the plain-text key beside each states

@@ -307,10 +307,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **The battery's language-keyed text reaches the three projections.** A schema property marked
   `x-multilingual` is a JSON-LD `@container: @language` term, and the context generator fails the
   build on a position that is a language map in one schema version and a plain value in another.
-  The AAS projection states each as a `MultiLanguageProperty`. The registry projection emits each
-  as the Commission's language map, and `relatedResource.language` from a document's language. A
-  battery that holds only a legacy plain string still omits that element, with a reason saying the
-  text has no language. (#814)
+  The AAS projection states three of them as a `MultiLanguageProperty`: `extinguishingAgent`,
+  `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest`. The other twelve, the ten waste
+  items, `detailedComposition` and `usageHistory.negativeEventsDescription`, are not projected to
+  the AAS, as their plain-text forms were not. `multi_language_property` refuses a text longer
+  than the 1023 characters an AAS language string holds with the new
+  `AasError::LanguageTextTooLong`, and never cuts it to fit. The registry projection emits all
+  fifteen as the Commission's language map, and `relatedResource.language` from a document's
+  language. A battery that holds only a legacy plain string still omits that element, with a reason
+  saying the text has no language. (#814)
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
   agrees with that comparison. A due diligence assurance list is now checked for a repeated
