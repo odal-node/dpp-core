@@ -76,7 +76,10 @@ pub fn filter_by_audience_in_scope(
         policy,
         audience,
         "",
-        root_scope,
+        ScopeContext {
+            root: root_scope,
+            current: root_scope,
+        },
         &mut segments,
         &mut redacted_fields,
     );
@@ -89,6 +92,12 @@ pub fn filter_by_audience_in_scope(
 
 /// The envelope key below which a product group's own schema governs.
 const PRODUCT_GROUP_DATA: &str = "productGroupData";
+
+#[derive(Clone, Copy)]
+struct ScopeContext {
+    root: DocumentScope,
+    current: DocumentScope,
+}
 
 /// The envelope key holding personal-data statements, keyed by the field each one
 /// describes.
@@ -118,7 +127,7 @@ fn filter_value(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
     prefix: &str,
-    scope: DocumentScope,
+    scope: ScopeContext,
     segments: &mut Vec<String>,
     redacted: &mut Vec<String>,
 ) -> serde_json::Value {
@@ -131,7 +140,7 @@ fn filter_value(
                 // every audience; the serving layer attaches only the proof that
                 // covers the view it returns.
                 if prefix.is_empty()
-                    && scope == DocumentScope::Envelope
+                    && scope.current == DocumentScope::Envelope
                     && PASSPORT_PROOF_FIELDS.contains(&key.as_str())
                 {
                     continue;
@@ -146,7 +155,11 @@ fn filter_value(
                 // as, and a reader needs the index to find the element.
                 segments.push(key.clone());
                 let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
-                let class = policy.disclosure_for_path(&borrowed, scope);
+                let class = policy.disclosure_for_path_with_root_scope(
+                    &borrowed,
+                    scope.current,
+                    scope.root,
+                );
                 drop(borrowed);
                 // The key itself is classified in the scope it *sits* in; its
                 // children are classified in the scope it *opens*. Crossing at
@@ -154,7 +167,7 @@ fn filter_value(
                 // an envelope field — it is the passport's, not the product
                 // group's, and a schema must not be able to reclassify the
                 // container it is carried in.
-                let child_scope = if scope == DocumentScope::ProductGroupData
+                let child_scope = if scope.current == DocumentScope::ProductGroupData
                     || key.as_str() == PRODUCT_GROUP_DATA
                 {
                     DocumentScope::ProductGroupData
@@ -165,7 +178,7 @@ fn filter_value(
                     let statements;
                     let value = if key == PERSONAL_DATA
                         && prefix.is_empty()
-                        && scope == DocumentScope::Envelope
+                        && scope.current == DocumentScope::Envelope
                     {
                         statements = visible_personal_data(value, policy, audience);
                         &statements
@@ -179,7 +192,10 @@ fn filter_value(
                             policy,
                             audience,
                             &path,
-                            child_scope,
+                            ScopeContext {
+                                root: scope.root,
+                                current: child_scope,
+                            },
                             segments,
                             redacted,
                         ),

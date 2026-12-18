@@ -234,7 +234,8 @@ fn conceal_object(
     for key in object.keys() {
         segments.push(key.clone());
         let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
-        let class = policy.disclosure_for_path(&borrowed, scope);
+        let class =
+            policy.disclosure_for_path_with_root_scope(&borrowed, scope, DocumentScope::Envelope);
         drop(borrowed);
         segments.pop();
         if class != DisclosureClass::Public {

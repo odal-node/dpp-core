@@ -159,7 +159,11 @@ pub(super) fn may_see_personal_data_field(
         } else {
             DocumentScope::ProductGroupData
         };
-        audience.may_see(policy.disclosure_for_path(&path[..depth], scope))
+        audience.may_see(policy.disclosure_for_path_with_root_scope(
+            &path[..depth],
+            scope,
+            DocumentScope::Envelope,
+        ))
     })
 }
 

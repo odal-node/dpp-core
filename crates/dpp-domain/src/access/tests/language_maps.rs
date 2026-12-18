@@ -19,6 +19,31 @@ fn served_policy() -> ProductGroupAccessPolicy {
         .expect("current version yields a policy")
 }
 
+fn policy_with_product_group_data_property() -> ProductGroupAccessPolicy {
+    let mut policy = ProductGroupAccessPolicy::from_schema(
+        "test",
+        "1.0.0",
+        &json!({
+            "properties": {
+                "productGroupData": {
+                    "type": "object",
+                    "properties": {
+                        "container": {
+                            "type": "object",
+                            "x-disclosure": "public",
+                            "x-multilingual": true
+                        }
+                    }
+                }
+            }
+        })
+        .to_string(),
+    )
+    .expect("schema has a root properties map");
+    policy.envelope_disclosure = ProductGroupAccessPolicy::passport_default().envelope_disclosure;
+    policy
+}
+
 /// `se-AL` is Sweden and Albania as far as both code tables go, and `seal` once the hyphen is
 /// dropped, which is an authority-only envelope key. The tag is the map's, not a field's.
 #[test]
@@ -48,6 +73,32 @@ fn a_map_is_never_left_empty_by_its_own_tags() {
     let policy = served_policy();
     let passport = json!({
         "productGroupData": { "extinguishingAgent": { "se-AL": "Sand" } }
+    });
+
+    let decision = filter_by_audience(&passport, &policy, Audience::Public);
+
+    assert_eq!(decision.filtered_data, passport);
+}
+
+#[test]
+fn a_payload_property_named_product_group_data_is_not_treated_as_the_envelope() {
+    let policy = policy_with_product_group_data_property();
+    let payload = json!({
+        "productGroupData": { "container": { "se-AL": "Sand" } }
+    });
+
+    let decision = filter_payload(&payload, &policy, Audience::Public);
+
+    assert_eq!(decision.filtered_data, payload);
+}
+
+#[test]
+fn a_whole_passport_strips_only_its_envelope_product_group_data_segment() {
+    let policy = policy_with_product_group_data_property();
+    let passport = json!({
+        "productGroupData": {
+            "productGroupData": { "container": { "se-AL": "Sand" } }
+        }
     });
 
     let decision = filter_by_audience(&passport, &policy, Audience::Public);

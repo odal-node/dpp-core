@@ -737,9 +737,13 @@ impl ProductGroupAccessPolicy {
     /// Get the disclosure class for a key, given the full path of object keys
     /// that leads to it.
     ///
-    /// `path` is the chain of **object keys** from the document root to the key
-    /// being classified, innermost last. Array indices are not segments — an
-    /// element sits where its key sits — so
+    /// `path` is the chain of **object keys** from the root of `scope`'s document
+    /// to the key being classified, innermost last. For a `ProductGroupData`
+    /// scope, that means the path starts at the payload and excludes the
+    /// envelope's `productGroupData` key. Use
+    /// [`Self::disclosure_for_path_with_root_scope`] when the path instead starts
+    /// at a whole passport. Array indices are not segments — an element sits
+    /// where its key sits — so
     /// `criticalRawMaterials[0].casNumber` is
     /// `["criticalRawMaterials", "casNumber"]`.
     ///
@@ -814,10 +818,29 @@ impl ProductGroupAccessPolicy {
     /// name and is read as one.
     #[must_use]
     pub fn disclosure_for_path(&self, path: &[&str], scope: DocumentScope) -> Disclosure {
+        self.disclosure_for_path_with_root_scope(path, scope, scope)
+    }
+
+    /// Get the disclosure class for `path`, specifying the scope at its root.
+    ///
+    /// Unlike [`Self::disclosure_for_path`], this distinguishes a whole-passport
+    /// path from one rooted at the product-group payload. Pass
+    /// [`DocumentScope::Envelope`] for a whole passport, whose product-group
+    /// paths include the envelope's `productGroupData` segment, and
+    /// [`DocumentScope::ProductGroupData`] for a bare payload, whose paths do
+    /// not. This distinction matters when the payload itself has a property
+    /// named `productGroupData`.
+    #[must_use]
+    pub fn disclosure_for_path_with_root_scope(
+        &self,
+        path: &[&str],
+        scope: DocumentScope,
+        root_scope: DocumentScope,
+    ) -> Disclosure {
         if let [parent @ .., key] = path
             && !parent.is_empty()
             && let Ok(tag) = canonical_language_tag(key)
-            && self.is_language_map_path(parent, scope)
+            && self.is_language_map_path(parent, scope, root_scope)
         {
             let names_this_tag = |policy_key: &str| {
                 policy_key
@@ -827,7 +850,9 @@ impl ProductGroupAccessPolicy {
             };
             return self
                 .class_by_rules(path, scope, names_this_tag)
-                .unwrap_or_else(|| self.disclosure_for_path(parent, scope));
+                .unwrap_or_else(|| {
+                    self.disclosure_for_path_with_root_scope(parent, scope, root_scope)
+                });
         }
 
         if scope == DocumentScope::Envelope
@@ -841,15 +866,21 @@ impl ProductGroupAccessPolicy {
             .unwrap_or(self.default_disclosure)
     }
 
-    fn is_language_map_path(&self, path: &[&str], scope: DocumentScope) -> bool {
+    fn is_language_map_path(
+        &self,
+        path: &[&str],
+        scope: DocumentScope,
+        root_scope: DocumentScope,
+    ) -> bool {
         if scope != DocumentScope::ProductGroupData {
             return false;
         }
-        let path = if path.first() == Some(&"productGroupData") {
-            &path[1..]
-        } else {
-            path
-        };
+        let path =
+            if root_scope == DocumentScope::Envelope && path.first() == Some(&"productGroupData") {
+                &path[1..]
+            } else {
+                path
+            };
         self.language_map_paths
             .iter()
             .any(|schema_path| path_matches_exact(schema_path, path))
