@@ -48,45 +48,6 @@ fn the_content_specifications_are_left_out_at_every_level_when_none_is_recorded(
 }
 
 #[test]
-fn the_waste_information_is_left_out_whole_and_item_by_item_for_want_of_a_language() {
-    const ITEMS: [&str; 10] = [
-        "endUserRoleInWastePrevention",
-        "endUserRoleInSeparateCollection",
-        "separateCollectionPoints",
-        "takeBackCollectionPoints",
-        "preparationForReuseFacilities",
-        "preparationForRepurposingFacilities",
-        "wasteBatteryTreatmentFacilities",
-        "wasteBatterySafetyInstructions",
-        "batteryLabelSymbolMeaning",
-        "batterySubstancesImpact",
-    ];
-    // Whether core holds the ten items or only the one legacy text, the model's
-    // language-keyed items are not stated, because core records no language.
-    let items = json!({ "wasteBatteryManagement": {
-        "endUserRoleInWastePrevention": "Avoid damage.",
-        "batterySubstancesImpact": "Lithium can harm waters."
-    } });
-    for data in [
-        super::common::battery("ev"),
-        super::common::with_fields("ev", items),
-    ] {
-        let projection = project(&passport_with(data));
-        for element in std::iter::once("wasteBatteryPreventionManagementInfo".to_owned())
-            .chain(ITEMS.map(|item| format!("wasteBatteryPreventionManagementInfo.{item}")))
-        {
-            let reason = omitted(&projection, AccessLevel::Pub, &element).reason;
-            assert!(reason.contains("language"), "{element}: {reason}");
-        }
-        assert!(!is_emitted(
-            &projection,
-            AccessLevel::Pub,
-            "wasteBatteryPreventionManagementInfo"
-        ));
-    }
-}
-
-#[test]
 fn the_self_discharge_set_is_left_out_where_no_series_is_recorded() {
     for category in ["lmt", "industrial"] {
         for series in [json!(null), json!([])] {
@@ -108,22 +69,6 @@ fn the_self_discharge_set_is_left_out_where_no_series_is_recorded() {
                 "selfDischargingRateSet"
             ));
         }
-    }
-}
-
-#[test]
-fn a_language_keyed_text_is_left_out_until_core_holds_a_language() {
-    let projection = project(&passport("ev"));
-    for (level, element) in [
-        (AccessLevel::Pub, "extinguishingAgent"),
-        (AccessLevel::Pub, "notInUseTemperatureRange"),
-        (AccessLevel::Pub, "cycleLifeReferenceTest"),
-        (AccessLevel::Res1, "detailedComposition"),
-        (AccessLevel::Res3, "negativeEvents"),
-    ] {
-        let reason = omitted(&projection, level, element).reason;
-        assert!(reason.contains("language"), "{element}: {reason}");
-        assert!(!is_emitted(&projection, level, element), "{element}");
     }
 }
 

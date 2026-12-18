@@ -108,6 +108,16 @@ disclosure policy, so `inputHash` is public with it, and the signature covers it
 passport without the key reads with `None`; one with it reads a plain string that an older
 build ignores. Neither is grounds to refuse a fetched document.
 
+**Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
+as a plain string. The Commission's model keys that text by language, and a language map is a
+different type, so the key could not change type: a build that knows only the string refuses a
+map, and a fetched passport cannot be rewritten. The map went under a new key,
+`extinguishingAgent`, and the string stayed as it was, never given a language. The same shape
+holds for the two reference tests and the negative events. A key added in the same unreleased
+schema version, such as the ten waste items, is the exception that proves the rule: no stored
+document holds it yet, so it takes the language-keyed type directly. `LocalizedText` is valid by
+construction and on read, so a stored map that could not have been built cannot be read.
+
 ---
 
 ## 4. The escape hatch, and its exact reach

@@ -596,6 +596,7 @@ const TIERS: &[(&str, u8)] = &[
     ("document", 2),
     ("facility", 2),
     ("field_error", 2),
+    ("localized_text", 2),
     ("manufacturer", 2),
     ("material", 2),
     ("operator", 2),

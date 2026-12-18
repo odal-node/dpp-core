@@ -116,7 +116,8 @@ fn a_waste_item_is_owed_by_its_own_path() {
         "{none}"
     );
 
-    data["wasteBatteryManagement"] = json!({ "endUserRoleInWastePrevention": "Avoid damage." });
+    data["wasteBatteryManagement"] =
+        json!({ "endUserRoleInWastePrevention": { "en-IE": "Avoid damage." } });
     let one = message(&data);
     assert!(
         !one.contains("wasteBatteryManagement.endUserRoleInWastePrevention"),
@@ -137,8 +138,11 @@ fn a_waste_item_is_owed_by_its_own_path() {
 fn a_blank_mandatory_text_is_listed_as_missing() {
     let mut data = valid_battery();
     data["batteryType"] = json!("ev");
-    data["usableExtinguishingAgent"] = json!("   ");
-    data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": "\t" });
+    data["manufacturingPlace"] = json!("   ");
+    data["extinguishingAgent"] = json!(null);
+    // A text keyed by language states nothing with no entry, or with only blank texts.
+    data["cycleLifeReferenceTest"] = json!({});
+    data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": { "en-IE": "\t" } });
     let message = BatteryPlugin
         .calculate_metrics(&data)
         .unwrap()
@@ -147,11 +151,63 @@ fn a_blank_mandatory_text_is_listed_as_missing() {
         .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
         .expect("content is missing")
         .message;
-    assert!(message.contains("usableExtinguishingAgent"), "{message}");
+    assert!(message.contains("manufacturingPlace"), "{message}");
+    assert!(message.contains("extinguishingAgent"), "{message}");
+    assert!(message.contains("cycleLifeReferenceTest"), "{message}");
     assert!(
         message.contains("wasteBatteryManagement.separateCollectionPoints"),
         "{message}"
     );
+}
+
+/// The three prose keys are owed by language, and the plain-text key beside each states
+/// nothing the table reads: it neither satisfies the row nor is reported as not to be filled.
+#[test]
+fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_not_warned() {
+    const KEYS: [&str; 3] = [
+        "extinguishingAgent",
+        "cycleLifeReferenceTest",
+        "notInUseTemperatureRangeTest",
+    ];
+    let incomplete = |data: &serde_json::Value| {
+        BatteryPlugin
+            .calculate_metrics(data)
+            .unwrap()
+            .warnings
+            .into_iter()
+            .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+            .map(|w| w.message)
+            .unwrap_or_default()
+    };
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    data["usableExtinguishingAgent"] = json!("Dry powder");
+    data["expectedLifetimeReferenceTest"] = json!("IEC 62660-1");
+    data["notInUseTemperatureReferenceTest"] = json!("IEC 62660-1");
+    let missing = incomplete(&data);
+    for key in KEYS {
+        assert!(missing.contains(key), "{key}: {missing}");
+    }
+    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    for legacy in [
+        "usableExtinguishingAgent",
+        "expectedLifetimeReferenceTest",
+        "notInUseTemperatureReferenceTest",
+    ] {
+        assert!(
+            !codes(&result)
+                .contains(&format!("battery.annex_xiii.{legacy}_not_applicable").as_str()),
+            "{legacy} is optional and never barred"
+        );
+    }
+
+    data["extinguishingAgent"] = json!({ "en-IE": "Dry powder" });
+    data["cycleLifeReferenceTest"] = json!({ "en-IE": "IEC 62660-1" });
+    data["notInUseTemperatureRangeTest"] = json!({ "en-IE": "IEC 62660-1" });
+    let missing = incomplete(&data);
+    for key in KEYS {
+        assert!(!missing.contains(key), "{key}: {missing}");
+    }
 }
 
 /// The guidance covers EV, LMT and industrial batteries and says nothing

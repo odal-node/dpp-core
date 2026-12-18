@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Datelike, SecondsFormat, Utc};
 use dpp_domain::{
-    DocumentReference, Histogram, SelfDischargeReading, SelfDischargeUnit, TemperatureHistogram,
-    TemperatureRange,
+    DocumentReference, Histogram, LocalizedText, SelfDischargeReading, SelfDischargeUnit,
+    TemperatureHistogram, TemperatureRange,
 };
 use serde_json::{Value, json};
 
@@ -45,10 +45,24 @@ pub(super) const NO_TYPED_RESOURCE: &str = "no typed document reference is recor
 /// model's element holds one resource, and core neither chooses one nor drops the others.
 pub(super) const SEVERAL_RESOURCES: &str = "the passport lists several document references, and the model's element holds one resource, so none is chosen and none is dropped silently";
 
+/// Why a text is left out when the passport states it only as plain text. The model keys the
+/// text by language, and a plain string records none, so a language is never invented for it.
+pub(super) const PLAIN_TEXT_HAS_NO_LANGUAGE: &str = "the passport states this text only as plain text with no language, and the model keys it by language, so none is invented for it";
+
+/// The model's language-keyed text for a stored one: an object from each language tag to the
+/// text in that language, the tags in canonical case and in order.
+pub(super) fn language_keyed(text: &LocalizedText) -> Value {
+    Value::Object(
+        text.iter()
+            .map(|(tag, text)| (tag.to_owned(), Value::String(text.to_owned())))
+            .collect(),
+    )
+}
+
 /// The model's `relatedResource` for a document reference: the stored media type as
-/// `contentType`, the link as `url`, and the title as `resourceTitle` when there is one.
-/// The model's optional `language` is not written: core records none.
-/// A reference's integrity is not written either: the model's resource has no member for it.
+/// `contentType`, the link as `url`, the title as `resourceTitle` when there is one, and the
+/// language the document is written in as `language` when one is declared.
+/// A reference's integrity is not written: the model's resource has no member for it.
 pub(super) fn related_resource(document: &DocumentReference) -> Value {
     let mut resource = json!({
         "contentType": document.media_type(),
@@ -56,6 +70,9 @@ pub(super) fn related_resource(document: &DocumentReference) -> Value {
     });
     if let (Some(title), Some(object)) = (document.title(), resource.as_object_mut()) {
         object.insert("resourceTitle".to_owned(), json!(title));
+    }
+    if let (Some(language), Some(object)) = (document.language(), resource.as_object_mut()) {
+        object.insert("language".to_owned(), json!(language));
     }
     resource
 }

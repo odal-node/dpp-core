@@ -7,6 +7,7 @@
 
 use dpp_rules::common::identifier::WebUrlRejection;
 use dpp_rules::common::integrity::IntegrityRejection;
+use dpp_rules::common::language::LanguageTagRejection;
 use dpp_rules::common::media_type::MediaTypeRejection;
 use thiserror::Error;
 
@@ -45,6 +46,17 @@ pub enum DocumentReferenceError {
         integrity: String,
         /// The part that failed.
         reason: IntegrityRejection,
+    },
+    /// The language is not a two-letter ISO 639-1 language and a two-letter ISO 3166-1
+    /// country joined by a hyphen, such as `en-IE`.
+    #[error(
+        "document language '{language}' is not a language and a country such as 'en-IE': {reason:?}"
+    )]
+    Language {
+        /// The value as given.
+        language: String,
+        /// The part that failed.
+        reason: LanguageTagRejection,
     },
 }
 

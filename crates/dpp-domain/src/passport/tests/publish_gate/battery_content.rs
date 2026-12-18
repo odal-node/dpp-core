@@ -36,7 +36,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             cas_number: None,
             concentration_pct: None,
         }]),
-        usable_extinguishing_agent: Some("Class D dry powder".into()),
+        extinguishing_agent: Some(crate::test_support::sample_text("Class D dry powder")),
         critical_raw_materials: Some(vec![]),
         // Not to be filled as of February 2027, so a publishable passport carries none of the
         // recycled shares and no footprint figure: the gate refuses them.
@@ -48,11 +48,13 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         power_limit_min_w: Some(1_000.0),
         power_limit_max_w: Some(180_000.0),
         expected_lifetime_cycles: Some(3000),
-        expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
+        cycle_life_reference_test: Some(crate::test_support::sample_text("IEC 62660-1:2018")),
         // Point 1(k) is the electric-vehicle row only; the gate refuses it elsewhere.
         capacity_threshold_for_exhaustion_pct: owes_exhaustion_threshold.then_some(80.0),
         not_in_use_temperature_range: Some(range),
-        not_in_use_temperature_reference_test: Some("IEC 62660-1:2018".into()),
+        not_in_use_temperature_range_test: Some(crate::test_support::sample_text(
+            "IEC 62660-1:2018",
+        )),
         initial_round_trip_efficiency_pct: Some(96.0),
         round_trip_efficiency_at_half_cycle_life_pct: Some(92.0),
         internal_cell_resistance_mohm: Some(1.2),
@@ -68,7 +70,9 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
         // Data points 46 and 47 are one free text and one list of links; the structured
         // composition, the part numbers and the contacts are optional detail beside them.
-        detailed_composition: Some("Cathode LiFePO4; anode graphite; electrolyte LiPF6".into()),
+        detailed_composition: Some(crate::test_support::sample_text(
+            "Cathode LiFePO4; anode graphite; electrolyte LiPF6",
+        )),
         spare_parts_document: Some(crate::test_support::sample_documents("spare-parts")),
         cathode_material: mat(),
         anode_material: mat(),
@@ -138,14 +142,14 @@ fn a_complete_ev_battery_publishes() {
 #[test]
 fn a_missing_mandatory_field_blocks_names_it_and_leaves_no_lock() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     let err = p
         .transition_to(PassportStatus::Published)
         .expect_err("Annex VI Part A point 9 is mandatory for every covered category");
     let msg = err.to_string();
     assert!(
-        msg.contains("usableExtinguishingAgent"),
+        msg.contains("extinguishingAgent"),
         "the refusal must name the field: {msg}"
     );
     // A refused publish must leave nothing behind. Retention lock is permanent,
@@ -161,7 +165,7 @@ fn the_preview_gives_the_same_answer_as_the_attempt_and_changes_nothing() {
     // not declining: the preview returns the refusal verbatim, and the passport
     // is untouched either way.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     let previewed = p
         .check_mandatory_content()
@@ -312,14 +316,14 @@ fn every_missing_field_is_reported_at_once() {
     // One-at-a-time reporting turns a single fix into N publish attempts.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
     battery_field(&mut p, |b| {
-        b.usable_extinguishing_agent = None;
+        b.extinguishing_agent = None;
         b.separate_collection_symbol_applied = None;
     });
     let msg = p
         .transition_to(PassportStatus::Published)
         .unwrap_err()
         .to_string();
-    assert!(msg.contains("usableExtinguishingAgent"), "{msg}");
+    assert!(msg.contains("extinguishingAgent"), "{msg}");
     assert!(msg.contains("separateCollectionSymbolApplied"), "{msg}");
 }
 
@@ -349,7 +353,7 @@ fn industrial_may_publish_without_a_cycle_lifetime() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Industrial);
     battery_field(&mut p, |b| {
         b.expected_lifetime_cycles = None;
-        b.expected_lifetime_reference_test = None;
+        b.cycle_life_reference_test = None;
         b.cycle_life_test_c_rate = None;
         b.initial_round_trip_efficiency_pct = None;
         b.round_trip_efficiency_at_half_cycle_life_pct = None;
@@ -370,7 +374,7 @@ fn portable_and_sli_are_ungated_and_that_is_deliberate() {
     ] {
         let mut p = publishable_battery(t);
         battery_field(&mut p, |b| {
-            b.usable_extinguishing_agent = None;
+            b.extinguishing_agent = None;
             b.separate_collection_symbol_applied = None;
             b.eu_declaration_of_conformity = None;
         });
@@ -390,7 +394,7 @@ fn a_republish_is_not_re_gated() {
     p.transition_to(PassportStatus::Suspended).unwrap();
 
     // Stand in for the table tightening under an already-published record.
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     p.transition_to(PassportStatus::Published)
         .expect("a republish must not be blocked by a rule that arrived after issuance");
@@ -421,7 +425,7 @@ fn a_non_publish_transition_is_not_gated() {
     // Only publish is judged. An incomplete draft must stay movable, or an
     // operator cannot abandon one they decided not to finish.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
     p.transition_to(PassportStatus::Retired)
         .expect("retiring an incomplete draft is not a compliance claim");
 }

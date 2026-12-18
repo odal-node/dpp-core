@@ -221,3 +221,105 @@ fn a_field_named_like_a_keyword_fails_the_build() {
 fn a_field_with_a_dot_in_its_name_fails_the_build() {
     scope_of(vec![json!({ "properties": { "a.b": {} } })]);
 }
+
+#[test]
+fn a_language_map_is_a_leaf_with_a_language_container() {
+    let scope = scope_of(vec![json!({
+        "properties": {
+            "agent": {
+                "type": ["object", "null"],
+                "minProperties": 1,
+                "propertyNames": { "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$" },
+                "additionalProperties": { "type": "string" },
+                "x-multilingual": true
+            },
+            "block": { "properties": { "item": { "x-multilingual": true } } }
+        }
+    })]);
+
+    assert_eq!(
+        scope["agent"],
+        json!({ "@id": "dpp:productGroupData.agent", "@container": "@language" }),
+        "the map's own keys are languages, so the term has no scope of its own"
+    );
+    assert_eq!(
+        scope["block"]["@context"]["item"],
+        json!({ "@id": "dpp:productGroupData.block.item", "@container": "@language" })
+    );
+}
+
+#[test]
+fn a_plain_term_gets_no_container() {
+    let scope = scope_of(vec![json!({
+        "properties": { "agent": { "type": "string" }, "other": { "x-multilingual": true } }
+    })]);
+
+    assert_eq!(scope["agent"], json!("dpp:productGroupData.agent"));
+}
+
+#[test]
+fn a_language_map_and_a_plain_field_at_different_positions_are_both_kept() {
+    let scope = scope_of(vec![
+        json!({ "properties": { "a": { "x-multilingual": true }, "b": { "type": "string" } } }),
+        json!({ "properties": { "a": { "x-multilingual": true }, "c": { "properties": { "a": {} } } } }),
+    ]);
+
+    assert_eq!(scope["a"]["@container"], json!("@language"));
+    assert_eq!(scope["b"], json!("dpp:productGroupData.b"));
+    assert_eq!(
+        scope["c"]["@context"]["a"],
+        json!("dpp:productGroupData.c.a"),
+        "the same name one level down is another position"
+    );
+}
+
+#[test]
+#[should_panic(expected = "marks `agent` as a language map")]
+fn a_position_that_is_a_language_map_in_one_schema_and_plain_in_another_fails_the_build() {
+    scope_of(vec![
+        json!({ "properties": { "agent": { "x-multilingual": true } } }),
+        json!({ "properties": { "agent": { "type": "string" } } }),
+    ]);
+}
+
+#[test]
+#[should_panic(expected = "marks `agent` as a language map")]
+fn the_order_the_schemas_are_read_in_does_not_decide_it() {
+    scope_of(vec![
+        json!({ "properties": { "agent": { "type": "string" } } }),
+        json!({ "properties": { "agent": { "x-multilingual": true } } }),
+    ]);
+}
+
+#[test]
+#[should_panic(expected = "marks `agent` as a language map")]
+fn a_position_that_is_a_language_map_in_one_place_and_an_object_in_another_fails_the_build() {
+    scope_of(vec![
+        json!({ "properties": { "agent": { "x-multilingual": true } } }),
+        json!({ "properties": { "agent": { "properties": { "name": {} } } } }),
+    ]);
+}
+
+#[test]
+#[should_panic(expected = "a language map has no members")]
+fn a_language_map_with_members_fails_the_build() {
+    scope_of(vec![json!({
+        "properties": { "agent": { "x-multilingual": true, "properties": { "name": {} } } }
+    })]);
+}
+
+#[test]
+#[should_panic(expected = "which is a flag")]
+fn the_mark_is_true_or_left_out() {
+    scope_of(vec![
+        json!({ "properties": { "agent": { "x-multilingual": false } } }),
+    ]);
+}
+
+#[test]
+#[should_panic(expected = "uses `propertyNames`")]
+fn property_names_on_an_unmarked_field_still_fail_the_build() {
+    scope_of(vec![json!({
+        "properties": { "agent": { "propertyNames": { "pattern": "^a" } } }
+    })]);
+}

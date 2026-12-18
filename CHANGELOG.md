@@ -15,6 +15,33 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
+  v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
+  from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
+  not yet released. The three prose strings `usableExtinguishingAgent`,
+  `expectedLifetimeReferenceTest` and `notInUseTemperatureReferenceTest`, and the list
+  `usageHistory.negativeEvents`, are already released as plain text, so each stays under its key,
+  marked Legacy, and its successor is a new key beside it: `extinguishingAgent`,
+  `cycleLifeReferenceTest`, `notInUseTemperatureRangeTest` and
+  `usageHistory.negativeEventsDescription`, the last one text for the whole history, not a list.
+  Each successor carries the disclosure of its legacy key, and the last also carries its
+  personal-data mark. The requirement rows move to the new keys, so a first publish refuses a
+  battery that omits the three and no longer refuses one that omits the legacy strings, which stay
+  readable and optional. In the typed battery the ten waste items and `detailed_composition` are
+  `Option<LocalizedText>` instead of `Option<String>`, and four fields are added. A tag is a
+  two-letter ISO 639-1 language and a two-letter ISO 3166-1 country, read in either case and
+  written in canonical case. **Migration:** write each of the fifteen values as a language map,
+  and state the three new keys before a first publish. A plain string under a changed key no
+  longer reads. (#814)
+
+- **`AasSubmodelElement` gains a variant, `MultiLanguageProperty`.** The enum is not
+  `#[non_exhaustive]`, so a `match` over its variants with no wildcard arm stops compiling. The arm
+  is reached as well as required: the battery projection returns one for each of
+  `extinguishingAgent`, `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest` that a battery
+  states. Its `value` is a non-empty list of `AasLangString`, a language and a text. **Migration:**
+  add an arm for `AasSubmodelElement::MultiLanguageProperty`, or a wildcard arm where the element
+  is of no interest. (#814)
+
 - **The battery content table follows version 4 of the Commission's guidance, and three points move
   to the key that states their format.** *Digital Batteries Passport, data points by category*,
   version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
@@ -273,6 +300,48 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   read it, or retire it and publish a corrected passport. (#840)
 
 ### Added
+
+- **`LocalizedText`, a text keyed by language.** It holds at least one entry, refuses a blank
+  text, canonicalises each tag, refuses two tags that differ only in case, and serialises as
+  `{"en-IE": "..."}` in the order of the tags. `dpp_rules::common::language` carries the check it
+  uses, `canonical_language_tag` and `language_code_valid`, against 183 assigned ISO 639-1
+  language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
+  dependency. (#814)
+
+- **The access policy classifies a language tag by the field that holds its map, unless a rule
+  names the tag.** A key that is a language tag under a parent takes that field's class. It was
+  compared as a field name with the separators dropped, which read `se-AL` as `seal`, an
+  authority-only envelope field: a public `extinguishingAgent` lost its `se-AL` entry, or became
+  `{}` when that was the only one, and the AAS projection then refused to read it back. A rule
+  that names the tag governs it, whatever the class of the field above: a custom schema that
+  classes `container.en-IE` as restricted under a public `container` has that class applied, and
+  the public audience does not receive the value, in the audience filter and in an SD-JWT VC,
+  where it is selectively disclosable. Tags are compared as tags, in either case, so `en-ie`
+  names `en-IE`, and `seal` is never a rule for `se-AL`. Only a tag that no rule names inherits.
+  The audience filter, the passport view and the SD-JWT VC issuer all classify through that
+  lookup. (#814)
+
+- **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
+  case, writes it in canonical case, and refuses a tag that is not one through
+  `DocumentReference::with_language`. A reference without one reads and writes as before. (#814)
+
+- **The battery's language-keyed text reaches the three projections.** A schema property marked
+  `x-multilingual` is a JSON-LD `@container: @language` term, and the context generator fails the
+  build on a position that is a language map in one schema version and a plain value in another.
+  The AAS projection states three of them as a `MultiLanguageProperty`: `extinguishingAgent`,
+  `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest`. The other twelve, the ten waste
+  items, `detailedComposition` and `usageHistory.negativeEventsDescription`, are not projected to
+  the AAS, as their plain-text forms were not. `multi_language_property` refuses a text longer
+  than the 1023 characters an AAS language string holds with the new
+  `AasError::LanguageTextTooLong`, and never cuts it to fit. That refuses the whole export of the
+  passport, the shell and every submodel, and falls back to no plain string. A passport is
+  published without an AAS being built, and `LocalizedText` has no length limit, so a text no AAS
+  can carry is found when an export is asked for. **Integrations that need the AAS** build it
+  before they publish, and answer the refusal by correcting the text in a new revision, never by
+  rewriting the signed record. The registry projection emits all fifteen as the Commission's
+  language map, and `relatedResource.language` from a document's language. A battery that holds
+  only a legacy plain string still omits that element, with a reason saying the text has no
+  language. (#814)
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
   agrees with that comparison. A due diligence assurance list is now checked for a repeated

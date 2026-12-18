@@ -3,6 +3,7 @@
 //! pointer.
 
 use super::battery_content::{battery_field, publishable_battery, refusal_paths};
+use crate::localized_text::LocalizedText;
 use crate::product_group::BatteryType;
 use crate::status::PassportStatus;
 
@@ -118,12 +119,8 @@ fn the_detailed_composition_is_owed_as_text() {
         ["/productGroupData/detailedComposition"],
         "the structured materials are still stated"
     );
-    battery_field(&mut p, |b| b.detailed_composition = Some("  \t".into()));
-    assert_eq!(
-        refusal_paths(&p),
-        ["/productGroupData/detailedComposition"],
-        "blank text is absent"
-    );
+    // A text that is only whitespace states nothing, and cannot be built.
+    assert!(LocalizedText::new([("en-IE", "  \t")]).is_err());
 }
 
 /// Data point 47, "[web link(s) to the document(s) and corresponding integrities]": the
@@ -208,36 +205,59 @@ fn a_republish_is_not_held_to_the_declared_version_again() {
 }
 
 /// Text that is only whitespace states nothing, so a mandatory path holding it is absent: a
-/// blank waste item, and a string field that was mandatory before v2.12.0.
+/// string field that was mandatory before v2.12.0. A blank text keyed by language cannot be
+/// built, so a language-keyed item is absent or it states something.
 #[test]
 fn a_mandatory_text_that_is_only_whitespace_is_absent() {
     let mut p = publishable_battery(BatteryType::Ev);
     battery_field(&mut p, |b| {
-        if let Some(management) = b.waste_battery_management.as_mut() {
-            management.take_back_collection_points = Some("  \t\n".into());
-        }
-        b.usable_extinguishing_agent = Some("   ".into());
+        b.manufacturing_place = Some("   ".into());
     });
     let paths = refusal_paths(&p);
-    assert_eq!(
-        paths,
-        [
-            "/productGroupData/usableExtinguishingAgent",
-            "/productGroupData/wasteBatteryManagement/takeBackCollectionPoints",
-        ],
-        "{paths:?}"
-    );
+    assert_eq!(paths, ["/productGroupData/manufacturingPlace"], "{paths:?}");
     let message = p.check_mandatory_content().unwrap_err().to_string();
     assert!(message.contains("absent or blank"), "{message}");
     assert!(!p.retention_locked);
 
     // Stating them publishes.
     battery_field(&mut p, |b| {
-        if let Some(management) = b.waste_battery_management.as_mut() {
-            management.take_back_collection_points = Some("Retailers.".into());
-        }
-        b.usable_extinguishing_agent = Some("Class D dry powder".into());
+        b.manufacturing_place = Some("Stuttgart".into());
     });
     p.transition_to(PassportStatus::Published)
         .expect("stated, so present");
+}
+
+/// The extinguishing agent and the two reference tests are owed through the keys that state
+/// them by language. The plain-text key each replaces stands in for nothing, and is not
+/// refused either: losing a row makes a key optional, never barred.
+#[test]
+fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_never_barred() {
+    let mut p = publishable_battery(BatteryType::Ev);
+    battery_field(&mut p, |b| {
+        b.extinguishing_agent = None;
+        b.cycle_life_reference_test = None;
+        b.not_in_use_temperature_range_test = None;
+        b.usable_extinguishing_agent = Some("Class D dry powder".into());
+        b.expected_lifetime_reference_test = Some("IEC 62660-1:2018".into());
+        b.not_in_use_temperature_reference_test = Some("IEC 62660-1:2018".into());
+    });
+    assert_eq!(
+        refusal_paths(&p),
+        [
+            "/productGroupData/extinguishingAgent",
+            "/productGroupData/cycleLifeReferenceTest",
+            "/productGroupData/notInUseTemperatureRangeTest",
+        ],
+        "the plain text is not the text by language"
+    );
+
+    // Stating the successors publishes, with the legacy keys beside them.
+    battery_field(&mut p, |b| {
+        b.extinguishing_agent = Some(crate::test_support::sample_text("Class D dry powder"));
+        b.cycle_life_reference_test = Some(crate::test_support::sample_text("IEC 62660-1:2018"));
+        b.not_in_use_temperature_range_test =
+            Some(crate::test_support::sample_text("IEC 62660-1:2018"));
+    });
+    p.transition_to(PassportStatus::Published)
+        .expect("the legacy keys beside the new ones are not refused");
 }

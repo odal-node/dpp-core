@@ -32,6 +32,7 @@ pub mod graph;
 pub mod identifier;
 pub mod instrument;
 pub mod lint;
+pub mod localized_text;
 pub mod manufacturer;
 pub mod material;
 pub mod operator;
@@ -76,6 +77,7 @@ pub use crate::{
         GtinError, Icd, ProductIdentifier, ProductIdentifierError, gs1_check_digit,
     },
     lint::{LintFinding, LintResult, LintSeverity, lint_product_group_data},
+    localized_text::{LocalizedText, LocalizedTextError},
     operator::{
         OperatorRole, ResponsibilityBasis, ResponsibleOperator, ResponsibleOperatorSnapshot,
     },

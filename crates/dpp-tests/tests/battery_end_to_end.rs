@@ -22,8 +22,8 @@ use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
     BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
-    ChemicalSymbols, DocumentList, DocumentReference, Gtin, HazardSymbol, ManufacturerInfo,
-    MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
+    ChemicalSymbols, DocumentList, DocumentReference, Gtin, HazardSymbol, LocalizedText,
+    ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
     RepairabilityScore,
 };
 use dpp_tests::fixtures::base_passport;
@@ -176,8 +176,8 @@ fn make_battery_passport() -> Passport {
                 // The block is non-exhaustive, so it is read from its wire form.
                 waste_battery_management: Some(
                     serde_json::from_value(serde_json::json!({
-                        "endUserRoleInWastePrevention": "Use the battery as the manual says.",
-                        "separateCollectionPoints": "Municipal collection points."
+                        "endUserRoleInWastePrevention": { "en-IE": "Use the battery as the manual says." },
+                        "separateCollectionPoints": { "en-IE": "Municipal collection points." }
                     }))
                     .expect("the waste items"),
                 ),
@@ -186,8 +186,15 @@ fn make_battery_passport() -> Passport {
                         .expect("two different symbols"),
                 ),
                 detailed_composition: Some(
-                    "LiFePO4 cathode, graphite anode, LiPF6 electrolyte".into(),
+                    LocalizedText::new([(
+                        "en-IE",
+                        "LiFePO4 cathode, graphite anode, LiPF6 electrolyte",
+                    )])
+                    .expect("a text"),
                 ),
+                extinguishing_agent: None,
+                cycle_life_reference_test: None,
+                not_in_use_temperature_range_test: None,
                 // The blocks are non-exhaustive or carry validated members, so they are read
                 // from their wire forms.
                 expected_lifetime: Some(Box::new(

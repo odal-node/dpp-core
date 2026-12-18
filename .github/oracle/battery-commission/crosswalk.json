@@ -91,8 +91,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:usableExtinguishingAgent"
-      ]
+        "battery:extinguishingAgent"
+      ],
+      "note": "The text keyed by language. usableExtinguishingAgent holds the same text with no language, stays readable and carries no row in core's content table."
     },
     {
       "path": "bat:Battery/batlab:hasBatteryLabel/batlab:labelingSymbol",
@@ -202,9 +203,10 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:expectedLifetimeReferenceTest"
+        "battery:cycleLifeReferenceTest"
       ],
-      "disagreement": "Core's content table owes expectedLifetimeReferenceTest as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+      "note": "The text keyed by language. expectedLifetimeReferenceTest holds the same text with no language, stays readable and carries no row in core's content table.",
+      "disagreement": "Core's content table owes cycleLifeReferenceTest as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:dischargeCRateOfCycleLifeTest",
@@ -557,8 +559,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:notInUseTemperatureReferenceTest"
-      ]
+        "battery:notInUseTemperatureRangeTest"
+      ],
+      "note": "The text keyed by language. notInUseTemperatureReferenceTest holds the same text with no language, stays readable and carries no row in core's content table."
     },
     {
       "path": "bat:Battery/batperf:hasTemperatureExposure/batperf:temperatureRangeIdleStateUpperBoundary",
@@ -864,7 +867,7 @@
       "core": [
         "battery:wasteBatteryManagement.preparationForRepurposingFacilities"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:PreparationForRepurposingInformation]/dpp:value",
@@ -882,7 +885,7 @@
       "core": [
         "battery:wasteBatteryManagement.preparationForReuseFacilities"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:PreparationForReuseInformation]/dpp:value",
@@ -917,7 +920,7 @@
       "core": [
         "battery:wasteBatteryManagement.endUserRoleInSeparateCollection"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionInformation]/dpp:value",
@@ -935,7 +938,7 @@
       "core": [
         "battery:wasteBatteryManagement.separateCollectionPoints"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionPointsInformation]/dpp:value",
@@ -953,7 +956,7 @@
       "core": [
         "battery:wasteBatteryManagement.batterySubstancesImpact"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:SubstancesImpactInformation]/dpp:value",
@@ -971,7 +974,7 @@
       "core": [
         "battery:wasteBatteryManagement.takeBackCollectionPoints"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:TakeBackPointsInformation]/dpp:value",
@@ -989,7 +992,7 @@
       "core": [
         "battery:wasteBatteryManagement.wasteBatterySafetyInstructions"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:WasteBatterySafetyInformation]/dpp:value",
@@ -1007,7 +1010,7 @@
       "core": [
         "battery:wasteBatteryManagement.endUserRoleInWastePrevention"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:WastePreventionInformation]/dpp:value",
@@ -1025,7 +1028,7 @@
       "core": [
         "battery:wasteBatteryManagement.wasteBatteryTreatmentFacilities"
       ],
-      "note": "One of the ten Article 74(1) items, one plain text each."
+      "note": "One of the ten Article 74(1) items, one text keyed by language each."
     },
     {
       "path": "bat:Battery/dpp:hasProperty[bat:WasteTreatmentInformation]/dpp:value",

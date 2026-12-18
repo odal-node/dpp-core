@@ -100,6 +100,7 @@ import graph, not a judgement about what each module does.
 | `facility` | 2 | `FacilitySnapshot`: where a product was made, as recorded at issuance |
 | `graph` | 5 | The bill-of-materials graph a passport sits in |
 | `instrument` | 3 | The legal acts, their `PassportObligation`, and one `InstrumentBinding` per (act, product group) pair. **This is where the law lives** |
+| `localized_text` | 2 | `LocalizedText`: one text stated in one or more languages, keyed by a language and country tag such as `en-IE`, that any product group can use |
 | `manufacturer` | 2 | `ManufacturerInfo`: the economic operator that placed the product on the market |
 | `material` | 2 | `MaterialEntry`: one declared constituent material |
 | `operator` | 2 | `ResponsibleOperator` and the `ResponsibilityBasis` that makes it answerable (Annex III(k)). Shared by `passport` and `transfer`, so owned by neither |
@@ -145,6 +146,7 @@ disclosure
 document
 instrument
 lint
+localized_text
 manufacturer
 material
 operator

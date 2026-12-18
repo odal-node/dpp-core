@@ -89,6 +89,7 @@ pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference 
         Some(format!("Document {name}")),
         Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
     )
+    .and_then(|document| document.with_language("en-IE"))
     .expect("a valid document reference")
 }
 
@@ -97,9 +98,14 @@ pub(crate) fn sample_documents(name: &str) -> crate::document::DocumentList {
     crate::document::DocumentList::new(vec![sample_document(name)]).expect("one valid reference")
 }
 
-/// All ten waste-battery items, each stated.
+/// A text stated in one language, `en-IE`.
+pub(crate) fn sample_text(text: &str) -> crate::localized_text::LocalizedText {
+    crate::localized_text::LocalizedText::new([("en-IE", text)]).expect("a text in one language")
+}
+
+/// All ten waste-battery items, each stated in one language.
 pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBatteryManagement {
-    let text = |item: &str| Some(format!("Text of {item}"));
+    let text = |item: &str| Some(sample_text(&format!("Text of {item}")));
     crate::product_group::WasteBatteryManagement {
         end_user_role_in_waste_prevention: text("waste prevention"),
         end_user_role_in_separate_collection: text("separate collection"),
@@ -261,6 +267,9 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         waste_battery_management: None,
         chemical_symbols: None,
         detailed_composition: None,
+        extinguishing_agent: None,
+        cycle_life_reference_test: None,
+        not_in_use_temperature_range_test: None,
         cycle_life_discharge_c_rate: None,
         battery_product_number: None,
         battery_other_identification_element: None,

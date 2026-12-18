@@ -593,6 +593,26 @@ fn schema_instance(
     }
     let borrowed: Vec<&str> = path.iter().map(String::as_str).collect();
     let class = policy.disclosure_for_path(&borrowed, DocumentScope::ProductGroupData);
+    // A language map is a leaf: an object from a language tag to a text, whose marker is the
+    // text of its one entry, so a leak of that leaf alone is caught.
+    if node.get("x-multilingual") == Some(&Value::Bool(true)) {
+        let text = format!("CANARY-{}-{}", path.join("."), *next);
+        let entry = |text: String| {
+            let mut map = Map::new();
+            map.insert("en-IE".to_owned(), Value::String(text));
+            Value::Object(map)
+        };
+        if class == Disclosure::Public {
+            return entry("public".to_owned());
+        }
+        *next += 1;
+        planted.push(Canary {
+            path: path.clone(),
+            class,
+            values: vec![Value::String(text.clone())],
+        });
+        return entry(text);
+    }
     let format = node.get("format").and_then(Value::as_str);
     let pattern = node.get("pattern").and_then(Value::as_str);
     let url = format == Some("uri") || pattern == Some("^https?://.+");

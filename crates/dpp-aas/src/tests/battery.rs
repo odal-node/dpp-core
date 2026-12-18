@@ -124,3 +124,61 @@ fn unread_battery_data_uses_the_generic_submodel_without_typed_battery_projectio
         "the typed battery mapper must not consume unread data"
     );
 }
+
+/// One translation no AAS language string can hold refuses the whole export, not that element.
+///
+/// The domain takes a text of any length and publishing builds no AAS, so a signed passport can
+/// carry one. The refusal then reaches whoever asks for the export: the shell and every
+/// submodel are lost with the element, and the plain string the battery also states is no
+/// fallback. A text is never cut to fit, so the same passport exports once the text fits.
+#[test]
+fn one_over_long_translation_refuses_the_whole_export() {
+    use dpp_domain::LocalizedText;
+
+    let passport_with = |over: usize| {
+        let mut data = battery_data_with_due_diligence();
+        data.usable_extinguishing_agent = Some("Class D dry powder".into());
+        data.extinguishing_agent =
+            Some(LocalizedText::new([("en-IE", "Dry powder".to_owned())]).expect("a text"));
+        data.not_in_use_temperature_range_test = Some(
+            LocalizedText::new([
+                ("en-IE", "IEC 62660-1".to_owned()),
+                ("ga-IE", "é".repeat(over)),
+            ])
+            .expect("a text"),
+        );
+        let mut passport = minimal_passport(ProductGroup::Battery);
+        passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+        passport
+    };
+
+    let refused = passport_with(MAX_LANG_STRING_TEXT_CHARS + 1);
+    for audience in [Audience::Public, Audience::LegitimateInterest] {
+        match build_aas_from_passport(&refused, identity_of(&refused), audience) {
+            Err(AasError::LanguageTextTooLong {
+                id_short,
+                language,
+                length,
+            }) => {
+                assert_eq!(id_short, "notInUseTemperatureRangeTest", "{audience:?}");
+                assert_eq!(language, "ga-IE", "{audience:?}");
+                assert_eq!(length, MAX_LANG_STRING_TEXT_CHARS + 1, "{audience:?}");
+            }
+            Err(other) => panic!("{audience:?}: expected LanguageTextTooLong, got {other:?}"),
+            Ok(_) => panic!("{audience:?}: the export must be refused whole, not in part"),
+        }
+    }
+
+    let fits = passport_with(MAX_LANG_STRING_TEXT_CHARS);
+    let (_, submodels) = build_aas_from_passport(&fits, identity_of(&fits), Audience::Public)
+        .expect("a text that fits exports whole");
+    let json = serde_json::to_string(&submodels).expect("serialises");
+    assert!(
+        json.contains("usableExtinguishingAgent"),
+        "the plain string"
+    );
+    assert!(
+        json.contains("notInUseTemperatureRangeTest"),
+        "the text by language"
+    );
+}

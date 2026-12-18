@@ -51,6 +51,7 @@ public final class JsonLdJvmOracle {
             new VendoredContext("did-v1.jsonld", "4f3eae5568c9c5f036a082088f9e192019ee06faa78973c87ff91d5421b88dad"),
             "https://www.w3.org/ns/cid/v1",
             new VendoredContext("cid-v1.jsonld", "ea216ecc1cb02cd39b693dba2250141e270ba0bf95890be107dd9a9e8e43de85"));
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("^[A-Za-z]{2}-[A-Za-z]{2}$");
     private static final Pattern ABSOLUTE_IRI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:.*");
     private static final DocumentLoader LOADER = JsonLdJvmOracle::loadDocument;
 
@@ -176,7 +177,7 @@ public final class JsonLdJvmOracle {
             object.forEach((key, value) -> {
                 String name = key.toString();
                 if (!name.equals("@context") && value != null) {
-                    String path = prefix + "/" + name;
+                    String path = prefix + "/" + languageKeyAsExpanded(name);
                     paths.add(path);
                     collectPaths(value, path, paths);
                 }
@@ -184,6 +185,15 @@ public final class JsonLdJvmOracle {
         } else if (node instanceof Collection<?> values) {
             values.forEach(value -> collectPaths(value, prefix, paths));
         }
+    }
+
+    /**
+     * A key of a language map is a language tag, and a language tag is not case-sensitive: the
+     * expansion and the compaction that follows it may write {@code en-IE} as {@code en-ie}. A key of that
+     * shape is compared in lower case, so a tag that comes back in another case is not reported as lost.
+     */
+    private static String languageKeyAsExpanded(String key) {
+        return LANGUAGE_TAG.matcher(key).matches() ? key.toLowerCase(java.util.Locale.ROOT) : key;
     }
 
     private static Object nativeTree(Object node) {
