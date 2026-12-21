@@ -1,0 +1,11 @@
+# Where fetch-inputs.sh reads the Commission's release 1.0.0 from, by full commit.
+#
+# On 18 December 2026 the Commission replaced the ZIP behind its download link with release 2.0.0, and the
+# host its artefacts name still has no DNS record, so release 1.0.0 is no longer served by the Commission.
+# openepcis/openepcis-dpp-ready (Apache-2.0) keeps an unpacked copy. Its 78 files were compared on
+# 2026-12-21 with the entries of the ZIP the Commission served (sha256 46b753cd...) and are identical byte for
+# byte. What proves the files is commission-1.0.0.sha256, not this repository: a file it does not list, or
+# whose bytes differ, fails the fetch.
+#
+# <repository under github.com> <commit> <directory holding the release, relative to the repository root>
+openepcis/openepcis-dpp-ready f469a0bbcd804c341c65222608890f0e226b3ed9 vendor/eu-dpp/1.0.0
