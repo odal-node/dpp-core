@@ -4,51 +4,57 @@
 #   fetch-inputs.sh <directory>
 #
 # Writes, under <directory>:
-#   commission/        the European Commission's "DPP Registry - Semantic Data Artifacts" ZIP, unpacked
+#   commission/        the European Commission's "DPP Registry - Semantic Data Artifacts" release 1.0.0
 #   cirpass-battery/   CIRPASS-2/ontologies-battery at the commit in cirpass2-pins.txt
 #   cirpass-docs/      CIRPASS-2/ontologies-docs at the commit in cirpass2-pins.txt
 #
-# Nothing fetched is committed. The ZIP is EUPL-1.2 and this repository is Apache-2.0, and the
-# Commission replaces its documents under the same link, so the ZIP is downloaded at run time and
-# held to the sha256 recorded in the vocabulary record. That record is the single source for both
-# the URL and the hash: change the pin there, not here.
+# Nothing fetched is committed. Release 1.0.0 is EUPL-1.2 and this repository is Apache-2.0. The
+# Commission replaced the ZIP behind its download link with release 2.0.0 on 18 December 2026, and
+# the host its artefacts name has no DNS record, so release 1.0.0 is read from the copy that
+# commission-pins.txt names, at a full commit. Where it comes from proves nothing: every file is held
+# to commission-1.0.0.sha256, the sha256 of each entry of the ZIP the Commission served, and only
+# the files listed there are copied.
 #
 # Run from the repository root.
 set -euo pipefail
 
 out="${1:?usage: fetch-inputs.sh <directory>}"
-record=crates/dpp-vocab/vocabularies/ec-registry-semantic-artifacts.json
-pins=.github/oracle/battery-commission/cirpass2-pins.txt
-
-url=$(jq -er '.pins[] | select(.kind == "url-sha256" and (.target | contains("Semantic%20Data%20Artifacts"))) | .target' "$record")
-want=$(jq -er '.pins[] | select(.kind == "url-sha256" and (.target | contains("Semantic%20Data%20Artifacts"))) | .value' "$record")
-[[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "the recorded pin is not a sha256: $want" >&2; exit 1; }
+here=.github/oracle/battery-commission
+manifest=$here/commission-1.0.0.sha256
+commission_pins=$here/commission-pins.txt
+pins=$here/cirpass2-pins.txt
 
 rm -rf "$out"
 mkdir -p "$out/commission"
 
-echo "fetching the Commission artifacts: $url"
-curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --max-time 120 \
-    --output "$out/artifacts.zip" "$url"
+read -r repo sha dir < <(grep -v -e '^#' -e '^[[:space:]]*$' "$commission_pins")
+[[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "no repository pinned in $commission_pins" >&2; exit 1; }
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "no full commit pinned in $commission_pins" >&2; exit 1; }
+[[ -n "$dir" && "$dir" != /* && ! "$dir" =~ (^|/)\.\.(/|$) ]] || { echo "the pinned directory is not a path inside the repository: $dir" >&2; exit 1; }
 
-got=$(sha256sum "$out/artifacts.zip" | cut -d' ' -f1)
-if [[ "$got" != "$want" ]]; then
-    echo "the Commission ZIP is not the pinned one: wanted $want, got $got" >&2
-    exit 1
-fi
-echo "artifacts.zip sha256 $got matches the pin"
+# Only the release's own blobs are downloaded: a partial clone, checked out sparsely.
+copy="$out/commission-copy"
+git init --quiet "$copy"
+git -C "$copy" remote add origin "https://github.com/$repo.git"
+git -C "$copy" config core.sparseCheckout true
+printf '/%s/\n' "$dir" > "$copy/.git/info/sparse-checkout"
+git -C "$copy" fetch --quiet --depth 1 --filter=blob:none origin "$sha"
+git -c advice.detachedHead=false -C "$copy" checkout --quiet FETCH_HEAD
+[[ "$(git -C "$copy" rev-parse HEAD)" == "$sha" ]] || { echo "$repo is not at $sha" >&2; exit 1; }
+echo "release 1.0.0 read from $repo at $sha, $dir"
 
-# A ZIP is untrusted until proven otherwise: no absolute paths, no `..`, no links.
-if unzip -Z1 "$out/artifacts.zip" | grep -E '(^/|(^|/)\.\.(/|$))'; then
-    echo "the ZIP holds a path that leaves its directory" >&2
+# The release is exactly the listed files, each with the bytes the Commission served.
+listed=0
+while read -r _ path; do
+    mkdir -p "$out/commission/$(dirname "$path")"
+    cp -- "$copy/$dir/$path" "$out/commission/$path"
+    listed=$((listed + 1))
+done < <(grep -v '^#' "$manifest")
+grep -v '^#' "$manifest" | (cd "$out/commission" && sha256sum --check --strict --quiet) || {
+    echo "release 1.0.0 is not the one the Commission served: a file differs from $manifest" >&2
     exit 1
-fi
-if unzip -Z "$out/artifacts.zip" | grep -E '^l'; then
-    echo "the ZIP holds a symbolic link" >&2
-    exit 1
-fi
-unzip -q "$out/artifacts.zip" -d "$out/commission"
-echo "unpacked $(find "$out/commission" -type f | wc -l) files"
+}
+echo "release 1.0.0: $listed files match $manifest"
 
 # `git fetch` of one full commit, then proof that the tree is that commit.
 fetch_pinned() {
