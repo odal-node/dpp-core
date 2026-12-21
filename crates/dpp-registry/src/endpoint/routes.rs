@@ -22,9 +22,11 @@ pub(crate) const PUBLISHED_ON: &str = "2026-12-18";
 /// identifier of the task that processes the submission, which says the request
 /// was accepted for processing and nothing about any passport in it.
 ///
+/// The body is [`SubmissionRequest`](crate::SubmissionRequest), and
+/// [`SubmissionOperation`](crate::SubmissionOperation) names the method.
+///
 /// ⚠️ [`EuRegistryEnvelope`](crate::EuRegistryEnvelope) is **not** that body. It
-/// carries the registration data as this crate models it, and the published
-/// request is not modelled.
+/// carries the registration data as this crate models it.
 pub const SUBMISSION_PATH: &str = "/dpp/submission";
 
 /// The registry's product groups and their sub-groups, relative to
@@ -299,8 +301,8 @@ impl RegistryEndpoint {
     /// or qualified electronic attestation of attributes (IR (EU) 2026/1778
     /// Arts. 4–5).
     ///
-    /// Do NOT point this at real products yet: this crate's request and reply
-    /// types are not the published ones.
+    /// Do NOT point this at real products yet: this crate's reply types are not
+    /// the published ones.
     pub fn production() -> Self {
         Self {
             authority: RegistryAuthority::EuCentral,

@@ -134,6 +134,31 @@ pub enum RegistryValidationError {
         /// What is wrong with it.
         reason: &'static str,
     },
+    /// Passports of more than one product group in one submission. A
+    /// [`SubmissionRequest`](crate::SubmissionRequest) names one.
+    #[error(
+        "one submission names one product group: passport at index {index} is of '{other}', \
+         not '{first}'"
+    )]
+    MixedProductGroups {
+        /// Zero-based position of the first passport of another group.
+        index: usize,
+        /// The group of the first passport.
+        first: String,
+        /// The group found at `index`.
+        other: String,
+    },
+    /// A batch or model identifier is longer than the registry accepts, see
+    /// [`MAX_ITEM_IDENTIFIER_CHARS`](crate::MAX_ITEM_IDENTIFIER_CHARS).
+    #[error("{field} is {chars} characters; the registry accepts {max}")]
+    IdentifierTooLong {
+        /// The identifier, by its wire name.
+        field: &'static str,
+        /// How long it is.
+        chars: usize,
+        /// The most the registry accepts.
+        max: usize,
+    },
     /// A value does not have the published shape of a unique registration
     /// identifier, see
     /// [`UniqueRegistrationIdentifier`](crate::UniqueRegistrationIdentifier).

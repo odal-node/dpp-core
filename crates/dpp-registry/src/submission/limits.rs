@@ -1,6 +1,6 @@
 //! The bounds a submission is held to, and what backs each of them.
 //!
-//! 📄 The item count, the identifier length and the header lengths are stated in
+//! 📄 The item count, the identifier lengths and the header lengths are stated in
 //! the Commission's published *DPP Registry Service API* 2.0.0.
 //!
 //! 👁️ The file size is not. It comes from the User Guide for Economic Operators
@@ -12,6 +12,11 @@
 ///
 /// 📄 Published as `maxItems: 100` on `submissionItems`.
 pub const MAX_PASSPORTS_PER_SUBMISSION: usize = 100;
+
+/// The longest batch or model identifier the registry accepts, in characters.
+///
+/// 📄 Published as the `maxLength` of `batchIdentifier` and `modelIdentifier`.
+pub const MAX_ITEM_IDENTIFIER_CHARS: usize = 2000;
 
 /// The longest idempotency key the registry accepts, in characters.
 ///

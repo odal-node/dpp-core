@@ -31,6 +31,7 @@
 mod batch;
 mod error_codes;
 mod limits;
+mod operation;
 mod outcome;
 mod passport_outcome;
 mod passport_result;
@@ -42,9 +43,11 @@ mod tests;
 pub use batch::RegistrationSubmission;
 pub use error_codes::REGISTRATION_ERROR_CODES;
 pub use limits::{
-    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_PASSPORTS_PER_SUBMISSION,
-    MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES, fits_file_limit,
+    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_ITEM_IDENTIFIER_CHARS,
+    MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES,
+    fits_file_limit,
 };
+pub use operation::SubmissionOperation;
 pub use outcome::SubmissionOutcome;
 pub use passport_outcome::PassportOutcome;
 pub use passport_result::PassportResult;
