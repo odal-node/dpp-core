@@ -22,24 +22,29 @@
 //!
 //! 📄 The task's status and business result, the task types, the item limit and
 //! the all-or-nothing rule are **published** in the Commission's *DPP Registry
-//! Service API* and *DPP Activity Dashboard Service API*, both 2.0.0.
+//! Service API* and *DPP Activity Dashboard Service API*, both 2.0.0. So are the
+//! replies a caller reads: [`AcceptedOperation`] for an accepted submission, then
+//! [`RegistryTask`] and a [`Page`] of [`RegistryTaskItem`] for its task.
 //!
 //! 👁️ The per-passport result types are older than those documents. They are
 //! shaped after what the registry's web client reads, and are not the published
 //! reply.
 
+mod accepted_operation;
 mod batch;
 mod error_codes;
 mod limits;
 mod operation;
 mod outcome;
+mod page;
 mod passport_outcome;
 mod passport_result;
 mod receipt;
-mod task_type;
+mod task;
 #[cfg(test)]
 mod tests;
 
+pub use accepted_operation::AcceptedOperation;
 pub use batch::RegistrationSubmission;
 pub use error_codes::REGISTRATION_ERROR_CODES;
 pub use limits::{
@@ -49,7 +54,11 @@ pub use limits::{
 };
 pub use operation::SubmissionOperation;
 pub use outcome::SubmissionOutcome;
+pub use page::Page;
 pub use passport_outcome::PassportOutcome;
 pub use passport_result::PassportResult;
 pub use receipt::SubmissionReceipt;
-pub use task_type::TaskType;
+pub use task::{
+    ItemOutcome, ProcessingInfo, RegistryTask, RegistryTaskItem, SubmissionItemData,
+    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType,
+};

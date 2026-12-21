@@ -19,7 +19,10 @@
 //! Commission published on 18 December 2026, and [`endpoint`] says for each route
 //! whether it is published or ours. The body the API takes is
 //! [`SubmissionRequest`]; [`RegistrationPayload`] models the registration data,
-//! which holds more. The **reply** types are not the published ones yet.
+//! which holds more. An accepted submission is answered with
+//! [`AcceptedOperation`], and its task is read as [`RegistryTask`] and
+//! [`RegistryTaskItem`]. The replies of the registration record and product group
+//! routes are not modelled.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
@@ -65,8 +68,8 @@
 //! - [`product_groups`] — the registry's codes for product groups
 //!   ([`registry_product_group`]) and sub-groups ([`ProductSubGroup`]).
 //! - [`submission`] — [`RegistrationSubmission`]: the passports that travel and
-//!   fail together, and the caps, operation, task type and outcome of one act of
-//!   submitting.
+//!   fail together, the caps, operation, task type and outcome of one act of
+//!   submitting, and the task read back.
 //! - [`response`] — [`EuRegistryResponse`], [`StatusResponse`],
 //!   [`RegistryStatusCode`].
 //! - [`transfer`] — [`TransferNotification`].
@@ -122,10 +125,12 @@ pub use product_groups::{PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_prod
 pub use proof::{AVAILABILITY_DAYS, ProofOfRegistration};
 pub use response::{EuRegistryResponse, RegistryStatusCode, StatusResponse};
 pub use submission::{
-    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_ITEM_IDENTIFIER_CHARS,
-    MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES,
-    PassportOutcome, PassportResult, REGISTRATION_ERROR_CODES, RegistrationSubmission,
-    SubmissionOperation, SubmissionOutcome, SubmissionReceipt, TaskType, fits_file_limit,
+    AcceptedOperation, ItemOutcome, MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS,
+    MAX_ITEM_IDENTIFIER_CHARS, MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS,
+    MAX_SUBMISSION_BYTES, Page, PassportOutcome, PassportResult, ProcessingInfo,
+    REGISTRATION_ERROR_CODES, RegistrationSubmission, RegistryTask, RegistryTaskItem,
+    SubmissionItemData, SubmissionOperation, SubmissionOutcome, SubmissionReceipt,
+    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType, fits_file_limit,
 };
 pub use transfer::TransferNotification;
 

@@ -233,14 +233,15 @@ The Commission published the registry's OpenAPI documents on 18 December 2026: t
 Registry Service API* 2.0.0 and the *DPP Activity Dashboard Service API* 2.0.0. The
 crate follows their routes (submission, product groups, registration records and tasks),
 hosts and API version, the submission request for a registration and a correction, the
-`Idempotency-Key` and `X-Correlation-Id` headers and their lengths, the shape of the
-registration identifier, the task types and status values, and the error body with its
-statuses.
+replies for an accepted submission, its task and its items, the `Idempotency-Key` and
+`X-Correlation-Id` headers and their lengths, the shape of the registration identifier,
+the task types and status values, and the error body with its statuses.
 
 ### Still open
 
-- **Reply bodies** are not the published ones. `SubmissionReceipt` lacks the `taskId` the
-  task routes need. The replies of the record and product-group routes are not modelled.
+- **Other reply bodies.** The replies of the registration record and product-group routes,
+  and the data of the organisation tasks, are not modelled. `SubmissionReceipt` and
+  `PassportResult` are not published bodies.
 - **The submission request holds less than the registration data.** The published body has
   no field for the facility and operator identifiers, the commodity code or the back-up
   data that `RegistrationPayload` carries, so `SubmissionRequest` does not send them.
