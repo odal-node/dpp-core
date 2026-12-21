@@ -4,6 +4,7 @@ use dpp_rules::common::language::canonical_language_tag;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 
+use crate::localized_text::marks_language_map;
 use crate::{Disclosure, PASSPORT_FIELD_DISCLOSURE};
 
 /// Maps JSON field names to their disclosure class.
@@ -66,9 +67,8 @@ pub struct ProductGroupAccessPolicy {
     /// The names come from a schema that never described the envelope, so
     /// applying them there was never right.
     pub field_disclosure: HashMap<String, Disclosure>,
-    /// Schema paths whose values are language maps, declared by `x-multilingual`.
-    /// Paths are relative to `productGroupData`; entries at these positions inherit
-    /// their map field's class unless a rule names the language tag.
+    /// Where the schema declares a language map (`x-multilingual`), as dotted paths from the root of
+    /// `productGroupData` in the schema's own spelling. Read through [`Self::is_language_map`].
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub language_map_paths: BTreeSet<String>,
     /// Map of JSON field name → disclosure class that applies **anywhere** in
@@ -198,20 +198,6 @@ fn keys_match_normalized(a: &str, b: &str) -> bool {
     }
 }
 
-/// Whether `path` names exactly the schema position represented by `schema_path`.
-fn path_matches_exact(schema_path: &str, path: &[&str]) -> bool {
-    let mut path_segments = path.iter();
-    for schema_segment in schema_path.split('.') {
-        let Some(path_segment) = path_segments.next() else {
-            return false;
-        };
-        if !keys_match_normalized(schema_segment, path_segment) {
-            return false;
-        }
-    }
-    path_segments.next().is_none()
-}
-
 /// Universal conformity-evidence fields present on every published passport
 /// payload (signatures, audit trails). Folded into each product group's policy so they
 /// are not repeated in every manifest.
@@ -323,6 +309,28 @@ fn resolve_local_ref<'a>(
     Some((target, pointer.to_owned()))
 }
 
+/// What [`collect_disclosures`] does with a language map mark where it stands.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LanguageMaps {
+    /// The position is known and the declaration always applies.
+    Record,
+    /// The declaration applies only when a condition holds. Reading the mark always would open an
+    /// ordinary object where it does not, so the schema is refused.
+    Refuse,
+    /// The position is not named here: a shared definition, whose marks are read where a `$ref`
+    /// uses it, or a key the document chooses.
+    Ignore,
+}
+
+impl LanguageMaps {
+    fn in_a_branch(self) -> Self {
+        match self {
+            Self::Record => Self::Refuse,
+            other => other,
+        }
+    }
+}
+
 /// Walk every `properties` map in a schema and record each declared class.
 ///
 /// Descends through nested `properties`, array `items`, `additionalProperties`,
@@ -383,7 +391,7 @@ fn collect_disclosures(
     root: &serde_json::Value,
     active_refs: &mut Vec<String>,
     out: &mut Collected,
-    record_language_map_paths: bool,
+    maps: LanguageMaps,
 ) {
     let Some(object) = node.as_object() else {
         return;
@@ -394,6 +402,25 @@ fn collect_disclosures(
         return;
     }
 
+    // A language map is one value, so nothing beneath the mark is a field. A class written there
+    // could never be applied, and refuses the schema.
+    match marks_language_map(object) {
+        Ok(false) => {}
+        Ok(true)
+            if maps != LanguageMaps::Refuse
+                && !object.values().any(contains_disclosure_annotation) =>
+        {
+            if maps == LanguageMaps::Record {
+                out.language_map_paths.insert(path.to_owned());
+            }
+            return;
+        }
+        Ok(true) | Err(_) => {
+            out.refused = true;
+            return;
+        }
+    }
+
     // A `$ref` describes the position its holder occupies, so the target is
     // walked at `path` unchanged — the same rule `items` follows, and why
     // `items: { $ref: ... }` lands a definition on the array's own path.
@@ -401,14 +428,7 @@ fn collect_disclosures(
         && !active_refs.iter().any(|seen| seen == &pointer)
     {
         active_refs.push(pointer);
-        collect_disclosures(
-            target,
-            path,
-            root,
-            active_refs,
-            out,
-            record_language_map_paths,
-        );
+        collect_disclosures(target, path, root, active_refs, out, maps);
         active_refs.pop();
     }
 
@@ -426,14 +446,6 @@ fn collect_disclosures(
             } else {
                 format!("{path}.{name}")
             };
-            if record_language_map_paths
-                && prop
-                    .get("x-multilingual")
-                    .and_then(serde_json::Value::as_bool)
-                    == Some(true)
-            {
-                out.language_map_paths.insert(child_path.clone());
-            }
             if let Some(class) = prop
                 .get("x-disclosure")
                 .and_then(serde_json::Value::as_str)
@@ -441,14 +453,7 @@ fn collect_disclosures(
             {
                 record_disclosure(out, child_path.clone(), class);
             }
-            collect_disclosures(
-                prop,
-                &child_path,
-                root,
-                active_refs,
-                out,
-                record_language_map_paths,
-            );
+            collect_disclosures(prop, &child_path, root, active_refs, out, maps);
         }
     }
 
@@ -462,14 +467,7 @@ fn collect_disclosures(
                 out.refused = true;
             }
         } else {
-            collect_disclosures(
-                child,
-                path,
-                root,
-                active_refs,
-                out,
-                record_language_map_paths,
-            );
+            collect_disclosures(child, path, root, active_refs, out, maps);
         }
     }
 
@@ -479,7 +477,7 @@ fn collect_disclosures(
     // field would fall to the `Public` default. These restart at the empty path
     // instead and keep bare-leaf keys, which match at any depth.
     if let Some(child) = object.get("additionalProperties") {
-        collect_disclosures(child, "", root, active_refs, out, false);
+        collect_disclosures(child, "", root, active_refs, out, LanguageMaps::Ignore);
     }
 
     // Walked at the root as the floor described above, independently of whether
@@ -487,24 +485,18 @@ fn collect_disclosures(
     for key in ["definitions", "$defs"] {
         if let Some(block) = object.get(key).and_then(|b| b.as_object()) {
             for definition in block.values() {
-                collect_disclosures(definition, "", root, active_refs, out, false);
+                collect_disclosures(definition, "", root, active_refs, out, LanguageMaps::Ignore);
             }
         }
     }
 
     // A conditional branch describes the object its parent does. Its rules are
     // collected unconditionally: a restriction that applies only sometimes is
-    // applied always, which is the safe error.
+    // applied always, which is the safe error. A language map mark is the
+    // opposite, because it stops the classes beneath it from being asked for.
     for key in ["if", "then", "else"] {
         if let Some(child) = object.get(key) {
-            collect_disclosures(
-                child,
-                path,
-                root,
-                active_refs,
-                out,
-                record_language_map_paths,
-            );
+            collect_disclosures(child, path, root, active_refs, out, maps.in_a_branch());
         }
     }
 
@@ -519,16 +511,15 @@ fn collect_disclosures(
     // Combinators describe the same object their parent does, so they add no
     // segment.
     for key in ["allOf", "anyOf", "oneOf"] {
+        // Every branch of `allOf` applies; one of the others may not.
+        let maps = if key == "allOf" {
+            maps
+        } else {
+            maps.in_a_branch()
+        };
         if let Some(branches) = object.get(key).and_then(|b| b.as_array()) {
             for branch in branches {
-                collect_disclosures(
-                    branch,
-                    path,
-                    root,
-                    active_refs,
-                    out,
-                    record_language_map_paths,
-                );
+                collect_disclosures(branch, path, root, active_refs, out, maps);
             }
         }
     }
@@ -647,14 +638,21 @@ impl ProductGroupAccessPolicy {
 
         let mut collected = Collected::default();
         let mut active_refs: Vec<String> = Vec::new();
-        collect_disclosures(&schema, "", &schema, &mut active_refs, &mut collected, true);
+        collect_disclosures(
+            &schema,
+            "",
+            &schema,
+            &mut active_refs,
+            &mut collected,
+            LanguageMaps::Record,
+        );
         // A schema that cannot be read in full yields no policy. A partial one would
         // leave the fields it missed to the Public default.
         if collected.refused {
             return None;
         }
-        let language_map_paths = collected.language_map_paths;
         let field_disclosure = collected.classes;
+        let language_map_paths = collected.language_map_paths;
 
         // An opening outside the allow-list refuses the whole policy rather
         // than being skipped: skipping would leave the schema reading as though
@@ -737,13 +735,9 @@ impl ProductGroupAccessPolicy {
     /// Get the disclosure class for a key, given the full path of object keys
     /// that leads to it.
     ///
-    /// `path` is the chain of **object keys** from the root of `scope`'s document
-    /// to the key being classified, innermost last. For a `ProductGroupData`
-    /// scope, that means the path starts at the payload and excludes the
-    /// envelope's `productGroupData` key. Use
-    /// [`Self::disclosure_for_path_with_root_scope`] when the path instead starts
-    /// at a whole passport. Array indices are not segments — an element sits
-    /// where its key sits — so
+    /// `path` is the chain of **object keys** from the document root to the key
+    /// being classified, innermost last. Array indices are not segments — an
+    /// element sits where its key sits — so
     /// `criticalRawMaterials[0].casNumber` is
     /// `["criticalRawMaterials", "casNumber"]`.
     ///
@@ -787,74 +781,8 @@ impl ProductGroupAccessPolicy {
     /// [`Self::public_envelope_fields`] — is `Public`, ahead of everything
     /// above. Anchored to that one position: the same name one level down, or
     /// inside `productGroupData`, is classified as it always was.
-    ///
-    /// # Language maps
-    ///
-    /// Only a schema property marked `x-multilingual` is a language map. A key
-    /// that is a language tag (`en-IE`) under one of those properties is, unless
-    /// a rule says otherwise, an entry of that map and takes its field's class.
-    /// It is not matched as a field name. Names are compared with the separators
-    /// dropped, so `se-AL` would read as `seal`, an authority-only envelope field,
-    /// and a public text would lose its Swedish-Albanian entry, or be left as `{}`
-    /// when that was the only one.
-    ///
-    /// **A rule that names the tag governs it.** A policy key whose last segment
-    /// is the same language tag — compared as a tag, in either case, so `en-ie`
-    /// names `en-IE` — is a rule for that child, and the rules that name it decide
-    /// its class exactly as they would any other field's: the most specific wins,
-    /// and a tie resolves to the most restrictive. Only those rules are consulted.
-    /// `seal` matches `se-AL` once the hyphen is dropped and is not a tag, so it
-    /// is never one of them. A custom schema may name a property like a tag
-    /// (`container.en-IE`), and the class it gives that property holds whatever
-    /// the class of `container`; inheriting past it would serve a restricted value
-    /// to an audience the schema withholds it from. Outside a declared map,
-    /// tag-shaped keys use the ordinary matching rules, including normalized
-    /// matches to non-tag policy keys.
-    ///
-    /// Only a tag with no rule names at a declared map position inherits. The
-    /// parent is classified first by the caller, and the entry is reached only
-    /// when the parent is visible, so inheriting widens nothing a reader could
-    /// not already see. A tag with no parent, at the root of a document, is a
-    /// name and is read as one.
     #[must_use]
     pub fn disclosure_for_path(&self, path: &[&str], scope: DocumentScope) -> Disclosure {
-        self.disclosure_for_path_with_root_scope(path, scope, scope)
-    }
-
-    /// Get the disclosure class for `path`, specifying the scope at its root.
-    ///
-    /// Unlike [`Self::disclosure_for_path`], this distinguishes a whole-passport
-    /// path from one rooted at the product-group payload. Pass
-    /// [`DocumentScope::Envelope`] for a whole passport, whose product-group
-    /// paths include the envelope's `productGroupData` segment, and
-    /// [`DocumentScope::ProductGroupData`] for a bare payload, whose paths do
-    /// not. This distinction matters when the payload itself has a property
-    /// named `productGroupData`.
-    #[must_use]
-    pub fn disclosure_for_path_with_root_scope(
-        &self,
-        path: &[&str],
-        scope: DocumentScope,
-        root_scope: DocumentScope,
-    ) -> Disclosure {
-        if let [parent @ .., key] = path
-            && !parent.is_empty()
-            && let Ok(tag) = canonical_language_tag(key)
-            && self.is_language_map_path(parent, scope, root_scope)
-        {
-            let names_this_tag = |policy_key: &str| {
-                policy_key
-                    .rsplit('.')
-                    .next()
-                    .is_some_and(|leaf| canonical_language_tag(leaf).is_ok_and(|t| t == tag))
-            };
-            return self
-                .class_by_rules(path, scope, names_this_tag)
-                .unwrap_or_else(|| {
-                    self.disclosure_for_path_with_root_scope(parent, scope, root_scope)
-                });
-        }
-
         if scope == DocumentScope::Envelope
             && let [key] = path
             && self.public_envelope_fields.contains(*key)
@@ -862,40 +790,6 @@ impl ProductGroupAccessPolicy {
             return Disclosure::Public;
         }
 
-        self.class_by_rules(path, scope, |_| true)
-            .unwrap_or(self.default_disclosure)
-    }
-
-    fn is_language_map_path(
-        &self,
-        path: &[&str],
-        scope: DocumentScope,
-        root_scope: DocumentScope,
-    ) -> bool {
-        if scope != DocumentScope::ProductGroupData {
-            return false;
-        }
-        let path =
-            if root_scope == DocumentScope::Envelope && path.first() == Some(&"productGroupData") {
-                &path[1..]
-            } else {
-                path
-            };
-        self.language_map_paths
-            .iter()
-            .any(|schema_path| path_matches_exact(schema_path, path))
-    }
-
-    /// The class the policy keys that `applies` selects give `path`, by the rules
-    /// [`Self::disclosure_for_path`] describes, or `None` when none of them
-    /// reaches it. The universal conformity fields are a floor under whichever
-    /// are selected.
-    fn class_by_rules(
-        &self,
-        path: &[&str],
-        scope: DocumentScope,
-        applies: impl Fn(&str) -> bool,
-    ) -> Option<Disclosure> {
         let scoped = match scope {
             DocumentScope::ProductGroupData => Some(&self.field_disclosure),
             DocumentScope::Envelope => None,
@@ -907,9 +801,6 @@ impl ProductGroupAccessPolicy {
             .chain(std::iter::once(&self.envelope_disclosure))
             .flat_map(|map| map.iter())
         {
-            if !applies(policy_key) {
-                continue;
-            }
             let Some(depth) = path_suffix_depth(policy_key, path) else {
                 continue;
             };
@@ -925,15 +816,56 @@ impl ProductGroupAccessPolicy {
 
         // The universal conformity fields are a floor. A product rule that names one
         // of them more openly does not make it visible to a wider audience.
-        let (_, class) = best?;
-        Some(
-            self.envelope_disclosure
-                .iter()
-                .filter(|(policy_key, _)| {
-                    applies(policy_key) && path_suffix_depth(policy_key, path).is_some()
+        let class = best.map_or(self.default_disclosure, |(_, class)| class);
+        self.envelope_disclosure
+            .iter()
+            .filter(|(policy_key, _)| path_suffix_depth(policy_key, path).is_some())
+            .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor))
+    }
+
+    /// Whether `value`, found at `path` below `productGroupData`, is a language map: one text,
+    /// keyed by the languages it is stated in.
+    ///
+    /// Whoever walks a document asks this before stepping into an object. A language map is one
+    /// value, so its field's class covers it whole. Its keys are chosen by the document, and
+    /// classified as field names they would answer to rules written for something else: `se-AL`
+    /// is `seal` once the separator is dropped, an authority-only envelope field.
+    ///
+    /// `path` is the chain of object keys from the root of the payload, innermost last, without
+    /// `productGroupData` itself and without array indices. It is compared **as written**,
+    /// unlike a policy key: `noteText` answers to a rule for `note_text`, and is still not the
+    /// map that name declares.
+    ///
+    /// `false` leaves the walk to classify each key as usual. That is the answer for anything but
+    /// texts keyed by language, so nothing nested at the position is served on the map's class,
+    /// and for a map in which a rule names one of the languages, so that rule still applies.
+    #[must_use]
+    pub fn is_language_map(&self, path: &[&str], value: &serde_json::Value) -> bool {
+        // A rule names the entry when its last segment matches the tag and the segments before it, as
+        // far as it has any, are the ones that lead here. A rule that is a bare name has nothing to
+        // say it means this map, so it has to be written like a tag: `seal` is a field.
+        let ruled = |tag: &str| {
+            self.field_disclosure
+                .keys()
+                .chain(self.envelope_disclosure.keys())
+                .any(|rule| {
+                    let mut steps = rule.rsplit('.');
+                    steps.next().is_some_and(|leaf| {
+                        keys_match_normalized(leaf, tag)
+                            && (leaf.len() == tag.len() || rule.contains('.'))
+                    }) && steps
+                        .zip(path.iter().rev())
+                        .all(|(step, key)| keys_match_normalized(step, key))
                 })
-                .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor)),
-        )
+        };
+        self.language_map_paths
+            .iter()
+            .any(|declared| declared.split('.').eq(path.iter().copied()))
+            && value.as_object().is_some_and(|entries| {
+                entries.iter().all(|(tag, text)| {
+                    text.is_string() && canonical_language_tag(tag).is_ok() && !ruled(tag)
+                })
+            })
     }
 
     /// Get the disclosure class for a field, matched by normalized key name

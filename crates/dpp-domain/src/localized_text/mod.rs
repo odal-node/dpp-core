@@ -2,8 +2,10 @@
 
 mod error;
 mod localized;
+mod mark;
 #[cfg(test)]
 mod tests;
 
-pub use error::LocalizedTextError;
+pub use error::{LanguageMapMarkError, LocalizedTextError};
 pub use localized::LocalizedText;
+pub use mark::marks_language_map;

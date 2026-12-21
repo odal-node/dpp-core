@@ -1,132 +1,56 @@
-//! SD-JWT VC issuance tests for language-map disclosure handling.
+//! A language map is one value to the issuer, as it is to the access filter: signed whole in the
+//! clear or concealed whole, and never entry by entry unless a rule asks for that.
+
+use std::collections::{BTreeSet, HashMap};
 
 use base64::Engine;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use dpp_domain::ProductGroup;
+use dpp_domain::access::ProductGroupAccessPolicy;
+use dpp_domain::{Disclosure, ProductGroup};
 
-use super::super::{PASSPORT_CLAIM, vct_for, verify};
+use super::super::vct_for;
 use super::common::*;
 use crate::test_support::temp_store;
 
-/// A rule a policy states for a property named like a language tag governs that property, and a
-/// tag it says nothing about is an entry of its parent's map.
-///
-/// The policy is one a caller may supply: `container` is public, `container.en-IE` is
-/// restricted, and `seal` is an envelope field that spells `se-AL` once the hyphen is dropped.
-/// The restricted child is concealed, so it is in the credential's disclosures and in none of
-/// the bytes the issuer signed, and the sibling `se-AL` stays in cleartext as the public map
-/// entry it is.
-#[test]
-fn a_restricted_child_named_like_a_language_tag_is_concealed_and_its_sibling_is_not() {
-    use std::collections::HashMap;
-
-    use dpp_domain::Disclosure;
-    use dpp_domain::access::ProductGroupAccessPolicy;
-
-    let store = temp_store("sdjwtvc-tag-named-child", KEY_ID);
-    let policy = ProductGroupAccessPolicy {
-        name: "tag-named-child".into(),
+/// A policy whose schema declares a language map at `note_text`. `seal` is an envelope field that
+/// spells `se-AL` once the hyphen is dropped.
+fn policy(fields: &[(&str, Disclosure)], default: Disclosure) -> ProductGroupAccessPolicy {
+    ProductGroupAccessPolicy {
+        name: "language-maps".into(),
         product_group: "battery".into(),
-        field_disclosure: HashMap::from([
-            ("container".to_owned(), Disclosure::Public),
-            ("container.en-IE".to_owned(), Disclosure::Restricted),
+        field_disclosure: fields
+            .iter()
+            .map(|(field, class)| ((*field).to_owned(), *class))
+            .collect(),
+        language_map_paths: BTreeSet::from(["note_text".to_owned()]),
+        envelope_disclosure: HashMap::from([
+            ("seal".to_owned(), Disclosure::Conformity),
+            ("productGroupData".to_owned(), Disclosure::Public),
         ]),
-        language_map_paths: std::collections::BTreeSet::from(["container".to_owned()]),
-        envelope_disclosure: HashMap::from([("seal".to_owned(), Disclosure::Conformity)]),
-        default_disclosure: Disclosure::Public,
+        default_disclosure: default,
         public_envelope_fields: Default::default(),
-    };
-    let payload = json!({
-        "id": "018f3a4c-0000-7000-8000-000000000001",
-        "productGroup": "battery",
-        "schemaVersion": SCHEMA_VERSION,
-        "productGroupData": {
-            "container": { "en-IE": "the-withheld-value", "se-AL": "the-open-value" }
-        },
-    });
-
-    let credential = super::super::issue(
-        &store,
-        KEY_ID,
-        &payload,
-        &policy,
-        &super::super::Issuance {
-            issuer: ISSUER,
-            vct: &vct_for(ProductGroup::Battery, SCHEMA_VERSION),
-            issued_at: ISSUED_AT,
-            expires_at: Some(EXPIRES_AT),
-            not_before: None,
-            holder_key: None,
-            status: None,
-        },
-    )
-    .expect("issue");
-
-    let signed = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(credential.jwt().split('.').nth(1).unwrap())
-            .unwrap(),
-    )
-    .unwrap();
-    assert!(
-        !signed.contains("the-withheld-value") && !signed.contains("en-IE"),
-        "a restricted child travelled in cleartext under a public parent: {signed}"
-    );
-    assert!(
-        signed.contains("the-open-value") && signed.contains("se-AL"),
-        "a tag no rule names is an entry of the public map and stays readable: {signed}"
-    );
-    assert_eq!(credential.digests_for_claim("en-IE").len(), 1);
-    assert!(credential.digests_for_claim("se-AL").is_empty());
-
-    // A holder who reveals nothing shows the verifier the open entry and not the other.
-    let presentation = credential.present(&[]).expect("nothing chosen").serialise();
-    assert!(!presentation.contains("the-withheld-value"));
-    let disclosed = verify(
-        &presentation,
-        &public_key(&store),
-        &vct_for(ProductGroup::Battery, SCHEMA_VERSION),
-        now(),
-        None,
-        VerifyOptions::new(),
-    )
-    .expect("a presentation with nothing revealed verifies");
-    assert_eq!(
-        disclosed[PASSPORT_CLAIM]["productGroupData"]["container"],
-        json!({ "se-AL": "the-open-value" })
-    );
+    }
 }
 
-#[test]
-fn an_unmarked_tag_shaped_child_is_concealed_during_issuance() {
-    use std::collections::HashMap;
-
-    use dpp_domain::Disclosure;
-    use dpp_domain::access::ProductGroupAccessPolicy;
-
-    let store = temp_store("sdjwtvc-ordinary-tag-key", KEY_ID);
-    let policy = ProductGroupAccessPolicy {
-        name: "ordinary-tag-key".into(),
-        product_group: "battery".into(),
-        field_disclosure: HashMap::from([("container".to_owned(), Disclosure::Public)]),
-        language_map_paths: Default::default(),
-        envelope_disclosure: HashMap::from([("productGroupData".to_owned(), Disclosure::Public)]),
-        default_disclosure: Disclosure::Restricted,
-        public_envelope_fields: Default::default(),
-    };
+/// Issue a credential over `data` and return it with the claims the issuer signed.
+fn issued(
+    name: &str,
+    policy: &ProductGroupAccessPolicy,
+    data: &Value,
+) -> (dpp_crypto::sd_jwt::SdJwt, Value) {
+    let store = temp_store(name, KEY_ID);
     let payload = json!({
         "id": "018f3a4c-0000-7000-8000-000000000001",
         "productGroup": "battery",
         "schemaVersion": SCHEMA_VERSION,
-        "productGroupData": { "container": { "en-IE": "the-withheld-value" } },
+        "productGroupData": data,
     });
-
     let credential = super::super::issue(
         &store,
         KEY_ID,
         &payload,
-        &policy,
+        policy,
         &super::super::Issuance {
             issuer: ISSUER,
             vct: &vct_for(ProductGroup::Battery, SCHEMA_VERSION),
@@ -138,16 +62,92 @@ fn an_unmarked_tag_shaped_child_is_concealed_during_issuance() {
         },
     )
     .expect("issue");
+    let signed = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(credential.jwt().split('.').nth(1).unwrap())
+        .unwrap();
+    let signed = serde_json::from_slice(&signed).unwrap();
+    (credential, signed)
+}
 
-    let signed = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(credential.jwt().split('.').nth(1).unwrap())
-            .unwrap(),
-    )
-    .unwrap();
-    assert!(
-        !signed.contains("the-withheld-value"),
-        "the tag-shaped ordinary child travelled in cleartext: {signed}"
+/// Every language of a public text is signed in the clear, and the map gains no `_sd` array, which
+/// no reader of the text could take for a language.
+#[test]
+fn a_public_language_map_is_signed_whole() {
+    let map = json!({ "en-IE": "Sand", "se-AL": "Sand" });
+    let policy = policy(&[("note_text", Disclosure::Public)], Disclosure::Restricted);
+
+    let (credential, signed) = issued("sdjwtvc-map-public", &policy, &json!({ "note_text": map }));
+
+    assert_eq!(
+        signed[super::super::PASSPORT_CLAIM]["productGroupData"]["note_text"],
+        map
     );
-    assert_eq!(credential.digests_for_claim("en-IE").len(), 1);
+    for tag in ["en-IE", "se-AL"] {
+        assert!(credential.digests_for_claim(tag).is_empty(), "{tag}");
+    }
+}
+
+/// A withheld text is one disclosure, under its field.
+#[test]
+fn a_withheld_language_map_is_concealed_whole() {
+    let policy = policy(
+        &[("note_text", Disclosure::Restricted)],
+        Disclosure::Restricted,
+    );
+
+    let (credential, signed) = issued(
+        "sdjwtvc-map-withheld",
+        &policy,
+        &json!({ "note_text": { "en-IE": "the-withheld-value" } }),
+    );
+
+    assert!(!signed.to_string().contains("the-withheld-value"));
+    assert_eq!(credential.digests_for_claim("note_text").len(), 1);
+    assert!(credential.digests_for_claim("en-IE").is_empty());
+}
+
+/// An object that is not the declared map keeps the class each of its members has: one no schema
+/// marks, one spelled like the map, one that holds more than texts, and one in which a rule names a
+/// language.
+#[test]
+fn what_is_not_a_language_map_is_concealed_member_by_member() {
+    let open = [
+        ("note_text", Disclosure::Public),
+        ("noteText", Disclosure::Public),
+        ("other", Disclosure::Public),
+    ];
+    let by_rule = [
+        ("note_text", Disclosure::Public),
+        ("note_text.en-IE", Disclosure::Restricted),
+    ];
+    for (name, policy, data) in [
+        (
+            "sdjwtvc-map-unmarked",
+            policy(&open, Disclosure::Restricted),
+            json!({ "other": { "en-IE": "the-withheld-value" } }),
+        ),
+        (
+            "sdjwtvc-map-alias",
+            policy(&open, Disclosure::Restricted),
+            json!({ "noteText": { "en-IE": "the-withheld-value" } }),
+        ),
+        (
+            "sdjwtvc-map-nested",
+            policy(&open, Disclosure::Restricted),
+            json!({ "note_text": { "en-IE": { "hidden": "the-withheld-value" } } }),
+        ),
+        (
+            "sdjwtvc-map-rule",
+            policy(&by_rule, Disclosure::Public),
+            json!({ "note_text": { "en-IE": "the-withheld-value", "de-DE": "open" } }),
+        ),
+    ] {
+        let (credential, signed) = issued(name, &policy, &data);
+
+        assert!(
+            !signed.to_string().contains("the-withheld-value"),
+            "{name}: {signed}"
+        );
+        assert_eq!(credential.digests_for_claim("en-IE").len(), 1, "{name}");
+    }
 }

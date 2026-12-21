@@ -34,6 +34,9 @@ pub struct PolicyDecision {
 /// chain of object keys leading to it — so a leaf name shared by a restricted
 /// and a public object is no longer forced to mean one thing in both.
 ///
+/// A language map is the exception: its keys are languages, not fields, so the walk stops at it and
+/// its field's class covers it whole ([`ProductGroupAccessPolicy::is_language_map`]).
+///
 /// Visibility is a lattice, not a threshold: an `Authority` is not a superset of
 /// a `LegitimateInterest` holder. Individual-item data (Annex XIII point 4) is
 /// withheld from authorities, and conformity evidence (point 3) is withheld from
@@ -71,15 +74,16 @@ pub fn filter_by_audience_in_scope(
 ) -> PolicyDecision {
     let mut redacted_fields = Vec::new();
     let mut segments: Vec<String> = Vec::new();
+    let payload_from = match root_scope {
+        DocumentScope::ProductGroupData => Some(0),
+        DocumentScope::Envelope => None,
+    };
     let filtered_data = filter_value(
         data,
         policy,
         audience,
         "",
-        ScopeContext {
-            root: root_scope,
-            current: root_scope,
-        },
+        payload_from,
         &mut segments,
         &mut redacted_fields,
     );
@@ -92,12 +96,6 @@ pub fn filter_by_audience_in_scope(
 
 /// The envelope key below which a product group's own schema governs.
 const PRODUCT_GROUP_DATA: &str = "productGroupData";
-
-#[derive(Clone, Copy)]
-struct ScopeContext {
-    root: DocumentScope,
-    current: DocumentScope,
-}
 
 /// The envelope key holding personal-data statements, keyed by the field each one
 /// describes.
@@ -122,17 +120,30 @@ fn visible_personal_data(
     )
 }
 
+/// `payload_from` is how many of `segments` lead to the product group's payload, once the walk is
+/// inside it, so what follows them is a position in that payload. `None` while still in the envelope.
 fn filter_value(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
     prefix: &str,
-    scope: ScopeContext,
+    payload_from: Option<usize>,
     segments: &mut Vec<String>,
     redacted: &mut Vec<String>,
 ) -> serde_json::Value {
+    let scope = match payload_from {
+        Some(_) => DocumentScope::ProductGroupData,
+        None => DocumentScope::Envelope,
+    };
     match data {
         serde_json::Value::Object(map) => {
+            // One value, already covered by the class of the field that holds it.
+            if let Some(from) = payload_from {
+                let position: Vec<&str> = segments[from..].iter().map(String::as_str).collect();
+                if policy.is_language_map(&position, data) {
+                    return data.clone();
+                }
+            }
             let mut filtered = serde_json::Map::new();
             for (key, value) in map {
                 // A root proof is a compact JWS that carries its own payload, which
@@ -140,7 +151,7 @@ fn filter_value(
                 // every audience; the serving layer attaches only the proof that
                 // covers the view it returns.
                 if prefix.is_empty()
-                    && scope.current == DocumentScope::Envelope
+                    && scope == DocumentScope::Envelope
                     && PASSPORT_PROOF_FIELDS.contains(&key.as_str())
                 {
                     continue;
@@ -155,11 +166,7 @@ fn filter_value(
                 // as, and a reader needs the index to find the element.
                 segments.push(key.clone());
                 let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
-                let class = policy.disclosure_for_path_with_root_scope(
-                    &borrowed,
-                    scope.current,
-                    scope.root,
-                );
+                let class = policy.disclosure_for_path(&borrowed, scope);
                 drop(borrowed);
                 // The key itself is classified in the scope it *sits* in; its
                 // children are classified in the scope it *opens*. Crossing at
@@ -167,18 +174,13 @@ fn filter_value(
                 // an envelope field — it is the passport's, not the product
                 // group's, and a schema must not be able to reclassify the
                 // container it is carried in.
-                let child_scope = if scope.current == DocumentScope::ProductGroupData
-                    || key.as_str() == PRODUCT_GROUP_DATA
-                {
-                    DocumentScope::ProductGroupData
-                } else {
-                    DocumentScope::Envelope
-                };
+                let child_payload_from =
+                    payload_from.or_else(|| (key == PRODUCT_GROUP_DATA).then_some(segments.len()));
                 if audience.may_see(class) {
                     let statements;
                     let value = if key == PERSONAL_DATA
                         && prefix.is_empty()
-                        && scope.current == DocumentScope::Envelope
+                        && scope == DocumentScope::Envelope
                     {
                         statements = visible_personal_data(value, policy, audience);
                         &statements
@@ -192,10 +194,7 @@ fn filter_value(
                             policy,
                             audience,
                             &path,
-                            ScopeContext {
-                                root: scope.root,
-                                current: child_scope,
-                            },
+                            child_payload_from,
                             segments,
                             redacted,
                         ),
@@ -219,7 +218,7 @@ fn filter_value(
                     policy,
                     audience,
                     &format!("{prefix}[{i}]"),
-                    scope,
+                    payload_from,
                     segments,
                     redacted,
                 ));

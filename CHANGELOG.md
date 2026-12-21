@@ -42,6 +42,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   add an arm for `AasSubmodelElement::MultiLanguageProperty`, or a wildcard arm where the element
   is of no interest. (#814)
 
+- **`ProductGroupAccessPolicy` gains a public field, `language_map_paths`.** It lists where the
+  schema declares a language map. A struct literal that names every field stops compiling.
+  **Migration:** add `language_map_paths: Default::default()` to a policy written by hand for a
+  payload with no language map. A policy built from a schema fills it. (#814)
+
 - **The battery content table follows version 4 of the Commission's guidance, and three points move
   to the key that states their format.** *Digital Batteries Passport, data points by category*,
   version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
@@ -308,18 +313,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
   dependency. (#814)
 
-- **The access policy classifies a language tag by the field that holds its map, unless a rule
-  names the tag.** A key that is a language tag under a parent takes that field's class. It was
-  compared as a field name with the separators dropped, which read `se-AL` as `seal`, an
-  authority-only envelope field: a public `extinguishingAgent` lost its `se-AL` entry, or became
-  `{}` when that was the only one, and the AAS projection then refused to read it back. A rule
-  that names the tag governs it, whatever the class of the field above: a custom schema that
-  classes `container.en-IE` as restricted under a public `container` has that class applied, and
-  the public audience does not receive the value, in the audience filter and in an SD-JWT VC,
-  where it is selectively disclosable. Tags are compared as tags, in either case, so `en-ie`
-  names `en-IE`, and `seal` is never a rule for `se-AL`. Only a tag that no rule names inherits.
-  The audience filter, the passport view and the SD-JWT VC issuer all classify through that
-  lookup. (#814)
+- **A language map is one value to the audience filter and to the SD-JWT VC issuer.** Both stop at
+  a position the schema marks `x-multilingual`, so the class of its field covers the text whole, in
+  every language it is stated in. Its keys are languages and are never matched as field names, where
+  `se-AL` would answer to a rule for `seal`. `ProductGroupAccessPolicy::is_language_map` is the test
+  both make: the position is compared as the schema writes it, and the value holds language tags and
+  texts and nothing else. Any other value there is walked member by member as before, and so is a map
+  in which a rule of the policy names one of the languages. `ProductGroupAccessPolicy::from_schema`
+  refuses a schema whose mark it cannot apply: one that is not `true`, that sits on a field with
+  members or above another class, or that holds only in a branch of `if`, `anyOf` or `oneOf`.
+  `dpp_domain::localized_text::marks_language_map` reads the mark, for this and for the JSON-LD
+  context. (#814)
 
 - **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
   case, writes it in canonical case, and refuses a tag that is not one through

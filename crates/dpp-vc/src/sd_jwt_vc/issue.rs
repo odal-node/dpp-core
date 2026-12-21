@@ -234,8 +234,7 @@ fn conceal_object(
     for key in object.keys() {
         segments.push(key.clone());
         let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
-        let class =
-            policy.disclosure_for_path_with_root_scope(&borrowed, scope, DocumentScope::Envelope);
+        let class = policy.disclosure_for_path(&borrowed, scope);
         drop(borrowed);
         segments.pop();
         if class != DisclosureClass::Public {
@@ -246,18 +245,8 @@ fn conceal_object(
     // How many members the schema lets this object hold above `Public`. The `_sd` array
     // is padded to that, so a passport that lacks an optional member carries as many
     // digests as one that has it. `0` is no count, and `conceal_to` then rounds to a
-    // bucket. The position is the object's path from the root of the scope's document,
-    // which for `productGroupData` is the path below it, where the schema's keys start.
-    let from_root = segments.iter().map(String::as_str);
-    let position: Vec<&str> = if scope == DocumentScope::ProductGroupData {
-        from_root
-            .skip_while(|segment| *segment != PRODUCT_GROUP_DATA)
-            .skip(1)
-            .collect()
-    } else {
-        from_root.collect()
-    };
-    let at_least = policy.concealable_members(&position, scope);
+    // bucket.
+    let at_least = policy.concealable_members(&position(segments, scope), scope);
 
     let (mut kept, mut produced) = conceal_to(object, |name| hide.contains(name), at_least)?;
     disclosures.append(&mut produced);
@@ -284,6 +273,20 @@ fn conceal_object(
     Ok(kept)
 }
 
+/// Where `segments` leads, from the root of the scope's document: for `productGroupData`, the path
+/// below it, where the schema's keys start.
+fn position(segments: &[String], scope: DocumentScope) -> Vec<&str> {
+    let from_root = segments.iter().map(String::as_str);
+    if scope == DocumentScope::ProductGroupData {
+        from_root
+            .skip_while(|segment| *segment != PRODUCT_GROUP_DATA)
+            .skip(1)
+            .collect()
+    } else {
+        from_root.collect()
+    }
+}
+
 /// Whether any object in `value` carries an `_sd` array.
 fn carries_sd(value: &Value) -> bool {
     match value {
@@ -305,6 +308,13 @@ fn descend(
     segments: &mut Vec<String>,
     disclosures: &mut Vec<Disclosure>,
 ) -> Result<(), SdJwtVcError> {
+    // A language map is one value, already covered by the class of the field that holds it, and the
+    // access filter stops at it too.
+    if scope == DocumentScope::ProductGroupData
+        && policy.is_language_map(&position(segments, scope), value)
+    {
+        return Ok(());
+    }
     match value {
         Value::Object(map) => {
             *map = conceal_object(map, policy, scope, segments, disclosures)?;

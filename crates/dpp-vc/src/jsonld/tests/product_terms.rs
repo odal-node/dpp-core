@@ -5,6 +5,10 @@
 //! `jsonld_product_group_terms.rs`. These pin the reader's own rules, including
 //! the ones that matter only when a schema does something none of today's does.
 
+use std::collections::BTreeSet;
+
+use dpp_domain::access::ProductGroupAccessPolicy;
+use dpp_domain::schemas::VersionedSchemaRegistry;
 use serde_json::{Value, json};
 
 use super::super::product_terms::scope_from_schemas;
@@ -322,4 +326,45 @@ fn property_names_on_an_unmarked_field_still_fail_the_build() {
     scope_of(vec![json!({
         "properties": { "agent": { "propertyNames": { "pattern": "^a" } } }
     })]);
+}
+
+/// The positions `scope` gives a language container, as dotted paths.
+fn language_positions(scope: &Value, into: &mut BTreeSet<String>) {
+    let Some(terms) = scope.as_object() else {
+        return;
+    };
+    for term in terms.values() {
+        if term["@container"] == json!("@language") {
+            let iri = term["@id"]
+                .as_str()
+                .expect("a term with a container has an IRI");
+            let path = iri
+                .strip_prefix("dpp:productGroupData.")
+                .expect("our own IRI");
+            into.insert(path.to_owned());
+        }
+        language_positions(&term["@context"], into);
+    }
+}
+
+/// The context calls a position a language map, and the access policy stops there, on the same
+/// mark. If one read it and the other did not, a text would be linked data in every language and
+/// lose one of them when served, or the reverse.
+#[test]
+fn the_access_policy_and_the_context_agree_on_every_shipped_language_map() {
+    let registry = VersionedSchemaRegistry::new();
+    let mut maps = 0;
+    for (group, version) in registry.list() {
+        let schema = registry.get(group, version).expect("a listed schema");
+        let schema = serde_json::from_str(schema).expect("a schema is JSON");
+        let mut in_context = BTreeSet::new();
+        language_positions(&scope_of(vec![schema]), &mut in_context);
+
+        let policy = ProductGroupAccessPolicy::for_schema_version(group, &version.to_string())
+            .expect("a listed schema gives a policy");
+
+        assert_eq!(in_context, policy.language_map_paths, "{group} {version}");
+        maps += in_context.len();
+    }
+    assert!(maps >= 15, "{maps} maps were compared");
 }

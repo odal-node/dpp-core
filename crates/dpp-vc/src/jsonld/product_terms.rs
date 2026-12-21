@@ -77,14 +77,12 @@
 
 use std::collections::BTreeMap;
 
+use dpp_domain::localized_text::marks_language_map;
 use dpp_domain::schemas::VersionedSchemaRegistry;
 use serde_json::{Map, Value, json};
 
 /// Fields of the group data whose terms are defined outside the generated scope.
 const DEFINED_ELSEWHERE: &[&str] = &["productIdentifier"];
-
-/// The schema annotation that marks a property as a language map.
-const LANGUAGE_MAP_MARK: &str = "x-multilingual";
 
 /// What every generated IRI starts with: our own prefix, then the position's root.
 const IRI_PREFIX: &str = "dpp:productGroupData.";
@@ -162,19 +160,7 @@ fn collect(schema: &Value, root: &Value, label: &str, into: &mut Field, active: 
         return;
     };
 
-    if let Some(mark) = object.get(LANGUAGE_MAP_MARK) {
-        assert!(
-            mark == &Value::Bool(true),
-            "{label} sets `{LANGUAGE_MAP_MARK}` to something other than true, which is a flag \
-             and is false by being left out"
-        );
-        for keyword in ["properties", "items", "$ref", "allOf", "anyOf", "oneOf"] {
-            assert!(
-                !object.contains_key(keyword),
-                "{label} marks a field `{LANGUAGE_MAP_MARK}` and gives it `{keyword}`, but a \
-                 language map has no members of its own"
-            );
-        }
+    if marks_language_map(object).unwrap_or_else(|reason| panic!("{label} {reason}")) {
         into.language_map.get_or_insert_with(|| label.to_owned());
         into.marks += 1;
         return;
