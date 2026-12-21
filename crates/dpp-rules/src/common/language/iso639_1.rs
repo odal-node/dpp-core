@@ -12,6 +12,10 @@
 /// a two-letter tag cannot carry. A tag that names one of them is refused, and the tag of
 /// its successor, where it has one, is the one to store.
 ///
+/// **A code in this table stays in it**, also when the authority withdraws it later. A stored or
+/// signed passport may carry it, and a passport is read against this table: without the code, its
+/// product group data could no longer be read as typed data.
+///
 /// This is a table built by hand and meant to be checked against the registration
 /// authority's list, which is the source of record: this crate downloads nothing. Kept as a
 /// `const` so it stays `no_std` and free of dependencies.

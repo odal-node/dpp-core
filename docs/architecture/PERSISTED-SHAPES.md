@@ -118,6 +118,12 @@ schema version, such as the ten waste items, is the exception that proves the ru
 document holds it yet, so it takes the language-keyed type directly. `LocalizedText` is valid by
 construction and on read, so a stored map that could not have been built cannot be read.
 
+**A code list read against stored data only grows.** A language tag is checked against the ISO
+639-1 and ISO 3166-1 tables each time a passport is read. Removing a code from either table is
+therefore a non-additive change, even when the standard has withdrawn it: a battery passport that
+names it would no longer read as typed data, and a signed one cannot be rewritten. Add new codes,
+and keep the old ones.
+
 ---
 
 ## 4. The escape hatch, and its exact reach

@@ -184,7 +184,7 @@ pub fn issue(
     }
 
     let mut disclosures = Vec::new();
-    let mut segments: Vec<String> = Vec::new();
+    let mut segments: Vec<Option<String>> = Vec::new();
     let concealed = conceal_object(
         object,
         policy,
@@ -224,7 +224,7 @@ fn conceal_object(
     object: &Map<String, Value>,
     policy: &ProductGroupAccessPolicy,
     scope: DocumentScope,
-    segments: &mut Vec<String>,
+    segments: &mut Vec<Option<String>>,
     disclosures: &mut Vec<Disclosure>,
 ) -> Result<Map<String, Value>, SdJwtVcError> {
     // Classify first, so the predicate handed to `conceal` is a lookup rather
@@ -232,8 +232,8 @@ fn conceal_object(
     // keeps it that way.
     let mut hide = std::collections::HashSet::new();
     for key in object.keys() {
-        segments.push(key.clone());
-        let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
+        segments.push(Some(key.clone()));
+        let borrowed: Vec<&str> = segments.iter().flatten().map(String::as_str).collect();
         let class = policy.disclosure_for_path(&borrowed, scope);
         drop(borrowed);
         segments.pop();
@@ -246,7 +246,8 @@ fn conceal_object(
     // is padded to that, so a passport that lacks an optional member carries as many
     // digests as one that has it. `0` is no count, and `conceal_to` then rounds to a
     // bucket.
-    let at_least = policy.concealable_members(&position(segments, scope), scope);
+    let keys: Vec<&str> = position(segments, scope).into_iter().flatten().collect();
+    let at_least = policy.concealable_members(&keys, scope);
 
     let (mut kept, mut produced) = conceal_to(object, |name| hide.contains(name), at_least)?;
     disclosures.append(&mut produced);
@@ -265,7 +266,7 @@ fn conceal_object(
         } else {
             DocumentScope::Envelope
         };
-        segments.push(key.clone());
+        segments.push(Some(key.clone()));
         descend(value, policy, child_scope, segments, disclosures)?;
         segments.pop();
     }
@@ -274,12 +275,13 @@ fn conceal_object(
 }
 
 /// Where `segments` leads, from the root of the scope's document: for `productGroupData`, the path
-/// below it, where the schema's keys start.
-fn position(segments: &[String], scope: DocumentScope) -> Vec<&str> {
-    let from_root = segments.iter().map(String::as_str);
+/// below it, where the schema's keys start. A segment is an object key, or `None` for a step into an
+/// array.
+fn position(segments: &[Option<String>], scope: DocumentScope) -> Vec<Option<&str>> {
+    let from_root = segments.iter().map(Option::as_deref);
     if scope == DocumentScope::ProductGroupData {
         from_root
-            .skip_while(|segment| *segment != PRODUCT_GROUP_DATA)
+            .skip_while(|segment| *segment != Some(PRODUCT_GROUP_DATA))
             .skip(1)
             .collect()
     } else {
@@ -298,14 +300,15 @@ fn carries_sd(value: &Value) -> bool {
 
 /// Walk into a value that stayed in cleartext.
 ///
-/// Arrays add no classification segment and do not change scope — an element
-/// sits exactly where its key sits — which mirrors the access filter's walk so
-/// the two cannot disagree about where a class applies.
+/// Arrays add no classification key and do not change scope — an element sits
+/// exactly where its key sits — which mirrors the access filter's walk so the
+/// two cannot disagree about where a class applies. Only a language map's
+/// position reads the step into one.
 fn descend(
     value: &mut Value,
     policy: &ProductGroupAccessPolicy,
     scope: DocumentScope,
-    segments: &mut Vec<String>,
+    segments: &mut Vec<Option<String>>,
     disclosures: &mut Vec<Disclosure>,
 ) -> Result<(), SdJwtVcError> {
     // A language map is one value, already covered by the class of the field that holds it, and the
@@ -320,9 +323,11 @@ fn descend(
             *map = conceal_object(map, policy, scope, segments, disclosures)?;
         }
         Value::Array(items) => {
+            segments.push(None);
             for item in items {
                 descend(item, policy, scope, segments, disclosures)?;
             }
+            segments.pop();
         }
         _ => {}
     }

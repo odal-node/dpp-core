@@ -43,7 +43,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   is of no interest. (#814)
 
 - **`ProductGroupAccessPolicy` gains a public field, `language_map_paths`.** It lists where the
-  schema declares a language map. A struct literal that names every field stops compiling.
+  schema declares a language map, with `[]` for a step into a list: `notes[]` is a map in each item
+  of `notes`. A struct literal that names every field stops compiling.
   **Migration:** add `language_map_paths: Default::default()` to a policy written by hand for a
   payload with no language map. A policy built from a schema fills it. (#814)
 
@@ -317,11 +318,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   a position the schema marks `x-multilingual`, so the class of its field covers the text whole, in
   every language it is stated in. Its keys are languages and are never matched as field names, where
   `se-AL` would answer to a rule for `seal`. `ProductGroupAccessPolicy::is_language_map` is the test
-  both make: the position is compared as the schema writes it, and the value holds language tags and
-  texts and nothing else. Any other value there is walked member by member as before, and so is a map
+  both make: the position is compared as the schema writes it, lists included, so a mark on the items
+  of a list does not cover an object at the same key, and the value holds language tags and texts and
+  nothing else. Any other value there is walked member by member as before, and so is a map
   in which a rule of the policy names one of the languages. `ProductGroupAccessPolicy::from_schema`
   refuses a schema whose mark it cannot apply: one that is not `true`, that sits on a field with
-  members or above another class, or that holds only in a branch of `if`, `anyOf` or `oneOf`.
+  members or above another class, or that holds only in a branch of `if`, `anyOf` or `oneOf`. It
+  also refuses a property whose name ends in `[]`, which could not be told from a list.
   `dpp_domain::localized_text::marks_language_map` reads the mark, for this and for the JSON-LD
   context. (#814)
 

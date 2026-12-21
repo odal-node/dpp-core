@@ -151,3 +151,33 @@ fn what_is_not_a_language_map_is_concealed_member_by_member() {
         assert_eq!(credential.digests_for_claim("en-IE").len(), 1, "{name}");
     }
 }
+
+/// A list at the key of a single map, and an object at the key of a list of maps, are not what the
+/// schema marked. Their members are concealed, so no text is signed in the clear.
+#[test]
+fn a_list_and_a_single_map_are_not_signed_as_each_other() {
+    let map = json!({ "en-IE": "Sand" });
+    let in_the_clear = |name: &str, declared: &str, note: &Value| {
+        let mut policy = policy(&[("note_text", Disclosure::Public)], Disclosure::Restricted);
+        policy.language_map_paths = BTreeSet::from([declared.to_owned()]);
+        let (_, signed) = issued(name, &policy, &json!({ "note_text": note }));
+        signed.to_string().contains("Sand")
+    };
+
+    assert!(in_the_clear("sdjwtvc-map-one", "note_text", &map));
+    assert!(in_the_clear(
+        "sdjwtvc-map-list",
+        "note_text[]",
+        &json!([map])
+    ));
+    assert!(!in_the_clear(
+        "sdjwtvc-map-one-as-list",
+        "note_text",
+        &json!([map])
+    ));
+    assert!(!in_the_clear(
+        "sdjwtvc-map-list-as-one",
+        "note_text[]",
+        &map
+    ));
+}

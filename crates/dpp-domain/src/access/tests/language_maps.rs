@@ -346,10 +346,10 @@ fn a_key_with_a_dot_is_one_step() {
     .expect("policy");
     let text = json!({ "en-IE": "open" });
 
-    assert!(policy.is_language_map(&["block", "note"], &text));
-    assert!(!policy.is_language_map(&["block.note"], &text));
-    assert!(!policy.is_language_map(&["note"], &text));
-    assert!(!policy.is_language_map(&["outer", "block", "note"], &text));
+    assert!(policy.is_language_map(&[Some("block"), Some("note")], &text));
+    assert!(!policy.is_language_map(&[Some("block.note")], &text));
+    assert!(!policy.is_language_map(&[Some("note")], &text));
+    assert!(!policy.is_language_map(&[Some("outer"), Some("block"), Some("note")], &text));
 }
 
 /// Every map a shipped schema declares is served whole to an audience its field is open to, in a

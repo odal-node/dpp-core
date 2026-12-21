@@ -146,3 +146,70 @@ fn a_mark_is_read_through_a_reference_and_through_items() {
         payload
     );
 }
+
+/// A mark under `items` says nothing about an object at the same key, and a mark on the key says
+/// nothing about a list there. What the schema did not mark is walked member by member.
+#[test]
+fn a_list_of_maps_and_a_single_map_are_two_positions() {
+    let mark = json!({ "x-multilingual": true });
+    let in_a_list = json!({ "x-disclosure": "public", "items": mark });
+    let in_two_lists = json!({ "x-disclosure": "public", "items": { "items": mark } });
+    let single = json!({ "x-disclosure": "public", "x-multilingual": true });
+    let member_of_an_item = json!({
+        "x-disclosure": "public",
+        "items": { "properties": { "title": single } }
+    });
+    let text = json!({ "en-IE": "text" });
+
+    for (declared, matching, others) in [
+        (
+            in_a_list,
+            json!([text]),
+            vec![
+                (text.clone(), json!({})),
+                (json!([[text]]), json!([[{}]])),
+                (json!({ "[]": text }), json!({})),
+            ],
+        ),
+        (
+            in_two_lists,
+            json!([[text]]),
+            vec![(json!([text]), json!([{}])), (text.clone(), json!({}))],
+        ),
+        (single, text.clone(), vec![(json!([text]), json!([{}]))]),
+        (
+            member_of_an_item,
+            json!([{ "title": text }]),
+            vec![
+                (json!({ "title": text }), json!({ "title": {} })),
+                (json!([{ "title": [text] }]), json!([{ "title": [{}] }])),
+            ],
+        ),
+    ] {
+        let policy = default_restricted(&json!({ "properties": { "notes": declared } }))
+            .expect("the schema is read");
+        let seen = |notes: &serde_json::Value| {
+            filter_payload(&json!({ "notes": notes }), &policy, Audience::Public).filtered_data
+        };
+
+        assert_eq!(seen(&matching), json!({ "notes": matching }), "{declared}");
+        for (other, visible) in others {
+            assert_eq!(
+                seen(&other),
+                json!({ "notes": visible }),
+                "{declared} {other}"
+            );
+        }
+    }
+}
+
+/// `[]` after a key is how a position writes a list, so a property that ends in it could not be
+/// told from one.
+#[test]
+fn a_property_named_like_a_list_step_refuses_the_schema() {
+    for name in ["notes[]", "[]"] {
+        let schema = json!({ "properties": { name: { "x-disclosure": "public" } } });
+
+        assert!(default_restricted(&schema).is_none(), "{name}");
+    }
+}
