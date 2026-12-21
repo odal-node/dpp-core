@@ -363,7 +363,17 @@ fn the_access_policy_and_the_context_agree_on_every_shipped_language_map() {
         let policy = ProductGroupAccessPolicy::for_schema_version(group, &version.to_string())
             .expect("a listed schema gives a policy");
 
-        assert_eq!(in_context, policy.language_map_paths, "{group} {version}");
+        // A context names a list's items by the list's own term.
+        let in_policy: BTreeSet<String> = policy
+            .language_map_paths
+            .iter()
+            .map(|steps| {
+                let keys: Vec<&str> = steps.iter().flatten().map(String::as_str).collect();
+                keys.join(".")
+            })
+            .collect();
+
+        assert_eq!(in_context, in_policy, "{group} {version}");
         maps += in_context.len();
     }
     assert!(maps >= 15, "{maps} maps were compared");

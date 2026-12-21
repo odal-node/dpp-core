@@ -366,9 +366,10 @@ fn every_shipped_language_map_goes_with_its_field() {
             for declared in &policy.language_map_paths {
                 maps += 1;
                 let at = |value: serde_json::Value| {
-                    let nested = declared
-                        .rsplit('.')
-                        .fold(value, |inner, step| json!({ step: inner }));
+                    let nested = declared.iter().rev().fold(value, |inner, step| match step {
+                        Some(key) => json!({ key: inner }),
+                        None => json!([inner]),
+                    });
                     json!({ "productGroupData": nested })
                 };
                 let passport = at(json!({ "en-IE": "text", "se-AL": "text" }));
@@ -383,11 +384,11 @@ fn every_shipped_language_map_goes_with_its_field() {
                     };
                     let served = filter_by_audience(&passport, &policy, audience).filtered_data;
                     if field_is_open {
-                        assert_eq!(served, passport, "{declared} for {audience:?}");
+                        assert_eq!(served, passport, "{declared:?} for {audience:?}");
                     } else {
                         assert!(
                             !served.to_string().contains("text"),
-                            "{declared} for {audience:?}: {served}"
+                            "{declared:?} for {audience:?}: {served}"
                         );
                     }
                 }

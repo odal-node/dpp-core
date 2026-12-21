@@ -67,11 +67,15 @@ pub struct ProductGroupAccessPolicy {
     /// The names come from a schema that never described the envelope, so
     /// applying them there was never right.
     pub field_disclosure: HashMap<String, Disclosure>,
-    /// Where the schema declares a language map (`x-multilingual`), as dotted paths from the root of
-    /// `productGroupData` in the schema's own spelling. `[]` after a key steps into a list: `notes[]`
-    /// is a map in each item of `notes`. Read through [`Self::is_language_map`].
+    /// Where the schema declares a language map (`x-multilingual`): the steps that lead there from the
+    /// root of `productGroupData`, `Some` for a key in the schema's own spelling and `None` for a step
+    /// into a list. In JSON, `["notes", null]` is a map in each item of `notes`. Read through
+    /// [`Self::is_language_map`].
+    ///
+    /// Steps and not a dotted path, because a property may be called anything: in a path, one named
+    /// with nothing or with a separator reads as another position, and a mark would open that one.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub language_map_paths: BTreeSet<String>,
+    pub language_map_paths: BTreeSet<Vec<Option<String>>>,
     /// Map of JSON field name → disclosure class that applies **anywhere** in
     /// the document.
     ///
@@ -232,7 +236,7 @@ fn parse_disclosure(token: &str) -> Option<Disclosure> {
 #[derive(Default)]
 struct Collected {
     classes: HashMap<String, Disclosure>,
-    language_map_paths: BTreeSet<String>,
+    language_map_paths: BTreeSet<Vec<Option<String>>>,
     visits: usize,
     refused: bool,
 }
@@ -310,16 +314,14 @@ fn resolve_local_ref<'a>(
     Some((target, pointer.to_owned()))
 }
 
-/// The step into a list, in [`ProductGroupAccessPolicy::language_map_paths`].
-const LIST_STEP: &str = "[]";
-
 /// What [`collect_disclosures`] does with a language map mark where it stands.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 enum LanguageMaps {
-    /// The declaration always applies, at this position. A class goes by its keys alone; a map also
-    /// needs its lists, because a schema can describe a list and an object at one key and mark only
-    /// one of them.
-    Record(String),
+    /// The declaration always applies, at this position, written as
+    /// [`ProductGroupAccessPolicy::language_map_paths`] writes it. A class goes by its keys alone; a
+    /// map also needs its lists, because a schema can describe a list and an object at one key and
+    /// mark only one of them.
+    Record(Vec<Option<String>>),
     /// The declaration applies only when a condition holds. Reading the mark always would open an
     /// ordinary object where it does not, so the schema is refused.
     Refuse,
@@ -329,19 +331,13 @@ enum LanguageMaps {
 }
 
 impl LanguageMaps {
-    fn at_key(&self, name: &str) -> Self {
-        match self {
-            Self::Record(position) if position.is_empty() => Self::Record(name.to_owned()),
-            Self::Record(position) => Self::Record(format!("{position}.{name}")),
-            other => other.clone(),
+    /// One step further: `Some` to a key, `None` into a list.
+    fn after(&self, step: Option<&str>) -> Self {
+        let mut next = self.clone();
+        if let Self::Record(position) = &mut next {
+            position.push(step.map(str::to_owned));
         }
-    }
-
-    fn in_a_list(&self) -> Self {
-        match self {
-            Self::Record(position) => Self::Record(format!("{position}{LIST_STEP}")),
-            other => other.clone(),
-        }
+        next
     }
 
     fn in_a_branch(&self) -> Self {
@@ -350,15 +346,6 @@ impl LanguageMaps {
             other => other.clone(),
         }
     }
-}
-
-/// The steps of a declared position: a key, or `None` into a list.
-fn declared_steps(declared: &str) -> impl Iterator<Item = Option<&str>> {
-    declared.split('.').flat_map(|step| {
-        let key = step.trim_end_matches(LIST_STEP);
-        let lists = (step.len() - key.len()) / LIST_STEP.len();
-        std::iter::once(Some(key)).chain(std::iter::repeat_n(None, lists))
-    })
 }
 
 /// Walk every `properties` map in a schema and record each declared class.
@@ -436,12 +423,14 @@ fn collect_disclosures(
     // could never be applied, and refuses the schema.
     match marks_language_map(object) {
         Ok(false) => {}
-        Ok(true)
-            if *maps != LanguageMaps::Refuse
-                && !object.values().any(contains_disclosure_annotation) =>
-        {
-            if let LanguageMaps::Record(position) = maps {
-                out.language_map_paths.insert(position.clone());
+        Ok(true) if !object.values().any(contains_disclosure_annotation) => {
+            match maps {
+                LanguageMaps::Record(position) if !position.is_empty() => {
+                    out.language_map_paths.insert(position.clone());
+                }
+                LanguageMaps::Ignore => {}
+                // A mark on the payload itself would call all of its fields one text.
+                LanguageMaps::Record(_) | LanguageMaps::Refuse => out.refused = true,
             }
             return;
         }
@@ -466,8 +455,8 @@ fn collect_disclosures(
         for (name, prop) in properties {
             // A dot is the segment separator in a policy path. A property whose name
             // contains one would be read as two segments, and its own rule could
-            // never match it. One that ends like a list step would be read as a list.
-            if name.contains('.') || name.ends_with(LIST_STEP) {
+            // never match it.
+            if name.contains('.') {
                 out.refused = true;
                 continue;
             }
@@ -489,7 +478,7 @@ fn collect_disclosures(
                 root,
                 active_refs,
                 out,
-                &maps.at_key(name),
+                &maps.after(Some(name)),
             );
         }
     }
@@ -505,7 +494,7 @@ fn collect_disclosures(
                 out.refused = true;
             }
         } else {
-            collect_disclosures(child, path, root, active_refs, out, &maps.in_a_list());
+            collect_disclosures(child, path, root, active_refs, out, &maps.after(None));
         }
     }
 
@@ -689,7 +678,7 @@ impl ProductGroupAccessPolicy {
             &schema,
             &mut active_refs,
             &mut collected,
-            &LanguageMaps::Record(String::new()),
+            &LanguageMaps::Record(Vec::new()),
         );
         // A schema that cannot be read in full yields no policy. A partial one would
         // leave the fields it missed to the Public default.
@@ -906,14 +895,16 @@ impl ProductGroupAccessPolicy {
                         .all(|(step, key)| keys_match_normalized(step, key))
                 })
         };
-        self.language_map_paths
-            .iter()
-            .any(|declared| declared_steps(declared).eq(path.iter().copied()))
-            && value.as_object().is_some_and(|entries| {
-                entries.iter().all(|(tag, text)| {
-                    text.is_string() && canonical_language_tag(tag).is_ok() && !ruled(tag)
-                })
+        self.language_map_paths.iter().any(|declared| {
+            declared
+                .iter()
+                .map(Option::as_deref)
+                .eq(path.iter().copied())
+        }) && value.as_object().is_some_and(|entries| {
+            entries.iter().all(|(tag, text)| {
+                text.is_string() && canonical_language_tag(tag).is_ok() && !ruled(tag)
             })
+        })
     }
 
     /// Get the disclosure class for a field, matched by normalized key name

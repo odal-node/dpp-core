@@ -23,7 +23,7 @@ fn policy(fields: &[(&str, Disclosure)], default: Disclosure) -> ProductGroupAcc
             .iter()
             .map(|(field, class)| ((*field).to_owned(), *class))
             .collect(),
-        language_map_paths: BTreeSet::from(["note_text".to_owned()]),
+        language_map_paths: BTreeSet::from([vec![Some("note_text".to_owned())]]),
         envelope_disclosure: HashMap::from([
             ("seal".to_owned(), Disclosure::Conformity),
             ("productGroupData".to_owned(), Disclosure::Public),
@@ -157,27 +157,21 @@ fn what_is_not_a_language_map_is_concealed_member_by_member() {
 #[test]
 fn a_list_and_a_single_map_are_not_signed_as_each_other() {
     let map = json!({ "en-IE": "Sand" });
-    let in_the_clear = |name: &str, declared: &str, note: &Value| {
+    let one = vec![Some("note_text".to_owned())];
+    let in_a_list = vec![Some("note_text".to_owned()), None];
+    let in_the_clear = |name: &str, declared: &Vec<Option<String>>, note: &Value| {
         let mut policy = policy(&[("note_text", Disclosure::Public)], Disclosure::Restricted);
-        policy.language_map_paths = BTreeSet::from([declared.to_owned()]);
+        policy.language_map_paths = BTreeSet::from([declared.clone()]);
         let (_, signed) = issued(name, &policy, &json!({ "note_text": note }));
         signed.to_string().contains("Sand")
     };
 
-    assert!(in_the_clear("sdjwtvc-map-one", "note_text", &map));
-    assert!(in_the_clear(
-        "sdjwtvc-map-list",
-        "note_text[]",
-        &json!([map])
-    ));
+    assert!(in_the_clear("sdjwtvc-map-one", &one, &map));
+    assert!(in_the_clear("sdjwtvc-map-list", &in_a_list, &json!([map])));
     assert!(!in_the_clear(
         "sdjwtvc-map-one-as-list",
-        "note_text",
+        &one,
         &json!([map])
     ));
-    assert!(!in_the_clear(
-        "sdjwtvc-map-list-as-one",
-        "note_text[]",
-        &map
-    ));
+    assert!(!in_the_clear("sdjwtvc-map-list-as-one", &in_a_list, &map));
 }

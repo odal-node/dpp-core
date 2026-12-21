@@ -53,6 +53,10 @@ fn declared_map_paths_survive_policy_serialization() {
                     "type": "object",
                     "x-disclosure": "public",
                     "x-multilingual": true
+                },
+                "notes": {
+                    "x-disclosure": "public",
+                    "items": { "x-multilingual": true }
                 }
             }
         })
@@ -62,12 +66,15 @@ fn declared_map_paths_survive_policy_serialization() {
     policy.default_disclosure = Disclosure::Restricted;
     let serialized = serde_json::to_value(&policy).expect("serialize policy");
 
-    assert_eq!(serialized["languageMapPaths"], json!(["note"]));
+    assert_eq!(
+        serialized["languageMapPaths"],
+        json!([["note"], ["notes", null]])
+    );
     let restored: ProductGroupAccessPolicy =
         serde_json::from_value(serialized).expect("deserialize policy");
 
     assert_eq!(restored.language_map_paths, policy.language_map_paths);
-    let payload = json!({ "note": { "en-IE": "open" } });
+    let payload = json!({ "note": { "en-IE": "open" }, "notes": [{ "en-IE": "open" }] });
     assert_eq!(
         filter_payload(&payload, &restored, Audience::Public).filtered_data,
         payload
@@ -203,13 +210,60 @@ fn a_list_of_maps_and_a_single_map_are_two_positions() {
     }
 }
 
-/// `[]` after a key is how a position writes a list, so a property that ends in it could not be
-/// told from one.
+/// A position is a list of steps and not a text, so no property name can pass for the root, for a
+/// step into a list, or for two keys.
 #[test]
-fn a_property_named_like_a_list_step_refuses_the_schema() {
-    for name in ["notes[]", "[]"] {
-        let schema = json!({ "properties": { name: { "x-disclosure": "public" } } });
+fn a_property_name_stands_only_for_itself() {
+    let text = json!({ "en-IE": "text" });
+    let single = json!({ "x-disclosure": "public", "x-multilingual": true });
+    let holder = json!({ "x-disclosure": "public", "properties": { "note": single } });
+    let list = json!({ "x-disclosure": "public", "items": { "x-multilingual": true } });
 
-        assert!(default_restricted(&schema).is_none(), "{name}");
+    for (schema, marked, not_marked, visible) in [
+        (
+            json!({ "properties": { "": holder, "note": { "x-disclosure": "public" } } }),
+            json!({ "": { "note": text } }),
+            json!({ "note": text }),
+            json!({ "note": {} }),
+        ),
+        (
+            json!({
+                "properties": { "_": { "x-disclosure": "public" } },
+                "items": { "properties": { "note": single } }
+            }),
+            json!([{ "note": text }]),
+            json!({ "": [{ "note": text }] }),
+            json!({ "": [{ "note": {} }] }),
+        ),
+        (
+            json!({ "properties": { "notes[]": single, "notes": { "x-disclosure": "public" } } }),
+            json!({ "notes[]": text }),
+            json!({ "notes": [text] }),
+            json!({ "notes": [{}] }),
+        ),
+        (
+            json!({ "properties": { "notes": list } }),
+            json!({ "notes": [text] }),
+            json!({ "notes": { "[]": text } }),
+            json!({ "notes": {} }),
+        ),
+    ] {
+        let policy = default_restricted(&schema).expect("the schema is read");
+        let seen = |document| filter_payload(document, &policy, Audience::Public).filtered_data;
+
+        assert_eq!(seen(&marked), marked, "{schema}");
+        assert_eq!(seen(&not_marked), visible, "{schema}");
     }
+}
+
+/// The payload holds a product group's fields, so a schema that calls the whole of it one text is
+/// refused.
+#[test]
+fn a_mark_on_the_payload_itself_refuses_the_schema() {
+    let schema = json!({
+        "properties": { "note": { "x-disclosure": "public" } },
+        "allOf": [{ "x-multilingual": true }]
+    });
+
+    assert!(default_restricted(&schema).is_none());
 }
