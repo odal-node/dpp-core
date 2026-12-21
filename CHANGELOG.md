@@ -159,6 +159,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **`SubmissionOutcome` reads every value of the Commission's task status.** The registry's
+  OpenAPI of 18 December 2026 (*DPP Activity Dashboard Service API* 2.0.0) gives a task a
+  `status` of `PENDING`, `PROCESSING`, `COMPLETED` or `ERROR`, and a finished task an
+  `outcome.outcomeResult` of `SUCCEEDED` or `FAILED`. Only the second pair and the web client's
+  `SUCCESS` and `FAILURE` were read, so `COMPLETED` and `ERROR` came back as `Unrecognised`,
+  which is not terminal, and a caller polling on `status` never stopped. The enum gains
+  `Pending` (not terminal), `Completed` and `Error` (both terminal). `Completed` is deliberately
+  not `Success`: a `COMPLETED` task can carry an `outcomeResult` of `FAILED`, as the specification's
+  own example does, and `Error` is a failure of the task rather than a refusal of the passports,
+  so it is not `Failure` either. A value outside these still reads as `Unrecognised`.
+
 - **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
   and `https://user@/x` have user information and no host, and `https://:443/x` has a port and
   no host, so each named nothing to resolve but passed because the authority was not empty. The

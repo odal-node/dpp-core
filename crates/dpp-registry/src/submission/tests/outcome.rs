@@ -9,7 +9,10 @@ use crate::RegistryStatusCode;
 #[test]
 fn submission_outcome_and_record_status_are_separate_vocabularies() {
     for (outcome, wire) in [
+        (SubmissionOutcome::Pending, "PENDING"),
         (SubmissionOutcome::Processing, "PROCESSING"),
+        (SubmissionOutcome::Completed, "COMPLETED"),
+        (SubmissionOutcome::Error, "ERROR"),
         (SubmissionOutcome::Success, "SUCCESS"),
         (SubmissionOutcome::Failure, "FAILURE"),
     ] {
@@ -21,7 +24,10 @@ fn submission_outcome_and_record_status_are_separate_vocabularies() {
     let record = serde_json::to_value(RegistryStatusCode::Registered).unwrap();
     assert_eq!(record, "registered");
     for outcome in [
+        SubmissionOutcome::Pending,
         SubmissionOutcome::Processing,
+        SubmissionOutcome::Completed,
+        SubmissionOutcome::Error,
         SubmissionOutcome::Success,
         SubmissionOutcome::Failure,
     ] {
@@ -29,11 +35,15 @@ fn submission_outcome_and_record_status_are_separate_vocabularies() {
     }
 }
 
-/// A poller asks one question. `Processing` is the only non-terminal state, and
-/// getting that backwards either spins forever or abandons a live submission.
+/// A poller asks one question. `Pending` and `Processing` are the only
+/// non-terminal named states, and getting that backwards either spins forever
+/// or abandons a live submission.
 #[test]
-fn only_processing_is_non_terminal() {
+fn only_pending_and_processing_are_non_terminal() {
+    assert!(!SubmissionOutcome::Pending.is_terminal());
     assert!(!SubmissionOutcome::Processing.is_terminal());
+    assert!(SubmissionOutcome::Completed.is_terminal());
+    assert!(SubmissionOutcome::Error.is_terminal());
     assert!(SubmissionOutcome::Success.is_terminal());
     assert!(SubmissionOutcome::Failure.is_terminal());
 }
@@ -57,9 +67,9 @@ fn submission_receipt_round_trips() {
 /// 🚨 A value the registry sends and this crate does not know is kept, not
 /// refused, and nobody stops polling on it.
 ///
-/// The three names are what the web interface shows. If the API says
-/// `"QUEUED"` instead, a parse error would make a reply that may report a
-/// successful registration indistinguishable from a broken one.
+/// The names are what the web interface and the published schema show. If the
+/// API says `"QUEUED"` instead, a parse error would make a reply that may
+/// report a successful registration indistinguishable from a broken one.
 #[test]
 fn an_unknown_outcome_is_carried_and_not_terminal() {
     let parsed: SubmissionOutcome = serde_json::from_value("QUEUED".into()).unwrap();
@@ -68,7 +78,7 @@ fn an_unknown_outcome_is_carried_and_not_terminal() {
     assert_eq!(parsed.wire_str(), "QUEUED");
     assert_eq!(serde_json::to_value(&parsed).unwrap(), "QUEUED");
 
-    // The known three still read as themselves, not as unknown.
+    // The known names still read as themselves, not as unknown.
     let known: SubmissionOutcome = serde_json::from_value("FAILURE".into()).unwrap();
     assert_eq!(known, SubmissionOutcome::Failure);
 }
@@ -205,6 +215,67 @@ fn both_spellings_of_a_finished_submission_are_terminal() {
     // Written back in the `status` spelling, whichever was read.
     let read: SubmissionOutcome = serde_json::from_value("SUCCEEDED".into()).unwrap();
     assert_eq!(serde_json::to_value(&read).unwrap(), "SUCCESS");
+}
+
+/// 🚨 Every value of the published `TaskStatus` reads as a named outcome, and
+/// only the two that end a task end the polling.
+///
+/// The published values are `PENDING`, `PROCESSING`, `COMPLETED` and `ERROR`.
+/// Read as unknown, `COMPLETED` and `ERROR` would be non-terminal, and a caller
+/// polling on `status` alone would never stop.
+#[test]
+fn every_published_task_status_is_read_and_classified() {
+    for (wire, expected, terminal) in [
+        ("PENDING", SubmissionOutcome::Pending, false),
+        ("PROCESSING", SubmissionOutcome::Processing, false),
+        ("COMPLETED", SubmissionOutcome::Completed, true),
+        ("ERROR", SubmissionOutcome::Error, true),
+    ] {
+        let parsed: SubmissionOutcome = serde_json::from_value(wire.into()).unwrap();
+        assert_eq!(parsed, expected, "{wire}");
+        assert_eq!(parsed.is_terminal(), terminal, "{wire}");
+        // Written back exactly as read: no spelling is rewritten.
+        assert_eq!(parsed.wire_str(), wire);
+        assert_eq!(serde_json::to_value(&parsed).unwrap(), wire);
+    }
+}
+
+/// Every value of the published `TaskOutcomeResult` reads as a terminal outcome.
+#[test]
+fn every_published_task_outcome_result_is_read_as_terminal() {
+    for (wire, expected) in [
+        ("SUCCEEDED", SubmissionOutcome::Success),
+        ("FAILED", SubmissionOutcome::Failure),
+    ] {
+        let parsed: SubmissionOutcome = serde_json::from_value(wire.into()).unwrap();
+        assert_eq!(parsed, expected, "{wire}");
+        assert!(parsed.is_terminal(), "{wire} must end polling");
+    }
+}
+
+/// 🚨 `COMPLETED` says processing finished, not that the registration did.
+///
+/// The published specification's own example is a registration task whose
+/// `status` is `COMPLETED` and whose `outcomeResult` is `FAILED`: refused for a
+/// non-compliant item. A `COMPLETED` read as `Success` would record a
+/// registration that does not exist, so the two fields stay two outcomes.
+#[test]
+fn a_completed_task_is_not_a_success_until_its_outcome_result_says_so() {
+    let task: serde_json::Value = serde_json::json!({
+        "status": "COMPLETED",
+        "outcome": { "outcomeResult": "FAILED" },
+    });
+    let status: SubmissionOutcome = serde_json::from_value(task["status"].clone()).unwrap();
+    let result: SubmissionOutcome =
+        serde_json::from_value(task["outcome"]["outcomeResult"].clone()).unwrap();
+
+    assert_eq!(status, SubmissionOutcome::Completed);
+    assert_ne!(status, SubmissionOutcome::Success);
+    assert!(status.is_terminal());
+    assert_eq!(result, SubmissionOutcome::Failure);
+
+    // `ERROR` is a failure of the task, not the registry ruling on the data.
+    assert_ne!(SubmissionOutcome::Error, SubmissionOutcome::Failure);
 }
 
 /// One row of a registration task's `itemDetails`, in the shape the client
