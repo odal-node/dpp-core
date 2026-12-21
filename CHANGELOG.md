@@ -99,7 +99,33 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   A field named `source` is reserved as an error's cause under the standard error convention,
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
+- **`dpp-registry` takes its routes from the Commission's published OpenAPI specification.** The
+  registry and dashboard documents of 18 December 2026 replace the routes read from the
+  registry's web client. `REGISTRATION_PATH` is now `SUBMISSION_PATH` (`/dpp/submission`, for
+  `POST` and `PUT`), `PRODUCT_GROUPS_PATH` is `/dpp/product-groups`, and
+  `TASK_RESULT_PATH_TEMPLATE` and the invented `STATUS_PATH_TEMPLATE` are removed. A task is read
+  at `TASK_PATH_TEMPLATE` and `TASK_ITEMS_PATH_TEMPLATE`, and a registration's status on its
+  record at `RECORD_PATH_TEMPLATE`. The endpoints' `api_version` is `2.0.0`.
+  `EuRegistryEnvelope` is not the published request body. **Migration:** use the new names, and
+  do not send the envelope to `SUBMISSION_PATH`. (#864)
+
+- **`RegistryBasis` gains `Published`, and what the specification states now carries it.** That
+  covers the routes, the idempotency header, the error statuses and the 409 for a reused key.
+  `is_observed` answers `false` for them. **Migration:** ask `is_backed` whether a value is ours.
+  (#864)
+
+- **`RegistryErrorBody` gains `code`, `status`, `correlation_id` and `timestamp`,** the rest of the
+  published error body, and `is_idempotency_key_reused` reads `code` as well as `sub_code`. A 409
+  with that code means the key was reused with a different request body and nothing was created,
+  not that the request had already succeeded. **Migration:** send the new body under a new key.
+  (#864)
+
 ### Added
+
+- **`dpp-registry` names the registration record routes, the registration identifier and the task
+  types.** `UniqueRegistrationIdentifier` checks the published shape, `TaskType` includes the
+  correction task, and `CORRELATION_ID_HEADER`, `MAX_IDEMPOTENCY_KEY_CHARS` and
+  `MAX_CORRELATION_ID_CHARS` give the header and its limits. (#864)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.

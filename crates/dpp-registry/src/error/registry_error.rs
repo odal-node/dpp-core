@@ -134,6 +134,17 @@ pub enum RegistryValidationError {
         /// What is wrong with it.
         reason: &'static str,
     },
+    /// A value does not have the published shape of a unique registration
+    /// identifier, see
+    /// [`UniqueRegistrationIdentifier`](crate::UniqueRegistrationIdentifier).
+    #[error(
+        "'{value}' is not a unique registration identifier: expected 30 characters such as \
+         URI-JBSW-Y3DP-EHPK-3PXP-7K5A-7"
+    )]
+    InvalidRegistrationIdentifier {
+        /// The value as given.
+        value: String,
+    },
     /// A proof of registration says the registration happened after the proof
     /// reporting it was generated.
     ///
@@ -213,13 +224,12 @@ impl EuRegistryErrorKind {
     /// caller inventing a number for those would be putting a value on the wire
     /// that no registry chose.
     ///
-    /// 🚨 **Every status here is [`RegistryBasis::Assumed`] and that is not a
-    /// placeholder to be quietly upgraded.** It exists so a mock and a real
-    /// adapter make the *same* choice rather than each guessing — the mock being
-    /// the only oracle the adapter is tested against, a disagreement between
-    /// them is invisible. Agreement is all this buys; it is not knowledge of
-    /// what the registry sends. The one status anyone has seen is
-    /// [`STATUS_IDEMPOTENCY_KEY_REUSED`].
+    /// 📄 Each status is the one the Commission's published OpenAPI documents
+    /// give for that failure. A registration the registry refuses *after*
+    /// accepting the request is not among them: the request answers 202 and the
+    /// refusal is the task's business result, so 422 here is a request refused
+    /// on arrival. The documents also give 400, 403, 409 and 413, which have no
+    /// kind of their own.
     ///
     /// Matched exhaustively on purpose. The enum is `#[non_exhaustive]` to
     /// downstream, but inside this crate a new kind must be given a status here
@@ -234,7 +244,10 @@ impl EuRegistryErrorKind {
             Self::RegistryInternalError => 500,
             Self::ConnectionFailed | Self::Timeout | Self::InvalidResponse => return None,
         };
-        Some((status, RegistryBasis::Assumed))
+        let basis = RegistryBasis::Published {
+            on: crate::endpoint::PUBLISHED_ON,
+        };
+        Some((status, basis))
     }
 }
 
@@ -255,23 +268,34 @@ pub struct EuRegistryError {
 
 /// An error body returned by the registry.
 ///
-/// 👁️ **Observed** in the registry's web client (first 2026-09-16, again
-/// 2026-10-14), which reads
-/// `subCode` to recognise a replayed idempotency key and `traceId` to report a
-/// failure to the helpdesk. Both are therefore fields the registry really
-/// sends; the rest of the body's shape is unknown, which is why this models
-/// only those two and carries `message` for anything human-readable.
+/// 📄 **Published** as `ApiErrorMessage`: `message`, `code`, `subCode`,
+/// `status`, `correlationId` and `timestamp`. 👁️ `traceId` is not in it; the
+/// registry's web client reads one and quotes it to the helpdesk.
+///
+/// Every field is optional here, including `message`, which the specification
+/// requires. This is read off a call that failed, and a body missing one field
+/// should still yield the others.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegistryErrorBody {
-    /// A machine-readable discriminator beneath the HTTP status.
+    /// The high-level error code, as `CONFLICT`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// A more precise, domain-specific code beneath it.
     ///
-    /// The only value known by name is
-    /// [`SUB_CODE_IDEMPOTENCY_KEY_REUSED`]. A `String` rather than an enum,
-    /// because a closed set built from one observed member would be a guess
-    /// wearing a type.
+    /// A `String` rather than an enum: the specification gives examples and no
+    /// list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_code: Option<String>,
+    /// The HTTP status, repeated in the body.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<u16>,
+    /// The correlation identifier to quote in a support request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correlation_id: Option<String>,
+    /// When the error was generated, as the registry wrote it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<String>,
     /// The registry's own trace identifier, quotable to the helpdesk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
@@ -282,30 +306,35 @@ pub struct RegistryErrorBody {
 
 /// The HTTP status accompanying [`SUB_CODE_IDEMPOTENCY_KEY_REUSED`].
 ///
-/// 👁️ **The only status in this crate that anyone has actually seen.** Every
-/// other one is [`EuRegistryErrorKind::http_status`]'s, and is ours. Stated as a
-/// constant rather than left inside that mapping because it does not belong to
-/// any [`EuRegistryErrorKind`] — a replayed key is reported by the body's
-/// `subCode`, and there is no `Conflict` kind for it to hang on.
+/// 📄 **Published** as the `Conflict` response. Stated as a constant rather than
+/// left inside [`EuRegistryErrorKind::http_status`] because it does not belong
+/// to any [`EuRegistryErrorKind`]: there is no `Conflict` kind for it to hang
+/// on.
 pub const STATUS_IDEMPOTENCY_KEY_REUSED: u16 = 409;
 
-/// What backs [`STATUS_IDEMPOTENCY_KEY_REUSED`]: the client's check of a 409
-/// against this sub-code, read on the date the client was last read.
-pub const STATUS_IDEMPOTENCY_KEY_REUSED_BASIS: RegistryBasis = RegistryBasis::Observed {
-    on: crate::endpoint::LAST_READ,
+/// What backs [`STATUS_IDEMPOTENCY_KEY_REUSED`].
+pub const STATUS_IDEMPOTENCY_KEY_REUSED_BASIS: RegistryBasis = RegistryBasis::Published {
+    on: crate::endpoint::PUBLISHED_ON,
 };
 
-/// The `subCode` accompanying **409** when an idempotency key is replayed.
+/// The code accompanying **409** when an idempotency key is reused with a
+/// different request body.
 ///
-/// 👁️ Observed in the web client, which treats this case as *already done*: it
-/// keeps the key rather than minting a new one. A caller seeing it should read
-/// the original submission's outcome, not resubmit.
+/// 📄 **Published.** Nothing was created: the key already names another body. A
+/// caller sends the new body under a new key, or sends the first body again,
+/// which answers 202 with the task accepted then.
 pub const SUB_CODE_IDEMPOTENCY_KEY_REUSED: &str = "CONFLICT_IDEMPOTENCY_KEY_ALREADY_USED";
 
 impl RegistryErrorBody {
-    /// Whether this body reports a replayed idempotency key.
+    /// Whether this body reports a reused idempotency key.
+    ///
+    /// The published response calls the value an error code without naming the
+    /// field, so both `subCode`, where the registry's web client reads it, and
+    /// `code` are looked at.
     #[must_use]
     pub fn is_idempotency_key_reused(&self) -> bool {
-        self.sub_code.as_deref() == Some(SUB_CODE_IDEMPOTENCY_KEY_REUSED)
+        [&self.sub_code, &self.code]
+            .into_iter()
+            .any(|code| code.as_deref() == Some(SUB_CODE_IDEMPOTENCY_KEY_REUSED))
     }
 }

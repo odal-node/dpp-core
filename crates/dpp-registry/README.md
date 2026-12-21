@@ -18,19 +18,19 @@ application provides the HTTP adapter that makes the calls, typically by impleme
 
 What the Official Journal fixes has been reconciled against it: registration
 granularity and identifier linking, commodity codes, the operator-identifier scheme,
-asynchronous validation. What it does not fix is still open, because the registry's
-API specification is unpublished:
+asynchronous validation. The Commission published the registry's OpenAPI documents on
+18 December 2026, and the crate follows them in part:
 
-- **Authentication** is the least known part. A token in front of the API fits the act
-  (IR 2026/1778 Art. 2(3) defines an authentication token), but how one is obtained is
-  unpublished, so `RegistryEndpoint::token_endpoint` and any exchange against it are
-  this crate's own construction. Do not treat them as an implementation target. A token
-  also proves nothing about the verified status of Art. 4, which needs a qualified
-  electronic seal or a qualified electronic attestation of attributes.
-- **Endpoint paths** are a mix: some are observed in the registry's own published web
-  client and some are invented. The `endpoint` module documents which is which for each
-  one. An observation is better evidence than an invention, and still not a
-  specification.
+- **Routes, headers and their limits** follow them. The `endpoint` module says for each
+  one whether it is published or this crate's own.
+- **Request and reply types** do not. `EuRegistryEnvelope`, `SubmissionReceipt` and
+  `PassportResult` are not the published bodies.
+- **Authentication** is the least known part. The documents require a bearer token and do
+  not say how one is obtained, so `RegistryEndpoint::token_endpoint` and any exchange
+  against it are this crate's own construction. Do not treat them as an implementation
+  target. A token also proves nothing about the verified status of Art. 4, which needs a
+  qualified electronic seal or a qualified electronic attestation of attributes.
+- **Transfer of a registration** has no published route.
 
 The item-by-item account, settled and open, is the EU Registry Readiness section of
 [`docs/regulatory/COMPLIANCE.md`](../../docs/regulatory/COMPLIANCE.md).

@@ -14,7 +14,8 @@ use super::PassportOutcome;
 /// request also lists each passport's URI (the *Unique Registration
 /// Identifier*); the client shows no such column, so
 /// [`registration_identifier`](Self::registration_identifier) is named by us.
-/// None of this is a published schema.
+/// None of this is a published schema: the published task items are shaped
+/// differently and are not this type.
 ///
 /// # Keyed by the identifier, not by position
 ///

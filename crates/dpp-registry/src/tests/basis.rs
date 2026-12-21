@@ -5,9 +5,11 @@ use super::super::*;
 /// The submission limits, recorded so a batch implementation inherits them
 /// rather than rediscovering them at the registry.
 #[test]
-fn the_observed_submission_limits_are_recorded() {
+fn the_submission_limits_are_recorded() {
     assert_eq!(MAX_PASSPORTS_PER_SUBMISSION, 100);
     assert_eq!(MAX_SUBMISSION_BYTES, 1_073_741_824);
+    assert_eq!(MAX_IDEMPOTENCY_KEY_CHARS, 128);
+    assert_eq!(MAX_CORRELATION_ID_CHARS, 128);
 }
 
 // ── Evidence tier ────────────────────────────────────────────────────────────
@@ -23,25 +25,9 @@ fn the_observed_submission_limits_are_recorded() {
 /// the table would make the table agree with itself.
 #[test]
 fn every_wire_constant_declares_a_basis() {
-    use crate::endpoint::{
-        IDEMPOTENCY_KEY_HEADER, PRODUCT_GROUPS_PATH, REGISTRATION_PATH, STATUS_PATH_TEMPLATE,
-        TASK_RESULT_PATH_TEMPLATE, TASKS_PATH, TASKS_SORT_NEWEST_FIRST, TOKEN_PATH,
-        TRANSFER_PATH_TEMPLATE, basis_of,
-    };
-
-    for declared in [
-        REGISTRATION_PATH,
-        PRODUCT_GROUPS_PATH,
-        TASKS_PATH,
-        TASKS_SORT_NEWEST_FIRST,
-        TASK_RESULT_PATH_TEMPLATE,
-        STATUS_PATH_TEMPLATE,
-        TRANSFER_PATH_TEMPLATE,
-        TOKEN_PATH,
-        IDEMPOTENCY_KEY_HEADER,
-    ] {
+    for declared in PUBLISHED_CONSTANTS.iter().chain(ASSUMED_CONSTANTS) {
         assert!(
-            basis_of(declared).is_some(),
+            endpoint::basis_of(declared).is_some(),
             "{declared} is declared by this crate and states no basis — add it to ENDPOINT_BASIS"
         );
     }
@@ -50,50 +36,77 @@ fn every_wire_constant_declares_a_basis() {
     // constant cannot leave a stale entry behind vouching for a dead route.
     assert_eq!(
         ENDPOINT_BASIS.len(),
-        9,
+        PUBLISHED_CONSTANTS.len() + ASSUMED_CONSTANTS.len(),
         "the table grew or shrank without this test being told"
     );
 }
 
-/// What is observed is observed, and what is not says so.
+/// The wire constants the published documents state.
+const PUBLISHED_CONSTANTS: &[&str] = &[
+    SUBMISSION_PATH,
+    PRODUCT_GROUPS_PATH,
+    RECORDS_PATH,
+    RECORD_PATH_TEMPLATE,
+    RECORD_VERSIONS_PATH_TEMPLATE,
+    RECORD_VERSION_PATH_TEMPLATE,
+    TASKS_PATH,
+    TASKS_SORT_NEWEST_FIRST,
+    TASK_PATH_TEMPLATE,
+    TASK_ITEMS_PATH_TEMPLATE,
+    IDEMPOTENCY_KEY_HEADER,
+    CORRELATION_ID_HEADER,
+];
+
+/// The wire constants nothing backs. A transfer needs *a* route and a token has
+/// to come from somewhere, and naming one is not knowing it.
+const ASSUMED_CONSTANTS: &[&str] = &[TRANSFER_PATH_TEMPLATE, TOKEN_PATH];
+
+/// What is published is published, and what is not says so.
 ///
 /// Pinned per constant rather than counted. A count would still pass if an
-/// invented route were quietly relabelled as observed, which is the single
+/// invented route were quietly relabelled as published, which is the single
 /// change this whole tier exists to make impossible to do silently.
 #[test]
 fn each_route_carries_the_tier_its_prose_claims() {
-    use crate::endpoint::{
-        IDEMPOTENCY_KEY_HEADER, PRODUCT_GROUPS_PATH, REGISTRATION_PATH, STATUS_PATH_TEMPLATE,
-        TASK_RESULT_PATH_TEMPLATE, TASKS_PATH, TASKS_SORT_NEWEST_FIRST, TOKEN_PATH,
-        TRANSFER_PATH_TEMPLATE, basis_of,
-    };
-
-    // Read off the registry's own web client, on the date it was last read.
-    for observed in [
-        REGISTRATION_PATH,
-        PRODUCT_GROUPS_PATH,
-        TASKS_PATH,
-        TASKS_SORT_NEWEST_FIRST,
-        TASK_RESULT_PATH_TEMPLATE,
-        IDEMPOTENCY_KEY_HEADER,
-    ] {
-        let basis = basis_of(observed).expect("declared");
-        assert!(basis.is_observed(), "{observed} is observed");
+    for published in PUBLISHED_CONSTANTS {
+        let basis = endpoint::basis_of(published).expect("declared");
+        assert!(basis.is_published(), "{published} is published");
+        assert!(basis.is_backed(), "{published} is backed");
+        assert!(!basis.is_observed(), "{published} is not an observation");
         assert_eq!(
-            basis.observed_on(),
-            Some("2026-10-20"),
-            "an observation must carry the date it was made"
+            basis.published_on(),
+            Some("2026-12-18"),
+            "a publication must carry its date"
         );
     }
 
-    // Nothing behind them. A registered record needs *a* status route,
-    // transfers need *a* route, a token has to come from somewhere, and naming
-    // one is not knowing it.
-    for assumed in [STATUS_PATH_TEMPLATE, TRANSFER_PATH_TEMPLATE, TOKEN_PATH] {
-        let basis = basis_of(assumed).expect("declared");
-        assert!(!basis.is_observed(), "{assumed} rests on nothing");
+    for assumed in ASSUMED_CONSTANTS {
+        let basis = endpoint::basis_of(assumed).expect("declared");
+        assert!(!basis.is_backed(), "{assumed} rests on nothing");
+        assert_eq!(basis.published_on(), None);
         assert_eq!(basis.observed_on(), None);
     }
+}
+
+/// An observation is backed without being published, and a consumer reading the
+/// serialised basis can tell the two apart.
+#[test]
+fn an_observed_value_is_backed_but_not_published() {
+    let observed = RegistryBasis::Observed { on: "2026-10-20" };
+    assert!(observed.is_backed());
+    assert!(observed.is_observed());
+    assert!(!observed.is_published());
+    assert_eq!(observed.observed_on(), Some("2026-10-20"));
+    assert_eq!(observed.published_on(), None);
+
+    assert_eq!(
+        serde_json::to_value(observed).unwrap(),
+        serde_json::json!({ "basis": "observed", "on": "2026-10-20" })
+    );
+    assert_eq!(
+        serde_json::to_value(RegistryBasis::Published { on: "2026-12-18" }).unwrap(),
+        serde_json::json!({ "basis": "published", "on": "2026-12-18" })
+    );
 }
 
 /// A value this crate never declared answers `None`, not `Assumed`.
@@ -109,11 +122,10 @@ fn an_undeclared_route_has_no_basis_rather_than_a_default_one() {
     assert_eq!(endpoint::basis_of(""), None);
 }
 
-/// The dashboard sorts by `<field>,<direction>`, and the one value the client
-/// sends by default is newest first. A caller builds its query from this value
-/// and reads only the front of a long list on the strength of it, so what it
-/// names is pinned: the field a task carries its submission time under, and the
-/// descending direction.
+/// The dashboard sorts by `<field>,<direction>`, and the default is newest first.
+/// A caller builds its query from this value and reads only the front of a long
+/// list on the strength of it, so what it names is pinned: the field a task
+/// carries its submission time under, and the descending direction.
 #[test]
 fn the_newest_first_sort_is_a_field_and_a_direction() {
     let (field, direction) = endpoint::TASKS_SORT_NEWEST_FIRST
@@ -123,15 +135,13 @@ fn the_newest_first_sort_is_a_field_and_a_direction() {
     assert_eq!(direction, "desc");
 }
 
-/// Every error kind decides its status here, or says it has none — and every
-/// one of those decisions is ours.
+/// Every error kind decides its status here, or says it has none, and each
+/// status is one the published documents give.
 ///
 /// The exhaustive `match` inside `http_status` is what makes a new kind a
-/// compile error rather than a silent default; this is the other half, asserting
-/// that none of the decisions has quietly been dressed up as observed. The only
-/// status anyone has seen is the replayed-key 409.
+/// compile error rather than a silent default; this is the other half.
 #[test]
-fn every_assumed_status_says_it_is_assumed() {
+fn every_status_is_the_published_one() {
     use EuRegistryErrorKind as Kind;
 
     let with_status = [
@@ -144,10 +154,7 @@ fn every_assumed_status_says_it_is_assumed() {
     for (kind, expected) in &with_status {
         let (status, basis) = kind.http_status().expect("this kind is a response");
         assert_eq!(status, *expected, "{kind:?}");
-        assert!(
-            !basis.is_observed(),
-            "{kind:?} claims an observed status; only the replayed-key 409 is observed"
-        );
+        assert!(basis.is_published(), "{kind:?}");
     }
 
     // No response, so no status to report. Inventing one would put a number on
@@ -157,15 +164,11 @@ fn every_assumed_status_says_it_is_assumed() {
     }
 }
 
-/// The one status with something behind it.
+/// The one status that belongs to no error kind.
 #[test]
-fn the_replayed_key_status_is_the_only_observed_one() {
+fn the_reused_key_status_is_published() {
     assert_eq!(STATUS_IDEMPOTENCY_KEY_REUSED, 409);
-    assert!(STATUS_IDEMPOTENCY_KEY_REUSED_BASIS.is_observed());
-    assert_eq!(
-        STATUS_IDEMPOTENCY_KEY_REUSED_BASIS.observed_on(),
-        Some("2026-10-20")
-    );
+    assert!(STATUS_IDEMPOTENCY_KEY_REUSED_BASIS.is_published());
 }
 
 // ── Annex III(l): the service provider reference ─────────────────────────────

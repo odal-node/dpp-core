@@ -4,16 +4,15 @@ use dpp_domain::ProductGroup;
 
 /// The registry's code for batteries.
 ///
-/// 👁️ **Observed** in the registry's web client on 2026-10-14: the registration
-/// screen preselects the group with this code, and the User Guide names
-/// batteries as the first product group open for registration.
+/// 📄 **Published**: the one product group the *DPP Registry Service API* 2.0.0
+/// defines a submission for.
 pub const PRODUCT_GROUP_BATTERIES: &str = "BATTERIES";
 
-/// The registry's code for `group`, or `None` where none has been observed.
+/// The registry's code for `group`, or `None` where none is known.
 ///
-/// `None` is not a code to fall back from. The registry's interface offers
-/// batteries alone, and no other group's code has been seen; filing a
-/// registration under this workspace's own name for the group would name one
+/// `None` is not a code to fall back from. The published submission request is
+/// defined for batteries alone, and no other group's code has been seen; filing
+/// a registration under this workspace's own name for the group would name one
 /// the registry does not list.
 #[must_use]
 pub fn registry_product_group(group: &ProductGroup) -> Option<&'static str> {

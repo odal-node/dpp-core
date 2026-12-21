@@ -3,10 +3,10 @@
 //!
 //! # Why this is modelled before the API that fetches it
 //!
-//! `endpoint` records that the registry API specification is unpublished, and
-//! nothing here invents a retrieval call. But Commission Implementing Regulation
+//! The Commission's published OpenAPI documents give no route for retrieving a
+//! proof, and nothing here invents one. But Commission Implementing Regulation
 //! (EU) 2026/1778 **Art. 9(2)** states the document's content directly, so the
-//! shape does not depend on the specification — only getting hold of one does.
+//! shape does not depend on an API — only getting hold of one does.
 //!
 //! # What makes it different from everything else in this crate
 //!

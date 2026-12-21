@@ -1,17 +1,26 @@
-//! The registration path, idempotency and identifier limits the registry was observed to apply.
+//! The submission routes, idempotency and identifier limits the registry applies.
 
 use super::super::*;
 use super::common::*;
 use chrono::Utc;
 use uuid::Uuid;
 
-/// The registration path was `/registrations`, which was invented. The client
-/// names a different one, so the old value is not merely unverified — it is
-/// wrong, and this is the guard against it drifting back.
+/// The routes as the published documents write them, below `/api/v1`. The web
+/// client's routes, which these replace, are not the documented ones.
 #[test]
-fn the_registration_path_is_the_observed_one() {
-    assert_eq!(REGISTRATION_PATH, "/dpp-registration-requests");
-    assert_ne!(REGISTRATION_PATH, "/registrations");
+fn the_routes_are_the_published_ones() {
+    assert_eq!(SUBMISSION_PATH, "/dpp/submission");
+    assert_eq!(PRODUCT_GROUPS_PATH, "/dpp/product-groups");
+    assert_eq!(RECORDS_PATH, "/dpp/records");
+    assert_eq!(RECORD_PATH_TEMPLATE, "/dpp/records/{id}");
+    assert_eq!(RECORD_VERSIONS_PATH_TEMPLATE, "/dpp/records/{id}/versions");
+    assert_eq!(
+        RECORD_VERSION_PATH_TEMPLATE,
+        "/dpp/records/{id}/versions/{version}"
+    );
+    assert_eq!(TASKS_PATH, "/tasks");
+    assert_eq!(TASK_PATH_TEMPLATE, "/tasks/{id}");
+    assert_eq!(TASK_ITEMS_PATH_TEMPLATE, "/tasks/{id}/items");
 }
 
 /// Idempotency is a header, not an envelope field. Both halves matter: the
@@ -20,6 +29,7 @@ fn the_registration_path_is_the_observed_one() {
 #[test]
 fn idempotency_is_a_header_and_request_id_is_not_it() {
     assert_eq!(IDEMPOTENCY_KEY_HEADER, "Idempotency-Key");
+    assert_eq!(CORRELATION_ID_HEADER, "X-Correlation-Id");
 
     let envelope = EuRegistryEnvelope {
         api_version: "1.0".into(),
@@ -34,31 +44,63 @@ fn idempotency_is_a_header_and_request_id_is_not_it() {
     assert!(json.get("idempotencyKey").is_none());
 }
 
-/// The 409 the web client recognises. A caller seeing it should read the
-/// original submission's outcome rather than resubmit, so recognising it has to
-/// be reliable.
+/// The 409 for a key reused with another body. Nothing was created, so a caller
+/// has to recognise it, under whichever of the two code fields carries it.
 #[test]
-fn a_replayed_idempotency_key_is_recognisable() {
+fn a_reused_idempotency_key_is_recognisable() {
     let body: RegistryErrorBody = serde_json::from_value(serde_json::json!({
         "subCode": "CONFLICT_IDEMPOTENCY_KEY_ALREADY_USED",
         "traceId": "abc123",
     }))
     .unwrap();
-
     assert!(body.is_idempotency_key_reused());
     assert_eq!(body.trace_id.as_deref(), Some("abc123"));
 
+    let coded: RegistryErrorBody = serde_json::from_value(serde_json::json!({
+        "code": "CONFLICT_IDEMPOTENCY_KEY_ALREADY_USED",
+    }))
+    .unwrap();
+    assert!(coded.is_idempotency_key_reused());
+
     let other: RegistryErrorBody = serde_json::from_value(serde_json::json!({
+        "code": "CONFLICT",
         "subCode": "SOMETHING_ELSE",
     }))
     .unwrap();
     assert!(!other.is_idempotency_key_reused());
 
-    // An error body carrying neither field is still readable — the shape beyond
-    // these two is unknown, so absence must not be a parse failure.
+    // An error body carrying none of the fields is still readable, so absence
+    // must not be a parse failure.
     let bare: RegistryErrorBody = serde_json::from_value(serde_json::json!({})).unwrap();
     assert!(!bare.is_idempotency_key_reused());
     assert!(bare.trace_id.is_none());
+}
+
+/// Every field of the published error body is read.
+#[test]
+fn the_published_error_body_is_read_whole() {
+    let body: RegistryErrorBody = serde_json::from_value(serde_json::json!({
+        "message": "The request conflicts with an earlier one.",
+        "code": "CONFLICT",
+        "subCode": "CONFLICT_ASYNC_OPERATION_IN_PROGRESS",
+        "status": 409,
+        "correlationId": "corr-1",
+        "timestamp": "2027-01-02T03:04:05Z",
+    }))
+    .unwrap();
+
+    assert_eq!(
+        body.message.as_deref(),
+        Some("The request conflicts with an earlier one.")
+    );
+    assert_eq!(body.code.as_deref(), Some("CONFLICT"));
+    assert_eq!(
+        body.sub_code.as_deref(),
+        Some("CONFLICT_ASYNC_OPERATION_IN_PROGRESS")
+    );
+    assert_eq!(body.status, Some(409));
+    assert_eq!(body.correlation_id.as_deref(), Some("corr-1"));
+    assert_eq!(body.timestamp.as_deref(), Some("2027-01-02T03:04:05Z"));
 }
 
 /// The number that reversed a design risk. A Digital Link of the shape this

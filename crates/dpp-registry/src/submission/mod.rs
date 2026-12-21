@@ -20,12 +20,13 @@
 //!
 //! # Provenance
 //!
-//! 👁️ **Observed**, not specified, from the registry's *User Guide for
-//! Economic Operators* v1.02 (2026-08-24), chapter 6, re-read against v1.03
-//! (2026-09-16), whose chapter 6 is unchanged. There is no published API
-//! specification. The guide describes the web interface, so these are the
-//! states that interface reports and the limits it enforces; whether the API
-//! names them identically is unverified.
+//! 📄 The task's status and business result, the task types, the item limit and
+//! the all-or-nothing rule are **published** in the Commission's *DPP Registry
+//! Service API* and *DPP Activity Dashboard Service API*, both 2.0.0.
+//!
+//! 👁️ The per-passport result types are older than those documents. They are
+//! shaped after what the registry's web client reads, and are not the published
+//! reply.
 
 mod batch;
 mod error_codes;
@@ -34,16 +35,18 @@ mod outcome;
 mod passport_outcome;
 mod passport_result;
 mod receipt;
+mod task_type;
 #[cfg(test)]
 mod tests;
 
 pub use batch::RegistrationSubmission;
 pub use error_codes::REGISTRATION_ERROR_CODES;
 pub use limits::{
-    MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES,
-    fits_file_limit,
+    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_PASSPORTS_PER_SUBMISSION,
+    MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES, fits_file_limit,
 };
 pub use outcome::SubmissionOutcome;
 pub use passport_outcome::PassportOutcome;
 pub use passport_result::PassportResult;
 pub use receipt::SubmissionReceipt;
+pub use task_type::TaskType;
