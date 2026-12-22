@@ -78,6 +78,8 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
+          # Without its own key, every Maven job shares one cache and only the first to save fills it.
+          cache-dependency-path: .github/oracle/battery-commission/pom.xml
 
       # Every battery passport the workspace emits, as the JSON-LD documents the real
       # serialiser writes: one for each embedded schema version and the group's fixture.

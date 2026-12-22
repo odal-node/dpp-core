@@ -71,6 +71,8 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
+          # Without its own key, every Maven job shares one cache and only the first to save fills it.
+          cache-dependency-path: .github/oracle/jades/pom.xml
 
       - name: Check OpenSSL for the local RFC 3161 test TSA
         run: openssl version
