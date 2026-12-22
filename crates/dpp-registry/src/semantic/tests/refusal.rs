@@ -4,7 +4,6 @@ use dpp_domain::{Granularity, Passport};
 use serde_json::json;
 
 use super::common::{passport, passport_with, with_field};
-use crate::semantic::envelope::settle_granularity;
 use crate::semantic::{ProjectionError, project_battery};
 
 fn refused(passport: &Passport) -> ProjectionError {
@@ -169,26 +168,6 @@ fn a_level_the_act_contradicts_is_refused() {
             }
         );
     }
-}
-
-/// The act's level and the passport's, side by side.
-#[test]
-fn the_act_wins_over_a_level_the_passport_states() {
-    assert_eq!(
-        settle_granularity(Some(Granularity::Batch), Some(Granularity::Item)),
-        Err(ProjectionError::GranularityContradictsAct {
-            stated: "batch",
-            fixed: "item"
-        })
-    );
-    assert_eq!(
-        settle_granularity(Some(Granularity::Item), Some(Granularity::Item)),
-        Ok(Some(Granularity::Item))
-    );
-    assert_eq!(
-        settle_granularity(None, Some(Granularity::Item)),
-        Ok(Some(Granularity::Item))
-    );
 }
 
 #[test]

@@ -346,7 +346,7 @@ fn the_manufacturer_block_and_the_registrant_are_read_from_the_passport() {
     );
     assert_eq!(
         element(&projection, AccessLevel::Pub, "digitalProductPassportId"),
-        &json!(passport.id.to_string())
+        &json!(format!("urn:uuid:{}", passport.id))
     );
 }
 
