@@ -99,7 +99,7 @@ no battery passport, so neither can quietly fall out of the run.
 
 ## Running it
 
-From the repository root, with Java 25, Maven, `jq`, `curl`, `unzip`, `git` and the Rust toolchain:
+From the repository root, with Java 25, Maven, `jq`, `git` and the Rust toolchain:
 
 ```sh
 EMIT_JSONLD_CORPUS=1 cargo test -p dpp-tests --test jsonld_oracle_corpus
@@ -117,10 +117,12 @@ the run works offline. `results.json` in `--out` holds every outcome with the de
 
 ## What is pinned, and why
 
-- **The Commission's ZIP**: URL and sha256 are read from the `pins` of
-  `crates/dpp-vocab/vocabularies/ec-registry-semantic-artifacts.json`, the single source. The Commission
-  replaces its documents under the same link, so a different hash fails the fetch. Zip entries that leave the
-  directory or are links also fail it.
+- **The Commission's release 1.0.0**: `commission-1.0.0.sha256` holds the sha256 of every entry of the ZIP the
+  Commission served until 18 December 2026 (sha256 `46b753cd...`, recorded in
+  `crates/dpp-vocab/vocabularies/ec-registry-semantic-artifacts.json`). That day the Commission replaced the ZIP
+  behind the same link with release 2.0.0, and the host its artefacts name has no DNS record, so release 1.0.0 is
+  read from the copy in `commission-pins.txt` at a full commit. Only the listed files are copied, and a file whose
+  bytes differ fails the fetch, so the copy is trusted for nothing. Release 2.0.0 is not judged here yet.
 - **CIRPASS-2**: `cirpass2-pins.txt` names the full commits of `ontologies-battery` and `ontologies-docs`;
   the fetch proves the checked-out tree is that commit.
 - **Jena 6.3.0** (SHACL): the latest release on Maven Central on 14 December 2026. The SHACL engine
@@ -170,8 +172,9 @@ the run works offline. `results.json` in `--out` holds every outcome with the de
 
 ## Licences
 
-The Commission's ZIP is EUPL-1.2 (the `dct:license` of its vocabulary files) and this repository is Apache-2.0, so
-nothing from the ZIP is committed here: it is downloaded at run time, checked, and read. CIRPASS-2's two repositories
+The Commission's release 1.0.0 is EUPL-1.2 (the `dct:license` of its vocabulary files) and this repository is
+Apache-2.0, so nothing of it is committed here: it is fetched at run time, checked file by file, and read.
+`commission-1.0.0.sha256` holds only file names and their hashes. CIRPASS-2's two repositories
 are Apache-2.0 (their `LICENSE` files) and are fetched the same way; nothing of theirs is committed either.
 `expected.json` holds message identifiers and verdicts only. The Commission and CIRPASS-2 are named as the sources
 of what is judged.
