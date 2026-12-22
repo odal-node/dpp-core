@@ -409,6 +409,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `dpp-plugin-sdk` answers `PluginError::UnsupportedSchemaVersion` when the context names a version
   outside its range, also when the host did not check. (#876)
 
+- **`PluginHost::compute` takes the date whose law governs the product.** `ComplianceRegistry::compute`
+  has always been given it, and a registry that hands the work to a plugin had no way to pass it on.
+  **Migration:** pass `law_in_force_on` through, and hand it to the plugin as
+  `PluginContext::law_in_force_on`. Pass `None` when no date is known, and never today's date. (#878)
+
 ### Added
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
@@ -861,6 +866,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **The text of `PluginError::ValidationErrors` can be read.** It lists each failure as
   `field: message (code)`, where it printed the Rust type. (#875)
+
+- **A battery whose placing date stands only on the passport is assessed under the right law.** The
+  battery plugin read the date from the battery data alone. With the date on the passport and not
+  repeated in the data, it left out the recycled-content check of Art. 8 of Regulation (EU)
+  2023/1542 and reported that the date was missing. It now takes the date its host gives, and
+  refuses a battery whose data states a different one, as `BatteryData` does. (#878)
 
 ## [0.25.0] - 2026-12-07
 

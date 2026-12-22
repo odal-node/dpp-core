@@ -27,9 +27,9 @@ use dpp_plugin_sdk::rules::batteries::passport_content::{
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
-    PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    PluginFieldError, PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
-use dpp_plugin_sdk::validate::{Validator, num};
+use dpp_plugin_sdk::validate::{Validator, num, str_of};
 use serde_json::{Value, json};
 
 mod recycled_content;
@@ -63,7 +63,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
     fn validate_input(
         &self,
         input: &PluginInput,
-        _context: &PluginContext,
+        context: &PluginContext,
     ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
@@ -91,7 +91,8 @@ impl DppProductGroupPlugin for BatteryPlugin {
             .optional_pct("roundTripEfficiencyAtHalfCycleLifePct")
             .optional_pct("renewableContentPct")
             .optional_pct("capacityThresholdForExhaustionPct")
-            .finish()
+            .finish()?;
+        one_placing_date(input, context)
     }
 
     fn calculate_metrics(
@@ -129,10 +130,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
 
         let mut warnings: Vec<PluginFinding> = Vec::new();
 
-        warnings.extend(annex_xiii_content_findings(input, battery_type));
+        warnings.extend(annex_xiii_content_findings(input, context, battery_type));
         warnings.extend(annex_vii_state_of_health_finding(input, battery_type));
         warnings.extend(recycled_content::recycled_content_findings(
             input,
+            placed_on_market(input, context),
             battery_type,
             chemistry,
             declared,
@@ -215,13 +217,17 @@ impl DppProductGroupPlugin for BatteryPlugin {
 /// A field whose obligation turns on a fact the payload does not state (today,
 /// `dueDiligenceUrl`, on the placing date and the Art. 47 declaration) gets one
 /// finding per missing fact, because the host refuses the publish for the same
-/// reason. The placing date is the exception the finding has to admit: the
-/// host also accepts it from the passport itself, which a plugin is never
-/// shown, so its finding says the publish is refused only if the passport does
-/// not state it either.
-fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<PluginFinding> {
+/// reason. The placing date may stand on the passport instead, and the host then
+/// gives it in the context. A host that gives none may not have a passport yet, so
+/// the finding says the publish is refused only if the passport does not state the
+/// date either.
+fn annex_xiii_content_findings(
+    input: &PluginInput,
+    context: &PluginContext,
+    battery_type: &str,
+) -> Vec<PluginFinding> {
     let mut out = Vec::new();
-    let facts = content_facts(input);
+    let facts = content_facts(input, context);
 
     // A dotted name is a member of an object, absent when the object or the
     // member is. Text that is only whitespace states nothing, so it is absent too,
@@ -298,8 +304,8 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
         let source = fact.field();
         let consequence = match fact {
             MissingFact::PlacingDate => {
-                "publishing will be refused unless the passport itself states the date, which \
-                 this check cannot see"
+                "publishing will be refused unless the passport itself states the date, and this \
+                 check was given none"
             }
             MissingFact::OperatorScope => "publishing will be refused until it is stated",
         };
@@ -317,7 +323,39 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     out
 }
 
-/// The facts the content table's scheduled rows read, off the payload.
+/// The day this battery was placed on the market: as the host gives it, or else as
+/// the battery's own data states it.
+///
+/// It decides which law governs the battery. [`one_placing_date`] has refused two
+/// that differ, so the order they are read in decides nothing.
+fn placed_on_market(input: &PluginInput, context: &PluginContext) -> Option<CalendarDate> {
+    let read = |text: Option<&str>| text.and_then(CalendarDate::parse_iso);
+    read(context.law_in_force_on.as_deref()).or_else(|| read(str_of(input, "placedOnMarketDate")))
+}
+
+/// Refuse a battery whose data and whose passport give two different placing dates,
+/// as the domain type does.
+fn one_placing_date(input: &PluginInput, context: &PluginContext) -> Result<(), PluginError> {
+    let (Some(stated), Some(given)) = (
+        str_of(input, "placedOnMarketDate"),
+        context.law_in_force_on.as_deref(),
+    ) else {
+        return Ok(());
+    };
+    if CalendarDate::parse_iso(stated).is_none() || stated == given {
+        return Ok(());
+    }
+    Err(PluginError::ValidationErrors(vec![PluginFieldError {
+        field: "/placedOnMarketDate".into(),
+        code: "conflict".into(),
+        message: format!(
+            "placedOnMarketDate is {stated} and the passport says {given}; the date decides \
+             which law governs the battery, so it cannot have two values"
+        ),
+    }]))
+}
+
+/// The facts the content table's scheduled rows read, off the payload and the context.
 ///
 /// Each is read strictly, and anything unreadable is absent rather than
 /// guessed: a malformed date is no date, and an unrecognised declaration is no
@@ -325,7 +363,7 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
 /// [`recycled_content`]'s Art. 8(4) reader does, because Art. 47's second
 /// paragraph sets the same condition: a repurposed, re-used or remanufactured
 /// battery was on the market before that operation.
-fn content_facts(input: &PluginInput) -> BatteryFacts {
+fn content_facts(input: &PluginInput, context: &PluginContext) -> BatteryFacts {
     let text = |key: &str| input.get(key).and_then(Value::as_str);
     let second_life = match text("batteryStatus") {
         Some("repurposed" | "re-used" | "remanufactured") => {
@@ -334,7 +372,7 @@ fn content_facts(input: &PluginInput) -> BatteryFacts {
         _ => DueDiligenceSecondLife::None,
     };
     BatteryFacts {
-        placed_on_market: text("placedOnMarketDate").and_then(CalendarDate::parse_iso),
+        placed_on_market: placed_on_market(input, context),
         second_life,
         operator_scope: text("dueDiligenceOperatorScope").and_then(OperatorScope::from_wire),
     }

@@ -3,5 +3,6 @@
 mod annex;
 mod art8_declaration;
 mod metrics;
+mod placing_date;
 mod recycled_content;
 mod validation;

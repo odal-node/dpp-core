@@ -1,5 +1,7 @@
 //! `PluginHost` port — delegates compliance computation to loaded Wasm product group plugins.
 
+use chrono::NaiveDate;
+
 use crate::compliance::{ComplianceError, ComplianceResult};
 use crate::product_group::ProductGroupData;
 
@@ -19,12 +21,20 @@ pub trait PluginHost: Send + Sync {
     /// Returns true if a Wasm plugin is currently loaded for `product_group_key`.
     fn has_plugin(&self, product_group_key: &str) -> bool;
 
-    /// Invoke the loaded plugin for `product_group_key` with the given `data`.
+    /// Invoke the loaded plugin for `product_group_key` with the given `data`, under
+    /// the law in force on `law_in_force_on`, the day the product was placed on the
+    /// market.
+    ///
+    /// An implementation hands the date to the plugin in its context. `None` says
+    /// that no date is known, and is handed on as that: a plugin then reports what it
+    /// could not decide. Putting today's date in its place would judge the product by
+    /// a law that does not apply to it.
     ///
     /// Returns `ComplianceErrorKind::UnknownProductGroup` if no plugin is loaded.
     fn compute(
         &self,
         product_group_key: &str,
         data: &ProductGroupData,
+        law_in_force_on: Option<NaiveDate>,
     ) -> Result<ComplianceResult, ComplianceError>;
 }
