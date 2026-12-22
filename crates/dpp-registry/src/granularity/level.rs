@@ -108,7 +108,17 @@ impl RegistrationLevel {
     /// this crate cannot know which is the case. The delegated act for the
     /// product group is what settles it.
     pub fn validate(&self) -> Result<(), RegistryValidationError> {
-        for (field, value) in [("modelId", &self.model_id), ("batchId", &self.batch_id)] {
+        self.validate_named("modelId", "batchId")
+    }
+
+    /// [`validate`](Self::validate), with the two identifiers reported under the
+    /// names the caller's body gives them.
+    pub(crate) fn validate_named(
+        &self,
+        model: &'static str,
+        batch: &'static str,
+    ) -> Result<(), RegistryValidationError> {
+        for (field, value) in [(model, &self.model_id), (batch, &self.batch_id)] {
             if value.as_ref().is_some_and(|v| v.trim().is_empty()) {
                 return Err(RegistryValidationError::MissingRequiredField(field.into()));
             }
@@ -118,7 +128,7 @@ impl RegistrationLevel {
         if self.batch_id.is_some() && self.granularity.rank() < Granularity::Batch.rank() {
             return Err(RegistryValidationError::GranularityMismatch {
                 granularity: self.granularity.wire_str(),
-                identifier: "batchId",
+                identifier: batch,
             });
         }
 
