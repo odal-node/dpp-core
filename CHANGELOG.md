@@ -324,7 +324,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   in which a rule of the policy names one of the languages. `ProductGroupAccessPolicy::from_schema`
   refuses a schema whose mark it cannot apply: one that is not `true`, that sits on a field with
   members or above another class, that holds only in a branch of `if`, `anyOf` or `oneOf`, or that
-  covers the whole payload.
+  covers the whole payload. A mark under `additionalProperties`, or under a keyword the policy does
+  not read, such as `patternProperties`, refuses nothing and gives no position: the values there are
+  walked member by member.
   `dpp_domain::localized_text::marks_language_map` reads the mark, for this and for the JSON-LD
   context. (#814)
 
