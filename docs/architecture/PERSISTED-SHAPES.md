@@ -180,6 +180,36 @@ only what it changed. Nothing in this repository can see a consumer get this wro
 is why the release checklist runs one before publishing ([RELEASE.md](../governance/RELEASE.md),
 step 10).
 
+**Reading may ignore what it does not know. Saving may not.** `Passport` ignores an unknown
+key so that a document written by a newer build stays readable. After a rollback, during a
+rolling upgrade, or when two releases share one store, an older build reads such a document,
+changes it, and would write back only what it read. So `from_stored` compares the document
+with what this build would write back, and records what is missing in `Passport::left_out`, as
+JSON pointers:
+
+- a key at any depth, in the envelope or in `productGroupData`, whatever schema version the
+  document names;
+- a value read as a catch-all. An unknown battery chemistry reads as `Other`, and saving that
+  would replace the declared one. Every `#[serde(other)]` variant is named `Other`, and a test
+  holds that, because the comparison knows it by that name.
+
+A document that went through a lens is compared after it, and a payload kept as `Unread` is
+written back unchanged. The passport can be read and shown. Publishing it, for the first time or
+again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names every
+pointer. Suspending, retiring, deactivating and superseding it are not refused: they change only
+the status, and a recall must not wait for a newer build. A store that writes whole documents
+calls `Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
+before it writes a copy: nothing in this repository can see one that does not. A newer schema version is no reason to refuse on its own; a passport read in full
+can be saved.
+
+A type that starts to write a stored value in another place, as `ComponentRef` did when it took
+the bare reference into `reference`, must say so in `crates/dpp-domain/src/passport/left_out.rs`.
+Otherwise the stored key looks lost, and every document that holds it can no longer be saved. The
+same file lists the fields inside the envelope's objects that are not written when they are empty.
+
+The check protects only a build that has it. An older release without it must not write to a
+store that a newer one has used.
+
 ---
 
 ## 5. The second surface: stored is not the only one
@@ -225,7 +255,8 @@ rewrite, and does not change RFC 8785 canonical bytes within its exact-integer r
 ## 6. What is enforced, and what is not
 
 `schema_compat.rs` holds one frozen document per `(product group, schema version)` and
-asserts that each still reads through `from_stored`. A fixture is written once and never
+asserts that each still reads through `from_stored`, and that writing the reading back loses
+nothing. A fixture is written once and never
 regenerated, because, in the file's own words, *a fixture regenerated from the current
 schema would agree with the current schema by construction and could not catch anything.*
 
@@ -256,7 +287,8 @@ and `Passport::from_stored` refuses any document carrying one with
 check and still drops the key silently.
 
 `removed_envelope_keys_name_real_replacements` holds the list to `PASSPORT_WIRE_KEYS`.
-Nothing checks that a rename was added to it in the first place, so forgetting is silent.
+Nothing checks that a rename was added to it in the first place. A document with a forgotten key
+reads without it, and only saving it is refused (§4).
 
 ---
 

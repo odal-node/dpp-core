@@ -97,6 +97,7 @@ pub fn base_passport(
         responsible_operator: None,
         facility: None,
         seal: None,
+        left_out: Default::default(),
     }
 }
 

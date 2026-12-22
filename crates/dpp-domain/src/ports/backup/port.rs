@@ -29,6 +29,11 @@ pub trait BackupCopyPort: Send + Sync {
     /// Called on the `Draft → Published` transition. The passport's JWS
     /// signature MUST be present (i.e. the passport has been signed).
     ///
+    /// 🚨 A copy made from a passport this build did not read in full is an
+    /// incomplete copy. An implementation calls
+    /// [`Passport::check_nothing_left_out`] before it writes, here and in
+    /// [`update`](Self::update).
+    ///
     /// `retention_years` is derived from the applicable delegated act
     /// (typically 10–15 years after the product's end of life).
     async fn store(

@@ -252,6 +252,49 @@ fn every_frozen_document_still_reads_through_from_stored() {
     );
 }
 
+/// **Reading a frozen document and writing it back loses nothing.**
+///
+/// The other half of the tripwire above. A field that is removed from a type
+/// while stored documents still carry it breaks no read: the key is ignored, and
+/// it is gone the next time the passport is saved. It shows up here.
+///
+/// Some battery documents are the exception, and a correct one:
+/// they declare the chemistry `x`, which no build knows. It is read as `Other`,
+/// and saving that would replace what the document declares.
+#[test]
+fn every_frozen_document_survives_a_read_and_a_write() {
+    let lenses = LensRegistry::new();
+    let catalog = ProductGroupCatalog::new();
+    let mut compared = 0;
+
+    for (product_group, version) in declared_versions() {
+        let Some(fixture) = load_fixture(&product_group, &version) else {
+            continue; // reported by the fixture-presence test
+        };
+        let unknown_chemistry = fixture.get("batteryChemistry") == Some(&Value::from("x"));
+        let doc = stored_passport(&product_group, &version, fixture);
+        let passport = Passport::from_stored(doc, &lenses, &catalog)
+            .unwrap_or_else(|error| panic!("{product_group} v{version}: {error}"));
+
+        let read_as_typed = !matches!(
+            passport.product_group_data,
+            Some(dpp_domain::product_group::ProductGroupData::Unread { .. })
+        );
+        let expected: &[&str] = if unknown_chemistry && read_as_typed {
+            &["/productGroupData/batteryChemistry"]
+        } else {
+            &[]
+        };
+        assert_eq!(
+            passport.left_out.pointers(),
+            expected,
+            "{product_group} v{version}"
+        );
+        compared += 1;
+    }
+    assert_eq!(compared, declared_versions().len());
+}
+
 // ── Freezing ─────────────────────────────────────────────────────────────────
 
 /// Write a fixture for any declared version that lacks one.

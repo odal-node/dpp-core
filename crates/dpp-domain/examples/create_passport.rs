@@ -149,6 +149,7 @@ fn main() {
         responsible_operator: None,
         facility: None,
         seal: None,
+        left_out: Default::default(),
     };
 
     println!("Created passport: {}", passport.id);

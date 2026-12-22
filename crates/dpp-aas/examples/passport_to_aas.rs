@@ -123,6 +123,7 @@ fn main() {
         responsible_operator: None,
         facility: None,
         seal: None,
+        left_out: Default::default(),
     };
 
     // The shell names the asset after the scheme that issued its identifier, so
