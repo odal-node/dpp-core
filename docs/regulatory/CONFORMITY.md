@@ -299,6 +299,7 @@ contract between the two includes:
 | Transfer of responsibility | `crates/dpp-tests/tests/transfer_of_responsibility.rs` | Transfer chain, provenance, error cases |
 | Audience gatekeeping | `crates/dpp-tests/tests/access_gatekeeping.rs` | All three audiences, edge cases, custom policies |
 | Schema conformity | `crates/dpp-tests/tests/schema_conformity.rs` | Schema validity and textile field-set regression; not a conformity check |
+| Compiled plugins | `plugin-conformance/tests/compiled_plugins.rs` | Each compiled plugin in a runtime with nothing granted: contract, declared schema versions, repeatable answers, input that makes no sense |
 | Unit tests | The `tests/` directory of each module, `src/<module>/tests/` | Every crate |
 
 ## CI gate
@@ -326,7 +327,7 @@ oracle suites in their own workflows.
    application.
 4. **Wasm plugins** are outside the Cargo workspace. `just check` still formats, lints and
    tests them through their own recipes, and the `wasm-build.yml` workflow compiles
-   every plugin to a WebAssembly component.
+   every plugin to a WebAssembly component and runs it.
 
 ## Contact
 

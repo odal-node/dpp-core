@@ -160,6 +160,9 @@ repository and assert in a test that it equals `dpp_plugin_traits::WIT`. Give th
 nothing to link: a plugin that needs something then fails to start, even if the check above
 was forgotten.
 
+[`plugin-conformance/`](../../plugin-conformance) is such a host, as small as the contract
+allows.
+
 ---
 
 ## 3. Available plugins
@@ -223,6 +226,10 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
    as [CONTRIBUTING.md §6](../../CONTRIBUTING.md#6-changing-a-schema) describes.
 5. Add unit tests for the trait implementation. They run on your own machine with
    `cargo test`.
+6. Run `just run-plugins`. It loads each compiled plugin in a runtime with nothing granted
+   and gives it the frozen documents of every schema version, so a plugin that asks for
+   something, serves another product group than its name says, or declares versions it does
+   not accept fails there.
 
 The plugin receives the product group data parsed from JSON, validates the regulatory
 fields, runs the compliance calculations, and returns a `PluginResult`. It is deterministic:

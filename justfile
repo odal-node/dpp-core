@@ -58,15 +58,16 @@ fmt-check:
 # explicitly allowed — but nothing had ever looked, which for a crate other
 # people vendor is the part that mattered.
 #
-# 🚨 All three workspaces, not the root alone. `plugins/` and `fuzz/` have their own
-# lockfiles and manifests, and a scan of the root reads neither of them: both were
-# unchecked for advisories, licences and bans until this looped over them. Every
+# 🚨 All four workspaces, not the root alone. `plugins/`, `fuzz/` and
+# `plugin-conformance/` have their own lockfiles and manifests, and a scan of the root
+# reads none of them: the first two were unchecked for advisories, licences and
+# bans until this looped over them. Every
 # workspace is scanned before the recipe fails, so one run names every finding.
 audit:
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    for ws in . plugins fuzz; do
+    for ws in . plugins fuzz plugin-conformance; do
         echo "== $ws"
         cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
         cargo deny --manifest-path "$ws/Cargo.toml" check bans licenses sources || rc=1
@@ -84,19 +85,19 @@ audit:
 # the daily advisory run keep scanning the **old** graph — authoritative-looking
 # and wrong, which is the failure this whole branch is about. `--locked` fails
 # instead of silently re-resolving. Regenerate with `just lock-regen`, never by
-# hand. One per workspace, matching the three tracked lockfiles.
+# hand. One per workspace, matching the four tracked lockfiles.
 lock-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz; do
+    for ws in . plugins fuzz plugin-conformance; do
         (cd "$ws" && cargo metadata --locked --format-version 1 > /dev/null) || {
             echo "ERROR: $ws/Cargo.lock does not match $ws/Cargo.toml. Run 'just lock-regen' and commit the lockfile."
             exit 1
         }
     done
-    echo "3 lockfiles match their manifests."
+    echo "4 lockfiles match their manifests."
 
-# Bring all three lockfiles back in line with their manifests, moving only what a
+# Bring all four lockfiles back in line with their manifests, moving only what a
 # changed requirement forces.
 #
 # The repair for `lock-check`. A manifest edit (a Dependabot bump of a version in
@@ -113,13 +114,13 @@ lock-check:
 lock-regen:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz; do
+    for ws in . plugins fuzz plugin-conformance; do
         (cd "$ws" && cargo update --workspace)
     done
 
 # The `pre-release-hook` in `crates/dpp-tests/Cargo.toml`, run by cargo-release
 # before it commits or publishes anything: refuse a checkout that is not
-# origin's main, refuse a commit whose image build did not pass, relock the two
+# origin's main, refuse a commit whose image build did not pass, relock the three
 # workspaces beside this one, then package every publishable crate. Packaging is
 # last, and it is the step that stops a crate that cannot be packaged before the
 # first crate is published.
@@ -147,10 +148,10 @@ relock:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "${DRY_RUN:-false}" = "true" ]; then
-        echo "dry run: leaving the plugins and fuzz lockfiles alone."
+        echo "dry run: leaving the lockfiles beside the root alone."
         exit 0
     fi
-    for ws in plugins fuzz; do
+    for ws in plugins fuzz plugin-conformance; do
         (cd "$ws" && cargo update --workspace)
     done
 
@@ -466,7 +467,7 @@ check: fmt-check lint fmt-check-plugins lint-plugins test test-doc test-plugins 
 # branch being merged into, and never fails, for the same reason.
 
 # Everything CI runs, plus docs. Run before pushing; `check` is the inner loop.
-ci: check wasm-build build-plugins test-count package-check
+ci: check wasm-build run-plugins test-count package-check
 
 # `dpp-registry`, `dpp-domain`, `dpp-digital-link` and `dpp-aas` are consumed from
 # WebAssembly, so none of them may reach for a host-only facility (platform
@@ -523,6 +524,17 @@ build-plugins prefix=PLUGIN_PREFIX:
     done
     [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
     echo "All $built plugins built."
+
+# Run every compiled plugin the way a host does: in a WebAssembly runtime, with nothing
+# granted, on the frozen documents of every schema version.
+#
+# `test-plugins` calls the Rust code on this machine. Nothing else runs what is shipped,
+# the component. Not part of `check`, because a cold build of the runtime takes minutes;
+# `ci` and the plugin job in CI run it.
+run-plugins: build-plugins
+    cd plugin-conformance && cargo fmt --check
+    cd plugin-conformance && cargo clippy --locked --all-targets -- -D warnings
+    cd plugin-conformance && cargo test --locked
 
 # Build a single product-group plugin and print the artifact path.
 # Usage: just build-plugin product-group-battery   or just build-plugin battery

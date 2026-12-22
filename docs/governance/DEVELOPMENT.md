@@ -26,6 +26,7 @@ Optional:
 ```bash
 just build          # release build of every workspace crate
 just build-plugins  # build the product group plugins as WebAssembly components
+just run-plugins    # build them, then run each compiled plugin as a host does
 ```
 
 The build must succeed with **nothing running**: no database, no Redis, no environment

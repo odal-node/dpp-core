@@ -87,9 +87,9 @@ Before running `cargo release`:
    otherwise see. Check that the dry run shows `Replacing in ../../plugins/Cargo.toml` with
    the version you mean to ship, and the `relock` hook's dry-run line. The lockfiles move
    only on `--execute`, where the release commit names `plugins/Cargo.toml`,
-   `plugins/Cargo.lock` and `fuzz/Cargo.lock`. When the version bump comes in on a feature
-   pull request, that pull request does the same by hand: edit the line and run
-   `just relock`.
+   `plugins/Cargo.lock`, `fuzz/Cargo.lock` and `plugin-conformance/Cargo.lock`.
+   When the version bump comes in on a feature pull request, that pull request does the
+   same by hand: edit the line and run `just relock`.
 10. **A consumer passes against this commit.** A published crate cannot be taken back: a
     yank only stops new lockfiles resolving to it. And this repository's suites cannot
     see how a consumer stores what it returns. A lens every suite here passes can still

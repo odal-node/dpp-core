@@ -9,7 +9,7 @@ on:
     # Everything the two jobs build from: the crates they compile by path (as
     # `cargo tree` lists them for each target), the workspace manifest the
     # crates take their dependencies from, the lockfile, which a dependency bump
-    # changes alone (the plugins have their own, under `plugins/`), the cargo
+    # changes alone (the plugins and the program that runs them have their own), the cargo
     # config that sets the wasm32 flags, the toolchain, and this file.
     paths:
       - "crates/dpp-registry/**"
@@ -21,6 +21,7 @@ on:
       - "crates/dpp-aas/**"
       - "crates/dpp-vocab/**"
       - "plugins/**"
+      - "plugin-conformance/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".cargo/**"
@@ -92,6 +93,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: wasm-plugins
+          workspaces: |
+            plugins
+            plugin-conformance
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Discovered rather than listed. The ten steps that used to stand here
@@ -113,3 +117,12 @@ jobs:
           # nothing at all, which is the failure this step replaced.
           [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-group-*"; exit 1; }
           echo "Built $built plugins."
+
+      # The plugins' own tests call their Rust code. This runs what is shipped: each
+      # component, in a runtime, with nothing granted.
+      - name: Run every compiled plugin
+        working-directory: plugin-conformance
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
