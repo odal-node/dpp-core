@@ -1,28 +1,21 @@
 //! [`RegistryEndpoint`] configuration, [`RegistryAuthority`], and the resource
 //! paths beneath a base URL.
 //!
-//! # Where these paths come from, and what that is worth
+//! # Where these paths come from
 //!
-//! There is no published API specification. What exists is the registry's own
-//! **unauthenticated web client**, which ships its endpoints as constants, and
-//! reading it is how the `/api/v1` prefix was first learned. Re-read
-//! **2026-09-16**, it also named the registration endpoint. Re-read
-//! **2026-10-14**, together with the runtime configuration the client loads
-//! (`assets/env-json-config.json`), it names the hosts the API is served from —
-//! which are not the host the web interface is served from — and the dashboard
-//! service a submission's outcome is read back from. Re-read **2026-10-20**, in
-//! both the acceptance and the production build of the client, it showed three
-//! things: the client's whole API surface is twenty-one calls and **none of them
-//! transfers responsibility or reads a record's status**; the idempotency header
-//! is set by one interceptor and nothing else; and the dashboard sorts by
-//! `field,direction`, newest first by default.
+//! The Commission published *DPP Registry – OpenAPI Specifications* on
+//! 18 December 2026: the *DPP Registry Service API* 2.0.0 and the *DPP Activity
+//! Dashboard Service API* 2.0.0, with a file of common components. Every route
+//! and header they give is taken from them and marked
+//! [`Published`](crate::RegistryBasis::Published).
 //!
-//! That is better evidence than an invention and it is **not a specification**.
-//! It is one consumer's behaviour on one date, and a client can change without
-//! notice — the registry's own User Guide changed a stated identifier limit by a
-//! factor of forty between two versions in under a month. So each constant below
-//! says which of the two it is, and nothing here should be read as *the registry
-//! requires*.
+//! They give no transfer route and no token endpoint. Those two constants are
+//! ours and marked [`Assumed`](crate::RegistryBasis::Assumed).
+//!
+//! The API sits under `/api/v1` and the dashboard under `/dashboard/api/v1` on
+//! `reg.product-passport.ec.europa.eu`, with `reg.acc.…` as the test
+//! environment. That is not the published `registry.…` address, which serves the
+//! web interface.
 
 mod routes;
 

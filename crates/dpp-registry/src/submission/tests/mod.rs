@@ -2,3 +2,4 @@
 
 mod batch;
 mod outcome;
+mod task_type;

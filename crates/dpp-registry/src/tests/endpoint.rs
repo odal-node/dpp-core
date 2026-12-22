@@ -20,6 +20,7 @@ fn sandbox_endpoint() {
         ep.dashboard_base_url,
         "https://reg.acc.product-passport.ec.europa.eu/dashboard/api/v1"
     );
+    assert_eq!(ep.api_version, "2.0.0", "the published documents' version");
 }
 
 /// 🚨 The API is not on the host the Commission publishes for the registry.

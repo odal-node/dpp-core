@@ -35,10 +35,9 @@ use crate::payload::RegistrationPayload;
 /// argument, and a stored submission of two hundred passports is one the
 /// registry would refuse.
 ///
-/// 🚨 The cap and the all-or-nothing rule are **observed, not specified** — User
-/// Guide v1.02 (2026-08-24) chapter 6, describing the web interface. There is no
-/// published API specification, and whether the API enforces the same numbers is
-/// unverified. See [`RegistryBasis`](crate::RegistryBasis) for how this crate
+/// 📄 The cap and the all-or-nothing rule are **published**, in the Commission's
+/// *DPP Registry Service API* and *DPP Activity Dashboard Service API*, both
+/// 2.0.0. See [`RegistryBasis`](crate::RegistryBasis) for how this crate
 /// records that distinction elsewhere.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(

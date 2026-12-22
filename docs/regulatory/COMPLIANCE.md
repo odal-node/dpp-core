@@ -181,8 +181,8 @@ published 17 July 2026, in force on the twentieth day after publication, **Art. 
   mandatory data, conformity with the required granularity level and, *where relevant*,
   validity of the commodity code. `RegistrationPayload::check_coherence` runs the coherence
   and level checks (points (b) and (c)) against the passport, over the fields this crate
-  registers. No binding specification of which data the registry treats as mandatory has
-  been published for any product group yet.
+  registers. The Commission's published API documents name the fields a submission
+  requires; no act has fixed which data is mandatory for a product group yet.
 - **Transfer of registered passports** (**Art. 6a**): a registered passport "may be
   transferred to another verified economic operator or, where applicable, to a verified
   value chain actor that takes over the obligations from the previous actor ... from the
@@ -204,8 +204,8 @@ published, and since reconciled against it where the Official Journal text fixes
   stub) that a host implements.
 
 These types remain unstable. What the Official Journal text *fixes* has been reconciled;
-what only the API specification can fix has not, and is listed separately so the two are
-never confused.
+what the registry's API documents fix is listed separately, so the two are never
+confused.
 
 ### Reconciled against the Official Journal text (0.16.0)
 
@@ -227,32 +227,35 @@ never confused.
   accepting it, so `RegistryStatusCode::Pending` is a normal outcome and not a success.
   `Deactivated` is likewise distinct from `Rejected`.
 
-### Still open, waiting for the published API specification
+### Against the published API documents
 
+The Commission published the registry's OpenAPI documents on 18 December 2026: the *DPP
+Registry Service API* 2.0.0 and the *DPP Activity Dashboard Service API* 2.0.0. The
+crate follows their routes (submission, product groups, registration records and tasks),
+hosts and API version, the `Idempotency-Key` and `X-Correlation-Id` headers and their
+lengths, the shape of the registration identifier, the task types and status values, and
+the error body with its statuses.
+
+### Still open
+
+- **Request and reply bodies** are not the published ones. `RegistrationPayload` carries
+  the data Art. 8 requires, not the published submission body (`productGroup`,
+  `productSubGroup` and the items), and `SubmissionReceipt` lacks the `taskId` the task
+  routes need. The replies of the record and product-group routes are not modelled.
 - **Authentication** has two layers that must not be confused. A token in front of the
   API fits the act: **Art. 2(3)** defines an *authentication token* for sessions and
   delegated access between applications and the registry, and **Art. 18(1)(b)** stores
   tokens as user credentials. Identity is the verified status of **Arts. 4 and 5**, proved
-  by qualified electronic seal or attestation, and a token proves none of it. How a token
-  is obtained is unpublished, so `RegistryEndpoint::token_endpoint` and any exchange
-  performed against it are our own construction. This is the largest remaining gap.
-- **Endpoint paths and API version:** the hosts are those the registry's own interface
-  calls, read from its runtime configuration on 2026-10-14: the API on
-  `reg.product-passport.ec.europa.eu` (and `reg.acc.…` for the test environment), which is
-  not the published `registry.…` address the interface is served from. The registration,
-  product-group and dashboard task routes are observed in the same client; the status and
-  transfer routes and `api_version` are not specified anywhere we can read, and remain our
-  own construction.
+  by qualified electronic seal or attestation, and a token proves none of it. The API
+  documents require a bearer token and give no token URL, so
+  `RegistryEndpoint::token_endpoint` and any exchange performed against it are our own
+  construction. This is the largest remaining gap.
+- **Transfer:** no route is published, so the transfer route remains our own.
 - **Proof of registration** (Art. 9): `ProofOfRegistration` models the Art. 9(2) content
   and the Art. 9(4) ninety days, which is how long the registry keeps a proof available,
-  not how long it is valid. The retrieval call is unspecified, so nothing fetches one.
-- **Payload and envelope shape:** the field names and nesting are a reading of what Art. 8
-  requires to be registered, not a transcription of a schema. The registry's guide
-  describes the outcome of a submission per passport (the unique product identifier with
-  its registration identifier, or with its error), so `SubmissionReceipt` matches results
-  by identifier; the field names are ours.
+  not how long it is valid. No retrieval route is published, so nothing fetches one.
 
-Do not treat the shapes in the second list as an implementation target.
+Do not treat anything listed as still open as an implementation target.
 
 ## The transfer-of-responsibility article
 

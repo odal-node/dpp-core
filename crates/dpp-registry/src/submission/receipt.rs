@@ -10,9 +10,9 @@ use super::{PassportResult, SubmissionOutcome};
 /// whose passports do not yet exist as records, which is every submission until
 /// validation completes and all of them if it fails.
 ///
-/// ⚠️ **The field names are ours.** The guide describes a correlation ID, an
-/// outcome and a per-passport detail in prose; it does not publish a response
-/// schema.
+/// ⚠️ **The field names are ours, and this is not the published reply.** The
+/// registry answers a submission with the identifier of the task that processes
+/// it (`taskId`), which this type does not carry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubmissionReceipt {

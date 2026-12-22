@@ -68,8 +68,8 @@ fn no_two_schemes_share_a_registry_value() {
 fn every_scheme_value_is_assumed_not_observed() {
     for (value, basis) in PRODUCT_SCHEME_BASIS {
         assert!(
-            !basis.is_observed(),
-            "{value} claims to be observed; no registry response has been seen naming any scheme"
+            !basis.is_backed(),
+            "{value} claims to be backed; nothing published or observed names any scheme"
         );
     }
 }

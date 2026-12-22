@@ -10,24 +10,22 @@
 //! delegated access between applications and the registry. Identity is
 //! something else — the verified status of Art. 4, proved by qualified
 //! electronic seal or qualified electronic attestation of attributes — and a
-//! token proves none of it. How a token is obtained is unpublished, so
+//! token proves none of it. The Commission's published OpenAPI documents require
+//! a bearer token and do not say how one is obtained, so
 //! [`RegistryEndpoint::token_endpoint`] and any exchange performed against it
 //! are ours. **Do not treat them as an implementation target.**
 //!
-//! `api_version` is likewise our own construction. Endpoint paths are now a
-//! mix: some are **observed** in the registry's own published web client, some
-//! remain invented, and [`endpoint`] says which is which for each one. An
-//! observation is better evidence than an invention and is still not a
-//! specification — the registry's User Guide changed a stated identifier limit
-//! by a factor of forty between two versions inside a month, and a web client
-//! can move the same way.
+//! Routes and headers follow the OpenAPI documents the Commission published on
+//! 18 December 2026, and [`endpoint`] says for each one whether it is published
+//! or ours. The request and reply **types** are not the published ones:
+//! [`RegistrationPayload`] models the registration data, not the body the API
+//! takes.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
 //! scheme, asynchronous validation. The full account, item by item and split
-//! between what is settled and what is still blocked on an unpublished API
-//! specification, is the EU Registry Readiness section of
-//! `docs/regulatory/COMPLIANCE.md`. It is not repeated here.
+//! between what is settled and what is still open, is the EU Registry Readiness
+//! section of `docs/regulatory/COMPLIANCE.md`. It is not repeated here.
 //!
 //! That split is the point. This notice used to summarise three open
 //! divergences; two were closed and the summary stayed as it was, telling
@@ -46,15 +44,16 @@
 //!   and economic operator identifier.
 //! - **Registration envelope**: the data payload sent to the EU registry when
 //!   publishing or updating a DPP.
-//! - **Status polling**: the registry returns a status that may be pending,
-//!   registered, or rejected (with reasons).
+//! - **Asynchronous processing**: a submission opens a task, which is read back
+//!   for its status and its result.
 //! - **Transfer notification**: when a transfer of responsibility occurs, the
 //!   registry must be notified so it can update the responsible operator record.
 
 //! # Module layout
 //!
 //! - [`identifiers`] — the four Article 13 persistent identifiers (product,
-//!   product item, facility, economic operator) — one vocabulary, one file.
+//!   product item, facility, economic operator) and the registration
+//!   identifier the registry gives back.
 //! - [`granularity`] — [`Granularity`] and [`RegistrationLevel`]: the model /
 //!   batch / item level a registration declares and the higher-level
 //!   identifiers it must link.
@@ -64,20 +63,20 @@
 //! - [`product_groups`] — the registry's codes for product groups
 //!   ([`registry_product_group`]).
 //! - [`submission`] — [`RegistrationSubmission`]: the passports that travel and
-//!   fail together, and the caps and outcome of one act of submitting.
+//!   fail together, and the caps, task type and outcome of one act of
+//!   submitting.
 //! - [`response`] — [`EuRegistryResponse`], [`StatusResponse`],
 //!   [`RegistryStatusCode`].
 //! - [`transfer`] — [`TransferNotification`].
 //! - [`error`] — [`RegistryValidationError`], [`EuRegistryError`],
 //!   [`EuRegistryErrorKind`].
-//! - [`basis`] — [`RegistryBasis`]: whether a wire detail was observed on a
-//!   date or is ours. The observed/invented split the constants state in prose,
-//!   in a form a mock and a conformance test can act on.
+//! - [`basis`] — [`RegistryBasis`]: whether a wire detail is published, was
+//!   observed or is ours, in a form a mock and a conformance test can act on.
 //! - [`proof`] — [`ProofOfRegistration`]: the Art. 9 artefact evidencing that
 //!   the registration obligation was discharged, and the Art. 9(4) ninety-day
 //!   window the registry serves it for.
-//! - [`endpoint`] — [`RegistryEndpoint`], [`RegistryAuthority`] (keeps the
-//!   ⚠️ COMPLIANCE-PIN block visible in one small file).
+//! - [`endpoint`] — [`RegistryEndpoint`], [`RegistryAuthority`], and the routes
+//!   and headers with the basis of each.
 //! - [`semantic`] — [`project_battery`](semantic::project_battery): a battery
 //!   passport projected into the Commission's battery model, one document per
 //!   subgroup and access level, with what the projection leaves out.
@@ -100,9 +99,10 @@ pub mod transfer;
 
 pub use basis::RegistryBasis;
 pub use endpoint::{
-    ENDPOINT_BASIS, IDEMPOTENCY_KEY_HEADER, PRODUCT_GROUPS_PATH, REGISTRATION_PATH,
-    RegistryAuthority, RegistryEndpoint, STATUS_PATH_TEMPLATE, TASK_RESULT_PATH_TEMPLATE,
-    TASKS_PATH, TASKS_SORT_NEWEST_FIRST, TOKEN_PATH, TRANSFER_PATH_TEMPLATE,
+    CORRELATION_ID_HEADER, ENDPOINT_BASIS, IDEMPOTENCY_KEY_HEADER, PRODUCT_GROUPS_PATH,
+    RECORD_PATH_TEMPLATE, RECORD_VERSION_PATH_TEMPLATE, RECORD_VERSIONS_PATH_TEMPLATE,
+    RECORDS_PATH, RegistryAuthority, RegistryEndpoint, SUBMISSION_PATH, TASK_ITEMS_PATH_TEMPLATE,
+    TASK_PATH_TEMPLATE, TASKS_PATH, TASKS_SORT_NEWEST_FIRST, TOKEN_PATH, TRANSFER_PATH_TEMPLATE,
 };
 pub use error::{
     EuRegistryError, EuRegistryErrorKind, RegistryErrorBody, RegistryValidationError,
@@ -113,16 +113,17 @@ pub use granularity::{Granularity, RegistrationLevel};
 pub use identifiers::{
     FacilityIdentifier, OperatorIdentifier, PRODUCT_SCHEME_BASIS, ProductIdentifier,
     ProductItemIdentifier, SCHEME_DID, SCHEME_GTIN, SCHEME_IDENTIFICATION_LINK,
-    ServiceProviderReference,
+    ServiceProviderReference, UniqueRegistrationIdentifier,
 };
 pub use payload::{EuRegistryEnvelope, RegistrationPayload};
 pub use product_groups::{PRODUCT_GROUP_BATTERIES, registry_product_group};
 pub use proof::{AVAILABILITY_DAYS, ProofOfRegistration};
 pub use response::{EuRegistryResponse, RegistryStatusCode, StatusResponse};
 pub use submission::{
-    MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES,
-    PassportOutcome, PassportResult, REGISTRATION_ERROR_CODES, RegistrationSubmission,
-    SubmissionOutcome, SubmissionReceipt, fits_file_limit,
+    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_PASSPORTS_PER_SUBMISSION,
+    MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES, PassportOutcome, PassportResult,
+    REGISTRATION_ERROR_CODES, RegistrationSubmission, SubmissionOutcome, SubmissionReceipt,
+    TaskType, fits_file_limit,
 };
 pub use transfer::TransferNotification;
 

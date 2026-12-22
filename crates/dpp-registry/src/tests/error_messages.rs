@@ -120,6 +120,13 @@ fn validation_cases() -> Vec<(RegistryValidationError, &'static str)> {
             "unique product identifier 'abc' is not an absolute URL",
         ),
         (
+            RegistryValidationError::InvalidRegistrationIdentifier {
+                value: "URI-1".into(),
+            },
+            "'URI-1' is not a unique registration identifier: expected 30 characters such as \
+             URI-JBSW-Y3DP-EHPK-3PXP-7K5A-7",
+        ),
+        (
             RegistryValidationError::ProofPredatesRegistration {
                 registered_at: Utc.with_ymd_and_hms(2027, 1, 2, 3, 4, 5).unwrap(),
                 generated_at: Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap(),

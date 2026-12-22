@@ -44,7 +44,13 @@
 //! Grouped in one file rather than split per-type: they are one vocabulary
 //! with symmetric shape (scheme + value + metadata), and share the
 //! country-code / checksum validation helpers below.
+//!
+//! [`UniqueRegistrationIdentifier`] is a different thing and has its own file:
+//! not an identifier a passport is submitted with, but the one the registry
+//! gives it.
 
 mod registry_identifier;
+mod unique_registration_identifier;
 
 pub use registry_identifier::*;
+pub use unique_registration_identifier::UniqueRegistrationIdentifier;

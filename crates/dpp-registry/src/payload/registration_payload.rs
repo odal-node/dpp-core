@@ -237,9 +237,8 @@ pub struct EuRegistryEnvelope {
     ///
     /// 🚨 **This is not the registry's idempotency key**, and it used to be
     /// documented as though it were. The registry takes one as an HTTP header —
-    /// [`IDEMPOTENCY_KEY_HEADER`](crate::IDEMPOTENCY_KEY_HEADER), observed
-    /// 2026-09-16 — so a value carried here reaches it as ordinary payload and
-    /// de-duplicates nothing.
+    /// [`IDEMPOTENCY_KEY_HEADER`](crate::IDEMPOTENCY_KEY_HEADER) — so a value
+    /// carried here reaches it as ordinary payload and de-duplicates nothing.
     ///
     /// Kept because it is independently useful: minted once and replayed
     /// unchanged, it lets an outbox recognise its own retries without depending
