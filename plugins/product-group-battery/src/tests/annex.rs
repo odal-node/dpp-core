@@ -1,11 +1,11 @@
 //! Annex XIII content per battery category, and the Annex VII state-of-health
 //! parameter set.
 
-use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginResult};
+use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginContext, PluginResult};
 use serde_json::json;
 
 use crate::BatteryPlugin;
-use crate::test_support::valid_battery;
+use crate::test_support::{assess, valid_battery};
 
 // ── Annex XIII per-category content ──────────────────────────────────────
 
@@ -18,7 +18,7 @@ fn codes(result: &PluginResult) -> Vec<&str> {
 fn a_covered_category_is_warned_about_missing_mandatory_content() {
     let mut data = valid_battery();
     data["batteryType"] = json!("ev");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
 
     let hits = codes(&result)
         .into_iter()
@@ -61,7 +61,7 @@ fn any_one_identification_field_meets_the_point() {
     ] {
         let mut data = valid_battery();
         data["batteryType"] = json!("ev");
-        let none = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let none = assess(&data);
         let msg = message(&none, INCOMPLETE).unwrap();
         assert!(
             msg.contains(
@@ -71,7 +71,7 @@ fn any_one_identification_field_meets_the_point() {
         );
 
         data[field] = json!("X-1");
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         let msg = message(&result, INCOMPLETE).unwrap();
         assert!(
             !msg.contains("one of batteryModelId"),
@@ -81,7 +81,7 @@ fn any_one_identification_field_meets_the_point() {
         // Blank or null states nothing.
         for empty in [json!("  "), json!(null)] {
             data[field] = empty;
-            let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+            let result = assess(&data);
             assert!(
                 message(&result, INCOMPLETE)
                     .unwrap()
@@ -101,7 +101,7 @@ fn a_waste_item_is_owed_by_its_own_path() {
     data["batteryType"] = json!("ev");
     let message = |data: &serde_json::Value| {
         BatteryPlugin
-            .calculate_metrics(data)
+            .calculate_metrics(data, &PluginContext::default())
             .unwrap()
             .warnings
             .into_iter()
@@ -143,9 +143,7 @@ fn a_blank_mandatory_text_is_listed_as_missing() {
     // A text keyed by language states nothing with no entry, or with only blank texts.
     data["cycleLifeReferenceTest"] = json!({});
     data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": { "en-IE": "\t" } });
-    let message = BatteryPlugin
-        .calculate_metrics(&data)
-        .unwrap()
+    let message = assess(&data)
         .warnings
         .into_iter()
         .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
@@ -171,7 +169,7 @@ fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_not_warned() {
     ];
     let incomplete = |data: &serde_json::Value| {
         BatteryPlugin
-            .calculate_metrics(data)
+            .calculate_metrics(data, &PluginContext::default())
             .unwrap()
             .warnings
             .into_iter()
@@ -188,7 +186,7 @@ fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_not_warned() {
     for key in KEYS {
         assert!(missing.contains(key), "{key}: {missing}");
     }
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     for legacy in [
         "usableExtinguishingAgent",
         "expectedLifetimeReferenceTest",
@@ -216,7 +214,7 @@ fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_not_warned() {
 fn an_uncovered_category_is_not_warned() {
     let mut data = valid_battery();
     data["batteryType"] = json!("portable");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !codes(&result).contains(&"battery.annex_xiii.mandatory_content_incomplete"),
         "got: {:?}",
@@ -231,7 +229,7 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
     let mut data = valid_battery();
     data["batteryType"] = json!("lmt");
     data["carbonFootprintClass"] = json!("B");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         codes(&result).contains(&"battery.annex_xiii.carbonFootprintClass_not_applicable"),
         "got: {:?}",
@@ -240,7 +238,7 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
 
     // Absent, it is not mentioned — the finding is about the value, not the key.
     data.as_object_mut().unwrap().remove("carbonFootprintClass");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !codes(&result).contains(&"battery.annex_xiii.carbonFootprintClass_not_applicable"),
         "got: {:?}",
@@ -260,7 +258,7 @@ fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
             "carbonFootprintKgCo2ePerKwh": 52.4,
             "performanceClass": "B"
         });
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             codes(&result)
                 .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
@@ -271,7 +269,7 @@ fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
         data.as_object_mut()
             .unwrap()
             .remove("carbonFootprintDeclaration");
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             !codes(&result)
                 .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
@@ -290,7 +288,7 @@ fn a_barred_field_holding_null_is_not_flagged() {
         data["batteryType"] = json!(category);
 
         data["carbonFootprintDeclaration"] = json!(null);
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             !codes(&result).contains(&CODE),
             "{category}: null states nothing: {:?}",
@@ -298,7 +296,7 @@ fn a_barred_field_holding_null_is_not_flagged() {
         );
 
         data["carbonFootprintDeclaration"] = json!({"carbonFootprintKgCo2ePerKwh": 52.4});
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             codes(&result).contains(&CODE),
             "{category}: an object is a declaration: {:?}",
@@ -310,7 +308,7 @@ fn a_barred_field_holding_null_is_not_flagged() {
     data["batteryType"] = json!("lmt");
     data["capacityThresholdForExhaustionPct"] = json!(null);
     data["co2ePerUnitKg"] = json!(null);
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     for code in [
         "battery.annex_xiii.capacityThresholdForExhaustionPct_not_applicable",
         "battery.annex_xiii.co2ePerUnitKg_not_applicable",
@@ -339,7 +337,7 @@ fn message<'a>(result: &'a PluginResult, code: &str) -> Option<&'a str> {
 fn a_missing_placing_date_is_named_with_what_waits_on_it() {
     let mut data = valid_battery();
     data["batteryType"] = json!("ev");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let msg = message(&result, "battery.annex_xiii.placedOnMarketDate_missing")
         .unwrap_or_else(|| panic!("got: {:?}", codes(&result)));
     assert!(msg.contains("dueDiligenceUrl"), "{msg}");
@@ -360,7 +358,7 @@ fn from_the_date_the_report_is_owed_by_a_declared_subject() {
 
     // Undeclared: the operator is asked, not excused. The declaration has no
     // second home, so this refusal is unconditional.
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let msg = message(
         &result,
         "battery.annex_xiii.dueDiligenceOperatorScope_missing",
@@ -372,12 +370,12 @@ fn from_the_date_the_report_is_owed_by_a_declared_subject() {
     );
 
     data["dueDiligenceOperatorScope"] = json!("subject");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let msg = message(&result, "battery.annex_xiii.mandatory_content_incomplete").unwrap();
     assert!(msg.contains("dueDiligenceUrl"), "{msg}");
 
     data["dueDiligenceOperatorScope"] = json!("belowTurnoverThreshold");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let msg = message(&result, "battery.annex_xiii.mandatory_content_incomplete").unwrap();
     assert!(
         !msg.contains("dueDiligenceUrl"),
@@ -392,7 +390,7 @@ fn a_second_life_battery_is_not_asked_for_a_date() {
     let mut data = valid_battery();
     data["batteryType"] = json!("ev");
     data["batteryStatus"] = json!("repurposed");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !codes(&result).contains(&"battery.annex_xiii.placedOnMarketDate_missing"),
         "got: {:?}",
@@ -416,7 +414,7 @@ fn before_the_date_the_report_is_not_to_be_filled() {
         data["batteryType"] = json!("ev");
         data["placedOnMarketDate"] = json!(placed);
         data["dueDiligenceUrl"] = json!("https://example.invalid/report");
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"),
             "{placed}: {:?}",
@@ -442,7 +440,7 @@ fn an_ev_battery_declaring_the_stationary_parameter_set_is_flagged() {
         "remainingCapacityPct": 88.0,
         "selfDischargeRatePctPerMonth": 1.5
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
         "got: {:?}",
@@ -450,7 +448,7 @@ fn an_ev_battery_declaring_the_stationary_parameter_set_is_flagged() {
     );
 
     data["stateOfHealth"] = json!({ "parameterSet": "electricVehicle", "socePct": 97.0 });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
         "the set Annex VII Part A actually asks of an EV battery: {:?}",
@@ -465,7 +463,7 @@ fn a_battery_outside_annex_vii_part_a_is_not_flagged() {
     let mut data = valid_battery();
     data["batteryType"] = json!("portable");
     data["stateOfHealth"] = json!({ "parameterSet": "electricVehicle", "socePct": 97.0 });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
         "got: {:?}",

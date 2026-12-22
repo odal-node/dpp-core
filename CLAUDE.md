@@ -195,22 +195,22 @@ dpp-crypto        — Ed25519 and ECDSA key management, AES-GCM, JWS/COSE sign/v
 dpp-vc            — W3C Verifiable Credentials, did:web documents, status lists, JSON-LD context
 dpp-digital-link  — GS1 Digital Link parser and link-type negotiation (pure, no I/O)
 dpp-aas           — Asset Administration Shell projection: shells + per-product-group submodels
-dpp-plugin-traits — Wasm plugin host/guest contract: DppProductGroupPlugin trait, capabilities, AbiResult
-dpp-plugin-sdk    — guest-side SDK: export_plugin! macro (generates the ABI incl. describe()) + Validator
+dpp-plugin-traits — plugin contract: the WIT interface file, DppProductGroupPlugin trait, check_contract
+dpp-plugin-sdk    — SDK for plugin authors: export_plugin! macro (makes the crate a Wasm component) + Validator
 dpp-registry      — EU Central Registry interface types (wasm32-safe)
 dpp-rules         — pure no_std, zero-dep cross-field regulatory rules; shared by dpp-domain and the Wasm plugins (kept separate by design, so neither depends on the other)
 dpp-calc          — EU-methodology calculators (CO2e cradle-to-gate, EN 45554 repairability); pure, stateless; licensed LCI data injected via FactorProvider, never bundled
 dpp-tests         — cross-crate integration tests (textile E2E, transfer of responsibility, audience gatekeeping, schema conformity)
 ```
 
-Product group plugins (`plugins/product-group-*`) are standalone Rust crates compiled to `wasm32-wasip1`, excluded from the workspace. Each implements `DppProductGroupPlugin` and calls `export_plugin!` once; **`product-group-battery` is the reference implementation**. The host calls a plugin's `describe()` export and runs `check_compatibility` before dispatch. See `docs/architecture/PLUGIN-HOST.md`.
+Product group plugins (`plugins/product-group-*`) are standalone Rust crates compiled to WebAssembly components (`wasm32-unknown-unknown`, linked with `wasm-component-ld`), excluded from the workspace. A plugin imports nothing. Each implements `DppProductGroupPlugin` and calls `export_plugin!` once; **`product-group-battery` is the reference implementation**. A host runs `check_contract` on the component before any of its code runs. See `docs/architecture/PLUGIN-HOST.md`.
 
 ## Build and Development Commands
 
 ```sh
 just check          # Full gate: fmt-check → lint → test → test-doc → test-plugins → doc → audit
 just build          # Release build for all workspace crates
-just build-plugins  # Compile Wasm product group plugins (wasm32-wasip1)
+just build-plugins  # Compile the product group plugins to Wasm components
 just test           # cargo nextest run --workspace (does NOT run doctests)
 just test-doc       # cargo test --doc --workspace — compiles each crate's README
 just lint           # cargo clippy --workspace --all-targets -- -D warnings
@@ -256,7 +256,7 @@ not by what a stored one can.
 ### Wasm Targets
 
 - `wasm32-unknown-unknown` — `dpp-registry`, `dpp-domain`, `dpp-digital-link`, `dpp-aas` (not `dpp-crypto`/`dpp-vc`: the RNG needs a platform entropy source)
-- `wasm32-wasip1` — product group plugins (wasmtime host in platform)
+- `wasm32-unknown-unknown` with `wasm-component-ld` — product group plugins, as components that import nothing
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.

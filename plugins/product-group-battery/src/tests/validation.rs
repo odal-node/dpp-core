@@ -1,35 +1,35 @@
 //! What the plugin accepts and refuses, and what it says about itself.
 
 use dpp_plugin_sdk::rules::batteries::category::BATTERY_TYPES;
-use dpp_plugin_sdk::traits::{AbiVersion, DppProductGroupPlugin, PluginCapability, PluginError};
+use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginContext, PluginError};
 use serde_json::json;
 
 use crate::BatteryPlugin;
 use crate::test_support::valid_battery;
 
 #[test]
-fn meta_reports_battery_product_group() {
-    assert_eq!(BatteryPlugin.meta().product_group, "battery");
-}
-
-#[test]
-fn capabilities_cover_battery_schema_range() {
-    let caps = BatteryPlugin.capabilities();
-    assert_eq!(caps.abi_version, AbiVersion::current());
-    assert_eq!(caps.supported_schemas[0].max_version, "2.12.0");
-    assert!(caps.capabilities.contains(&PluginCapability::Validate));
+fn the_descriptor_names_the_product_group_and_the_current_schema() {
+    let descriptor = BatteryPlugin.descriptor();
+    assert_eq!(descriptor.check_product_group("battery"), Ok(()));
+    assert_eq!(descriptor.check_schema_version("2.12.0"), Ok(()));
 }
 
 #[test]
 fn valid_input_passes_validation() {
-    assert!(BatteryPlugin.validate_input(&valid_battery()).is_ok());
+    assert!(
+        BatteryPlugin
+            .validate_input(&valid_battery(), &PluginContext::default())
+            .is_ok()
+    );
 }
 
 #[test]
 fn missing_product_identifier_fails_with_field_error() {
     let mut data = valid_battery();
     data.as_object_mut().unwrap().remove("productIdentifier");
-    let err = BatteryPlugin.validate_input(&data).unwrap_err();
+    let err = BatteryPlugin
+        .validate_input(&data, &PluginContext::default())
+        .unwrap_err();
     match err {
         PluginError::ValidationErrors(errs) => {
             assert!(
@@ -49,7 +49,7 @@ fn a_battery_without_a_category_is_refused() {
     // into a category no rule matches.
     let mut data = valid_battery();
     data.as_object_mut().expect("object").remove("batteryType");
-    match BatteryPlugin.validate_input(&data) {
+    match BatteryPlugin.validate_input(&data, &PluginContext::default()) {
         Err(PluginError::ValidationErrors(errors)) => assert!(
             errors.iter().any(|e| e.field == "/batteryType"),
             "the refusal must name the field: {errors:?}"
@@ -65,7 +65,11 @@ fn a_category_outside_art_1_3_is_refused() {
     // the record rather than absorb it.
     let mut data = valid_battery();
     data["batteryType"] = json!("hypothetical");
-    assert!(BatteryPlugin.validate_input(&data).is_err());
+    assert!(
+        BatteryPlugin
+            .validate_input(&data, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
@@ -77,7 +81,9 @@ fn every_art_1_3_category_is_accepted() {
         let mut data = valid_battery();
         data["batteryType"] = json!(category);
         assert!(
-            BatteryPlugin.validate_input(&data).is_ok(),
+            BatteryPlugin
+                .validate_input(&data, &PluginContext::default())
+                .is_ok(),
             "{category} is an Art. 1(3) category and must be accepted"
         );
     }
@@ -87,7 +93,9 @@ fn every_art_1_3_category_is_accepted() {
 fn malformed_gtin_fails() {
     let mut data = valid_battery();
     data["productIdentifier"]["gtin"] = json!("12-34");
-    let err = BatteryPlugin.validate_input(&data).unwrap_err();
+    let err = BatteryPlugin
+        .validate_input(&data, &PluginContext::default())
+        .unwrap_err();
     assert!(matches!(err, PluginError::ValidationErrors(_)));
 }
 
@@ -106,7 +114,9 @@ fn a_battery_identified_without_gs1_is_accepted() {
         let mut data = valid_battery();
         data["productIdentifier"] = identifier.clone();
         assert!(
-            BatteryPlugin.validate_input(&data).is_ok(),
+            BatteryPlugin
+                .validate_input(&data, &PluginContext::default())
+                .is_ok(),
             "scheme carrying no GTIN was refused: {identifier}"
         );
     }
@@ -116,7 +126,11 @@ fn a_battery_identified_without_gs1_is_accepted() {
 fn non_positive_voltage_fails() {
     let mut data = valid_battery();
     data["nominalVoltageV"] = json!(0.0);
-    assert!(BatteryPlugin.validate_input(&data).is_err());
+    assert!(
+        BatteryPlugin
+            .validate_input(&data, &PluginContext::default())
+            .is_err()
+    );
 }
 
 /// Schema v2.8.0 no longer requires `co2ePerUnitKg`, so a record without
@@ -126,30 +140,48 @@ fn non_positive_voltage_fails() {
 fn a_record_without_co2e_is_valid_and_reports_no_co2e() {
     let mut data = valid_battery();
     data.as_object_mut().unwrap().remove("co2ePerUnitKg");
-    assert!(BatteryPlugin.validate_input(&data).is_ok());
-    let result = BatteryPlugin.calculate_metrics(&data).expect("metrics");
+    assert!(
+        BatteryPlugin
+            .validate_input(&data, &PluginContext::default())
+            .is_ok()
+    );
+    let result = BatteryPlugin
+        .calculate_metrics(&data, &PluginContext::default())
+        .expect("metrics");
     assert_eq!(result.co2e_score(), None);
 
     data["co2ePerUnitKg"] = json!(-1.0);
-    assert!(BatteryPlugin.validate_input(&data).is_err());
+    assert!(
+        BatteryPlugin
+            .validate_input(&data, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
 fn out_of_range_recycled_pct_fails() {
     let mut data = valid_battery();
     data["recycledContentCobaltPct"] = json!(140.0);
-    let err = BatteryPlugin.validate_input(&data).unwrap_err();
+    let err = BatteryPlugin
+        .validate_input(&data, &PluginContext::default())
+        .unwrap_err();
     assert!(matches!(err, PluginError::ValidationErrors(_)));
 }
 #[test]
 fn metrics_reject_invalid_input() {
     let data = json!({ "batteryChemistry": "LFP" });
-    assert!(BatteryPlugin.calculate_metrics(&data).is_err());
+    assert!(
+        BatteryPlugin
+            .calculate_metrics(&data, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
 fn generate_passport_is_passthrough_on_valid() {
     let data = valid_battery();
-    let out = BatteryPlugin.generate_passport(data).unwrap();
+    let out = BatteryPlugin
+        .generate_passport(data, &PluginContext::default())
+        .unwrap();
     assert_eq!(out["productIdentifier"]["gtin"], "12345678901231");
 }

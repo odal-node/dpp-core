@@ -4,20 +4,18 @@
 [![docs.rs](https://img.shields.io/docsrs/dpp-plugin-sdk)](https://docs.rs/dpp-plugin-sdk)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](../../LICENSE)
 
-Guest-side SDK and ABI export macro for Wasm product group plugins. Part of
+SDK for writing product group plugins as WebAssembly components. Part of
 [dpp-core](https://github.com/odal-node/dpp-core) by [Odal Node](https://odal-node.io).
 
-One `export_plugin!` call generates the linear-memory ABI (`alloc`, `dealloc`) and the
-standard exports (`metadata`, `describe`, `validate`, `calculate_metrics`,
-`generate_passport`). The crate also provides a field `Validator` and re-exports the
+One `export_plugin!` call makes a crate a component that exports the plugin contract. The
+crate also provides a field `Validator` and re-exports the
 `dpp-rules` implementations, so a plugin applies the same rules as `dpp-domain`.
 
 ## When to use this crate
 
-- You write a Wasm product group plugin and want the standard host and guest wiring
-  without hand-written `alloc`/`dealloc` and JSON packing.
-- You need helpers that serialise and deserialise the `Plugin*` types from
-  `dpp-plugin-traits`, and the same `dpp_rules` implementations `dpp-domain` uses.
+- You write a product group plugin. You implement one trait, write no interface code and
+  handle no memory.
+- You need the same `dpp_rules` implementations `dpp-domain` uses.
 
 ## Example
 
@@ -35,7 +33,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
     fn schema_version_range(&self) -> SchemaVersionRange {
         todo!("the schema versions this plugin accepts")
     }
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> {
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<(), PluginError> {
         // `Validator` collects every failure rather than stopping at the first,
         // so a manufacturer sees the whole form's problems in one response.
         //
@@ -50,21 +52,40 @@ impl DppProductGroupPlugin for BatteryPlugin {
             .require_positive("nominalVoltageV")
             .finish()
     }
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> {
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
         todo!("compliance determination")
     }
-    fn generate_passport(&self, input: PluginInput) -> Result<serde_json::Value, PluginError> {
+    fn generate_passport(
+        &self,
+        input: PluginInput,
+        context: &PluginContext,
+    ) -> Result<serde_json::Value, PluginError> {
         todo!("the product group payload")
     }
 }
 
-// `meta` and `capabilities` have default implementations. Override them only
-// if the defaults are wrong for your product group.
-//
-// Then call the macro exactly once at the crate root to generate the ABI:
-//
-//     dpp_plugin_sdk::export_plugin!(BatteryPlugin);
+// Exactly once, at the crate root:
+dpp_plugin_sdk::export_plugin!(BatteryPlugin);
 ```
+
+## Building
+
+Compile for `wasm32-unknown-unknown` with the linker that writes a component, which comes
+with Rust. In the plugin's `.cargo/config.toml`:
+
+```toml
+[target.wasm32-unknown-unknown]
+linker = "wasm-component-ld"
+```
+
+The result imports nothing, which the contract requires. A WASI target makes a component
+that asks for files, clocks and a terminal it never uses, and a host refuses it.
+
+## Checks
 
 `require_gtin` is still correct for a bare GS1 field, and `require_product_identifier`
 applies the same check to the scheme 1 branch. An unrecognised scheme is refused rather than skipped,
@@ -78,7 +99,7 @@ write a new plugin.
 
 | Crate | Role |
 |---|---|
-| `dpp-plugin-traits` | Defines the host and guest contract (`PluginMeta`, `PluginCapabilities`, `DppProductGroupPlugin`) |
+| `dpp-plugin-traits` | Defines the contract: the interface file, `DppProductGroupPlugin` and the types it uses |
 | `dpp-rules` | Re-exported rule implementations, so plugins share the rules `dpp-domain` applies |
 
 ## Minimum Rust version

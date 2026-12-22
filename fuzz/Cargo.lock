@@ -508,7 +508,6 @@ name = "dpp-plugin-traits"
 version = "0.25.0"
 dependencies = [
  "semver",
- "serde",
  "serde_json",
  "thiserror",
 ]

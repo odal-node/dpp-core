@@ -16,7 +16,9 @@ fn valid() -> Value {
 
 #[test]
 fn valid_input_passes_and_surfaces_rubber() {
-    let r = TyrePlugin.calculate_metrics(&valid()).unwrap();
+    let r = TyrePlugin
+        .calculate_metrics(&valid(), &PluginContext::default())
+        .unwrap();
     assert_eq!(r.recycled_content_pct(), Some(15.0));
     assert_eq!(r.compliance_status, PluginComplianceStatus::NotAssessed);
 }
@@ -25,19 +27,31 @@ fn valid_input_passes_and_surfaces_rubber() {
 fn old_a_to_g_grip_scale_is_rejected() {
     let mut d = valid();
     d["wetGripClass"] = json!("F"); // 2020/740 is A–E only
-    assert!(TyrePlugin.validate_input(&d).is_err());
+    assert!(
+        TyrePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
 fn invalid_tyre_class_is_rejected() {
     let mut d = valid();
     d["tyreClass"] = json!("garbage"); // must be C1/C2/C3
-    assert!(TyrePlugin.validate_input(&d).is_err());
+    assert!(
+        TyrePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
 fn negative_co2e_per_tyre_is_rejected() {
     let mut d = valid();
     d["co2ePerTyreKg"] = json!(-50.0);
-    assert!(TyrePlugin.validate_input(&d).is_err());
+    assert!(
+        TyrePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }

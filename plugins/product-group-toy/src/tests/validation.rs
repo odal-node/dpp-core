@@ -17,7 +17,7 @@ fn valid() -> Value {
 fn ce_marked_toy_is_not_assessed() {
     assert_eq!(
         ToyPlugin
-            .calculate_metrics(&valid())
+            .calculate_metrics(&valid(), &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::NotAssessed
@@ -29,7 +29,10 @@ fn missing_ce_marking_is_non_compliant() {
     let mut d = valid();
     d["ceMarking"] = json!(false);
     assert_eq!(
-        ToyPlugin.calculate_metrics(&d).unwrap().compliance_status,
+        ToyPlugin
+            .calculate_metrics(&d, &PluginContext::default())
+            .unwrap()
+            .compliance_status,
         PluginComplianceStatus::NonCompliant
     );
 }
@@ -38,5 +41,9 @@ fn missing_ce_marking_is_non_compliant() {
 fn ce_marking_must_be_bool() {
     let mut d = valid();
     d["ceMarking"] = json!("yes");
-    assert!(ToyPlugin.validate_input(&d).is_err());
+    assert!(
+        ToyPlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }

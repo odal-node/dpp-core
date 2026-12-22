@@ -46,7 +46,7 @@ running.
                       | re-exported by
 +------------------+  |  +------------------+   +---------------------+
 | dpp-plugin-traits|  +--|  dpp-plugin-sdk  |   | dpp-digital-link    |
-|     Wasm ABI     |-----| export_plugin!   |   | GS1 Digital Link    |
+|  plugin contract |-----| export_plugin!   |   | GS1 Digital Link    |
 +------------------+     +------------------+   +---------------------+
                                                 +---------------------+
                                                 |      dpp-aas        |
@@ -356,23 +356,14 @@ identifiers today, so no IDTA conformance is claimed.
 
 ---
 
-## dpp-plugin-traits: Wasm plugin ABI
+## dpp-plugin-traits: the plugin contract
 
-Types for the host and guest contract. Uses `std` types (`String`, `Vec`, `BTreeMap`), so
-it is not `no_std`. Product group plugins compiled to `wasm32-wasip1` implement this ABI,
-which `dpp-plugin-sdk`'s `export_plugin!` macro generates:
-
-- `alloc(len: u32) -> u32`: allocate `len` bytes, return the pointer
-- `dealloc(ptr: u32, len: u32)`: the matching deallocation
-- `metadata() -> u64`: `PluginMeta` JSON
-- `describe() -> u64`: `PluginCapabilities` JSON (a host runs `check_compatibility`
-  before dispatch)
-- `validate(ptr, len) -> u64`: the `AbiResult` envelope
-- `calculate_metrics(ptr, len) -> u64`: `AbiResult` (`ok: PluginResult`)
-- `generate_passport(ptr, len) -> u64`: `AbiResult` (`ok: payload`)
-
-Each `-> u64` packs the output as `(out_ptr << 32) | out_len`. Input and output are UTF-8
-JSON in Wasm linear memory.
+The contract between a product group plugin and its host. A plugin is a WebAssembly
+component that exports one typed interface, `odal:plugin/product-group`, and imports
+nothing. The crate holds the interface file (`wit/plugin.wit`), the same types in Rust, and
+the checks a host makes before it runs a plugin. `dpp-plugin-sdk` turns an implementation of
+`DppProductGroupPlugin` into such a component. [PLUGIN-HOST.md](PLUGIN-HOST.md) describes
+the contract.
 
 ---
 
@@ -397,7 +388,7 @@ chosen over.
 | Target | Crates | Purpose |
 |---|---|---|
 | `wasm32-unknown-unknown` | dpp-domain, dpp-registry, dpp-digital-link, dpp-aas | Browser and edge runtimes hosted by JavaScript. Not `dpp-crypto` or `dpp-vc`: the RNG needs a platform entropy source |
-| `wasm32-wasip1` | product group plugins | The wasmtime sandbox (WASI Preview 1) |
+| `wasm32-unknown-unknown`, linked with `wasm-component-ld` | product group plugins | WebAssembly components that import nothing |
 
 `getrandom` uses its JavaScript backend for `wasm32-unknown-unknown`, configured in
 `.cargo/config.toml`.

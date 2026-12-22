@@ -26,13 +26,13 @@ here, so the operator supplies licensed data to an open method.
 ## When not to use it
 
 - **In a Wasm product group plugin.** Plugins cannot reach this crate, by design. They
-  are a separate workspace targeting `wasm32-wasip1`, and pulling `chrono`, `uuid`,
+  are a separate workspace built as WebAssembly components, and pulling `chrono`, `uuid`,
   `sha2` and `serde_jcs` into every plugin binary to mint a receipt inside a sandbox
   (which would then need recompiling and re-signing for every threshold change) is what
   the signed ruleset channel exists to avoid. Plugins reach thresholds through
   `dpp-rules`, which is `no_std` and re-exported by `dpp-plugin-sdk`.
 - For the passport data model or port traits, use `dpp-domain`.
-- For the Wasm plugin ABI, use `dpp-plugin-traits` and `dpp-plugin-sdk`.
+- For the plugin contract, use `dpp-plugin-traits` and `dpp-plugin-sdk`.
 - For field-level validation (REACH, fibre percentages, voltage ranges), use `dpp-rules`.
 
 ## Module structure

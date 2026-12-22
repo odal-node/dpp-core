@@ -506,7 +506,7 @@ test-count:
 build:
     cargo build --workspace --release
 
-# Build all Wasm product-group plugins (requires wasm32-wasip1 target)
+# Build all Wasm product-group plugins (components for wasm32-unknown-unknown)
 build-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -518,7 +518,7 @@ build-plugins prefix=PLUGIN_PREFIX:
     for plugin in plugins/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Building $plugin..."
-        (cd "$plugin" && cargo build --target wasm32-wasip1 --release)
+        (cd "$plugin" && cargo build --target wasm32-unknown-unknown --release)
         built=$((built + 1))
     done
     [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
@@ -548,11 +548,11 @@ build-plugin PLUGIN:
         exit 2
     fi
     echo "Building $PLUGIN_DIR"
-    (cd "$PLUGIN_DIR" && cargo build --target wasm32-wasip1 --release)
+    (cd "$PLUGIN_DIR" && cargo build --target wasm32-unknown-unknown --release)
     # The product-group plugins share one workspace (plugins/Cargo.toml), so cargo
     # writes here — not to plugins/product-group-<name>/target, which older layouts
     # left behind and which a consumer globbing for *.wasm will happily find.
-    ART="${ROOT_DIR}/plugins/target/wasm32-wasip1/release/product_group_${PLUGIN_NAME}.wasm"
+    ART="${ROOT_DIR}/plugins/target/wasm32-unknown-unknown/release/product_group_${PLUGIN_NAME}.wasm"
     if [ ! -f "$ART" ]; then
         echo "ERROR: cargo reported success but $ART does not exist."
         exit 3

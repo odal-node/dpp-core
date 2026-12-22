@@ -1,44 +1,35 @@
-//! Guest-side SDK for Odal Node Wasm product group plugins.
+//! SDK for writing product group plugins.
 //!
-//! A product group plugin author implements the [`DppProductGroupPlugin`](dpp_plugin_traits::DppProductGroupPlugin) trait from
-//! `dpp-plugin-traits` and invokes [`export_plugin!`] once. The macro generates
-//! the full low-level Wasm ABI (`alloc`, `dealloc`, `metadata`, `describe`,
-//! `validate`, `calculate_metrics`, `generate_passport`) and wires each export
-//! to the corresponding trait method. Plugins no longer hand-roll the ABI shim
-//! or redefine their own output structs — they speak the shared contract.
+//! A plugin author implements [`DppProductGroupPlugin`](traits::DppProductGroupPlugin)
+//! and invokes [`export_plugin!`] once. The macro makes the crate a WebAssembly
+//! component that exports the contract in `dpp-plugin-traits`. The author writes no
+//! interface code and handles no memory.
 //!
-//! ## Why `describe()`
+//! ## Building
 //!
-//! The host calls `describe()` immediately after loading a plugin to read its
-//! [`PluginCapabilities`](dpp_plugin_traits::PluginCapabilities) (ABI version, supported schema versions, feature
-//! capabilities) and run `dpp_plugin_traits::check_compatibility` *before*
-//! dispatching any work. This is what makes the version registry enforceable at
-//! the Wasm boundary rather than aspirational.
+//! A plugin compiles for `wasm32-unknown-unknown`, linked with `wasm-component-ld`,
+//! which comes with Rust. In the plugin's `.cargo/config.toml`:
 //!
-//! ## ABI summary
+//! ```toml
+//! [target.wasm32-unknown-unknown]
+//! linker = "wasm-component-ld"
+//! ```
 //!
-//! | Export | Signature | Returns (JSON) |
-//! |--------|-----------|----------------|
-//! | `alloc` | `(len: u32) -> u32` | pointer to `len` bytes |
-//! | `dealloc` | `(ptr: u32, len: u32)` | — |
-//! | `metadata` | `() -> u64` | [`PluginMeta`](traits::PluginMeta) |
-//! | `describe` | `() -> u64` | [`PluginCapabilities`](traits::PluginCapabilities) |
-//! | `validate` | `(ptr: u32, len: u32) -> u64` | [`AbiResult`](traits::AbiResult) (`ok: null` / `error`) |
-//! | `calculate_metrics` | `(ptr: u32, len: u32) -> u64` | [`AbiResult`](traits::AbiResult) (`ok: PluginResult`) |
-//! | `generate_passport` | `(ptr: u32, len: u32) -> u64` | [`AbiResult`](traits::AbiResult) (`ok: payload`) |
+//! That target has no operating system behind it, so the finished component imports
+//! nothing, which the contract requires. A WASI target compiles too, and its
+//! standard library makes the component import files, clocks and a terminal it never
+//! uses, so a host refuses it. Without the linker setting the result is a plain
+//! module and not a component, which a host cannot load either.
 //!
-//! Every `-> u64` return packs the output buffer as `(out_ptr << 32) | out_len`.
-//! The host reads the JSON, then frees the buffer via `dealloc`.
+//! On this target `SystemTime::now()` and `Instant::now()` panic. That is meant: an
+//! assessment depends on the data and the context, never on when it is made.
 //!
 //! ## Module layout
 //!
-//! - [`abi`] — the low-level linear-memory ABI (`alloc`/`dealloc`/buffer packing).
-//! - `codec` — pure, host-testable JSON glue (`*_bytes` functions).
-//! - `entry` — the `run_*` ABI entry-point wrappers `export_plugin!` calls.
+//! - [`component`] — the contract, answered from an author's implementation.
 //! - [`validate`] — shared field-validation helpers.
 
-/// Re-export of the shared host/guest contract so plugins need only one
-/// path dependency.
+/// Re-export of the contract, so plugins need only one dependency.
 pub use dpp_plugin_traits as traits;
 
 /// Re-export of the shared cross-field regulatory rules ([`dpp_rules`]), so a
@@ -46,35 +37,19 @@ pub use dpp_plugin_traits as traits;
 /// reimplementing it.
 pub use dpp_rules as rules;
 
-pub mod abi;
-mod codec;
-mod entry;
-#[cfg(test)]
-mod tests;
+pub mod component;
 pub mod validate;
 
-#[cfg(test)]
-use dpp_plugin_traits::{AbiResult, DppProductGroupPlugin, PluginError, PluginInput};
 pub use dpp_plugin_traits::{
     METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, METRIC_REPAIRABILITY_INDEX,
     PluginComplianceStatus,
 };
 
-pub use codec::{
-    calculate_metrics_bytes, describe_bytes, generate_passport_bytes, metadata_bytes,
-    validate_bytes,
-};
-pub use entry::{
-    run_calculate_metrics, run_describe, run_generate_passport, run_metadata, run_validate,
-};
-
-// ─── Export macro ─────────────────────────────────────────────────────────────
-
-/// Generate the full Wasm ABI for a product group plugin.
+/// Make this crate a product group plugin.
 ///
 /// `$plugin` must implement [`DppProductGroupPlugin`](traits::DppProductGroupPlugin)
-/// and [`Default`] (plugins are deterministic and stateless, so the instance is
-/// constructed per call). Invoke once at the crate root:
+/// and [`Default`]: a plugin holds no state, so a value is made for each call.
+/// Invoke once, at the crate root:
 ///
 /// ```ignore
 /// use dpp_plugin_sdk::{export_plugin, traits::*};
@@ -88,57 +63,12 @@ pub use entry::{
 #[macro_export]
 macro_rules! export_plugin {
     ($plugin:ty) => {
-        #[unsafe(no_mangle)]
-        pub extern "C" fn alloc(len: u32) -> u32 {
-            $crate::abi::host_alloc(len)
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn dealloc(ptr: u32, len: u32) {
-            $crate::abi::host_dealloc(ptr, len)
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn metadata() -> u64 {
-            $crate::run_metadata(&<$plugin as ::core::default::Default>::default())
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn describe() -> u64 {
-            $crate::run_describe(&<$plugin as ::core::default::Default>::default())
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn validate(ptr: u32, len: u32) -> u64 {
-            // SAFETY: the host guarantees `ptr`/`len` describe a buffer it wrote via `alloc`.
-            unsafe {
-                $crate::run_validate(&<$plugin as ::core::default::Default>::default(), ptr, len)
-            }
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn calculate_metrics(ptr: u32, len: u32) -> u64 {
-            // SAFETY: the host guarantees `ptr`/`len` describe a buffer it wrote via `alloc`.
-            unsafe {
-                $crate::run_calculate_metrics(
-                    &<$plugin as ::core::default::Default>::default(),
-                    ptr,
-                    len,
-                )
-            }
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn generate_passport(ptr: u32, len: u32) -> u64 {
-            // SAFETY: the host guarantees `ptr`/`len` describe a buffer it wrote via `alloc`.
-            unsafe {
-                $crate::run_generate_passport(
-                    &<$plugin as ::core::default::Default>::default(),
-                    ptr,
-                    len,
-                )
-            }
-        }
+        const _: () = {
+            type Exported = $crate::component::ExportedPlugin<$plugin>;
+            $crate::component::bindings::export!(
+                Exported with_types_in $crate::component::bindings
+            );
+        };
     };
 }
 

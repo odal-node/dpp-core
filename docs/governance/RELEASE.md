@@ -246,7 +246,7 @@ This is not "bump the plugins when a plugin changes". A plugin changes whenever
 `dpp-plugin-sdk`, `dpp-plugin-traits` or `dpp-rules` does, and none of those is under
 `plugins/`: over the eleven releases from 0.11.0 to 0.21.0, `plugins/` itself changed in
 four and that set of crates in seven. The version is an identity, not a compatibility
-signal (a host negotiates on `AbiVersion` and `SchemaVersionRange`), so a plugin version
+signal (a host decides on the contract version and `SchemaVersionRange`), so a plugin version
 that moves when no plugin changed costs nothing, while one that stays put through a change
 describes different artefacts with one string, as it did for nine releases.
 

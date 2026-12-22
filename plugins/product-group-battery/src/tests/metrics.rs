@@ -1,15 +1,14 @@
 //! The metrics the plugin reports, and its check that rated capacity agrees
 //! with nominal voltage and capacity.
 
-use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginComplianceStatus};
+use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::json;
 
-use crate::BatteryPlugin;
-use crate::test_support::valid_battery;
+use crate::test_support::{assess, valid_battery};
 
 #[test]
 fn metrics_surface_all_declared_metals() {
-    let result = BatteryPlugin.calculate_metrics(&valid_battery()).unwrap();
+    let result = assess(&valid_battery());
     assert_eq!(result.co2e_score(), Some(85.4));
     assert_eq!(
         result.compliance_status,
@@ -40,7 +39,7 @@ fn rated_capacity_unit_error_emits_advisory_warning() {
         "co2ePerUnitKg": 45.2,
         "ratedCapacityKwh": 48.0 // 10× off → unit error
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(result.violations.is_empty());
     assert!(
         result
@@ -65,7 +64,7 @@ fn consistent_rated_capacity_no_warning() {
         "placedOnMarketDate": "2032-01-01",
         "ratedCapacityKwh": 4.8
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     // Narrowed for the same reason as `lfp_zero_cobalt_does_not_warn`: this
     // asserts about the rated-capacity cross-check, not about every rule at once.
     assert!(

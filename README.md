@@ -133,14 +133,14 @@ cargo run -p dpp-registry --example registry_identifiers   # EU registry identif
 | [`dpp-rules`](crates/dpp-rules) | Cross-field regulatory rules, `no_std` with no dependencies, shared by `dpp-domain` and the Wasm plugins |
 | [`dpp-calc`](crates/dpp-calc) | CO2e and repairability calculators following EU methodologies, as pure functions; licensed factor data is injected, never bundled |
 | [`dpp-registry`](crates/dpp-registry) | EU DPP registry request and response types, and the identifier mapping |
-| [`dpp-plugin-traits`](crates/dpp-plugin-traits) | Host and guest contract for Wasm product group plugins |
-| [`dpp-plugin-sdk`](crates/dpp-plugin-sdk) | Guest-side SDK: the `export_plugin!` macro and a field `Validator` |
+| [`dpp-plugin-traits`](crates/dpp-plugin-traits) | Contract between a product group plugin and its host: the interface file and the types |
+| [`dpp-plugin-sdk`](crates/dpp-plugin-sdk) | SDK for plugin authors: the `export_plugin!` macro and a field `Validator` |
 | [`dpp-vocab`](crates/dpp-vocab) | Register of external vocabularies: who publishes a term, under which licence, and what was verified |
 | `dpp-tests` | Cross-crate integration tests and structural checks (not published) |
 
-[`plugins/`](plugins) holds eleven product group plugins, built separately for
-`wasm32-wasip1`. `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas` also
-build for `wasm32-unknown-unknown`.
+[`plugins/`](plugins) holds eleven product group plugins, built separately as
+WebAssembly components. `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas`
+also build for `wasm32-unknown-unknown`.
 
 ## How it fits together
 
@@ -161,7 +161,7 @@ flowchart TB
         aas["dpp-aas"]
         reg["dpp-registry"]
     end
-    plugins["product group plugins<br/>(wasm32-wasip1)"]
+    plugins["product group plugins<br/>(Wasm components)"]
     app --> domain & vc & dl & aas & reg
     app -. "implements ports" .-> domain
     domain --> rules
@@ -237,8 +237,8 @@ attestation is not the incoming operator's signature. The authoritative record o
 who holds the obligations is the EU registry (Implementing Regulation (EU)
 2026/1778, Art. 6a).
 
-**Wasm plugins.** Product-group compliance checks can ship as sandboxed Wasm modules.
-The ABI negotiates capabilities and a supported schema-version range;
+**Wasm plugins.** Product-group compliance checks can ship as WebAssembly components.
+A plugin exports a versioned, typed interface and imports nothing, so it can only compute;
 `product-group-battery` is the reference implementation. See
 [`plugins/README.md`](plugins/README.md) and
 [`crates/dpp-plugin-sdk`](crates/dpp-plugin-sdk).

@@ -23,8 +23,8 @@ Documentation follows §10. The code of conduct is in
 | cargo-audit | latest | `cargo install cargo-audit` |
 | cargo-deny | latest | `cargo install cargo-deny` |
 
-The Wasm targets (`wasm32-wasip1` for plugins, `wasm32-unknown-unknown` for the
-wasm-safe crates) are only needed to build plugins or run `just wasm-build`.
+The `wasm32-unknown-unknown` target is only needed to build plugins or run
+`just wasm-build`.
 
 No Docker, database or external service is needed.
 
@@ -48,7 +48,7 @@ just check
 | `just test-doc` | Doctests, including the crate READMEs |
 | `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
 | `just fmt` | `cargo fmt --all` |
-| `just build-plugins` | Build every Wasm product group plugin for `wasm32-wasip1` |
+| `just build-plugins` | Build every product group plugin as a WebAssembly component |
 | `just wasm-build` | Cross-compile the crates that must stay wasm-safe |
 | `just schema-changes` | Regenerate `docs/architecture/SCHEMA-CHANGES.md` from the schemas |
 
@@ -74,13 +74,13 @@ dpp-core/
     dpp-digital-link/   GS1 Digital Link parser, link-type negotiation
     dpp-aas/            Asset Administration Shell shells and submodels
     dpp-calc/           EU-methodology calculators (CO2e, repairability)
-    dpp-plugin-traits/  Wasm plugin ABI
-    dpp-plugin-sdk/     guest-side SDK: export_plugin! macro and Validator
+    dpp-plugin-traits/  contract between a plugin and its host
+    dpp-plugin-sdk/     SDK for plugin authors: export_plugin! macro and Validator
     dpp-registry/       EU registry types (wasm32-safe)
     dpp-vocab/          external vocabulary register, one file per authority
     dpp-tests/          cross-crate integration tests and structural checks (not published)
   benches/              Criterion benchmarks
-  plugins/              11 product group plugins (wasm32-wasip1, outside the workspace)
+  plugins/              11 product group plugins (Wasm components, outside the workspace)
   docs/                 architecture, regulatory and governance documents
 ```
 

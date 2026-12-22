@@ -44,7 +44,7 @@ assert!(validate_fibre_composition(&fibres).is_ok());
 ## `no_std` and dependencies
 
 The default build is `#![no_std]` plus `alloc`, with no dependencies. Product group
-plugins compile to `wasm32-wasip1` and must not pull in the heavier domain crate, which
+plugins compile to WebAssembly components and must not pull in the heavier domain crate, which
 is why these rules live in their own crate. If a rule needs `std` or an external crate,
 it belongs somewhere else. CI checks this.
 
