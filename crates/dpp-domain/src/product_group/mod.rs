@@ -36,8 +36,10 @@ pub use data::{
     ChemicalSymbolsError, ConstructionData, CriticalRawMaterial, DetergentData, DeviceType,
     DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData, EnergyEfficiencyClass,
     EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData, HarmfulEvents, HazardSymbol,
-    HazardousSubstance, MaterialComposition, MattressData, ProductGroupData, ProductionRoute,
-    StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
+    HazardousSubstance, Histogram, HistogramBin, HistogramError, HistogramRangeUnit,
+    HistogramValueUnit, MaterialComposition, MattressData, ProductGroupData, ProductionRoute,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+    StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance, TemperatureHistogram,
     TemperatureRange, TextileData, ToyData, TyreData, UnmodelledPayload, UsageHistory,
     WasteBatteryManagement,
 };

@@ -87,16 +87,27 @@ fn the_waste_information_is_left_out_whole_and_item_by_item_for_want_of_a_langua
 }
 
 #[test]
-fn the_self_discharge_set_is_left_out_for_lmt_and_industrial() {
+fn the_self_discharge_set_is_left_out_where_no_series_is_recorded() {
     for category in ["lmt", "industrial"] {
-        let projection = project(&passport(category));
-        let reason = omitted(&projection, AccessLevel::Res3, "selfDischargingRateSet").reason;
-        assert!(reason.contains("dated set"), "{reason}");
-        assert!(!is_emitted(
-            &projection,
-            AccessLevel::Res3,
-            "selfDischargingRateSet"
-        ));
+        for series in [json!(null), json!([])] {
+            let projection = project(&passport_with(with_field(
+                category,
+                "stateOfHealth",
+                json!({
+                    "parameterSet": "stationaryOrLmt",
+                    "remainingCapacityPct": 91.0,
+                    "selfDischargeRatePctPerMonth": 1.2,
+                    "selfDischargeRateSeries": series
+                }),
+            )));
+            let reason = omitted(&projection, AccessLevel::Res3, "selfDischargingRateSet").reason;
+            assert_eq!(reason, "no dated self-discharge rate is recorded");
+            assert!(!is_emitted(
+                &projection,
+                AccessLevel::Res3,
+                "selfDischargingRateSet"
+            ));
+        }
     }
 }
 
@@ -139,15 +150,45 @@ fn a_typed_resource_is_left_out_where_core_holds_only_a_bare_reference() {
 }
 
 #[test]
-fn a_cycle_count_and_histograms_are_left_out_at_res3() {
-    let projection = project(&passport("ev"));
-    for element in [
-        "numberOfChargingCycles",
-        "numberOfDischargingCycles",
-        "environmentalConditionHistogramSet",
-        "stateOfChargeHistogram",
+fn a_cycle_count_and_histograms_are_left_out_where_none_is_recorded() {
+    // The record states a full cycle count and the dated readings, and nothing of its own for
+    // the model's two counts and two histograms, which are not made from them.
+    let projection = project(&passport_with(with_field(
+        "ev",
+        "usageHistory",
+        json!({
+            "chargeDischargeCycles": 412,
+            "operatingConditions": [
+                { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
+            ],
+            "stateOfCharge": [
+                { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
+            ]
+        }),
+    )));
+    for (element, reason) in [
+        (
+            "numberOfChargingCycles",
+            "the number of charging cycles is not recorded as a count of its own",
+        ),
+        (
+            "numberOfDischargingCycles",
+            "the number of discharging cycles is not recorded as a count of its own",
+        ),
+        (
+            "environmentalConditionHistogramSet",
+            "no histogram is recorded for this battery, and the dated readings are never turned into bins",
+        ),
+        (
+            "stateOfChargeHistogram",
+            "no histogram is recorded for this battery, and the dated readings are never turned into bins",
+        ),
     ] {
-        omitted(&projection, AccessLevel::Res3, element);
+        assert_eq!(
+            omitted(&projection, AccessLevel::Res3, element).reason,
+            reason,
+            "{element}"
+        );
         assert!(
             !is_emitted(&projection, AccessLevel::Res3, element),
             "{element}"
@@ -254,14 +295,35 @@ fn an_optional_element_core_does_not_hold_is_listed_not_invented() {
 }
 
 #[test]
-fn the_remaining_capacity_and_power_are_left_out_because_core_states_them_as_percentages() {
-    // The model asks for these two in ampere hours and in watts. Core holds percentages, and
-    // the projection does not turn a percentage into either unit.
+fn the_remaining_capacity_and_power_are_left_out_where_only_percentages_are_stored() {
+    // The model asks for these two in ampere hours and in watts. A percentage is never turned
+    // into either unit, so a record that states the percentages alone states neither.
     for category in ["industrial", "lmt"] {
-        let projection = project(&passport(category));
-        for element in ["remainingCapacity", "remainingPowerCapability"] {
-            let reason = omitted(&projection, AccessLevel::Res3, element).reason;
-            assert!(reason.contains("percentage"), "{element}: {reason}");
+        let projection = project(&passport_with(with_field(
+            category,
+            "stateOfHealth",
+            json!({
+                "parameterSet": "stationaryOrLmt",
+                "remainingCapacityPct": 91.0,
+                "remainingPowerCapabilityPct": 88.0,
+                "selfDischargeRatePctPerMonth": 1.2
+            }),
+        )));
+        for (element, reason) in [
+            (
+                "remainingCapacity",
+                "the remaining capacity is not recorded in ampere hours, and is never computed from the percentage",
+            ),
+            (
+                "remainingPowerCapability",
+                "the remaining power capability is not recorded in watts, and is never computed from the percentage",
+            ),
+        ] {
+            assert_eq!(
+                omitted(&projection, AccessLevel::Res3, element).reason,
+                reason,
+                "{element}"
+            );
             assert!(
                 !is_emitted(&projection, AccessLevel::Res3, element),
                 "{element}"

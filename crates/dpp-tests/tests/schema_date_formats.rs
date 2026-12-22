@@ -38,6 +38,8 @@ enum Place {
     OperatingConditionRecordedAt,
     /// Battery `usageHistory.stateOfCharge[].recordedAt`, a `DateTime<Utc>`.
     StateOfChargeRecordedAt,
+    /// Battery `stateOfHealth.selfDischargeRateSeries[].recordedAt`, a `DateTime<Utc>`.
+    SelfDischargeRecordedAt,
     /// Electronics `firmwareUpdateUntil`, a `DateTime<Utc>`.
     FirmwareUpdateUntil,
 }
@@ -87,6 +89,19 @@ impl Place {
                     json!({ "stateOfCharge": [{ "recordedAt": date, "stateOfChargePct": 50.0 }] }),
                 );
             }
+            Self::SelfDischargeRecordedAt => {
+                root.insert(
+                    "stateOfHealth".to_owned(),
+                    json!({
+                        "parameterSet": "stationaryOrLmt",
+                        "remainingCapacityPct": 90.0,
+                        "selfDischargeRatePctPerMonth": 1.0,
+                        "selfDischargeRateSeries": [
+                            { "recordedAt": date, "value": 1.0, "unit": "percentPerMonth" }
+                        ],
+                    }),
+                );
+            }
         }
     }
 }
@@ -103,6 +118,9 @@ const CASES: &[(Place, &str, bool)] = &[
     (Place::StateOfChargeRecordedAt, "yesterday", false),
     (Place::StateOfChargeRecordedAt, "2026-01-01", false),
     (Place::StateOfChargeRecordedAt, "2026-01-01T00:00:00Z", true),
+    (Place::SelfDischargeRecordedAt, "yesterday", false),
+    (Place::SelfDischargeRecordedAt, "2026-01-01", false),
+    (Place::SelfDischargeRecordedAt, "2026-01-01T00:00:00Z", true),
     (Place::FirmwareUpdateUntil, "2030-12-31", false),
     (Place::FirmwareUpdateUntil, "soon", false),
     (Place::FirmwareUpdateUntil, "2030-12-31T00:00:00Z", true),
@@ -230,6 +248,13 @@ const TYPED_DATES: &[(&str, &str, &str, &str, &str)] = &[
         "recorded_at",
         "battery",
         "/properties/usageHistory/properties/stateOfCharge/items/properties/recordedAt",
+        "date-time",
+    ),
+    (
+        "battery/self_discharge_reading.rs",
+        "recorded_at",
+        "battery",
+        "/properties/stateOfHealth/oneOf/1/properties/selfDischargeRateSeries/items/properties/recordedAt",
         "date-time",
     ),
     (
