@@ -1,16 +1,15 @@
 //! The restricted-level elements: the battery's res1, res2 and res3 data, and the res3
 //! elements of each subgroup.
 
-use dpp_domain::{BatteryData, DynamicPerformance, StateOfHealth};
+use dpp_domain::{BatteryData, DynamicPerformance, StateOfHealth, UsageHistory};
 use serde_json::{Value, json};
 
 use super::draft::Draft;
 use super::{AccessLevel, ProjectionError, Subgroup, values, vocabulary};
 
-const NO_LANGUAGE: &str =
-    "the model keys this text by language, and core records no language for its text";
-const TYPED_RESOURCE: &str = "the model asks for a typed resource with a content type and a link, and core records no such resource";
 const NOT_RECORDED: &str = "the measured figure is not recorded for this battery";
+const NO_HISTOGRAM: &str =
+    "no histogram is recorded for this battery, and the dated readings are never turned into bins";
 
 /// Emit the restricted elements of the battery, then the res3 elements of `subgroup`.
 pub(super) fn emit(
@@ -18,21 +17,35 @@ pub(super) fn emit(
     battery: &BatteryData,
     subgroup: Subgroup,
 ) -> Result<(), ProjectionError> {
-    draft.omit(AccessLevel::Res1, "detailedComposition", NO_LANGUAGE);
-    draft.omit(
+    draft.put_text(
+        AccessLevel::Res1,
+        "detailedComposition",
+        battery.detailed_composition.as_ref(),
+        false,
+        "the detailed composition is not recorded",
+    );
+    draft.put_documents(
         AccessLevel::Res1,
         "sparePartReplacementDetails",
-        TYPED_RESOURCE,
+        battery.spare_parts_document.as_ref(),
     );
-    draft.omit(AccessLevel::Res1, "dismantlingInformation", TYPED_RESOURCE);
-    draft.omit(AccessLevel::Res1, "safetyMeasures", TYPED_RESOURCE);
-    draft.omit(
+    draft.put_documents(
+        AccessLevel::Res1,
+        "dismantlingInformation",
+        battery.dismantling_information_document.as_ref(),
+    );
+    draft.put_documents(
+        AccessLevel::Res1,
+        "safetyMeasures",
+        battery.safety_measures_document.as_ref(),
+    );
+    draft.put_documents(
         AccessLevel::Res2,
         "complianceTestReportResults",
-        TYPED_RESOURCE,
+        battery.test_report_document.as_ref(),
     );
     res3_battery(draft, battery)?;
-    res3_subgroup(draft, battery, subgroup);
+    res3_subgroup(draft, battery, subgroup)?;
     Ok(())
 }
 
@@ -64,33 +77,62 @@ fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), Projecti
             .map(Value::from),
         "the battery's status (original, re-used, repurposed, remanufactured or waste) is not recorded",
     );
-    draft.omit(
+    // The model states each count as an array, and core as one number. The dated readings
+    // beside the histograms are never turned into bins, and a full cycle count is never
+    // split into the two counts.
+    let usage: Option<&UsageHistory> = battery.usage_history.as_deref();
+    draft.put(
         level,
         "numberOfChargingCycles",
-        "core holds one cycle count, and the model asks for the charging and the discharging counts separately",
+        usage
+            .and_then(|u| u.charging_cycles)
+            .map(|cycles| json!([cycles])),
+        "the number of charging cycles is not recorded as a count of its own",
     );
-    draft.omit(
+    draft.put(
         level,
         "numberOfDischargingCycles",
-        "core holds one cycle count, and the model asks for the charging and the discharging counts separately",
+        usage
+            .and_then(|u| u.discharging_cycles)
+            .map(|cycles| json!([cycles])),
+        "the number of discharging cycles is not recorded as a count of its own",
     );
-    draft.omit(level, "negativeEvents", NO_LANGUAGE);
-    draft.omit(
+    // The legacy list of texts records no language and is never read as the one text.
+    draft.put_text(
+        level,
+        "negativeEvents",
+        usage.and_then(|u| u.negative_events_description.as_ref()),
+        usage.is_some_and(|u| u.negative_events.as_ref().is_some_and(|e| !e.is_empty())),
+        "no negative events are recorded",
+    );
+    draft.put(
         level,
         "environmentalConditionHistogramSet",
-        "core holds dated readings, and the model asks for histogram bins",
+        usage
+            .and_then(|u| u.temperature_histogram.as_ref())
+            .map(values::temperature_histogram_set)
+            .transpose()?,
+        NO_HISTOGRAM,
     );
-    draft.omit(
+    draft.put(
         level,
         "stateOfChargeHistogram",
-        "core holds dated readings, and the model asks for histogram bins",
+        usage
+            .and_then(|u| u.state_of_charge_histogram.as_ref())
+            .map(|histogram| values::histogram(histogram.histogram()).map(|bins| json!([bins])))
+            .transpose()?,
+        NO_HISTOGRAM,
     );
     Ok(())
 }
 
 /// The res3 elements every subgroup states, from the measured performance, and then
 /// the state-of-health set the subgroup's model uses.
-fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
+fn res3_subgroup(
+    draft: &mut Draft,
+    battery: &BatteryData,
+    subgroup: Subgroup,
+) -> Result<(), ProjectionError> {
     let level = AccessLevel::Res3;
     let p: Option<&DynamicPerformance> = battery.dynamic_performance.as_deref();
     draft.put_unit(
@@ -171,27 +213,47 @@ fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
             );
         }
         Subgroup::Ind | Subgroup::Lmt => {
-            let (efficiency, ohmic) = match health {
+            let (efficiency, ohmic, capacity, power, series) = match health {
                 Some(StateOfHealth::StationaryOrLmt {
+                    remaining_capacity_ah,
+                    remaining_power_capability_w,
                     remaining_round_trip_efficiency_pct,
+                    self_discharge_rate_series,
                     ohmic_resistance_mohm,
                     ..
-                }) => (*remaining_round_trip_efficiency_pct, *ohmic_resistance_mohm),
-                _ => (None, None),
+                }) => (
+                    *remaining_round_trip_efficiency_pct,
+                    *ohmic_resistance_mohm,
+                    *remaining_capacity_ah,
+                    *remaining_power_capability_w,
+                    self_discharge_rate_series
+                        .as_deref()
+                        .filter(|series| !series.is_empty()),
+                ),
+                _ => (None, None, None, None, None),
             };
             let subgroup_reason = |missing| health_reason(health, subgroup, missing);
-            // The model states these two in ampere hours and in watts. Core holds each as a
-            // percentage, and turning a percentage into the stated unit would need a rated
-            // figure this projection does not take from the passport.
-            draft.omit(
+            // The model states these two in ampere hours and in watts, and only the values
+            // stored in those units are emitted. A percentage is never turned into one: that
+            // would need a rated figure measured under the same conditions, which nothing in
+            // a passport shows.
+            draft.put_unit(
                 level,
                 "remainingCapacity",
-                "core holds the remaining capacity as a percentage, and the model asks for ampere hours",
+                vocabulary::AMPERE_HOUR,
+                capacity,
+                subgroup_reason(
+                    "the remaining capacity is not recorded in ampere hours, and is never computed from the percentage",
+                ),
             );
-            draft.omit(
+            draft.put_unit(
                 level,
                 "remainingPowerCapability",
-                "core holds the remaining power capability as a percentage, and the model asks for watts",
+                vocabulary::WATT,
+                power,
+                subgroup_reason(
+                    "the remaining power capability is not recorded in watts, and is never computed from the percentage",
+                ),
             );
             draft.put_unit(
                 level,
@@ -207,13 +269,25 @@ fn res3_subgroup(draft: &mut Draft, battery: &BatteryData, subgroup: Subgroup) {
                 ohmic.map(values::ohms_from_milliohms),
                 subgroup_reason("the ohmic resistance is not recorded"),
             );
-            draft.omit(
+            // The dated series, in the model's yearly unit; the current rate beside it is
+            // not turned into a set of one.
+            let set = series
+                .map(values::self_discharging_rate_set)
+                .transpose()?
+                .flatten();
+            draft.put(
                 level,
                 "selfDischargingRateSet",
-                "core holds one self-discharge rate per month, and the model asks for a dated set of rates in a yearly unit",
+                set,
+                if series.is_some() {
+                    values::NOT_FINITE
+                } else {
+                    subgroup_reason("no dated self-discharge rate is recorded")
+                },
             );
         }
     }
+    Ok(())
 }
 
 /// Why a state-of-health element is absent: no set is recorded, the recorded set

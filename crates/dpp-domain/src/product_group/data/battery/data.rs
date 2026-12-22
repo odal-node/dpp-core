@@ -4,15 +4,21 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
+use super::carbon_footprint_declaration::CarbonFootprintDeclaration;
+use super::chemical_symbols::ChemicalSymbols;
 use super::dynamic_performance::DynamicPerformance;
 use super::expected_lifetime::ExpectedLifetime;
 use super::hazardous_substance::{HazardSymbol, HazardousSubstance};
 use super::material_composition::MaterialComposition;
 use super::operator_scope::DueDiligenceOperatorScope;
+use super::self_discharge_rate::SelfDischargeRate;
 use super::state_of_health::StateOfHealth;
 use super::temperature_range::TemperatureRange;
 use super::usage_history::UsageHistory;
+use super::waste_battery_management::WasteBatteryManagement;
+use crate::document::{DocumentList, DocumentReference};
 use crate::identifier::ProductIdentifier;
+use crate::localized_text::LocalizedText;
 use crate::product_group::{BatteryChemistry, BatteryStatus, BatteryType, CarbonFootprintClass};
 
 /// Battery-specific fields required by the EU Battery Regulation 2023/1542.
@@ -121,8 +127,14 @@ pub struct BatteryData {
     pub rated_capacity_kwh: Option<f64>,
 
     // ── v2.0.0 — Annex XIII compliance fields (Battery Reg. 2023/1542) ──
-    /// Carbon footprint performance class label per Battery Regulation
+    /// **Legacy.** Carbon footprint performance class label per Battery Regulation
     /// Art. 7(2), verbatim from the delegated act that established the scale.
+    ///
+    /// Held once for the model. Art. 7(2) has the class per model *per
+    /// manufacturing plant*, which is what
+    /// [`CarbonFootprintDeclaration::performance_class`] holds beside the plant's
+    /// identifier. This key and its two ruleset keys stay readable, as a record
+    /// written before the declaration keeps its value under its own name.
     ///
     /// Meaningless without the two provenance fields below: the same label
     /// denotes different thresholds under different revisions of the scale, and
@@ -142,10 +154,20 @@ pub struct BatteryData {
     /// URL to supply chain due diligence documentation (Art. 47–52).
     /// Must link to a publicly accessible policy describing the due
     /// diligence process for raw material sourcing.
+    ///
+    /// Not to be filled for a battery placed on the market before 18 August 2028:
+    /// data point 19 of version 4 of the Commission's guidance has the passport carry
+    /// the information of the report of Art. 52(3) from that date, and the content
+    /// gate refuses it earlier. The due diligence obligations themselves apply from
+    /// 18 August 2027 (Art. 48(1)).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_diligence_url: Option<String>,
 
     /// Cathode active material composition.
+    ///
+    /// Optional detail beside [`detailed_composition`](Self::detailed_composition),
+    /// which carries Annex XIII point 2(a) as the guidance gives it, as free text. It
+    /// has no row in the content table, and stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cathode_material: Option<Vec<MaterialComposition>>,
 
@@ -162,7 +184,14 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub critical_raw_materials: Option<Vec<CriticalRawMaterial>>,
 
-    /// URL or text for disassembly / dismantling instructions (Annex XIII §6).
+    /// **Legacy.** URL or text for disassembly / dismantling instructions
+    /// (Annex XIII §6).
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value
+    /// under its own name, and so a build that knows only this key still reads a
+    /// passport that carries it. New passports populate
+    /// [`dismantling_information_document`](Self::dismantling_information_document),
+    /// which states the media type of the document beside its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disassembly_instructions_url: Option<String>,
 
@@ -341,7 +370,15 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hazardous_substances: Option<Vec<HazardousSubstance>>,
 
-    /// Extinguishing agent usable on this battery — Annex VI Part A point 9.
+    /// **Legacy.** Extinguishing agent usable on this battery, for Annex VI Part A point 9,
+    /// as plain text with no language.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`extinguishing_agent`](Self::extinguishing_agent), which keys the text by
+    /// language. It carries no row in the content table, so it is optional and never
+    /// barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usable_extinguishing_agent: Option<String>,
 
@@ -359,7 +396,13 @@ pub struct BatteryData {
     pub maximum_voltage_v: Option<f64>,
 
     /// The temperature range point 1(h) attaches to the voltage figures
-    /// *"when relevant"*.
+    /// *"when relevant"*, **shared** by the three of them.
+    ///
+    /// A voltage that states a range of its own,
+    /// [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range),
+    /// [`nominal_voltage_temperature_range`](Self::nominal_voltage_temperature_range) or
+    /// [`maximum_voltage_temperature_range`](Self::maximum_voltage_temperature_range),
+    /// is read at that one, and this one stands for each voltage that states none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voltage_temperature_range: Option<TemperatureRange>,
 
@@ -380,11 +423,17 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power_temperature_range: Option<TemperatureRange>,
 
-    /// The reference test the declared cycle lifetime was measured under —
+    /// **Legacy.** The reference test the declared cycle lifetime was measured under, for
     /// Annex XIII point 1(j), the other half of the requirement whose figure is
-    /// [`BatteryData::expected_lifetime_cycles`]. A cycle count without its
-    /// test is not comparable between manufacturers, which is why the annex
-    /// asks for both.
+    /// [`BatteryData::expected_lifetime_cycles`], as plain text with no language. A cycle
+    /// count without its test is not comparable between manufacturers, which is why the
+    /// annex asks for both.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`cycle_life_reference_test`](Self::cycle_life_reference_test). It carries
+    /// no row in the content table, so it is optional and never barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_lifetime_reference_test: Option<String>,
 
@@ -403,8 +452,14 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_in_use_temperature_range: Option<TemperatureRange>,
 
-    /// The reference test the not-in-use range was measured under — the second
-    /// half of Annex XIII point 1(l).
+    /// **Legacy.** The reference test the not-in-use range was measured under, for the second
+    /// half of Annex XIII point 1(l), as plain text with no language.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`not_in_use_temperature_range_test`](Self::not_in_use_temperature_range_test).
+    /// It carries no row in the content table, so it is optional and never barred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_in_use_temperature_reference_test: Option<String>,
 
@@ -417,7 +472,15 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commercial_warranty_period_months: Option<u32>,
 
-    /// C-rate of the relevant cycle-life test — Annex XIII point 1(p).
+    /// The **charge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p).
+    ///
+    /// Point 1(p) asks for the C-rate of the test, and the cycle-life test applies
+    /// two: the rate the battery is charged at and the rate it is discharged at.
+    /// This key holds the charge rate, which the Commission's guidance makes
+    /// mandatory for electric vehicle and LMT batteries and applicable to some
+    /// industrial ones. The discharge rate is
+    /// [`cycle_life_discharge_c_rate`](Self::cycle_life_discharge_c_rate).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cycle_life_test_c_rate: Option<f64>,
 
@@ -432,22 +495,48 @@ pub struct BatteryData {
     ///
     /// `battery/v2.6.0` and earlier are published and cite only Art. 13(4); see
     /// the errata note in `crate::schemas`.
+    ///
+    /// Text, and never read as the statement that the Art. 13(4) symbol is applied:
+    /// that is [`separate_collection_symbol_applied`](Self::separate_collection_symbol_applied),
+    /// which carries the point in the content table, as the guidance gives its format
+    /// as a yes or a no. This text is optional, and stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marking_information: Option<String>,
 
-    /// The Art. 13(5) chemical symbol, where one applies — **an Annex XIII point
-    /// 1(q) item**, since corrigendum C4 brought Art. 13(5) inside that point.
-    /// The article names exactly two symbols, so this is closed.
+    /// **Legacy.** The Art. 13(5) chemical symbol, where one applies — **an
+    /// Annex XIII point 1(q) item**, since corrigendum C4 brought Art. 13(5)
+    /// inside that point. The article names exactly two symbols, so this is
+    /// closed.
+    ///
+    /// It holds **one** symbol, and a battery over both the cadmium and the lead
+    /// threshold carries both, so it could not state that battery. Retained so a
+    /// record written against v2.11.0 or earlier keeps its value, and so a build
+    /// that knows only this key still reads a passport that carries it. New
+    /// passports populate [`chemical_symbols`](Self::chemical_symbols).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hazard_symbol: Option<HazardSymbol>,
 
-    /// Reference to the EU declaration of conformity under Art. 18 — Annex XIII
-    /// point 1(r).
+    /// **Legacy.** Reference to the EU declaration of conformity under Art. 18 —
+    /// Annex XIII point 1(r), as one bare string.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`eu_declaration_of_conformity_document`](Self::eu_declaration_of_conformity_document),
+    /// which states the media type of the declaration beside its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity: Option<String>,
 
-    /// Information on the prevention and management of waste batteries required
-    /// by Art. 74(1) points (a) to (f) — Annex XIII point 1(s).
+    /// **Legacy.** Information on the prevention and management of waste batteries
+    /// required by Art. 74(1) points (a) to (f) — Annex XIII point 1(s), as one
+    /// text.
+    ///
+    /// That information is several distinct items, and one text cannot say which
+    /// answers which. Retained so a record written against v2.11.0 or earlier
+    /// keeps its value under its own name, and **never read as any one of the
+    /// items**: a rule that picked one would manufacture the distinction the
+    /// split exists to record. New passports populate
+    /// [`waste_battery_management`](Self::waste_battery_management).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waste_battery_information: Option<String>,
 
@@ -460,24 +549,44 @@ pub struct BatteryData {
     /// `restricted`: point 2 is available to notified bodies, market
     /// surveillance authorities **and** holders of a legitimate interest. The
     /// other half of 2(b) is [`BatteryData::spare_parts_contacts`].
+    ///
+    /// Optional detail, with no row in the content table: version 4 of the guidance
+    /// gives the part numbers and the contacts as one data point, a link to documents,
+    /// which [`spare_parts_document`](Self::spare_parts_document) carries. Stays
+    /// readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub component_part_numbers: Option<Vec<String>>,
 
     /// Contact details of sources for replacement spares — Annex XIII point
     /// 2(b). `restricted`.
+    ///
+    /// Optional detail, with no row in the content table: the point is carried by
+    /// [`spare_parts_document`](Self::spare_parts_document). Stays readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spare_parts_contacts: Option<String>,
 
-    /// Safety measures — Annex XIII point 2(d). `restricted`.
+    /// **Legacy.** Safety measures as one text — Annex XIII point 2(d).
+    /// `restricted`.
     ///
-    /// Distinct from [`BatteryData::usable_extinguishing_agent`], which Annex VI
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`safety_measures_document`](Self::safety_measures_document).
+    ///
+    /// Distinct from [`BatteryData::extinguishing_agent`], which Annex VI
     /// Part A point 9 makes *public*: the same subject matter sits in two tiers
     /// because two annexes ask for it at two levels of detail.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub safety_measures: Option<String>,
 
-    /// Results of the test reports proving compliance with this Regulation and
-    /// any act adopted under it — **Annex XIII point 3**.
+    /// **Legacy.** Results of the test reports proving compliance with this
+    /// Regulation and any act adopted under it — **Annex XIII point 3**, as one
+    /// text.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value,
+    /// and so a build that knows only this key still reads a passport that
+    /// carries it. New passports populate
+    /// [`test_report_document`](Self::test_report_document).
     ///
     /// `conformity`: point 3 is the one tier reserved to authorities alone. A
     /// holder of a legitimate interest does not receive it, and neither does the
@@ -504,15 +613,274 @@ pub struct BatteryData {
     /// The operator's declaration against Art. 47, first paragraph: whether it
     /// is subject to the due diligence chapter or under its turnover threshold.
     ///
-    /// Read only for a battery placed on the market from 18 August 2027 that is
+    /// Read only for a battery placed on the market from 18 August 2028 that is
     /// not second-life, because only there does `dueDiligenceUrl` turn on it.
     /// Absent is **not** an exemption: such a battery's first publish is refused
     /// until it is declared. See [`DueDiligenceOperatorScope`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_diligence_operator_scope: Option<DueDiligenceOperatorScope>,
+
+    // ── v2.12.0 — typed document references, waste items, symbols ────────
+    // Each new key sits beside the one it improves on, which stays as it was: a
+    // passport written by this build is read by a build that knows only the
+    // earlier keys, and a build refuses a known key in a new shape. A key goes
+    // under a new name, never into a new type.
+    /// The EU declaration of conformity under Art. 18 — Annex XIII point 1(r) —
+    /// as a typed reference to the declaration. Supersedes
+    /// [`eu_declaration_of_conformity`](Self::eu_declaration_of_conformity).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eu_declaration_of_conformity_document: Option<DocumentReference>,
+
+    /// The dismantling information — Annex XIII point 2(c) — as typed references to
+    /// the documents, one to each. `restricted`. Supersedes
+    /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
+    ///
+    /// A list, as version 4 of the Commission's guidance asks for "web link(s)" to
+    /// "document(s)": never empty and never repeating, in the schema and in the type. The
+    /// key keeps its name. See [`DocumentList`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dismantling_information_document: Option<DocumentList>,
+
+    /// The documents giving the spare part replacement details — Annex XIII point
+    /// 2(b) — as typed references, one to each. `restricted`.
+    ///
+    /// **Beside**, and not in place of,
+    /// [`component_part_numbers`](Self::component_part_numbers) and
+    /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
+    /// part numbers and the contacts themselves, and both stay current. Version 4 of
+    /// the Commission's guidance gives the two as **one** data point, data point 47,
+    /// as "web link(s) to the document(s) and corresponding integrities", so this is
+    /// the key that carries the point in the content table: any one reference
+    /// satisfies it, and the other two are optional.
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spare_parts_document: Option<DocumentList>,
+
+    /// The documents setting out the safety measures — Annex XIII point 2(d) — as
+    /// typed references, one to each. `restricted`. Supersedes
+    /// [`safety_measures`](Self::safety_measures).
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub safety_measures_document: Option<DocumentList>,
+
+    /// The test reports proving compliance with the Regulation and any act
+    /// adopted under it — **Annex XIII point 3** — as typed references to the
+    /// documents, one to each. `conformity`. Supersedes
+    /// [`test_report_results`](Self::test_report_results).
+    ///
+    /// A list, never empty and never repeating, in the schema and in the type. See
+    /// [`DocumentList`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_report_document: Option<DocumentList>,
+
+    /// The Art. 74(1) points (a) to (f) waste-battery information, one text per
+    /// item — Annex XIII point 1(s). Supersedes
+    /// [`waste_battery_information`](Self::waste_battery_information). See
+    /// [`WasteBatteryManagement`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waste_battery_management: Option<WasteBatteryManagement>,
+
+    /// Every Art. 13(5) chemical symbol the battery is marked with — Annex XIII
+    /// point 1(q). A battery over both the cadmium and the lead threshold carries
+    /// both. Supersedes [`hazard_symbol`](Self::hazard_symbol).
+    ///
+    /// A list, each symbol stated once: a repeat is refused on construction and on
+    /// read, as the schema's `uniqueItems` refuses it. An empty list states nothing:
+    /// a battery that carries no symbol leaves the key out. See [`ChemicalSymbols`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chemical_symbols: Option<ChemicalSymbols>,
+
+    /// The detailed composition of the battery, as free text keyed by language, for Annex XIII
+    /// point 2(a). `restricted`.
+    ///
+    /// Beside, and not instead of, the structured
+    /// [`cathode_material`](Self::cathode_material),
+    /// [`anode_material`](Self::anode_material) and
+    /// [`electrolyte_material`](Self::electrolyte_material), which carry the
+    /// active materials by weight and stay readable as optional detail. Version 4 of
+    /// the Commission's guidance gives the detailed composition (data point 46) as
+    /// "free text", so this is the key that carries the point in the content table.
+    /// The Commission's semantic model keys it by language, and so does this field. See
+    /// [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detailed_composition: Option<LocalizedText>,
+
+    /// The extinguishing agent usable on this battery, for Annex VI Part A point 9, as text
+    /// keyed by language. Supersedes
+    /// [`usable_extinguishing_agent`](Self::usable_extinguishing_agent), which holds the
+    /// text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `extinguishingAgent`. It carries the row of the
+    /// point in the content table. See [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extinguishing_agent: Option<LocalizedText>,
+
+    /// The reference test the declared cycle lifetime was measured under, for Annex XIII
+    /// point 1(j), as text keyed by language. Supersedes
+    /// [`expected_lifetime_reference_test`](Self::expected_lifetime_reference_test), which
+    /// holds the text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `cycleLifeReferenceTest`, beside
+    /// [`cycle_life_test_c_rate`](Self::cycle_life_test_c_rate) and
+    /// [`cycle_life_discharge_c_rate`](Self::cycle_life_discharge_c_rate), the two C-rates
+    /// of the same test. It carries the row of the point in the content table. See
+    /// [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle_life_reference_test: Option<LocalizedText>,
+
+    /// The reference test the not-in-use temperature range was measured under, for the second
+    /// half of Annex XIII point 1(l), as text keyed by language. Supersedes
+    /// [`not_in_use_temperature_reference_test`](Self::not_in_use_temperature_reference_test),
+    /// which holds the text with no language and stays readable.
+    ///
+    /// Named for the Commission's element `notInUseTemperatureRangeTest`. The Commission's
+    /// model states it inside the range, and requires both. It carries the row of the point
+    /// in the content table. See [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_in_use_temperature_range_test: Option<LocalizedText>,
+
+    // ── v2.12.0 — model-level values, all optional ───────────────────────────
+    // Each is stored as declared. None is computed from another, from the
+    // figures beside it, or from the passport envelope.
+    /// The **discharge** C-rate of the relevant cycle-life test — Annex XIII point
+    /// 1(p), the half of the point that
+    /// [`cycle_life_test_c_rate`](Self::cycle_life_test_c_rate), the charge rate,
+    /// does not state. Optional for every category.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cycle_life_discharge_c_rate: Option<f64>,
+
+    /// The product number of the battery — Annex VI Part A point 2, which has
+    /// the label bear the information identifying the battery in accordance with
+    /// Art. 38(6): a model identification and a batch or serial number, *"or
+    /// product number or another element allowing their identification"*.
+    ///
+    /// Stands beside [`battery_model_id`](Self::battery_model_id), the passport's
+    /// `batchId` and its `serialNumber`, which carry the point; none of the three
+    /// needs this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_product_number: Option<String>,
+
+    /// Another element that allows the battery to be identified — Art. 38(6) of
+    /// Regulation (EU) 2023/1542, as for
+    /// [`battery_product_number`](Self::battery_product_number). It holds no
+    /// language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_other_identification_element: Option<String>,
+
+    /// The certified usable battery energy of the model, in kilowatt-hours.
+    ///
+    /// Beside [`rated_capacity_kwh`](Self::rated_capacity_kwh) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh), the other model-level energy
+    /// values, and not in [`DynamicPerformance`], whose
+    /// [`remaining_usable_energy_kwh`](DynamicPerformance::remaining_usable_energy_kwh)
+    /// is what **one** battery holds now. Annex VII Part A names no such figure,
+    /// and the certified energy its state of certified energy is a percentage of is
+    /// this one, so it is stated, never computed from either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub certified_usable_energy_kwh: Option<f64>,
+
+    /// The ratio between the nominal battery power and the battery energy, in
+    /// watts per watt-hour, as declared — Annex IV Part B point 2, one of the
+    /// elements that explain the measurements of Part A.
+    ///
+    /// Stored as declared, never computed from
+    /// [`original_power_capability_w`](Self::original_power_capability_w) and
+    /// [`rated_energy_wh`](Self::rated_energy_wh): the two are not necessarily
+    /// the nominal power and the energy the ratio was declared for. A watt per
+    /// watt-hour is a reciprocal hour, the unit a C-rate is stated in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_to_energy_ratio_w_per_wh: Option<f64>,
+
+    /// The self-discharge rate of the model when new, with the unit it is stated
+    /// in. `restricted`: the rate is not in the public tier.
+    ///
+    /// Not [`StateOfHealth`]'s current rate or its series, which belong to one
+    /// battery and sit in the individual tier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_self_discharge_rate: Option<SelfDischargeRate>,
+
+    /// The third-party assurances of the recognised due diligence schemes the
+    /// operator takes part in, one reference to each assurance document. Art. 53
+    /// of Regulation (EU) 2023/1542 has the Commission recognise due diligence
+    /// schemes, and Art. 51 has a notified body verify the policy of an operator
+    /// that does not rely on one.
+    ///
+    /// Beside [`due_diligence_url`](Self::due_diligence_url), the address of the
+    /// report of Art. 52(3). A list, each assurance stated once: a repeat is
+    /// refused on construction and on read, as the schema's `uniqueItems` refuses
+    /// it. An empty list is refused, since it states nothing: a battery with no
+    /// assurance leaves the key out. See [`DocumentList`], the list the document
+    /// keys of guidance data points 47 to 50 use too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_diligence_assurances: Option<DocumentList>,
+
+    // ── v2.12.0 — the carbon footprint declaration ───────────────────────────
+    /// The carbon footprint declaration of Art. 7 of Regulation (EU) 2023/1542 for
+    /// this battery model at one plant — **Annex XIII point 1(c)**. See
+    /// [`CarbonFootprintDeclaration`].
+    ///
+    /// The Commission's guidance has the declaration not filled or displayed as of
+    /// February 2027, until an implementing act sets its format, so the content
+    /// table bars it for every category and a first publish refuses a passport that
+    /// states it. A draft may. The legacy
+    /// [`carbon_footprint_class`](Self::carbon_footprint_class) and its ruleset stay
+    /// readable and stay barred, as does [`co2e_per_unit_kg`](Self::co2e_per_unit_kg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carbon_footprint_declaration: Option<CarbonFootprintDeclaration>,
+
+    // ── v2.12.0 — a range for each voltage, and the symbol stated ────────────
+    /// The temperature range [`minimal_voltage_v`](Self::minimal_voltage_v) is stated at —
+    /// Annex XIII point 1(h), *"when relevant"*. Stands beside
+    /// [`voltage_temperature_range`](Self::voltage_temperature_range), the one range the
+    /// three voltages share, which stays: a reader takes the range a voltage states and the
+    /// shared one where it states none. Nothing is derived: a voltage with no range of its
+    /// own is not given the shared one in the data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`nominal_voltage_v`](Self::nominal_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nominal_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// The temperature range [`maximum_voltage_v`](Self::maximum_voltage_v) is stated at.
+    /// See [`minimal_voltage_temperature_range`](Self::minimal_voltage_temperature_range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximum_voltage_temperature_range: Option<TemperatureRange>,
+
+    /// Whether the symbol for separate collection is applied to the battery — the marking of
+    /// **Art. 13(4)** of Regulation (EU) 2023/1542, Annex XIII point 1(q). `true` when it is,
+    /// `false` when the operator states it is not, absent when nothing is stated.
+    ///
+    /// An explicit statement and never an inference: [`marking_information`](Self::marking_information)
+    /// holds the markings as text, and a text that says something is not the statement that
+    /// this symbol is on the battery. It carries the row of the marking point in the content
+    /// table, because version 4 of the Commission's guidance gives that data point (41) as
+    /// "Yes/No": either answer is a statement and satisfies it, and absent does not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub separate_collection_symbol_applied: Option<bool>,
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {
+    /// The manufacturing plant the carbon footprint declaration names, when it
+    /// names one by identifier.
+    fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        self.carbon_footprint_declaration
+            .as_ref()
+            .and_then(|declaration| declaration.manufacturing_plant_identifier.as_ref())
+            .map(|identifier| {
+                vec![(
+                    "/carbonFootprintDeclaration/manufacturingPlantIdentifier",
+                    identifier,
+                )]
+            })
+            .unwrap_or_default()
+    }
+
     fn product_identifier(&self) -> Option<&ProductIdentifier> {
         Some(&self.product_identifier)
     }

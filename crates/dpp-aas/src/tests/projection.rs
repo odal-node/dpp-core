@@ -4,7 +4,9 @@ use super::super::*;
 use super::common::*;
 use crate::identity::AssetIdentity;
 use dpp_domain::Audience;
-use dpp_domain::{CarbonFootprintClass, HazardSymbol, Passport, ProductGroup, ProductGroupData};
+use dpp_domain::{
+    CarbonFootprintClass, ChemicalSymbols, HazardSymbol, Passport, ProductGroup, ProductGroupData,
+};
 use serde_json::json;
 
 /// A product group-data key the passport's declared schema version does not know about
@@ -103,6 +105,10 @@ fn the_point_1_conditions_and_safety_data_project() {
     let mut data = battery_data_with_due_diligence();
     data.usable_extinguishing_agent = Some("Class D dry powder".into());
     data.hazard_symbol = Some(HazardSymbol::Cadmium);
+    data.chemical_symbols = Some(
+        ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+            .expect("two different symbols"),
+    );
     data.commercial_warranty_period_months = Some(96);
     data.recycled_content_reporting_year = Some(2026);
     data.expected_lifetime_reference_test = Some("IEC 62660-1:2018".into());
@@ -131,6 +137,8 @@ fn the_point_1_conditions_and_safety_data_project() {
     for id in [
         "usableExtinguishingAgent",
         "hazardSymbol",
+        "chemicalSymbols",
+        "chemicalSymbol_1",
         "commercialWarrantyPeriodMonths",
         "recycledContentReportingYear",
         "expectedLifetimeReferenceTest",
@@ -145,4 +153,208 @@ fn the_point_1_conditions_and_safety_data_project() {
     assert!(json.contains("minC") && json.contains("maxC"));
     // Nickel sulfate is Annex VI Part A point 8 content and public.
     assert!(json.contains("7786-81-4"));
+}
+
+/// The extinguishing agent and the two reference tests project as a `MultiLanguageProperty` when
+/// they are stated by language, beside the plain strings they supersede, which project as they
+/// are and are never given a language. The other twelve texts keyed by language are not
+/// projected.
+#[test]
+fn the_texts_keyed_by_language_project_as_multi_language_properties() {
+    use dpp_domain::LocalizedText;
+    let text = |t: &str| LocalizedText::new([("en-IE", t), ("de-DE", "Deutsch")]).expect("a text");
+
+    let mut data = battery_data_with_due_diligence();
+    data.usable_extinguishing_agent = Some("Class D dry powder".into());
+    data.extinguishing_agent = Some(text("Dry powder"));
+    data.cycle_life_reference_test = Some(text("IEC 62660-1:2018"));
+    data.not_in_use_temperature_range_test = Some(text("IEC 62660-1 storage"));
+    data.detailed_composition = Some(text("LiFePO4"));
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let (_, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            .expect("masking");
+    let json = serde_json::to_value(&submodels).expect("serialises");
+    let battery = json
+        .as_array()
+        .and_then(|all| all.iter().find(|s| s["idShort"] == "BatteryTechnicalData"))
+        .expect("the battery submodel");
+    let elements = battery["submodelElements"].as_array().expect("elements");
+    let find = |id: &str| elements.iter().find(|e| e["idShort"] == id);
+
+    let agent = find("extinguishingAgent").expect("the agent projects");
+    assert_eq!(agent["modelType"], "MultiLanguageProperty");
+    assert_eq!(
+        agent["value"],
+        serde_json::json!([
+            { "language": "de-DE", "text": "Deutsch" },
+            { "language": "en-IE", "text": "Dry powder" }
+        ])
+    );
+    for id in ["cycleLifeReferenceTest", "notInUseTemperatureRangeTest"] {
+        assert_eq!(find(id).expect(id)["modelType"], "MultiLanguageProperty");
+    }
+    // The plain string is a plain property, with no language.
+    let legacy = find("usableExtinguishingAgent").expect("the legacy string projects");
+    assert_eq!(legacy["modelType"], "Property");
+    assert_eq!(legacy["value"], "Class D dry powder");
+    assert!(legacy.get("language").is_none());
+    // A text that is not a property of the asset is not projected.
+    assert!(find("detailedComposition").is_none());
+}
+
+/// The remaining usable energy joins the measured figures of the individual tier and
+/// reaches a reader who may see them. The state-of-health and use-history members added
+/// beside it stay where the mapper states them to be: not projected.
+#[test]
+fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not() {
+    let mut data = battery_data_with_due_diligence();
+    data.dynamic_performance = Some(Box::new(
+        serde_json::from_value(json!({ "remainingUsableEnergyKwh": 61.5 })).expect("performance"),
+    ));
+    data.usage_history = Some(Box::new(
+        serde_json::from_value(json!({
+            "chargingCycles": 125,
+            "temperatureHistogram": {
+                "rangeUnit": "celsius",
+                "valueUnit": "hours",
+                "bins": [{ "lowerBound": 0.0, "upperBound": 40.0, "value": 10.0 }]
+            }
+        }))
+        .expect("usage"),
+    ));
+    data.state_of_health = Some(Box::new(
+        serde_json::from_value(json!({
+            "parameterSet": "stationaryOrLmt",
+            "remainingCapacityPct": 90.0,
+            "remainingCapacityAh": 88.5,
+            "selfDischargeRatePctPerMonth": 1.0,
+            "selfDischargeRateSeries": [
+                { "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0, "unit": "percentPerMonth" }
+            ]
+        }))
+        .expect("state of health"),
+    ));
+
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let projected = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+
+    let interested = projected(Audience::LegitimateInterest);
+    assert!(interested.contains("remainingUsableEnergyKwh"));
+    for id in [
+        "chargingCycles",
+        "temperatureHistogram",
+        "remainingCapacityAh",
+        "selfDischargeRateSeries",
+    ] {
+        assert!(!interested.contains(id), "{id} is not projected");
+    }
+    assert!(!projected(Audience::Public).contains("remainingUsableEnergyKwh"));
+}
+
+/// The model-level values project beside their neighbours, the self-discharge rate as a
+/// collection of its figure and its unit. The rate is restricted, so a public reader does
+/// not receive it. The list of assurances is document-shaped, and stays where the mapper
+/// states it to be: not projected, and neither is the carbon footprint declaration.
+#[test]
+fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
+    let mut data = battery_data_with_due_diligence();
+    data.cycle_life_discharge_c_rate = Some(0.5);
+    data.certified_usable_energy_kwh = Some(0.31);
+    data.power_to_energy_ratio_w_per_wh = Some(2.5);
+    data.battery_product_number = Some("PN-4680-LFP".into());
+    data.battery_other_identification_element = Some("Cell format B".into());
+    data.initial_self_discharge_rate = Some(
+        serde_json::from_value(json!({ "value": 1.2, "unit": "percentPerMonth" })).expect("rate"),
+    );
+    data.due_diligence_assurances = Some(
+        serde_json::from_value(json!([
+            { "url": "https://example.com/assurance.pdf", "mediaType": "application/pdf" }
+        ]))
+        .expect("assurances"),
+    );
+
+    data.carbon_footprint_declaration = Some(
+        serde_json::from_value(json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        }))
+        .expect("declaration"),
+    );
+
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+    let projected = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+
+    let public = projected(Audience::Public);
+    for id in [
+        "cycleLifeDischargeCRate",
+        "certifiedUsableEnergyKwh",
+        "powerToEnergyRatioWPerWh",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ] {
+        assert!(public.contains(id), "{id} is public and must project");
+    }
+    assert!(!public.contains("initialSelfDischargeRate"));
+
+    let interested = projected(Audience::LegitimateInterest);
+    assert!(interested.contains("initialSelfDischargeRate"));
+    assert!(interested.contains("percentPerMonth"));
+    for audience in [Audience::Public, Audience::LegitimateInterest] {
+        let json = projected(audience);
+        assert!(!json.contains("dueDiligenceAssurances"));
+        assert!(!json.contains("assurance.pdf"));
+        assert!(!json.contains("carbonFootprintDeclaration"));
+        assert!(!json.contains("carbonFootprintKgCo2ePerKwh"));
+    }
+}
+
+/// The dismantling information is projected as a reference to each document, like the bare
+/// link it supersedes, and stays in the restricted tier: a public reader does not receive it.
+#[test]
+fn the_dismantling_documents_project_to_a_restricted_audience_only() {
+    let reference = |name: &str| {
+        dpp_domain::DocumentReference::new(
+            format!("https://example.invalid/docs/{name}.pdf"),
+            "application/pdf",
+            None,
+            Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
+        )
+        .expect("a valid document reference")
+    };
+    let mut data = battery_data_with_due_diligence();
+    data.dismantling_information_document = Some(
+        dpp_domain::DocumentList::new(vec![reference("dismantling"), reference("exploded-view")])
+            .expect("two different references"),
+    );
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+
+    let rendered = |audience| {
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+        serde_json::to_string(&submodels).expect("serialises")
+    };
+    let restricted = rendered(Audience::LegitimateInterest);
+    // One reference element for each document, with an idShort of its own.
+    assert!(restricted.contains("dismantlingInformationDocument_0"));
+    assert!(restricted.contains("dismantlingInformationDocument_1"));
+    assert!(restricted.contains("https://example.invalid/docs/dismantling.pdf"));
+    assert!(restricted.contains("https://example.invalid/docs/exploded-view.pdf"));
+    // Only the link projects: the integrity stays on the passport.
+    assert!(!restricted.contains("sha256-"));
+    let public = rendered(Audience::Public);
+    assert!(!public.contains("dismantlingInformationDocument"));
+    assert!(!public.contains("dismantling.pdf"));
 }

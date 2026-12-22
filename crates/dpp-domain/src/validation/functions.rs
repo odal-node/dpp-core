@@ -72,7 +72,14 @@ pub fn validate_product_group_data_with_registry(
     registry: &ProductGroupValidatorRegistry,
 ) -> Result<(), ValidationErrors> {
     let mut errors: Vec<FieldError> = Vec::new();
-    if let ProductGroupData::Other(unmodelled) = product_group_data {
+    if let ProductGroupData::Unread { reason, .. } = product_group_data {
+        errors.push(FieldError {
+            field: "/productGroupData".to_owned(),
+            message: format!(
+                "not evaluated: this build could not deserialize the stored payload as typed data: {reason}"
+            ),
+        });
+    } else if let ProductGroupData::Other(unmodelled) = product_group_data {
         // Dispatch by the product group's own key, not by a literal "other": the key
         // survives deserialization precisely so a product group with no typed variant
         // in this build can still be handled by name.

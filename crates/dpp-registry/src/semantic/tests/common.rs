@@ -21,9 +21,17 @@ pub(super) fn battery(category: &str) -> BatteryData {
         json!({
             "parameterSet": "stationaryOrLmt",
             "remainingCapacityPct": 91.0,
+            "remainingCapacityAh": 88.5,
             "remainingPowerCapabilityPct": 88.0,
+            "remainingPowerCapabilityW": 3100.0,
             "remainingRoundTripEfficiencyPct": 90.0,
             "selfDischargeRatePctPerMonth": 1.2,
+            // The later rate first and in the other unit, so that the order and the
+            // conversion are both seen.
+            "selfDischargeRateSeries": [
+                { "recordedAt": "2026-09-01T08:30:00Z", "value": 10.5, "unit": "percentPerYear" },
+                { "recordedAt": "2026-03-01T08:30:00Z", "value": 0.75, "unit": "percentPerMonth" }
+            ],
             "ohmicResistanceMohm": 12.0
         })
     };
@@ -44,6 +52,7 @@ pub(super) fn battery(category: &str) -> BatteryData {
         "initialRoundTripEfficiencyPct": 95.0,
         "roundTripEfficiencyAtHalfCycleLifePct": 93.0,
         "cycleLifeTestCRate": 1.0,
+        "cycleLifeDischargeCRate": 0.5,
         "capacityThresholdForExhaustionPct": 70.0,
         "minimalVoltageV": 2.5,
         "maximumVoltageV": 3.65,
@@ -54,6 +63,8 @@ pub(super) fn battery(category: &str) -> BatteryData {
         "powerTemperatureRange": { "minC": -10.0, "maxC": 55.0 },
         "notInUseTemperatureRange": { "minC": -20.0, "maxC": 45.0 },
         "notInUseTemperatureReferenceTest": "IEC 62660-1, storage",
+        "notInUseTemperatureRangeTest": { "en-IE": "IEC 62660-1, storage" },
+        "cycleLifeReferenceTest": { "en-IE": "IEC 62660-1, 1 C charge at 25 C" },
         "commercialWarrantyPeriodMonths": 24,
         "internalCellResistanceMohm": 0.9,
         "internalPackResistanceMohm": 45.0,
@@ -62,6 +73,7 @@ pub(super) fn battery(category: &str) -> BatteryData {
         &mut value,
         json!({
             "markingInformation": "Crossed-out wheeled bin symbol; Li-ion marking",
+            "separateCollectionSymbolApplied": true,
             "hazardSymbol": "cadmium",
             "euDeclarationOfConformity": "https://example.com/docs/eu-doc-0001.pdf",
             "wasteBatteryInformation": "Return spent batteries to a collection point.",
@@ -77,6 +89,8 @@ pub(super) fn battery(category: &str) -> BatteryData {
                 { "name": "Electrolyte solvent" }
             ],
             "usableExtinguishingAgent": "Dry powder for small fires",
+            "extinguishingAgent": { "en-IE": "Dry powder for small fires" },
+            "detailedComposition": { "en-IE": "LiFePO4 cathode, graphite anode, LiPF6 electrolyte" },
             "criticalRawMaterials": [
                 { "name": "lithium" },
                 { "name": "natural graphite" }
@@ -102,17 +116,37 @@ pub(super) fn battery(category: &str) -> BatteryData {
                 "roundTripEfficiencyPct": 94.0,
                 "roundTripEfficiencyFadePct": 1.1,
                 "expectedLifetimeCycles": 2800,
-                "expectedLifetimeYears": 8
+                "expectedLifetimeYears": 8,
+                "remainingUsableEnergyKwh": 61.5
             },
             "usageHistory": {
                 "chargeDischargeCycles": 412,
+                "chargingCycles": 420,
+                "dischargingCycles": 409,
                 "negativeEvents": ["None recorded"],
+                "negativeEventsDescription": { "en-IE": "None recorded" },
                 "operatingConditions": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
                 ],
                 "stateOfCharge": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
-                ]
+                ],
+                "temperatureHistogram": {
+                    "rangeUnit": "celsius",
+                    "valueUnit": "hours",
+                    "bins": [
+                        { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
+                        { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
+                    ]
+                },
+                "stateOfChargeHistogram": {
+                    "rangeUnit": "percent",
+                    "valueUnit": "percent",
+                    "bins": [
+                        { "lowerBound": 0.0, "upperBound": 50.0, "value": 35.0 },
+                        { "lowerBound": 50.0, "upperBound": 100.0, "value": 65.0 }
+                    ]
+                }
             },
             "stateOfHealth": health
         }),
@@ -178,7 +212,7 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
         updated_at: now,
         published_at: Some(now),
         placed_on_market_date: None,
-        schema_version: "2.11.0".into(),
+        schema_version: "2.12.0".into(),
         retention_locked: false,
         version: 1,
         supersedes_id: None,
@@ -233,4 +267,14 @@ pub(super) fn with_field(category: &str, field: &str, value: Value) -> BatteryDa
         .expect("a battery is an object")
         .insert(field.to_owned(), value);
     serde_json::from_value(object).expect("the battery with the field reads back")
+}
+
+/// Set several fields of the battery JSON at once and read the battery back.
+pub(super) fn with_fields(category: &str, fields: Value) -> BatteryData {
+    let mut object = serde_json::to_value(battery(category)).expect("a battery serialises");
+    let target = object.as_object_mut().expect("a battery is an object");
+    for (field, value) in fields.as_object().expect("the fields are an object") {
+        target.insert(field.clone(), value.clone());
+    }
+    serde_json::from_value(object).expect("the battery with the fields reads back")
 }

@@ -17,7 +17,7 @@ use super::{
 ///
 /// # Errors
 ///
-/// - [`ProjectionError::NotABattery`] when the passport carries no battery data.
+/// - [`ProjectionError::NotABattery`] when the passport carries no typed battery data.
 /// - [`ProjectionError::NoSubgroup`] for a portable or starting-lighting-ignition
 ///   battery.
 /// - [`ProjectionError::UnmappedChemistry`], [`ProjectionError::UnmappedCountry`] and

@@ -2,7 +2,7 @@
 
 use super::super::super::battery_facts::BatteryFacts;
 use super::super::super::due_diligence::{
-    DUE_DILIGENCE_REQUIRED_FROM, DueDiligenceSecondLife, OperatorScope,
+    DUE_DILIGENCE_PASSPORT_FROM, DUE_DILIGENCE_REQUIRED_FROM, DueDiligenceSecondLife, OperatorScope,
 };
 use super::super::*;
 use crate::common::date::CalendarDate;
@@ -52,7 +52,7 @@ fn point_1_k_is_ev_only() {
 
 #[test]
 fn cycle_lifetime_is_conditional_for_industrial_only() {
-    for f in ["expectedLifetimeCycles", "expectedLifetimeReferenceTest"] {
+    for f in ["expectedLifetimeCycles", "cycleLifeReferenceTest"] {
         assert_eq!(
             annex_xiii_requirement(f, "ev", NO_FACTS),
             Requirement::Mandatory
@@ -71,24 +71,30 @@ fn cycle_lifetime_is_conditional_for_industrial_only() {
 }
 
 #[test]
-fn the_suppressed_ah_figure_is_not_the_mandatory_one() {
-    // Point 1(g) is suppressed for every category while Annex VI Part A
-    // point 6 is mandatory for every category. Two data points, one
-    // quantity — the pair this table exists to keep apart.
-    assert_eq!(
-        annex_xiii_requirement("ratedCapacityAh", "ev", NO_FACTS),
-        Requirement::NotApplicable
-    );
-    assert_eq!(
-        annex_xiii_requirement("nominalCapacityAh", "ev", NO_FACTS),
-        Requirement::Mandatory
-    );
+fn the_rated_capacity_repeats_the_capacity_and_is_owed_through_it() {
+    // Data point 25, point 1(g), is not to be filled as a repetition of data point 11, and
+    // Annex VI Part A point 6 is mandatory for every category: two data points, one
+    // quantity. The repeated one has no row, so the Ah figure is owed through the capacity
+    // alone. A row for it named a top-level key no schema declares, which could not be
+    // reached.
+    for category in CATEGORIES {
+        assert_eq!(
+            annex_xiii_requirement("ratedCapacityAh", category, NO_FACTS),
+            Requirement::Unknown,
+            "{category}"
+        );
+        assert_eq!(
+            annex_xiii_requirement("nominalCapacityAh", category, NO_FACTS),
+            Requirement::Mandatory,
+            "{category}"
+        );
+    }
 }
 
 /// The fields the guidance defers are barred for every category, and the
 /// deferral is not the same thing as a disclosure class.
 ///
-/// Guidance rows 18 to 23 read *"not to be filled/displayed as of February
+/// Guidance data points 18 to 23 read *"not to be filled/displayed as of February
 /// 2027"*: the carbon footprint label, the due diligence report, and the four
 /// recycled-content shares, which v1.0 had mandatory. `co2ePerUnitKg` is
 /// barred beside row 17, the declaration. `dueDiligenceUrl` is
@@ -105,6 +111,7 @@ fn the_deferred_data_points_are_barred_for_every_category() {
     for field in [
         "co2ePerUnitKg",
         "carbonFootprintClass",
+        "carbonFootprintDeclaration",
         "dueDiligenceUrl",
         "recycledContentCobaltPct",
         "recycledContentLithiumPct",
@@ -204,19 +211,19 @@ fn not_applicable_is_the_only_verdict_that_bars_presence() {
 
 #[test]
 fn row_19_follows_the_placing_date_in_every_category() {
-    let day_before = CalendarDate::new(2027, 8, 17);
+    let day_before = CalendarDate::new(2028, 8, 17);
     let subject = Some(OperatorScope::Subject);
     for category in CATEGORIES {
         let ask = |facts| annex_xiii_requirement("dueDiligenceUrl", category, facts);
         assert_eq!(
             ask(placed(day_before, subject)),
             Requirement::NotApplicable,
-            "{category}: placed before 18 August 2027"
+            "{category}: placed before 18 August 2028"
         );
         assert_eq!(
-            ask(placed(DUE_DILIGENCE_REQUIRED_FROM, subject)),
+            ask(placed(DUE_DILIGENCE_PASSPORT_FROM, subject)),
             Requirement::Mandatory,
-            "{category}: placed on 18 August 2027 by an operator subject to Chapter VII"
+            "{category}: placed on 18 August 2028 by an operator subject to Chapter VII"
         );
         assert_eq!(
             ask(NO_FACTS),
@@ -226,18 +233,71 @@ fn row_19_follows_the_placing_date_in_every_category() {
     }
 }
 
+/// Data point 19 of version 4 of the guidance has the passport carry the address of the
+/// report from 18 August 2028, while Art. 48(1) applies the due diligence obligations from
+/// 18 August 2027. A battery placed in between is not to state it, in every category and
+/// whatever its operator declares, and the row asks for no declaration there. Both edges of
+/// the window are the answer, and the date of the duty is not an edge of the row.
+#[test]
+fn row_19_is_not_to_be_filled_between_the_date_of_the_duty_and_the_date_of_the_passport() {
+    for category in CATEGORIES {
+        let ask = |facts| annex_xiii_requirement("dueDiligenceUrl", category, facts);
+        for operator in [
+            None,
+            Some(OperatorScope::Subject),
+            Some(OperatorScope::BelowTurnoverThreshold),
+        ] {
+            for date in [
+                CalendarDate::new(2027, 8, 17),
+                DUE_DILIGENCE_REQUIRED_FROM,
+                CalendarDate::new(2028, 3, 1),
+                CalendarDate::new(2028, 8, 17),
+            ] {
+                assert_eq!(
+                    ask(placed(date, operator)),
+                    Requirement::NotApplicable,
+                    "{category}: placed {date:?}, operator {operator:?}"
+                );
+            }
+        }
+        assert_eq!(
+            ask(placed(
+                DUE_DILIGENCE_PASSPORT_FROM,
+                Some(OperatorScope::Subject)
+            )),
+            Requirement::Mandatory,
+            "{category}: the first day it is owed"
+        );
+        assert_eq!(
+            ask(placed(
+                DUE_DILIGENCE_PASSPORT_FROM,
+                Some(OperatorScope::BelowTurnoverThreshold)
+            )),
+            Requirement::Exempt,
+            "{category}: an exempt operator is not barred on the first day either"
+        );
+    }
+    // The window is fields_not_applicable's too: the address is refused inside it.
+    let inside = placed(CalendarDate::new(2028, 3, 1), Some(OperatorScope::Subject));
+    let present = ["dueDiligenceUrl"];
+    assert_eq!(
+        fields_not_applicable(&present, "ev", inside).collect::<alloc::vec::Vec<_>>(),
+        ["dueDiligenceUrl"]
+    );
+}
+
 #[test]
 fn row_19_honours_both_art_47_exemptions() {
     for category in CATEGORIES {
         let ask = |facts| annex_xiii_requirement("dueDiligenceUrl", category, facts);
         assert_eq!(
-            ask(placed(DUE_DILIGENCE_REQUIRED_FROM, None)),
+            ask(placed(DUE_DILIGENCE_PASSPORT_FROM, None)),
             Requirement::Undetermined(MissingFact::OperatorScope),
             "{category}: an undeclared operator is asked, not excused"
         );
         assert_eq!(
             ask(placed(
-                DUE_DILIGENCE_REQUIRED_FROM,
+                DUE_DILIGENCE_PASSPORT_FROM,
                 Some(OperatorScope::BelowTurnoverThreshold)
             )),
             Requirement::Exempt,
@@ -258,7 +318,7 @@ fn row_19_honours_both_art_47_exemptions() {
 #[test]
 fn a_row_with_nothing_scheduled_ignores_the_facts() {
     // A missing date must cost exactly the rows that need one.
-    let on_the_date = placed(DUE_DILIGENCE_REQUIRED_FROM, Some(OperatorScope::Subject));
+    let on_the_date = placed(DUE_DILIGENCE_PASSPORT_FROM, Some(OperatorScope::Subject));
     for field in [
         "batteryType",
         "capacityThresholdForExhaustionPct",
@@ -277,7 +337,7 @@ fn a_row_with_nothing_scheduled_ignores_the_facts() {
 
 #[test]
 fn portable_and_sli_stay_unknown_whatever_the_date() {
-    let on_the_date = placed(DUE_DILIGENCE_REQUIRED_FROM, Some(OperatorScope::Subject));
+    let on_the_date = placed(DUE_DILIGENCE_PASSPORT_FROM, Some(OperatorScope::Subject));
     for t in ["portable", "starting-lighting-ignition"] {
         for facts in [NO_FACTS, PLACED_FEBRUARY_2027, on_the_date] {
             assert_eq!(
@@ -292,7 +352,7 @@ fn portable_and_sli_stay_unknown_whatever_the_date() {
 
 #[test]
 fn the_gate_inputs_see_the_scheduled_row() {
-    let on_the_date = placed(DUE_DILIGENCE_REQUIRED_FROM, Some(OperatorScope::Subject));
+    let on_the_date = placed(DUE_DILIGENCE_PASSPORT_FROM, Some(OperatorScope::Subject));
     assert!(mandatory_fields("ev", on_the_date).any(|f| f == "dueDiligenceUrl"));
     assert!(!mandatory_fields("ev", PLACED_FEBRUARY_2027).any(|f| f == "dueDiligenceUrl"));
 
@@ -306,7 +366,7 @@ fn the_gate_inputs_see_the_scheduled_row() {
 
     // An exempt battery may still carry the address; it is not flagged.
     let exempt = placed(
-        DUE_DILIGENCE_REQUIRED_FROM,
+        DUE_DILIGENCE_PASSPORT_FROM,
         Some(OperatorScope::BelowTurnoverThreshold),
     );
     let present = ["dueDiligenceUrl"];

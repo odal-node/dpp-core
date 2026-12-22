@@ -2,13 +2,14 @@
 
 use dpp_domain::ProductGroupData;
 
+use crate::builder::AasError;
 use crate::mapper::json_value_to_element;
 use crate::model::AasSubmodel;
 
 /// Build a generic "unmodelled product group" submodel from a JSON object's fields
 /// (minus the `product_group` discriminant key) — the fallback shape shared by both
-/// `ProductGroupData::Other` and any product group variant this crate doesn't yet have a
-/// dedicated builder for.
+/// `ProductGroupData::Other`, `ProductGroupData::Unread`, and any product group variant this
+/// crate doesn't yet have a dedicated builder for.
 fn generic_product_group_submodel(passport_id: &str, value: &serde_json::Value) -> AasSubmodel {
     let elements = match value {
         serde_json::Value::Object(map) => map
@@ -28,18 +29,25 @@ fn generic_product_group_submodel(passport_id: &str, value: &serde_json::Value) 
     }
 }
 
+/// # Errors
+///
+/// [`AasError`] where a typed mapper cannot state a value in AAS without changing it, such as a
+/// text longer than an AAS language string holds.
 pub(crate) fn build_product_group_submodel(
     product_group_data: &ProductGroupData,
     passport_id: &str,
-) -> AasSubmodel {
-    match product_group_data {
-        ProductGroupData::Battery(b) => super::battery::build_battery_submodel(b, passport_id),
+) -> Result<AasSubmodel, AasError> {
+    Ok(match product_group_data {
+        ProductGroupData::Battery(b) => super::battery::build_battery_submodel(b, passport_id)?,
         ProductGroupData::Textile(t) => super::textile::build_textile_submodel(t, passport_id),
         ProductGroupData::Electronics(e) => {
             super::electronics::build_electronics_submodel(e, passport_id)
         }
         ProductGroupData::Other(unmodelled) => {
             generic_product_group_submodel(passport_id, unmodelled.data())
+        }
+        ProductGroupData::Unread { payload, .. } => {
+            generic_product_group_submodel(passport_id, payload)
         }
         // Every product group without a typed mapper — which is every product group whose
         // act is not in force — renders as a generic submodel from its
@@ -49,5 +57,5 @@ pub(crate) fn build_product_group_submodel(
             let value = serde_json::to_value(other).unwrap_or(serde_json::Value::Null);
             generic_product_group_submodel(passport_id, &value)
         }
-    }
+    })
 }

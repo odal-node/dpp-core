@@ -22,10 +22,13 @@ pub mod unmodelled;
 
 pub use aluminium::AluminiumData;
 pub use battery::{
-    BatteryChemistry, BatteryData, BatteryStatus, BatteryType, DueDiligenceOperatorScope,
-    DynamicPerformance, EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol,
-    HazardousSubstance, MaterialComposition, StateOfChargeReading, StateOfHealth, TemperatureRange,
-    UsageHistory,
+    BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprintByStage,
+    CarbonFootprintDeclaration, CarbonFootprintReview, CarbonFootprintReviewType, ChemicalSymbols,
+    ChemicalSymbolsError, DueDiligenceOperatorScope, DynamicPerformance, EnvironmentalReading,
+    ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
+    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition, SelfDischargeRate,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+    StateOfHealth, TemperatureHistogram, TemperatureRange, UsageHistory, WasteBatteryManagement,
 };
 pub use common::{CriticalRawMaterial, ProductionRoute, SvhcSubstance};
 pub use construction::ConstructionData;

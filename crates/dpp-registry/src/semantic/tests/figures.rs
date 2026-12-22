@@ -149,9 +149,12 @@ fn a_state_of_health_figure_that_is_not_a_finite_number_is_not_stated() {
     let mut data = battery("industrial");
     data.state_of_health = Some(Box::new(StateOfHealth::StationaryOrLmt {
         remaining_capacity_pct: 91.0,
+        remaining_capacity_ah: None,
         remaining_power_capability_pct: Some(88.0),
+        remaining_power_capability_w: None,
         remaining_round_trip_efficiency_pct: Some(f64::INFINITY),
         self_discharge_rate_pct_per_month: 1.2,
+        self_discharge_rate_series: None,
         ohmic_resistance_mohm: Some(f64::NAN),
     }));
     let projection = project(&passport_with(data));

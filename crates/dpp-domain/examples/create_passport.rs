@@ -41,7 +41,7 @@ fn main() {
         "expectedLifetimeCycles": 3000,
         "renewableContentPct": 20.0,
         "notInUseTemperatureRange": { "minC": -20.0, "maxC": 45.0 },
-        "notInUseTemperatureReferenceTest": "IEC 62660-1:2018 storage profile",
+        "notInUseTemperatureRangeTest": { "en-IE": "IEC 62660-1:2018 storage profile" },
         "hazardousSubstances": [
             { "name": "Lithium hexafluorophosphate", "casNumber": "21324-40-3", "concentrationPct": 0.8 }
         ],
@@ -63,7 +63,7 @@ fn main() {
             { "name": "Dimethyl carbonate", "weightPct": 47.0, "casNumber": "616-38-6" },
             { "name": "Lithium hexafluorophosphate", "weightPct": 13.0, "casNumber": "21324-40-3" }
         ],
-        "usableExtinguishingAgent": "Water mist or ABC dry powder; do not use CO2",
+        "extinguishingAgent": { "en-IE": "Water mist or ABC dry powder; do not use CO2" },
         "componentPartNumbers": ["EX-CELL-32700-LFP", "EX-BMS-16S-V3", "EX-PACK-ENCL-100"],
         "sparePartsContacts": "spares@batteries.example.com",
         "disassemblyInstructionsUrl": "https://batteries.example.com/service/lfp48/disassembly",

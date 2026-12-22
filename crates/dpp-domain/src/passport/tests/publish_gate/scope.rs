@@ -22,7 +22,7 @@ fn deficient_industrial(capacity_kwh: Option<f64>) -> Passport {
     let mut p = publishable_battery(crate::product_group::BatteryType::Industrial);
     battery_field(&mut p, |b| {
         b.rated_capacity_kwh = capacity_kwh;
-        b.usable_extinguishing_agent = None;
+        b.extinguishing_agent = None;
     });
     p
 }
@@ -47,10 +47,7 @@ fn an_industrial_battery_above_two_kwh_is_still_gated() {
     let err = p
         .transition_to(PassportStatus::Published)
         .expect_err("just over the threshold is over it");
-    assert!(
-        err.to_string().contains("usableExtinguishingAgent"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("extinguishingAgent"), "{err}");
 }
 
 #[test]
@@ -63,10 +60,7 @@ fn an_industrial_battery_that_states_no_capacity_is_still_gated() {
     let err = p
         .transition_to(PassportStatus::Published)
         .expect_err("an unstated capacity must not exempt");
-    assert!(
-        err.to_string().contains("usableExtinguishingAgent"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("extinguishingAgent"), "{err}");
 }
 
 #[test]
@@ -76,7 +70,7 @@ fn the_eighteenth_of_february_2027_is_inside_the_obligation_and_the_day_before_i
         (chrono::NaiveDate::from_ymd_opt(2027, 2, 18).unwrap(), true),
     ] {
         let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-        battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+        battery_field(&mut p, |b| b.extinguishing_agent = None);
         p.placed_on_market_date = Some(date);
         let outcome = p.transition_to(PassportStatus::Published);
         assert_eq!(
@@ -93,24 +87,23 @@ fn a_record_stating_no_placing_date_is_still_gated() {
     // as "before 2027" would exempt every draft, which is every passport at the
     // moment the gate runs.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
     p.placed_on_market_date = None;
     let err = p
         .transition_to(PassportStatus::Published)
         .expect_err("an unstated placing date must not exempt");
-    assert!(
-        err.to_string().contains("usableExtinguishingAgent"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("extinguishingAgent"), "{err}");
 }
 
 // ── Facts an obligation turns on: the placing date and Art. 47 ──────────────
 //
-// Whether `dueDiligenceUrl` is owed turns on the placing date (Art. 48(1), from
-// 18 August 2027) and on Art. 47's two exemptions. A missing fact is refused by
+// Whether `dueDiligenceUrl` is owed turns on the placing date (from 18 August 2028, the
+// date version 4 of the Commission's guidance gives for the information of the report of
+// Art. 52(3); the obligations of Art. 48(1) apply from 18 August 2027) and on Art. 47's
+// two exemptions. A missing fact is refused by
 // one rule, once per fact, naming what waits on it.
 
-const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2027, 8, 18).unwrap();
+const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2028, 8, 18).unwrap();
 
 #[test]
 fn a_complete_battery_without_a_placing_date_is_refused_for_that_alone() {
@@ -143,15 +136,15 @@ fn the_battery_s_own_placing_date_is_enough() {
 }
 
 #[test]
-fn the_day_before_18_august_2027_owes_no_report_and_no_declaration() {
+fn the_day_before_18_august_2028_owes_no_report_and_no_declaration() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Lmt);
     p.placed_on_market_date = DUE_DILIGENCE_FROM.pred_opt();
     p.transition_to(PassportStatus::Published)
-        .expect("Art. 48(1) does not reach a battery placed before it applied");
+        .expect("the passport does not carry the report of a battery placed before the date");
 }
 
 #[test]
-fn from_18_august_2027_the_report_is_owed_unless_art_47_exempts() {
+fn from_18_august_2028_the_report_is_owed_unless_art_47_exempts() {
     use crate::product_group::DueDiligenceOperatorScope as Scope;
 
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
@@ -229,10 +222,7 @@ fn the_strict_check_still_answers_for_a_record_art_77_1_exempts() {
     let err = p
         .check_category_content()
         .expect_err("the strict check ignores scope, and the field is still absent");
-    assert!(
-        err.to_string().contains("usableExtinguishingAgent"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("extinguishingAgent"), "{err}");
 
     p.transition_to(PassportStatus::Published)
         .expect("and the publish gate still lets it through");
@@ -255,7 +245,7 @@ fn placing_dates_that_disagree_do_not_exempt_the_content_gate() {
 
     for (envelope, product_group) in [(before, after), (after, before)] {
         let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-        battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+        battery_field(&mut p, |b| b.extinguishing_agent = None);
         battery_field(&mut p, |b| b.placed_on_market_date = Some(product_group));
         p.placed_on_market_date = Some(envelope);
 
@@ -274,7 +264,7 @@ fn placing_dates_that_disagree_do_not_exempt_the_content_gate() {
 fn placing_dates_that_agree_before_the_date_still_exempt() {
     let before = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
     battery_field(&mut p, |b| b.placed_on_market_date = Some(before));
     p.placed_on_market_date = Some(before);
 

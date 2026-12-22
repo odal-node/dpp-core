@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,21 +50,43 @@ final class Cirpass2 {
         new Planted("no-unique-product-identifier", "negative", EUDPP + "hasUniqueProductIdentifier"),
         new Planted("no-recycled-content", "assumption", EUDPP + "materialRecycledContent"));
 
+    /** The shape constructs the walk refuses, each planted in a shapes graph of its own: name, construct, Turtle. */
+    private record Refused(String name, String construct, String shapes) {}
+
+    private static final String EX = "@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <https://example.org/#> . ";
+
+    private static final List<Refused> REFUSED = List.of(
+        new Refused("unhandled-inverse-path", "sh:inversePath", EX
+            + "ex:S a sh:NodeShape ; sh:targetClass ex:C ; sh:property [ sh:path [ sh:inversePath ex:p ] ; sh:minCount 1 ] ."),
+        new Refused("unhandled-sh-and", "sh:and", EX
+            + "ex:S a sh:NodeShape ; sh:targetClass ex:C ; sh:and ( [ sh:property [ sh:path ex:p ; sh:minCount 1 ] ] ) ."));
+
     private final Path inputs;
     private final ShaclGate shacl;
     private ShaclGate.Prepared prepared;
+    private SortedMap<String, ShapePaths.Fact> paths;
 
     Cirpass2(Path inputs, ShaclGate shacl) {
         this.inputs = inputs;
         this.shacl = shacl;
     }
 
+    /** The two shapes files the gate judges with: the battery shapes and the carbon-footprint shapes. */
+    private List<Path> shapeFiles() {
+        Path shapes = inputs.resolve("cirpass-battery/SHACL Shapes");
+        return List.of(shapes.resolve("battery-shapes.ttl"), shapes.resolve("battery-cf-shapes.ttl"));
+    }
+
+    /** Every property path of the shapes the gate judges with, computed from them. */
+    SortedMap<String, ShapePaths.Fact> paths() {
+        if (paths == null) paths = ShapePaths.enumerate(shapeFiles());
+        return paths;
+    }
+
     private ShaclGate.Prepared template() {
         if (prepared == null) {
             Path battery = inputs.resolve("cirpass-battery");
-            List<Path> files = new ArrayList<>();
-            files.add(battery.resolve("SHACL Shapes/battery-shapes.ttl"));
-            files.add(battery.resolve("SHACL Shapes/battery-cf-shapes.ttl"));
+            List<Path> files = new ArrayList<>(shapeFiles());
             try (Stream<Path> ontology = Files.list(battery.resolve("Ontology"))) {
                 ontology.filter(p -> p.toString().endsWith(".ttl")).sorted().forEach(files::add);
             } catch (IOException e) {
@@ -93,6 +117,31 @@ final class Cirpass2 {
             JsonNode full = Commission.read(commission.testPassport(sub, "full"));
             Model data = ShaclGate.jsonLd(commission.frame(sub, full, null).toString());
             sink.accept(observe("vacuous", "commission-model", sub, "", data));
+        }
+    }
+
+    /**
+     * The property paths of the shapes, counted; and the shape constructs the walk refuses, each planted in
+     * a shapes graph of its own, which must fail and name the construct.
+     */
+    void enumerate(Consumer<Observation> sink) {
+        StringBuilder detail = new StringBuilder();
+        long required = paths().values().stream().filter(ShapePaths.Fact::requires).count();
+        paths().forEach((path, fact) -> detail.append(fact.requires() ? "required " : "optional ").append(path).append("; "));
+        sink.accept(new Observation("v3/paths/cirpass2", "v3", "paths", "", "ENUMERATED", -1, paths().size(),
+            new TreeSet<>(), required + " of " + paths().size() + " required: " + detail));
+        for (Refused refused : REFUSED) {
+            TreeSet<String> messages = new TreeSet<>();
+            String verdict = "ENUMERATED", detailed = "the walk accepted " + refused.construct();
+            try {
+                ShapePaths.enumerateTurtle(refused.shapes());
+            } catch (ShapePaths.Unhandled e) {
+                verdict = "VIOLATIONS";
+                messages.add("unhandled-construct:" + e.construct);
+                detailed = e.getMessage();
+            }
+            sink.accept(new Observation("v3/negative/" + refused.name() + "/cirpass2/shapes", "v3", "negative",
+                refused.name(), verdict, -1, messages.size(), messages, detailed));
         }
     }
 

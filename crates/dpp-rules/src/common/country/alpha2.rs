@@ -3,8 +3,10 @@
 /// Officially assigned ISO 3166-1 alpha-2 codes (sorted for binary search).
 ///
 /// Excludes exceptionally/transitionally reserved codes (e.g. `EU`, `UK`): only
-/// codes ISO 3166-1 has officially assigned to a country are accepted. Kept as a
-/// `const` so this stays `no_std` + zero-dependency.
+/// codes ISO 3166-1 has officially assigned to a country are accepted. A code in
+/// this table stays in it when it is withdrawn later, because a stored passport
+/// that names it is read against this table. Kept as a `const` so this stays
+/// `no_std` + zero-dependency.
 pub(super) const ISO_3166_1_ALPHA2: &[&str] = &[
     "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ",
     "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS",
