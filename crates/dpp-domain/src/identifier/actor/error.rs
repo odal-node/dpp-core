@@ -26,6 +26,16 @@ pub enum ActorIdentifierError {
         /// What was wrong with it.
         reason: String,
     },
+    /// A schema-valid GLN whose only defect is its GS1 modulo-10 check digit.
+    #[error("GLN '{value}' has an invalid GS1 check digit: expected {expected}, got {actual}")]
+    GlnCheckDigit {
+        /// The value as read.
+        value: String,
+        /// The digit the GS1 algorithm requires.
+        expected: u8,
+        /// The digit present in the value.
+        actual: u8,
+    },
     /// A legacy scheme string that no clause 6 scheme is known for in this build.
     ///
     /// Not a statement that the identifier is wrong. The scheme may have no

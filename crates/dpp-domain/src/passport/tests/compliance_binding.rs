@@ -119,3 +119,22 @@ fn a_passport_with_no_determination_publishes_as_before() {
     passport.transition_to(PassportStatus::Published).unwrap();
     assert_eq!(passport.status, PassportStatus::Published);
 }
+
+#[test]
+fn a_compliance_determination_cannot_be_attached_to_unread_data() {
+    let mut passport = draft_with_data();
+    passport.product_group_data = Some(ProductGroupData::Unread {
+        product_group: ProductGroup::Textile,
+        payload: serde_json::json!({
+            "productGroup": "textile",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    });
+
+    let error = passport
+        .attach_compliance_result(ComplianceResult::default())
+        .expect_err("unread data cannot receive a compliance determination");
+    assert!(error.to_string().contains("not evaluated"), "{error}");
+    assert!(passport.compliance_result.is_none());
+}

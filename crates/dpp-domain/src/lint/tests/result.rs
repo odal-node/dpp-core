@@ -97,6 +97,24 @@ fn other_product_group_produces_no_findings() {
 }
 
 #[test]
+fn unread_product_group_reports_that_lints_were_not_evaluated() {
+    let data = ProductGroupData::Unread {
+        product_group: crate::product_group::ProductGroup::Battery,
+        payload: serde_json::json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    };
+
+    let findings = lint_product_group_data(&data, Utc::now());
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].code, "product_group_data.unread");
+    assert!(findings[0].message.contains("not evaluated"));
+    assert!(findings[0].message.contains("GTIN check digit failed"));
+}
+
+#[test]
 fn lint_result_compute_stamps_pack_version_and_timestamp() {
     let data = ProductGroupData::Battery(Box::new(battery()));
     let result = LintResult::compute(&data);

@@ -165,6 +165,13 @@ pub enum RegistryValidationError {
         /// What the passport states.
         in_passport: String,
     },
+    /// The passport's known product group could not be read as typed data, so
+    /// its registration coherence cannot be evaluated.
+    #[error("registry coherence was not evaluated: {reason}")]
+    NotEvaluated {
+        /// Why the stored payload was not available to the typed check.
+        reason: String,
+    },
 }
 
 /// The text of [`RegistryValidationError::Incoherent`], which reads differently

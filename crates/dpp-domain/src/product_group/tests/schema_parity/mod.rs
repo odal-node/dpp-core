@@ -20,6 +20,9 @@
 //! test fails on an entry that no longer disagrees, as well as on one that is not listed.
 
 mod comparison;
+mod identifier_check_digits;
+mod identifier_every_version;
+mod identifier_paths;
 mod integer_reads;
 mod parity;
 mod planted;

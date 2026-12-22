@@ -76,6 +76,33 @@ fn a_strategy_refuses_another_product_groups_data() {
     assert!(err.message.contains("textile"), "{}", err.message);
 }
 
+#[test]
+fn a_strategy_does_not_pass_unread_product_group_data() {
+    let unread = ProductGroupData::Unread {
+        product_group: crate::product_group::ProductGroup::Battery,
+        payload: serde_json::json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    };
+    let error = PassthroughBatteryStrategy
+        .compute(&unread, None)
+        .expect_err("unread data cannot receive a passthrough result");
+
+    assert_eq!(error.kind, ComplianceErrorKind::InvalidInput);
+    assert!(
+        error.message.contains("did not evaluate"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("GTIN check digit failed"),
+        "{}",
+        error.message
+    );
+}
+
 /// Each strategy answers with the catalog key it is registered under.
 ///
 /// The registry keys its map on this, so a wrong answer here silently routes

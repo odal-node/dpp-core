@@ -7,8 +7,8 @@ use crate::model::AasSubmodel;
 
 /// Build a generic "unmodelled product group" submodel from a JSON object's fields
 /// (minus the `product_group` discriminant key) — the fallback shape shared by both
-/// `ProductGroupData::Other` and any product group variant this crate doesn't yet have a
-/// dedicated builder for.
+/// `ProductGroupData::Other`, `ProductGroupData::Unread`, and any product group variant this
+/// crate doesn't yet have a dedicated builder for.
 fn generic_product_group_submodel(passport_id: &str, value: &serde_json::Value) -> AasSubmodel {
     let elements = match value {
         serde_json::Value::Object(map) => map
@@ -40,6 +40,9 @@ pub(crate) fn build_product_group_submodel(
         }
         ProductGroupData::Other(unmodelled) => {
             generic_product_group_submodel(passport_id, unmodelled.data())
+        }
+        ProductGroupData::Unread { payload, .. } => {
+            generic_product_group_submodel(passport_id, payload)
         }
         // Every product group without a typed mapper — which is every product group whose
         // act is not in force — renders as a generic submodel from its

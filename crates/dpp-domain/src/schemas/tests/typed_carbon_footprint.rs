@@ -332,25 +332,37 @@ fn the_schema_and_the_type_agree_on_what_names_a_plant() {
     }
 }
 
-/// The one value only the type refuses. A schema cannot compute the modulo-10 check digit
-/// of a GLN, so a thirteen-digit number with a wrong check digit validates and then fails to
-/// read, as a GTIN of the product identifier does. The write path builds the identifier
-/// through `Gln::parse`, which is what stops one being stored.
+/// A schema cannot compute the modulo-10 check digit of a GLN. A schema-valid
+/// wrong digit is retained by the stored-read type, but validation still refuses
+/// it before a write.
 #[test]
-fn a_gln_with_a_wrong_check_digit_is_the_one_value_only_the_type_refuses() {
+fn a_gln_with_a_wrong_check_digit_is_read_but_refused_by_validation() {
     let (by_schema, by_type) =
         plant(json!({ "scheme": "gs1", "ai": "414", "gln": "4012345000008" }));
     assert!(
         by_schema,
         "the schema checks the shape of a GLN and not its digit"
     );
-    assert!(!by_type, "the type verifies the check digit");
-    assert!(
-        serde_json::from_value::<CarbonFootprintDeclaration>(json!({
-            "manufacturingPlantIdentifier": { "scheme": "gs1", "ai": "414", "gln": "4012345000008" }
-        }))
-        .is_err()
-    );
+    assert!(by_type, "the stored-read type retains a wrong check digit");
+    let declaration: CarbonFootprintDeclaration = serde_json::from_value(json!({
+        "manufacturingPlantIdentifier": {
+            "scheme": "gs1",
+            "ai": "414",
+            "gln": "4012345000008"
+        }
+    }))
+    .expect("the signed payload remains readable");
+    assert!(matches!(
+        declaration
+            .manufacturing_plant_identifier
+            .expect("plant identifier")
+            .validate(),
+        Err(crate::identifier::ActorIdentifierError::GlnCheckDigit {
+            expected: 9,
+            actual: 8,
+            ..
+        })
+    ));
 }
 
 /// A key the declaration does not know is refused by the schema and ignored by the type.

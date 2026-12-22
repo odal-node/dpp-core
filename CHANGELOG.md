@@ -251,6 +251,27 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   A field named `source` is reserved as an error's cause under the standard error convention,
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
+- **`ProductGroupPayload` gains a required method, and `Passport::validate` checks every
+  actor identifier.** `actor_identifiers` names each economic operator or facility identifier
+  a product group's data holds, with its JSON pointer. Each group answers in its own file, and
+  only the battery's answer can be non-empty: the manufacturing plant of its carbon footprint
+  declaration. The method has no default and the trait is not sealed, so an implementation
+  outside this crate stops compiling. `Passport::validate` now checks the identifiers of the
+  manufacturer, the responsible operator, the facility and those the method names, and refuses
+  one read as `Unrecognised` or `Gs1Unverified`. A facility identifier under a scheme this
+  build does not know used to pass. The default `find_by_identity` now fails with the "not
+  evaluated" validation error when a draft or published passport of the identity's product
+  group holds product-group data this build cannot read, where it answered `None`; records of
+  other product groups are not checked. A republish from `Suspended` refuses the same unread
+  data and an actor identifier that fails its check, and does not run the content requirements
+  again. **Migration:** answer `actor_identifiers`, with an empty list where the act names no
+  operator or facility by identifier, and replace an unrecognised or unverified identifier
+  before writing. Treat a row whose `find_by_identity` lookup fails as one that cannot be
+  classified, not as a new row, and do not report an unreadable record as absent in an
+  override. A suspended passport that holds unread data or an unverified identifier stays
+  suspended, since a published record cannot be edited: keep it suspended until a build can
+  read it, or retire it and publish a corrected passport. (#840)
+
 ### Added
 
 - **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
@@ -521,6 +542,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   integral spelling as an integer, as the schema already allows. RFC 8785 already canonicalizes
   `7.0` as `7`, serialization is unchanged, and the recursive walk is bounded by serde_json's
   parse limit; `f64` fields are unaffected. (#838)
+
+- **A wrong GS1 check digit no longer makes a schema-valid signed passport unreadable.** A
+  wrong GLN is read as `ActorIdentifier::Gs1Unverified`, retains its wire members, and fails
+  `validate()` at every write gate. `ProductIdentifier` and GTIN deserialization remain strict;
+  if a known product group's payload passes its recorded schema but its typed read fails,
+  `Passport::from_stored` keeps the tagged payload as `ProductGroupData::Unread` with the typed
+  error reason. It serialises unchanged, is refused at first publish, and typed checks answer
+  not evaluated rather than passing vacuously. No schema or core-written identifier changes.
+  (#840)
 
 - **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
   A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the

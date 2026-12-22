@@ -401,6 +401,35 @@ fn an_untyped_product_group_with_a_malformed_identifier_is_refused() {
     );
 }
 
+#[test]
+fn an_unread_product_group_cannot_supply_a_registry_product_key() {
+    use crate::product_group::{ProductGroup, ProductGroupData};
+
+    let mut passport = make_published_passport();
+    passport.product_group = ProductGroup::Battery;
+    passport.product_group_data = Some(ProductGroupData::Unread {
+        product_group: ProductGroup::Battery,
+        payload: serde_json::json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    });
+
+    let refused = RegistrationRequest::from_published_passport(
+        &passport,
+        acme(),
+        RegistrationGranularity::Item,
+    )
+    .expect_err("unread data cannot form a registration key");
+    assert!(
+        refused
+            .errors
+            .iter()
+            .any(|error| error.field == "/productGroupData/productIdentifier")
+    );
+}
+
 /// 🚨 `Some("")` is the same absence wearing an `Option::Some`.
 ///
 /// `Passport`'s fields are public and it deserialises from stored documents, so

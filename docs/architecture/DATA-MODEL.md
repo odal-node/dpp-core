@@ -67,7 +67,10 @@ stateDiagram-v2
 - `Draft -> Published` requires every `strict` field for the declared product group to be
   present and valid.
 - `Published -> Suspended` requires an authenticated action with a stated reason.
-- `Suspended -> Published` requires re-validation of every `strict` field.
+- `Suspended -> Published` requires the product-group data to be readable as typed data, and
+  every actor identifier to pass its check. The content requirements are not run again: they are
+  judged at first publish, so a later change to them cannot strand a passport that was lawfully
+  published under an earlier one.
 - `Retired`, `Superseded` and `Deactivated` are terminal and accept no transition.
 
 The domain's `Published` serialises to the wire value `"active"` and back, which matches
@@ -504,12 +507,15 @@ and is not touched.
 The content table has one row for it, `carbonFootprintDeclaration`, **not applicable** in all
 three categories, as the Commission's guidance has the declaration not filled or displayed as
 of February 2027 until an implementing act sets its format. The battery plugin reports a
-passport that states it, and the publish gate refuses it; a draft may carry it. The schema and the types accept and refuse the same
-declarations, with two directions where they differ and both are the safe one: the schema
-refuses a negative figure, a blank text and a key the type does not know, and the type reads
-them. The one value only the type refuses is a GLN with a wrong check digit, which a schema
-cannot compute, as for a GTIN. A plant named in a scheme the type does not hold is read as it
-came and refused by the schema.
+passport that states it, and the publish gate refuses it; a draft may carry it. The schema and
+typed model differ in both directions: the schema refuses a negative figure, a blank text and
+a key the type does not know, while the type reads those values. A schema-valid GLN with a
+wrong check digit is retained as `ActorIdentifier::Gs1Unverified` on read, but its
+`validate()` refuses it before a write; the schema cannot compute the check digit (GS1 General
+Specifications Standard, Release 26.0, §7.9.1). A wrong GTIN remains refused by
+`ProductIdentifier` deserialization; `Passport::from_stored` preserves a schema-valid payload
+as `ProductGroupData::Unread` instead of refusing the whole stored passport. A plant named in a
+scheme the type does not hold is read as it came and refused by the schema.
 
 **Each voltage can state its own temperature range, and the separate-collection symbol is
 stated.** Annex XIII point 1(h) attaches a temperature range to the voltage figures *"when

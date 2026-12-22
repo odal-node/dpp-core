@@ -4,9 +4,9 @@
 //! [`ComplianceResult`] **verbatim**. None of them calculates, scores, or
 //! decides anything: computing a determination is the job of the Wasm product group
 //! plugins on the open-source path, or of a proprietary tier's own strategies.
-//! Every result here therefore carries
+//! Every result for readable data here therefore carries
 //! [`ComplianceStatus::PassthroughNoValidation`](crate::compliance::ComplianceStatus::PassthroughNoValidation)
-//! and no findings.
+//! and no findings. Unread stored data is refused rather than receiving that result.
 //!
 //! # Why these exist rather than a single product group-agnostic passthrough
 //!
@@ -141,6 +141,20 @@ impl ComplianceStrategy for PassthroughTextileStrategy {
 /// that is exactly what it received, and because the alternative — panicking on
 /// a mismatch — would make a routing mistake in a host take the process down.
 fn wrong_product_group(expected: &str, got: &ProductGroupData) -> ComplianceError {
+    if let ProductGroupData::Unread {
+        product_group,
+        reason,
+        ..
+    } = got
+    {
+        return ComplianceError {
+            kind: ComplianceErrorKind::InvalidInput,
+            message: format!(
+                "{expected} strategy did not evaluate unread {} data: {reason}",
+                product_group.catalog_key()
+            ),
+        };
+    }
     ComplianceError {
         kind: ComplianceErrorKind::InvalidInput,
         message: format!(
