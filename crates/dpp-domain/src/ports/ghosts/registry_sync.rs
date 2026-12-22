@@ -12,7 +12,7 @@ use crate::ports::registry_sync::{
 /// No-op implementation for use before a deployment is enrolled with the EU
 /// Central Registry.
 ///
-/// Accepts every submission under a placeholder correlation identifier and
+/// Accepts every submission under a placeholder task identifier and
 /// knows of no submission or record afterwards: nothing was sent, so there is
 /// nothing to report on, and answering `Processing` would keep a caller polling
 /// a registry that does not exist.
@@ -25,13 +25,13 @@ impl RegistrySyncPort for GhostRegistrySync {
         _request: RegistrationRequest,
     ) -> Result<SubmissionAcknowledgement, DppError> {
         Ok(SubmissionAcknowledgement::Accepted {
-            correlation_id: format!("GHOST-CORR-{}", Uuid::now_v7()),
+            task_id: format!("GHOST-TASK-{}", Uuid::now_v7()),
         })
     }
 
-    async fn check_submission(&self, correlation_id: &str) -> Result<SubmissionReport, DppError> {
+    async fn check_submission(&self, task_id: &str) -> Result<SubmissionReport, DppError> {
         Err(DppError::NotFound(format!(
-            "ghost registry has no submission {correlation_id}"
+            "ghost registry has no submission {task_id}"
         )))
     }
 
@@ -49,7 +49,7 @@ impl RegistrySyncPort for GhostRegistrySync {
     async fn confirm_submission(
         &self,
         _request: &RegistrationRequest,
-        _correlation_id: &str,
+        _task_id: &str,
     ) -> Result<SubmissionConfirmation, DppError> {
         Ok(SubmissionConfirmation::Unlisted { exhaustive: true })
     }

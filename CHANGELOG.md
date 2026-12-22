@@ -326,6 +326,22 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   not that the request had already succeeded. **Migration:** send the new body under a new key.
   (#864)
 
+- **`RegistrySyncPort` follows a submission by its task identifier, and a reused key no longer
+  reads as "already held".** The Commission's published API takes only the task identifier, so
+  `SubmissionAcknowledgement::Accepted` and `SubmissionLookup::Found` carry `task_id` in place of
+  `correlation_id`, on the wire `taskId`, and `check_submission` and `confirm_submission` take it.
+  `SubmissionAcknowledgement::AlreadyHeld` is replaced by `KeyReused`: a 409 for the key means it
+  was used with different content and nothing was created, while a repeat with the same content is
+  accepted again under its first task. `TransferReport::AlreadyHeld` is removed, since closing a
+  notification on that conflict records a handover the registry never took.
+  `SubmissionReport::Failed` is new, for a task that failed technically and ruled on nothing.
+  `GhostRegistrySync` answers with a `GHOST-TASK-` identifier. **Migration:** pass the `taskId` of
+  the 202 reply, and submit the same request again when an answer was lost. Look an earlier
+  submission up on `KeyReused` before submitting under a new key, answer a transfer's conflict
+  with `Refused`, and submit a `Failed` passport again under a new `request_id`. An
+  acknowledgement or a found lookup stored by an earlier version does not deserialise, because a
+  correlation identifier is not a task identifier. (#855)
+
 ### Added
 
 - **`dpp-registry` reads the published task replies.** `AcceptedOperation` is the 202 reply to

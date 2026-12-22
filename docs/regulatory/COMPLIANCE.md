@@ -237,6 +237,10 @@ replies for an accepted submission, its task and its items, the `Idempotency-Key
 `X-Correlation-Id` headers and their lengths, the shape of the registration identifier,
 the task types and status values, and the error body with its statuses.
 
+`RegistrySyncPort` follows them in what it hands a caller: a submission is polled by its
+task identifier, a key reused with different content is an answer of its own that says
+nothing was created, and a task that failed technically is reported apart from a refusal.
+
 ### Still open
 
 - **Other reply bodies.** The replies of the registration record and product-group routes,

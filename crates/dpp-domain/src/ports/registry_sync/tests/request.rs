@@ -130,9 +130,10 @@ fn an_unnamed_record_state_is_kept() {
     }
 }
 
-/// Only a ruling ends polling, and an unrecognised state is not one.
+/// A ruling ends polling, and so does a task that failed technically. An
+/// unrecognised state does not.
 #[test]
-fn a_submission_report_is_terminal_only_once_ruled_on() {
+fn a_submission_report_is_terminal_only_once_finished() {
     assert!(!SubmissionReport::Processing.is_terminal());
     assert!(
         !SubmissionReport::Unrecognised {
@@ -152,26 +153,32 @@ fn a_submission_report_is_terminal_only_once_ruled_on() {
         }
         .is_terminal()
     );
+    assert!(
+        SubmissionReport::Failed {
+            reason: "TECHNICAL_ERROR".into()
+        }
+        .is_terminal()
+    );
 }
 
 /// Both handles survive a queue: a caller stores them between polls.
 #[test]
 fn the_acknowledgement_and_the_report_round_trip() {
     let accepted = SubmissionAcknowledgement::Accepted {
-        correlation_id: "corr-1".into(),
+        task_id: "task-1".into(),
     };
     let json = serde_json::to_value(&accepted).unwrap();
     assert_eq!(
         json,
-        serde_json::json!({"kind": "accepted", "correlationId": "corr-1"})
+        serde_json::json!({"kind": "accepted", "taskId": "task-1"})
     );
     assert_eq!(
         serde_json::from_value::<SubmissionAcknowledgement>(json).unwrap(),
         accepted
     );
     assert_eq!(
-        serde_json::to_value(SubmissionAcknowledgement::AlreadyHeld).unwrap(),
-        serde_json::json!({"kind": "alreadyHeld"})
+        serde_json::to_value(SubmissionAcknowledgement::KeyReused).unwrap(),
+        serde_json::json!({"kind": "keyReused"})
     );
 
     let registered = SubmissionReport::Registered {
@@ -186,6 +193,35 @@ fn the_acknowledgement_and_the_report_round_trip() {
         serde_json::from_value::<SubmissionReport>(json).unwrap(),
         registered
     );
+
+    let failed = SubmissionReport::Failed {
+        reason: "TECHNICAL_ERROR".into(),
+    };
+    let json = serde_json::to_value(&failed).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"outcome": "failed", "reason": "TECHNICAL_ERROR"})
+    );
+    assert_eq!(
+        serde_json::from_value::<SubmissionReport>(json).unwrap(),
+        failed
+    );
+}
+
+/// A stored answer that carries a correlation identifier is refused. Read as a
+/// task identifier it would have a caller poll a value no task route knows, and
+/// read as "already held" it would stop a caller sending what was never taken.
+#[test]
+fn an_answer_stored_under_the_old_handle_is_not_read_as_a_task() {
+    for stored in [
+        serde_json::json!({"kind": "accepted", "correlationId": "corr-1"}),
+        serde_json::json!({"kind": "alreadyHeld"}),
+    ] {
+        assert!(
+            serde_json::from_value::<SubmissionAcknowledgement>(stored.clone()).is_err(),
+            "{stored}"
+        );
+    }
 }
 
 /// Art. 8(4)/(5): the batch is linked at batch and item level, and the item's

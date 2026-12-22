@@ -2,15 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What the registry reports about a submitted passport, read by the
-/// submission's correlation identifier.
+/// What the registry reports about a submitted passport, read by the identifier
+/// of the task that processes the submission.
 ///
 /// One variant per thing a caller does next: keep polling, record the
-/// registration, show the refusal, or keep polling while saying the registry
-/// reported something unrecognised. A registration identifier exists only on
-/// [`Registered`](Self::Registered) and a reason only on
-/// [`Refused`](Self::Refused), so neither can be read off a submission that
-/// has none.
+/// registration, show the refusal, submit again, or keep polling while saying
+/// the registry reported something unrecognised. A registration identifier
+/// exists only on [`Registered`](Self::Registered) and a reason only on
+/// [`Refused`](Self::Refused) and [`Failed`](Self::Failed), so neither can be
+/// read off a submission that has none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "outcome")]
 #[non_exhaustive]
@@ -33,6 +33,22 @@ pub enum SubmissionReport {
         /// The registry's description of the refusal.
         reason: String,
     },
+    /// The registry could not process the submission, and ruled on nothing.
+    ///
+    /// A technical failure, published as a task whose status is `ERROR`. Its
+    /// business result reads `FAILED`, as a refused submission's does, so an
+    /// adapter reads the status to tell the two apart: reporting this as
+    /// [`Refused`](Self::Refused) sends an operator to correct data the registry
+    /// found no fault with.
+    ///
+    /// Terminal: the task is finished and polling it changes nothing. The
+    /// passport can be submitted again, under a **new**
+    /// [`request_id`](super::RegistrationRequest::request_id), because the old
+    /// key is answered with this same task.
+    Failed {
+        /// The registry's description of the failure.
+        reason: String,
+    },
     /// The registry reported a state this crate has no name for.
     ///
     /// Not a verdict. Reading it as `Refused` would discard a submission that
@@ -45,9 +61,13 @@ pub enum SubmissionReport {
 }
 
 impl SubmissionReport {
-    /// Whether the registry has ruled, so polling can stop.
+    /// Whether the registry has finished with the submission, so polling can
+    /// stop.
     #[must_use]
     pub fn is_terminal(&self) -> bool {
-        matches!(self, Self::Registered { .. } | Self::Refused { .. })
+        matches!(
+            self,
+            Self::Registered { .. } | Self::Refused { .. } | Self::Failed { .. }
+        )
     }
 }

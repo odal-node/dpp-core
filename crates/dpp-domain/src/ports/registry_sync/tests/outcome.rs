@@ -13,7 +13,6 @@ use super::common::{acme, make_published_passport};
 #[test]
 fn a_transfer_report_is_terminal_only_once_settled() {
     assert!(TransferReport::Accepted.is_terminal());
-    assert!(TransferReport::AlreadyHeld.is_terminal());
     assert!(
         TransferReport::Refused {
             reason: "no such record".into()
@@ -36,10 +35,6 @@ fn the_transfer_report_and_the_lookup_round_trip() {
         (
             TransferReport::Accepted,
             serde_json::json!({"outcome": "accepted"}),
-        ),
-        (
-            TransferReport::AlreadyHeld,
-            serde_json::json!({"outcome": "alreadyHeld"}),
         ),
         (
             TransferReport::Processing,
@@ -68,12 +63,12 @@ fn the_transfer_report_and_the_lookup_round_trip() {
     for (lookup, wire) in [
         (
             SubmissionLookup::Found {
-                correlation_id: "corr-1".into(),
+                task_id: "task-1".into(),
                 report: SubmissionReport::Processing,
             },
             serde_json::json!({
                 "outcome": "found",
-                "correlationId": "corr-1",
+                "taskId": "task-1",
                 "report": {"outcome": "processing"},
             }),
         ),
@@ -83,11 +78,11 @@ fn the_transfer_report_and_the_lookup_round_trip() {
         ),
         (
             SubmissionLookup::Ambiguous {
-                candidates: vec!["corr-1".into(), "corr-2".into()],
+                candidates: vec!["task-1".into(), "task-2".into()],
             },
             serde_json::json!({
                 "outcome": "ambiguous",
-                "candidates": ["corr-1", "corr-2"],
+                "candidates": ["task-1", "task-2"],
             }),
         ),
         (
@@ -192,7 +187,7 @@ async fn an_adapter_that_cannot_look_a_submission_up_says_so() {
         }
         async fn check_submission(
             &self,
-            _correlation_id: &str,
+            _task_id: &str,
         ) -> Result<SubmissionReport, crate::error::DppError> {
             unreachable!("not exercised")
         }
@@ -223,7 +218,7 @@ async fn an_adapter_that_cannot_look_a_submission_up_says_so() {
         SubmissionLookup::Unsupported
     );
     assert_eq!(
-        Bare.confirm_submission(&request, "corr-1").await.unwrap(),
+        Bare.confirm_submission(&request, "task-1").await.unwrap(),
         SubmissionConfirmation::Unsupported
     );
 }

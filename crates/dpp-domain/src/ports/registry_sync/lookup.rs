@@ -4,18 +4,18 @@ use serde::{Deserialize, Serialize};
 
 use super::report::SubmissionReport;
 
-/// What looking for a passport's submission found, when the caller no longer
-/// holds the correlation identifier it was given.
+/// What looking for a passport's submission found, when the caller does not hold
+/// the identifier of the task that processes it.
 ///
-/// The case is
-/// [`SubmissionAcknowledgement::AlreadyHeld`](super::SubmissionAcknowledgement::AlreadyHeld):
-/// a replayed idempotency key is answered with the conflict and not with the
-/// submission, so a caller whose
-/// first attempt got through, and whose record of the answer was lost, is left
-/// with a submission it cannot poll. The handle can be recovered from the
-/// registry's own record of the operator's requests, by the one thing that
-/// record reports each passport against: the unique product identifier it was
-/// submitted under, never its position in a list.
+/// A lost answer alone does not need this: submitting the same request again
+/// returns the same task. The cases are a caller that no longer has the request
+/// as it was sent, and
+/// [`SubmissionAcknowledgement::KeyReused`](super::SubmissionAcknowledgement::KeyReused),
+/// where an earlier submission went out under the same key with other content.
+/// The handle can then be recovered from the registry's own list of the
+/// operator's tasks, by the one thing it reports each passport against: the
+/// unique product identifier it was submitted under, never its position in a
+/// list.
 ///
 /// A lookup that finds the submission also reads what became of it, so the
 /// caller learns the handle and the ruling in one step.
@@ -26,8 +26,8 @@ pub enum SubmissionLookup {
     /// The registry's records show this passport's submission.
     #[serde(rename_all = "camelCase")]
     Found {
-        /// The handle to poll the submission by from now on.
-        correlation_id: String,
+        /// The identifier of the task to poll the submission by from now on.
+        task_id: String,
         /// What the registry reports about it.
         report: SubmissionReport,
     },
@@ -51,7 +51,7 @@ pub enum SubmissionLookup {
     /// giving it none. The candidates are listed so a person can decide.
     #[serde(rename_all = "camelCase")]
     Ambiguous {
-        /// The correlation identifier of each submission that reports it.
+        /// The task identifier of each submission that reports it.
         candidates: Vec<String>,
     },
     /// This adapter cannot find a submission without its handle.

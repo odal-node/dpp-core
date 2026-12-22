@@ -1,8 +1,8 @@
 //! No-op ("ghost") port implementations for development and pre-integration use.
 //!
 //! Each port whose real adapter depends on an external system not yet
-//! available at compile time (object storage, the unpublished EU Central
-//! Registry API, a QTSP) ships a synthetic implementation here so calling
+//! available at compile time (object storage, access to the EU Central
+//! Registry, a QTSP) ships a synthetic implementation here so calling
 //! code compiles and runs against a stable contract before the real
 //! integration lands. Grouped together because they share one audience —
 //! callers wiring a development or standalone deployment — distinct from the

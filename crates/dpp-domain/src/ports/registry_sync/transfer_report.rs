@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 /// status the port had no name for, and left a caller unable to tell an
 /// acceptance from a state nobody recognised.
 ///
-/// One variant per thing a caller does next: close the notification, close it
-/// because an earlier attempt already got through, send it again later, show the
-/// refusal, or leave it open and say what the registry reported.
+/// One variant per thing a caller does next: close the notification, send it
+/// again later, show the refusal, or leave it open and say what the registry
+/// reported.
 ///
 /// # Sending it again is safe only under a stable key
 ///
@@ -22,27 +22,27 @@ use serde::{Deserialize, Serialize};
 /// notification. That is harmless exactly when the registry recognises the second
 /// attempt as the first. The handover has a stable identity,
 /// [`TransferRecord::transfer_id`](crate::transfer::TransferRecord::transfer_id),
-/// so an adapter sends it as the registry's idempotency key. A replay is then
-/// answered [`AlreadyHeld`](Self::AlreadyHeld), which is how a notification whose
-/// first answer was lost, unreadable or unrecognised is settled without a second
-/// one reaching the registry.
+/// so an adapter sends it as the registry's idempotency key.
+///
+/// The registry publishes no route for a transfer. What it publishes for a
+/// submission is that a repeat with the same content gets the first answer again
+/// and creates nothing new, and an adapter expects the same here: that settles a
+/// notification whose first answer was lost, unreadable or unrecognised.
+///
+/// 🚨 **A key reused with different content is [`Refused`](Self::Refused).** The
+/// registry then took nothing from this notification, and reading the conflict
+/// as "already notified" would close a handover its record never learns of.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "outcome")]
 #[non_exhaustive]
 pub enum TransferReport {
     /// The registry took the notification and amended the record.
     Accepted,
-    /// The registry already holds this notification.
-    ///
-    /// What a replayed idempotency key means: an earlier attempt reached the
-    /// registry and its answer was lost, or was one the caller could not settle
-    /// on. Sending it again would be wrong, and so would calling it a failure.
-    AlreadyHeld,
     /// The registry has the notification and has not yet applied it.
     ///
     /// Not final. The caller sends it again later under the same key, and the
-    /// replay settles it as [`AlreadyHeld`](Self::AlreadyHeld) or
-    /// [`Accepted`](Self::Accepted) once the registry has finished.
+    /// repeat settles it as [`Accepted`](Self::Accepted) or
+    /// [`Refused`](Self::Refused) once the registry has finished.
     Processing,
     /// The registry refused the notification.
     ///
@@ -73,9 +73,6 @@ impl TransferReport {
     /// are not: both end in a resend.
     #[must_use]
     pub fn is_terminal(&self) -> bool {
-        matches!(
-            self,
-            Self::Accepted | Self::AlreadyHeld | Self::Refused { .. }
-        )
+        matches!(self, Self::Accepted | Self::Refused { .. })
     }
 }

@@ -125,14 +125,14 @@ async fn ghost_register_acknowledges_under_a_placeholder_handle() {
         service_provider: None,
     };
     let acknowledgement = sync.register(request.clone()).await.unwrap();
-    let SubmissionAcknowledgement::Accepted { correlation_id } = acknowledgement else {
+    let SubmissionAcknowledgement::Accepted { task_id } = acknowledgement else {
         panic!("the ghost accepts every submission, got {acknowledgement:?}");
     };
-    assert!(correlation_id.starts_with("GHOST-CORR-"));
+    assert!(task_id.starts_with("GHOST-TASK-"));
 
     // …and knows nothing of it afterwards. Answering `Processing` would keep a
     // caller polling a registry that was never contacted.
-    assert!(sync.check_submission(&correlation_id).await.is_err());
+    assert!(sync.check_submission(&task_id).await.is_err());
 
     // Looking it up by what was submitted finds nothing either, and says that all
     // of it was read: `Unsupported` would tell a caller the ghost could not look,
@@ -145,9 +145,7 @@ async fn ghost_register_acknowledges_under_a_placeholder_handle() {
     // A handle someone supplies names nothing, for the same reason: the ghost
     // holds no submission, so the handle is not shown to be the passport's.
     assert_eq!(
-        sync.confirm_submission(&request, &correlation_id)
-            .await
-            .unwrap(),
+        sync.confirm_submission(&request, &task_id).await.unwrap(),
         SubmissionConfirmation::Unlisted { exhaustive: true }
     );
 }

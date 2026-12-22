@@ -6,13 +6,11 @@ use super::{PassportResult, SubmissionOutcome};
 
 /// The registry's acknowledgement of a submission.
 ///
-/// The correlation identifier is the only handle a caller has on a submission
-/// whose passports do not yet exist as records, which is every submission until
-/// validation completes and all of them if it fails.
-///
 /// ⚠️ **The field names are ours, and this is not the published reply.** That
 /// one is [`AcceptedOperation`](crate::AcceptedOperation), which carries the
-/// identifier of the task that processes the submission.
+/// identifier of the task that processes the submission. The task identifier is
+/// the handle to follow a submission by: no published route takes the correlation
+/// identifier this type holds, which is for tracing and support.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubmissionReceipt {

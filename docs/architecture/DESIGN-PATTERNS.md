@@ -95,7 +95,7 @@ back-up host. For each, the port is fully specified now, and the library ships a
 
 | Port | Stub | Behaviour |
 |---|---|---|
-| `RegistrySyncPort` | `GhostRegistrySync` | Accepts every submission under a `GHOST-CORR-` correlation id, sends nothing, and knows of no submission afterwards |
+| `RegistrySyncPort` | `GhostRegistrySync` | Accepts every submission under a `GHOST-TASK-` task id, sends nothing, and knows of no submission afterwards |
 | `SealPort` | `GhostSeal` | Returns an unsigned envelope marked `placeholder: true`, whose verification is indeterminate |
 | `BackupCopyPort` | `GhostBackup` | Returns a receipt with a `GHOST-` id and an empty content hash, and stores nothing |
 
@@ -108,7 +108,8 @@ per port is simpler to use, and the runtime markers do the job either way.
 acknowledgement, not a registration, and `check_submission`, `find_submission`,
 `confirm_submission` and `check_status` follow the asynchronous validation that
 [Implementing Regulation (EU) 2026/1778](https://eur-lex.europa.eu/eli/reg_impl/2026/1778/oj)
-describes.
+describes. A submission is followed by the identifier of the task the registry opens for
+it, as the Commission's API documents of 18 December 2026 state.
 
 ---
 

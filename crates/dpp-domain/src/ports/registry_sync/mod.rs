@@ -4,11 +4,12 @@
 //! the unique identifiers for every product placed on the market. Its operating
 //! rules are Commission Implementing Regulation (EU) 2026/1778.
 //!
-//! This port defines the interface a platform adapter implements. No registry
-//! API specification is published, so the port is shaped by the regulation's
-//! flow — submit, be checked, be registered — and not by any wire format. A
-//! no-op `GhostRegistrySync` implementation is provided for testing and
-//! development.
+//! This port defines the interface a platform adapter implements. It is shaped by
+//! the regulation's flow — submit, be checked, be registered — and by the handles
+//! and answers of the registry API the Commission published on 18 December 2026
+//! (*DPP Registry Service API* and *DPP Activity Dashboard Service API*, both
+//! 2.0.0). The wire format stays the adapter's business. A no-op
+//! `GhostRegistrySync` implementation is provided for testing and development.
 
 mod acknowledgement;
 mod confirmation;
