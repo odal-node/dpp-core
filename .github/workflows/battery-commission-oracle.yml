@@ -13,12 +13,14 @@
 # no Java, no Maven and no services is a property this project states publicly. Keeping the
 # dependency here means the main gate never acquires it.
 #
-# Nothing the Commission or CIRPASS-2 publishes is committed. The Commission's ZIP is EUPL-1.2
-# and this repository is Apache-2.0, and the Commission replaces its documents under the same
-# link, so the job downloads the ZIP and refuses it unless its sha256 is the one recorded in the
-# vocabulary record. CIRPASS-2's repositories are fetched at the commits in `cirpass2-pins.txt`.
-# The host the Commission's schemas name has no DNS record: they are loaded from the fetched files,
-# and the oracle itself needs no network.
+# Nothing the Commission or CIRPASS-2 publishes is committed. The Commission's release 1.0.0 is
+# EUPL-1.2 and this repository is Apache-2.0. The Commission replaced it behind its download link
+# with release 2.0.0 on 18 December 2026, so the job reads release 1.0.0 from the copy named in
+# `commission-pins.txt` and refuses any file whose sha256 is not the one in
+# `commission-1.0.0.sha256`, which lists every entry of the ZIP the Commission served.
+# CIRPASS-2's repositories are fetched at the commits in `cirpass2-pins.txt`. The host the
+# Commission's schemas name has no DNS record: they are loaded from the fetched files, and the
+# oracle itself needs no network.
 #
 # What the job asserts is in `.github/oracle/battery-commission/expected.json`:
 #
@@ -87,7 +89,7 @@ jobs:
       - name: Build the corpus from our own serialiser
         run: EMIT_JSONLD_CORPUS=1 cargo test -p dpp-tests --test jsonld_oracle_corpus
 
-      # The Commission's ZIP, held to the sha256 in the vocabulary record, and CIRPASS-2's two
+      # The Commission's release 1.0.0, each file held to its sha256, and CIRPASS-2's two
       # repositories at their pinned commits. A mismatch fails the job here.
       - name: Fetch the pinned inputs
         run: bash .github/oracle/battery-commission/fetch-inputs.sh target/battery-commission/inputs
@@ -113,7 +115,8 @@ jobs:
         run: |
           java -version
           sed -n 's/.*\*\(jena-shacl-.*\)\.jar$/\1/p; s/.*\*\(json-schema-validator-.*\)\.jar$/\1/p' .github/oracle/battery-commission/jars.sha256
-          sha256sum target/battery-commission/inputs/artifacts.zip
+          git -C target/battery-commission/inputs/commission-copy rev-parse HEAD
+          sha256sum .github/oracle/battery-commission/commission-1.0.0.sha256
 
       - name: Judge the controls, the baseline and the crosswalk
         run: >-
