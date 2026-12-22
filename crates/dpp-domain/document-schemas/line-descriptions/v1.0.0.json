@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.odal-node.io/dpp/line-descriptions-v1.0.0.json",
+  "title": "Odal Node — Descriptions for the Lines of an Unsold-Goods Disclosure (v1.0.0)",
+  "description": "The wording a discloser gives the lines of its yearly disclosure of discarded unsold consumer products. Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002) Annex I note (e) has each line described on the basis of the combined nomenclature or in more detail. A line that no entry names is described by its CN categories. Two entries that name the same categories, in any order, are refused when the list is read, which this schema cannot express.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "cnCategories",
+      "description"
+    ],
+    "properties": {
+      "cnCategories": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "Every category the line is filed under, in any order: CN chapters (2 digits) or headings (4 digits). A line of items sold together names more than one, and an entry describes it only when it names all of them.",
+        "items": {
+          "type": "string",
+          "pattern": "^([0-9]{2}|[0-9]{4})$"
+        }
+      },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The wording of the line, as it is to appear in the published table."
+      }
+    },
+    "additionalProperties": false
+  },
+  "$comment": "NOT PUBLISHED. The list is what a discloser hands in to have a year aggregated; nothing serves it to an audience, so no property declares an x-disclosure class. The wording itself is published as the description of a line, in the disclosure, whose own schema classifies it."
+}

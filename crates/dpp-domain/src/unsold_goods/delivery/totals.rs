@@ -1,5 +1,7 @@
 //! [`DisclosedTotals`] — the figures a disclosure states for the year.
 
+use serde::{Deserialize, Serialize};
+
 use crate::unsold_goods::DiscardedProductLine;
 
 /// The number of units and the weight a disclosure states for a financial year, as
@@ -8,7 +10,8 @@ use crate::unsold_goods::DiscardedProductLine;
 /// Annex III compares "the disclosed number or weight" with the documentation, so
 /// these are the figures the table carries: the weight is the sum of the lines'
 /// whole kilogrammes (Annex I Section 2), not the sum of the discards' grams.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DisclosedTotals {
     /// The units, summed over the lines (Annex I note (f)).
     pub units: u64,

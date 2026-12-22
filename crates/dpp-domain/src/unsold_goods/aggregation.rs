@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use dpp_rules::unsold_goods::disclosure::category_of_cn_code;
+use serde::{Deserialize, Serialize};
 
 use super::apportion::whole_percentages;
 use super::exclusion::{ExcludedRecord, ExclusionReason};
@@ -17,7 +18,8 @@ use crate::unsold_goods::{
 ///
 /// `#[must_use]` because `excluded` is part of the answer: a disclosure built from
 /// `lines` alone under-reports whatever is in it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[must_use]
 pub struct Aggregation {
     /// The body of the Annex I table, in a fixed order.
@@ -35,6 +37,10 @@ pub struct Aggregation {
 /// descriptions are not joined into it. A line with no entry here, or a blank one,
 /// is described by its categories (`CN 6203`), which is the nomenclature and
 /// invents nothing.
+///
+/// JSON has no map keyed by a list. A caller sends a list of
+/// [`LineDescription`](super::LineDescription), which
+/// [`line_descriptions`](super::line_descriptions) reads into this map.
 pub type LineDescriptions = BTreeMap<Vec<CnCategory>, String>;
 
 /// What a line is made from: records sharing it are one row of the table.

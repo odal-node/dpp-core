@@ -7,6 +7,8 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::{Deserialize, Serialize, Serializer};
+
 use super::document::CitedDocument;
 use super::figure::DeliveryFigure;
 use super::totals::DisclosedTotals;
@@ -23,7 +25,13 @@ pub const TOLERANCE_PERCENT: u64 = 10;
 /// One figure, disclosed and documented.
 ///
 /// The figure is units, or grams where it is the weight.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// Written as JSON it also carries what its methods answer, as `difference`, `share`
+/// (absent where [`Self::share`] is `None`) and `isWithinTolerance`, so that a reader
+/// does not work the 10 % rule out again. Reading takes the three figures and ignores
+/// those answers, so an altered answer cannot come back in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FigureComparison {
     /// What the disclosure states.
     pub disclosed: u64,
@@ -72,11 +80,39 @@ impl FigureComparison {
     }
 }
 
+impl Serialize for FigureComparison {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        /// The three figures and the three answers.
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Written {
+            disclosed: u64,
+            documented: u64,
+            documents: usize,
+            difference: u64,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            share: Option<f64>,
+            is_within_tolerance: bool,
+        }
+
+        Written {
+            disclosed: self.disclosed,
+            documented: self.documented,
+            documents: self.documents,
+            difference: self.difference(),
+            share: self.share(),
+            is_within_tolerance: self.is_within_tolerance(),
+        }
+        .serialize(serializer)
+    }
+}
+
 /// What a year's delivery documents say against the disclosed totals.
 ///
 /// A figure outside the tolerance is a finding for the discloser, not an invalid
 /// value: nothing here refuses a disclosure.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[must_use]
 pub struct DeliveryComparison {
     /// How many distinct documents were given.
@@ -86,9 +122,11 @@ pub struct DeliveryComparison {
     pub without_figure: usize,
     /// The units, against the disclosed number. `None` where no document states
     /// units, so that nothing is compared and no total of zero is invented.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub units: Option<FigureComparison>,
     /// The weight in grams, against the disclosed weight in grams (the disclosed
     /// kilogrammes times 1000). `None` where no document states a weight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<FigureComparison>,
     /// Documents given more than once with figures that disagree. Each is counted
     /// once, with the figure its first citation gave.

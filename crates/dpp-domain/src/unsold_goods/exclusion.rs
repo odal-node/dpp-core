@@ -1,9 +1,9 @@
 //! [`ExcludedRecord`] — a record the aggregation could not count, and why.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Why a record is left out of a year's disclosure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum ExclusionReason {
@@ -21,7 +21,7 @@ pub enum ExclusionReason {
 }
 
 /// A record the aggregation left out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExcludedRecord {
     /// Position of the record in the slice that was aggregated.

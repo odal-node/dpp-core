@@ -360,6 +360,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
+  `DeliveryComparison`, `FigureComparison` and `DisclosedTotals` are written and read as camelCase
+  JSON. `FigureComparison` also writes `difference`, `share` and `isWithinTolerance`, and works them
+  out again when it is read. `LineDescriptions` is a map keyed by a list, which JSON does not have, so
+  it is sent as a list of `LineDescription`, held to the new `line-descriptions` schema v1.0.0:
+  `line_descriptions` reads one and `line_description_list` writes it. Reading puts the categories in
+  the order a line is filed under, and refuses two entries for the same categories, an entry with none,
+  and a malformed category, each of which would otherwise have been ignored. (#791)
+
 - **`dpp-registry` reads the published task replies.** `AcceptedOperation` is the 202 reply to
   a submission and carries the task identifier. `RegistryTask` is a task as listed or in
   detail, with `TaskOutcome`, `SubmissionTaskData` and `ProcessingInfo`; `RegistryTaskItem` is

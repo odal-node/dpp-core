@@ -8,6 +8,7 @@ mod common;
 mod delivery_comparison;
 mod delivery_figure;
 mod derogation_gaps;
+mod description;
 mod evidence;
 mod exclusion;
 mod record;
@@ -16,3 +17,4 @@ mod retention;
 #[cfg(not(target_arch = "wasm32"))]
 mod schema;
 mod treatment;
+mod wire;
