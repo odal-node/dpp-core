@@ -226,6 +226,7 @@ pub(super) fn passport_with(data: BatteryData) -> Passport {
         responsible_operator: Some(responsible_operator()),
         facility: None,
         seal: None,
+        left_out: Default::default(),
     }
 }
 

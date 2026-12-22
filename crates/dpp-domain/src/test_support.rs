@@ -68,6 +68,7 @@ pub(crate) fn sample_passport() -> Passport {
         responsible_operator: None,
         facility: None,
         seal: None,
+        left_out: Default::default(),
     }
 }
 

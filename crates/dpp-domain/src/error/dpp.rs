@@ -48,6 +48,16 @@ pub enum DppError {
     #[error("stored data does not match the current schema: {0}")]
     SchemaIncompatible(#[from] crate::schemas::lens::UpcastError),
 
+    /// The passport was read from a stored document that holds more than this
+    /// build reads, and saving it would drop the rest. A newer build wrote it, or
+    /// wrote part of it. It can still be read and shown; a build that reads all of
+    /// it can save it. See [`crate::passport::LeftOut`].
+    #[error("saving this passport would drop what this build does not read: {}", .pointers.join(", "))]
+    LeftOut {
+        /// A JSON pointer to each key or value that would be lost.
+        pointers: Vec<String>,
+    },
+
     /// Returned when an attempt is made to delete or overwrite a passport that
     /// has been published and is therefore subject to EU ESPR retention obligations.
     /// Published passports must remain accessible for the legally defined period
