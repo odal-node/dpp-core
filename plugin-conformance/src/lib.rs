@@ -4,6 +4,7 @@
 //! before it runs one, and starts a new instance for every call. The tests are in
 //! `tests/`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use dpp_plugin_traits::{PluginDescriptor, PluginRefusal, SchemaVersionRange, check_contract};
@@ -19,7 +20,9 @@ pub mod bindings {
 }
 
 use bindings::ProductGroupPlugin;
-use bindings::exports::odal::plugin::product_group::{Descriptor, Guest};
+use bindings::exports::odal::plugin::product_group::{
+    Assessment, Context, Descriptor, Guest, Metric, PluginError,
+};
 
 /// The fuel one call may use. A plugin needs a small part of it.
 pub const FUEL: u64 = 10_000_000;
@@ -111,6 +114,39 @@ impl Plugin {
     ) -> wasmtime::Result<(T, u64)> {
         run(&self.engine, &self.component, call)
     }
+
+    /// Assess `data`, as [`Self::call`] makes a call.
+    ///
+    /// It fails as well when the assessment holds a metric this host refuses.
+    pub fn assess(
+        &self,
+        data: &str,
+        context: &Context,
+    ) -> wasmtime::Result<(Result<Assessment, PluginError>, u64)> {
+        let (answer, used) =
+            self.call(|guest, store| guest.call_calculate_metrics(store, data, context))?;
+        if let Ok(assessment) = &answer
+            && let Some(name) = refused_metric(&assessment.metrics)
+        {
+            return Err(wasmtime::Error::msg(format!(
+                "the metric '{name}' is repeated or is not a finite number"
+            )));
+        }
+        Ok((answer, used))
+    }
+}
+
+/// The name of a metric this host refuses an assessment for, if there is one: its value
+/// is not finite, or an earlier metric has its name.
+///
+/// This takes the list as the plugin sent it. A map would already have dropped one of
+/// the two values.
+pub fn refused_metric(metrics: &[Metric]) -> Option<&str> {
+    let mut names = BTreeSet::new();
+    metrics
+        .iter()
+        .find(|metric| !metric.value.is_finite() || !names.insert(&metric.name))
+        .map(|metric| metric.name.as_str())
 }
 
 fn run<T>(
