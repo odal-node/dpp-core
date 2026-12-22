@@ -301,8 +301,9 @@ impl RegistryEndpoint {
     /// or qualified electronic attestation of attributes (IR (EU) 2026/1778
     /// Arts. 4–5).
     ///
-    /// Do NOT point this at real products yet: this crate's reply types are not
-    /// the published ones.
+    /// Do NOT point this at real products yet: how a token is obtained is this
+    /// crate's own construction, and no type here has been exercised against the
+    /// service.
     pub fn production() -> Self {
         Self {
             authority: RegistryAuthority::EuCentral,

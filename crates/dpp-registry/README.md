@@ -25,8 +25,10 @@ asynchronous validation. The Commission published the registry's OpenAPI documen
   one whether it is published or this crate's own.
 - **The submission request** follows them: `SubmissionRequest` is the body of a
   registration and of a correction. `EuRegistryEnvelope` is not what the API takes.
-- **Reply types** do not yet. `SubmissionReceipt` and `PassportResult` are not the
-  published bodies.
+- **Task replies** follow them: `AcceptedOperation` for an accepted submission, then
+  `RegistryTask` and `RegistryTaskItem`. `SubmissionReceipt` and `PassportResult` are not
+  published bodies, and the replies of the registration record and product group routes
+  are not modelled.
 - **Authentication** is the least known part. The documents require a bearer token and do
   not say how one is obtained, so `RegistryEndpoint::token_endpoint` and any exchange
   against it are this crate's own construction. Do not treat them as an implementation
