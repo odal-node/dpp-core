@@ -57,6 +57,9 @@ impl<P: DppProductGroupPlugin + Default> wire::Guest for ExportedPlugin<P> {
     ) -> Result<wire::Assessment, wire::PluginError> {
         let plugin = P::default();
         let (input, context) = read(&plugin, &data, context)?;
+        // The contract promises that data `validate` refuses is refused here too, and
+        // does not leave that to each author.
+        plugin.validate_input(&input, &context)?;
         let result = plugin.calculate_metrics(&input, &context)?;
         Ok(result.try_into()?)
     }

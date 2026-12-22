@@ -102,22 +102,22 @@ impl PluginResult {
         }
     }
 
-    /// Insert a metric unconditionally (non-finite values are silently dropped).
+    /// Insert a metric.
+    ///
+    /// A value that is not finite is kept, and the call then fails with the metric's
+    /// name. Leaving it out would pass a broken calculation off as a metric that does
+    /// not apply.
     pub fn with_metric(mut self, key: &str, value: f64) -> Self {
-        if value.is_finite() {
-            self.metrics.insert(key.to_owned(), value);
-        }
+        self.metrics.insert(key.to_owned(), value);
         self
     }
 
-    /// Insert a metric only when `value` is `Some` (non-finite values dropped).
-    pub fn maybe_metric(mut self, key: &str, value: Option<f64>) -> Self {
-        if let Some(v) = value
-            && v.is_finite()
-        {
-            self.metrics.insert(key.to_owned(), v);
+    /// Insert a metric when there is a value, as [`Self::with_metric`] does.
+    pub fn maybe_metric(self, key: &str, value: Option<f64>) -> Self {
+        match value {
+            Some(value) => self.with_metric(key, value),
+            None => self,
         }
-        self
     }
 
     /// Attach free-form non-numeric extra data.
@@ -140,8 +140,8 @@ impl PluginResult {
 
     /// The name of a metric whose value is not finite, if there is one.
     ///
-    /// The `with_metric` methods never store such a value, but the field is public,
-    /// and a host receives results from plugins it did not build.
+    /// The SDK asks before it sends a result, and a host asks again, because it also
+    /// runs plugins it did not build.
     #[must_use]
     pub fn non_finite_metric(&self) -> Option<&str> {
         self.metrics

@@ -2,8 +2,8 @@
 
 /// What the host knows about a product that its data does not state.
 ///
-/// It reaches a plugin beside the data and never inside it, so it cannot end up in
-/// what the plugin returns.
+/// It reaches a plugin beside the data and never inside it, so the data a plugin is
+/// given is the data a passport holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PluginContext {
     /// The date whose law governs the product, `YYYY-MM-DD`: the day it was placed

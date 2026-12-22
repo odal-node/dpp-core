@@ -45,16 +45,14 @@ impl DppProductGroupPlugin for SamplePlugin {
         input: &PluginInput,
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
-        self.validate_input(input, context)?;
-        let mut result = PluginResult::new(PluginComplianceStatus::NonCompliant)
+        // This author forgot to validate. The SDK does it for them.
+        let overflow = input.get("overflow").map(|_| f64::INFINITY);
+        Ok(PluginResult::new(PluginComplianceStatus::NonCompliant)
             .maybe_metric(METRIC_CO2E_SCORE, num(input, "co2e"))
+            .maybe_metric("overflow", overflow)
             .with_extra(json!({ "context": format!("{context:?}") }))
             .with_violation(PluginFinding::new("sample.v", "/a", "a violation"))
-            .with_warning(PluginFinding::new("sample.w", "/b", "a warning"));
-        if input.get("overflow").is_some() {
-            result.metrics.insert("overflow".into(), f64::INFINITY);
-        }
-        Ok(result)
+            .with_warning(PluginFinding::new("sample.w", "/b", "a warning")))
     }
 
     fn generate_passport(

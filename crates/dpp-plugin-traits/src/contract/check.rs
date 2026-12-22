@@ -21,6 +21,8 @@ use crate::error::PluginRefusal;
 ///   is not a semantic version.
 /// - [`PluginRefusal::UnsupportedContract`] when it was built for a version this
 ///   crate does not describe.
+/// - [`PluginRefusal::AmbiguousContract`] when it exports the contract more than
+///   once in this crate's major version.
 pub fn check_contract<'a>(
     imports: impl IntoIterator<Item = &'a str>,
     exports: impl IntoIterator<Item = &'a str>,
@@ -30,8 +32,12 @@ pub fn check_contract<'a>(
         return Err(PluginRefusal::Imports(imports));
     }
 
-    // A plugin may carry the contract in two versions while hosts move from one to
-    // the next, so one that is supported is enough.
+    // A plugin may carry the contract in two major versions while hosts move from one
+    // to the next, so one that is supported is enough. Two of the host's own major are
+    // not: a runtime takes them for interchangeable and calls the newest, which need
+    // not be the one that was checked.
+    let mut accepted = None;
+    let mut own_major = Vec::new();
     let mut refusal = PluginRefusal::NoContract;
     for name in exports {
         let Some(rest) = name.strip_prefix(CONTRACT_INTERFACE) else {
@@ -45,13 +51,17 @@ pub fn check_contract<'a>(
         };
         match semver::Version::parse(stated) {
             Ok(v) => {
+                if v.major == ContractVersion::CURRENT.major {
+                    own_major.push(name.to_owned());
+                }
                 let version = ContractVersion {
                     major: v.major,
                     minor: v.minor,
                 };
                 // A pre-release promises nothing about the release it precedes.
                 if version.is_supported() && v.pre.is_empty() {
-                    return Ok(version);
+                    accepted = Some(version);
+                    continue;
                 }
                 refusal = PluginRefusal::UnsupportedContract {
                     plugin: stated.to_owned(),
@@ -61,5 +71,8 @@ pub fn check_contract<'a>(
             Err(_) => refusal = PluginRefusal::UnreadableVersion(name.to_owned()),
         }
     }
-    Err(refusal)
+    if own_major.len() > 1 {
+        return Err(PluginRefusal::AmbiguousContract(own_major));
+    }
+    accepted.ok_or(refusal)
 }

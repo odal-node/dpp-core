@@ -5,8 +5,8 @@
 //!
 //! The input is lines: names of imports, a line holding only `-`, then names of
 //! exports. Properties: neither check panics, a component that is accepted imports
-//! nothing and exports the contract by name, and the version that is reported is
-//! one this crate supports.
+//! nothing and exports the contract by name, once in its major version, and the
+//! version that is reported is one this crate supports.
 
 use dpp_plugin_traits::{CONTRACT_INTERFACE, SchemaVersionRange, check_contract};
 use libfuzzer_sys::fuzz_target;
@@ -18,10 +18,10 @@ fuzz_target!(|text: &str| {
     if let Ok(version) = check_contract(imports.iter().copied(), exports.iter().copied()) {
         assert!(imports.is_empty(), "accepted a plugin that imports {imports:?}");
         assert!(version.is_supported());
-        assert!(exports.iter().any(|name| {
-            name.strip_prefix(CONTRACT_INTERFACE)
-                .is_some_and(|rest| rest.starts_with(&format!("@{}.", version.major)))
-        }));
+        let mut fit = exports.iter().filter(|name| check_contract([], [**name]).is_ok());
+        let named = format!("{CONTRACT_INTERFACE}@{}.", version.major);
+        assert!(fit.next().is_some_and(|name| name.starts_with(&named)));
+        assert!(fit.next().is_none(), "accepted one of several");
     }
 
     if let [min, max, asked, ..] = exports.as_slice() {

@@ -390,8 +390,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A host learns which contract a plugin was built for before the plugin runs.** The version is part
   of the name a component exports, and `check_contract` reads it from the names alone. It refuses a
-  plugin that imports anything, one without the contract, one for another version and one whose
-  version cannot be read, each with its own `PluginRefusal`. Until now a plugin was asked by running
+  plugin that imports anything, one without the contract, one for another version, one whose version
+  cannot be read and one that exports the contract twice in the host's major version, each with its
+  own `PluginRefusal`. Until now a plugin was asked by running
   it, and one that described itself in terms this build does not know gave an answer that could not
   be read. `check_compatibility`, `CompatibilityStatus` and `AbiVersion` are removed.
   **Migration:** call `check_contract` with the component's import and export names, then
@@ -413,6 +414,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   has always been given it, and a registry that hands the work to a plugin had no way to pass it on.
   **Migration:** pass `law_in_force_on` through, and hand it to the plugin as
   `PluginContext::law_in_force_on`. Pass `None` when no date is known, and never today's date. (#878)
+
+- **Data that a plugin's `validate_input` refuses is never assessed.** The contract says so, and the
+  SDK left it to each plugin to call `validate_input` first. The SDK now calls it before
+  `calculate_metrics`. **Migration:** none, and a plugin may drop its own call. (#880)
+
+- **A metric that is not a finite number fails the assessment.** `PluginResult::with_metric` and
+  `maybe_metric` dropped such a value without a word, so a calculation that had gone wrong looked like
+  a metric that does not apply. The value is now kept, and the SDK refuses the result and names the
+  metric. **Migration:** leave out a metric that has no value, as `maybe_metric` does for `None`.
+  (#880)
 
 ### Added
 
@@ -741,7 +752,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A plugin is told what its host knows about a product.** `PluginContext` holds the date whose law
   governs the product, the schema version of the data, and whether a passport obligation is in
-  force. It comes beside the data, so none of it can end up in what a plugin returns. (#876)
+  force. It comes beside the data, so the data itself stays what a passport holds. (#876)
 
 ### Changed
 

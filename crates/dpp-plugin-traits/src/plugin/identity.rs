@@ -73,6 +73,9 @@ pub trait DppProductGroupPlugin: Send + Sync {
 
     /// Compute compliance metrics from the product group input.
     ///
+    /// `dpp-plugin-sdk` calls [`Self::validate_input`] before this, so a host never
+    /// receives an assessment of data that is refused there.
+    ///
     /// Leave out a metric that does not apply to this product group.
     fn calculate_metrics(
         &self,

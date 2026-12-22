@@ -43,13 +43,39 @@ fn a_plugin_for_another_contract_is_refused_by_its_version() {
             "{version}"
         );
     }
+    assert_eq!(
+        check(&[], &[&export("3.0.0")]).unwrap_err().to_string(),
+        "the plugin was built for contract 3.0.0, and this host speaks 2.0"
+    );
 }
 
 #[test]
-fn one_supported_version_among_several_is_enough() {
+fn one_supported_version_among_several_majors_is_enough() {
     let (next, current) = (export("3.0.0"), export("2.0.0"));
     assert_eq!(check(&[], &[&next, &current]), Ok(ContractVersion::CURRENT));
     assert_eq!(check(&[], &[&current, &next]), Ok(ContractVersion::CURRENT));
+}
+
+/// A runtime asked for `2.0.0` calls the newest export of major version 2 when the
+/// exact one is missing. The one that was checked would not be the one that runs.
+#[test]
+fn two_versions_of_the_hosts_major_are_refused() {
+    let supported = export("2.0.7");
+    for other in ["2.1.0", "2.0.8", "2.0.0-rc.1"] {
+        let other = export(other);
+        for exports in [[&*supported, &*other], [&*other, &*supported]] {
+            let refusal = check(&[], &exports).unwrap_err();
+            let named = exports.map(str::to_owned).to_vec();
+            assert_eq!(refusal, PluginRefusal::AmbiguousContract(named));
+            assert_eq!(
+                refusal.to_string(),
+                format!(
+                    "the component exports the contract more than once: {}",
+                    exports.join(", ")
+                )
+            );
+        }
+    }
 }
 
 #[test]
