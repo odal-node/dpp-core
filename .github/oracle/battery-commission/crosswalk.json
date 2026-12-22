@@ -1,0 +1,1108 @@
+{
+  "description": "Each property path of CIRPASS-2's battery and carbon-footprint shapes at the commit in cirpass2-pins.txt, with the core path that carries it. Checked both ways by the oracle; it states a mapping and makes no claim that a passport conforms to anything. See the README beside it.",
+  "entries": [
+    {
+      "path": "bat:Battery/bat:dismantlingInformation",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dismantlingInformationDocument.url"
+      ],
+      "note": "The typed reference; the bare disassemblyInstructionsUrl is superseded and still readable."
+    },
+    {
+      "path": "bat:Battery/bat:dueDiligenceAudit",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:dueDiligenceAssurances[].url"
+      ],
+      "note": "One typed reference to each third-party assurance document."
+    },
+    {
+      "path": "bat:Battery/bat:dueDiligenceReport",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:dueDiligenceUrl"
+      ],
+      "note": "Optional in the shapes; core owes it from 18 August 2027 unless Article 47 exempts the battery."
+    },
+    {
+      "path": "bat:Battery/bat:hasBatteryStatus",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:batteryStatus",
+        "envelope:lifeStatus"
+      ],
+      "note": "The status of the individual battery (Annex XIII point 4(c)) is batteryStatus in the product data and lifeStatus on the envelope."
+    },
+    {
+      "path": "bat:Battery/bat:partNumber",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:componentPartNumbers"
+      ]
+    },
+    {
+      "path": "bat:Battery/bat:sparePartsInformation",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:sparePartsContacts",
+        "battery:sparePartsDocument.url"
+      ],
+      "note": "The contacts as text, and optionally a typed reference to a document."
+    },
+    {
+      "path": "bat:Battery/bat:testReportResults",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:testReportDocument.url"
+      ],
+      "note": "The typed reference; the bare testReportResults text is superseded and still readable."
+    },
+    {
+      "path": "bat:Battery/bat:warrantyPeriod",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:commercialWarrantyPeriodMonths"
+      ],
+      "note": "A whole number of months where the shapes ask for an xsd:duration.",
+      "disagreement": "Core's content table marks commercialWarrantyPeriodMonths 'if applicable' (if a commercial warranty is envisaged) for EV, LMT and industrial batteries; the shapes require a value from every battery."
+    },
+    {
+      "path": "bat:Battery/batlab:hasBatteryLabel/batlab:cadmiumSymbol",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:chemicalSymbols"
+      ],
+      "note": "Every Article 13(5) symbol the battery is marked with, cadmium and lead each stated once; hazardSymbol is the superseded single value."
+    },
+    {
+      "path": "bat:Battery/batlab:hasBatteryLabel/batlab:extinguishingAgent",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:usableExtinguishingAgent"
+      ]
+    },
+    {
+      "path": "bat:Battery/batlab:hasBatteryLabel/batlab:labelingSymbol",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.batteryLabelSymbolMeaning"
+      ],
+      "note": "Core holds the meaning of the labels and symbols as text; the shapes ask for an IRI."
+    },
+    {
+      "path": "bat:Battery/batlab:hasBatteryLabel/batlab:leadSymbol",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:chemicalSymbols"
+      ],
+      "note": "As for the cadmium symbol."
+    },
+    {
+      "path": "bat:Battery/batlab:hasBatteryLabel/batlab:separateCollectionSymbol",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:separateCollectionSymbolApplied",
+        "battery:markingInformation"
+      ],
+      "note": "Core states whether the Article 13(4) symbol is applied, and the markings as text; it holds no IRI of the symbol."
+    },
+    {
+      "path": "bat:Battery/batmat:hasBatteryChemistry",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:batteryChemistry"
+      ]
+    },
+    {
+      "path": "bat:Battery/batmat:hasBatteryChemistry/batmat:hasBatteryLocation",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:cathodeMaterial",
+        "battery:anodeMaterial",
+        "battery:electrolyteMaterial"
+      ],
+      "note": "The active materials by location, as three lists."
+    },
+    {
+      "path": "bat:Battery/batmat:renewableContentShare",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:renewableContentPct"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryDurability/batperf:capacityThresholdForExhaustion",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:capacityThresholdForExhaustionPct"
+      ],
+      "note": "The shapes require it for electric vehicle batteries and forbid it for LMT and industrial batteries, as core does."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryDurability/batperf:expectedLifetimeCalendarYears",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.expectedLifetimeYears"
+      ],
+      "disagreement": "Core's content table owes the dynamicPerformance block as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require the lifetime in years from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryDurability/batperf:expectedLifetimeCycles",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetimeCycles",
+        "battery:dynamicPerformance.expectedLifetimeCycles"
+      ],
+      "note": "The model-level declaration and the measured figure of the individual battery.",
+      "disagreement": "Core's content table owes expectedLifetimeCycles as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/(batperf:cRateOfCycleLifeTest|batperf:chargeCRateOfCycleLifeTest)",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:cycleLifeTestCRate"
+      ],
+      "note": "The charge C-rate; the discharge C-rate has its own path below.",
+      "disagreement": "Core's content table owes cycleLifeTestCRate as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:certifiedUsableBatteryEnergy",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:certifiedUsableEnergyKwh"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:cycleLifeReferenceTest",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetimeReferenceTest"
+      ],
+      "disagreement": "Core's content table owes expectedLifetimeReferenceTest as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:dischargeCRateOfCycleLifeTest",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:cycleLifeDischargeCRate"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:initialCellInternalResistance",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:internalCellResistanceMohm"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:initialPackInternalResistance",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:internalPackResistanceMohm"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:initialRoundTripEnergyEfficiency",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:initialRoundTripEfficiencyPct"
+      ],
+      "disagreement": "Core's content table owes initialRoundTripEfficiencyPct as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:initialSelfDischargeRate",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:initialSelfDischargeRate.value",
+        "battery:initialSelfDischargeRate.unit"
+      ],
+      "note": "The value and the unit it is stated in."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:maximumPermittedBatteryPower",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:powerLimitMaxW"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:maximumVoltage",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:maximumVoltageV"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:minimumVoltage",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:minimalVoltageV"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:nominalVoltage",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:nominalVoltageV"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:originalPowerCapability",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:originalPowerCapabilityW"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:powerToEnergyRatio",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:powerToEnergyRatioWPerWh"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:ratedCapacity",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:nominalCapacityAh",
+        "battery:dynamicPerformance.ratedCapacityAh"
+      ],
+      "note": "The model-level Ah figure is nominalCapacityAh (Annex VI Part A point 6); the measured figure of the individual battery is dynamicPerformance.ratedCapacityAh.",
+      "disagreement": "Core's content table marks the rated capacity of Annex XIII point 1(g) not to be filled for every category, and owes the Ah figure through nominalCapacityAh, which is mandatory for every category. The shapes require the rated capacity."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:roundTripEnergyEfficiencyAt50PercentCycleLife",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:roundTripEfficiencyAtHalfCycleLifePct"
+      ],
+      "disagreement": "Core's content table owes roundTripEfficiencyAtHalfCycleLifePct as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require it from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:capacityFade",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.capacityFadePct"
+      ],
+      "disagreement": "Core's content table owes the dynamicPerformance block as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require this member from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:capacityThroughput",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.capacityThroughputAh"
+      ],
+      "note": "Required by the shapes for LMT batteries only.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:currentInternalResistance",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.internalResistanceMohm"
+      ],
+      "note": "Required by the shapes for electric vehicle and LMT batteries; core owes the dynamicPerformance block for both."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:currentSelfDischargeRate",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.selfDischargeRatePctPerMonth"
+      ],
+      "note": "Required by the shapes for LMT batteries; core states it in percent per month, and the shapes comment says percent per year."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:energyThroughput",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.energyThroughputKwh"
+      ],
+      "note": "Required by the shapes for LMT batteries only.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:internalResistanceIncrease",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.internalResistanceIncreasePct"
+      ],
+      "disagreement": "Core's content table owes the dynamicPerformance block as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require this member from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:numberOfDeepDischargeEvents",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.deepDischargeEvents"
+      ],
+      "note": "Required by the shapes for LMT batteries only.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:numberOfFullCycles",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:usageHistory.chargeDischargeCycles",
+        "battery:expectedLifetime.fullEquivalentCycles"
+      ],
+      "note": "The cycles of the individual battery, and the full equivalent cycles of Annex VII Part B.",
+      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require the number of full cycles from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:numberOfOverchargeEvents",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.overchargeEvents"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:ohmicResistance",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.ohmicResistanceMohm"
+      ],
+      "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:powerFade",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.powerFadePct"
+      ],
+      "disagreement": "Core's content table owes the dynamicPerformance block as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require this member from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:remainingCapacity",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.remainingCapacityPct",
+        "battery:stateOfHealth.remainingCapacityAh"
+      ],
+      "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries, as core has it: the percentage carries Annex VII Part A item 1 and the Ah figure is the measured value."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:remainingPowerCapability",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.remainingPowerCapabilityPct",
+        "battery:stateOfHealth.remainingPowerCapabilityW"
+      ],
+      "note": "Required by the shapes for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:remainingRoundTripEnergyEfficiency",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.remainingRoundTripEfficiencyPct"
+      ],
+      "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:remainingUsableBatteryEnergy",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.remainingUsableEnergyKwh"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:roundTripEnergyEfficiencyFade",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:dynamicPerformance.roundTripEfficiencyFadePct"
+      ],
+      "disagreement": "Core's content table owes the dynamicPerformance block as 'if applicable' for industrial batteries (mandatory for EV and LMT); the shapes require this member from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:selfDischargeRateEvolution",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.selfDischargeRateSeries"
+      ],
+      "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries: a series of rates, each with the moment and the unit it was measured in."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:stateOfCertifiedEnergy",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:stateOfHealth.socePct"
+      ],
+      "note": "Required by the shapes for electric vehicle batteries and forbidden for LMT and industrial batteries, as core has it."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:stateOfCharge",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:usageHistory.stateOfCharge[].stateOfChargePct"
+      ],
+      "note": "A series of dated readings.",
+      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require a state of charge from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:temperatureInformation",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:usageHistory.operatingConditions[].temperatureC"
+      ],
+      "note": "A series of dated readings.",
+      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require temperature information from every battery."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:timeSpentChargingInExtremeTemperaturesAboveBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.hoursChargingAboveTemperatureRange"
+      ],
+      "note": "Required by the shapes for LMT batteries only; core also holds one undivided figure, hoursChargingInExtremeTemperature, which is what Annex VII Part B names.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:timeSpentChargingInExtremeTemperaturesBelowBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.hoursChargingBelowTemperatureRange"
+      ],
+      "note": "Required by the shapes for LMT batteries only; see the figure above for the undivided one.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:timeSpentInExtremeTemperaturesAboveBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.hoursAboveTemperatureRange"
+      ],
+      "note": "Required by the shapes for LMT batteries only; core also holds one undivided figure, hoursInExtremeTemperature, which is what Annex VII Part B names.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:timeSpentInExtremeTemperaturesBelowBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:expectedLifetime.harmfulEvents.hoursBelowTemperatureRange"
+      ],
+      "note": "Required by the shapes for LMT batteries only; see the figure above for the undivided one.",
+      "disagreement": "Core's content table has no row for the expectedLifetime block (Annex VII Part B), so core does not owe it; the shapes require it for LMT batteries."
+    },
+    {
+      "path": "bat:Battery/batperf:hasTemperatureExposure/batperf:temperatureRangeIdleStateLowerBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:notInUseTemperatureRange.minC"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasTemperatureExposure/batperf:temperatureRangeIdleStateReferenceTest",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:notInUseTemperatureReferenceTest"
+      ]
+    },
+    {
+      "path": "bat:Battery/batperf:hasTemperatureExposure/batperf:temperatureRangeIdleStateUpperBoundary",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:notInUseTemperatureRange.maxC"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:containsSubstanceOfConcern",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:hazardousSubstances"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:containsSubstanceOfConcern/(dpp:casName|dpp:iupacName|dpp:usualName)",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:hazardousSubstances[].name",
+        "battery:hazardousSubstances[].casNumber"
+      ],
+      "note": "The shapes accept any one of the three names; core holds a name and a CAS number."
+    },
+    {
+      "path": "bat:Battery/dpp:hasDPP/dpp:dppSchemaVersion",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:schemaVersion"
+      ],
+      "note": "Core states the version of the product group schema the passport was written under."
+    },
+    {
+      "path": "bat:Battery/dpp:hasDPP/dpp:dppStatus",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:status"
+      ],
+      "note": "Core states the publication lifecycle in status; the two value lists differ."
+    },
+    {
+      "path": "bat:Battery/dpp:hasDPP/dpp:granularity",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:granularity"
+      ],
+      "note": "Optional in core's type: a battery passport is item level by Article 77 and core leaves the field unset unless an act fixes a level."
+    },
+    {
+      "path": "bat:Battery/dpp:hasDPP/dpp:hasDigitalProductPassportId",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:id"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:hasDPP/dpp:lastUpdate",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:updatedAt"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:hasEUDeclarationOfConformity",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:euDeclarationOfConformityDocument.url"
+      ],
+      "note": "The typed reference; the bare euDeclarationOfConformity text is superseded and still readable."
+    },
+    {
+      "path": "bat:Battery/dpp:hasEconomicOperator",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:responsibleOperator.operator"
+      ],
+      "note": "The responsible operator is optional in core's type."
+    },
+    {
+      "path": "bat:Battery/dpp:hasEconomicOperator/dpp:hasUniqueOperatorIdentifier",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:responsibleOperator.operator.identifier",
+        "envelope:responsibleOperator.operator.euOperatorId",
+        "envelope:operatorIdentifier"
+      ],
+      "note": "Optional in core's type."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:declaresManufacturerRecord",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.manufacturingPlantIdentifier"
+      ],
+      "note": "The plant the declaration is for, by value.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:declaresManufacturerRecord/dpp:hasManufacturingSite",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.manufacturingPlantIdentifier"
+      ],
+      "note": "The plant, as the identifier a facility carries.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:declaresManufacturerRecord/dpp:identifiesManufacturer",
+      "cirpass2Requires": true,
+      "outcome": "not-carried",
+      "reason": "The declaration names no manufacturer. The passport has one manufacturer on its envelope, and the declaration is held by value and does not point into the envelope."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasExternalSource",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.publicStudyDocument"
+      ],
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasLCIAResult[dpp:CarbonFootprint]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.carbonFootprintKgCo2ePerKwh"
+      ],
+      "note": "Per kWh of the total energy over the expected service life, as Article 7(1)(d) has it. The figure per battery unit, co2ePerUnitKg, is another figure and stays barred.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasLCIAResult[dpp:CarbonFootprint]/dpp:hasMeasurementUnit",
+      "cirpass2Requires": true,
+      "outcome": "not-carried",
+      "reason": "The unit is fixed by the key's name, kg CO2e per kWh, and no member of the declaration holds a unit of its own, as the shapes ask for one."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasLCIAResult[dpp:CarbonFootprint]/dpp:numericalValue",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.carbonFootprintKgCo2ePerKwh"
+      ],
+      "note": "A figure of zero or more.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReferenceToBackgroundDatabase",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.backgroundDatabase"
+      ],
+      "note": "Free text.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReview",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.review"
+      ],
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReview/dpp:hasLCAVerifier",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.review.verifierName"
+      ],
+      "note": "The name as free text; core holds no identifier of the verifier.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReview/dpp:hasTypeOfReview",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.review.reviewType"
+      ],
+      "note": "From the closed list of the ILCD data format.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReview/dpp:referenceToCompleteReviewReport",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.review.reportDocument"
+      ],
+      "note": "A typed reference to the report.",
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasLCAStudy/dpp:hasReview/dpp:reviewDate",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:carbonFootprintDeclaration.review.reviewDate"
+      ],
+      "disagreement": "Core's content table marks carbonFootprintDeclaration not to be filled for every category, as the Commission's guidance defers the carbon footprint until an implementing act sets its format; the shapes require it for electric vehicle, industrial and LMT batteries."
+    },
+    {
+      "path": "bat:Battery/dpp:hasManufacturer",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:manufacturer"
+      ],
+      "note": "Mandatory in core: a passport without a manufacturer name and address does not validate."
+    },
+    {
+      "path": "bat:Battery/dpp:hasManufacturer/dpp:hasUniqueOperatorIdentifier",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:manufacturer.identifier"
+      ],
+      "note": "Optional in core's type."
+    },
+    {
+      "path": "bat:Battery/dpp:hasManufacturer/schema:address",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:manufacturer.address"
+      ],
+      "note": "One string; mandatory in core."
+    },
+    {
+      "path": "bat:Battery/dpp:hasMaterial",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:criticalRawMaterials",
+        "battery:cathodeMaterial",
+        "battery:anodeMaterial",
+        "battery:electrolyteMaterial"
+      ],
+      "note": "The materials of the battery. The shapes use this path for the recycled-content shares below, and for the critical raw material flag."
+    },
+    {
+      "path": "bat:Battery/dpp:hasMaterial/dpp:hasMaterialType",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:recycledContentCobaltPct",
+        "battery:recycledContentLeadPct",
+        "battery:recycledContentLithiumPct",
+        "battery:recycledContentNickelPct"
+      ],
+      "note": "Core names the metal in the key of each share, and holds no material type beside it."
+    },
+    {
+      "path": "bat:Battery/dpp:hasMaterial/dpp:isCriticalRawMaterial",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:criticalRawMaterials"
+      ],
+      "note": "Core lists the critical raw materials present; it holds no flag on each material."
+    },
+    {
+      "path": "bat:Battery/dpp:hasMaterial/dpp:materialRecycledContent",
+      "cirpass2Requires": false,
+      "outcome": "carried",
+      "core": [
+        "battery:recycledContentCobaltPct",
+        "battery:recycledContentLeadPct",
+        "battery:recycledContentLithiumPct",
+        "battery:recycledContentNickelPct"
+      ],
+      "note": "One total share per metal; core holds no pre-consumer and post-consumer split. The shapes ask for a share from each metal the battery declares, through a qualifiedMaxCount of 0 that cirpass2Requires does not read, so false here is the flag's definition and not CIRPASS-2 leaving the share optional. Core's content table marks all four shares not to be filled for every category, as the Commission's guidance defers them to Article 8 and its delegated act."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProductGroup",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:batteryType"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:PreparationForRepurposingInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.preparationForRepurposingFacilities"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:PreparationForRepurposingInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.preparationForRepurposingFacilities"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:PreparationForReuseInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.preparationForReuseFacilities"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:PreparationForReuseInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.preparationForReuseFacilities"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SafetyInstruction]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:safetyMeasuresDocument"
+      ],
+      "note": "The typed reference; the bare safetyMeasures text is superseded and still readable."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SafetyInstruction]/dpp:webLink",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:safetyMeasuresDocument.url"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.endUserRoleInSeparateCollection"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.endUserRoleInSeparateCollection"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionPointsInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.separateCollectionPoints"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SeparateCollectionPointsInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.separateCollectionPoints"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SubstancesImpactInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.batterySubstancesImpact"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:SubstancesImpactInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.batterySubstancesImpact"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:TakeBackPointsInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.takeBackCollectionPoints"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:TakeBackPointsInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.takeBackCollectionPoints"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WasteBatterySafetyInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.wasteBatterySafetyInstructions"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WasteBatterySafetyInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.wasteBatterySafetyInstructions"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WastePreventionInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.endUserRoleInWastePrevention"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WastePreventionInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.endUserRoleInWastePrevention"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WasteTreatmentInformation]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.wasteBatteryTreatmentFacilities"
+      ],
+      "note": "One of the ten Article 74(1) items, one plain text each."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[bat:WasteTreatmentInformation]/dpp:value",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:wasteBatteryManagement.wasteBatteryTreatmentFacilities"
+      ],
+      "note": "The text of the item."
+    },
+    {
+      "path": "bat:Battery/dpp:hasProperty[dpp:Weight]",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:batteryWeightKg"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:hasUniqueProductIdentifier",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:productIdentifier",
+        "battery:batteryModelId",
+        "battery:batteryProductNumber",
+        "battery:batteryOtherIdentificationElement",
+        "envelope:serialNumber",
+        "envelope:batchId",
+        "envelope:carrierSerial"
+      ],
+      "note": "One path in the shapes carries the product, model and serial identifiers (long list attributes 6, 7 and 8). Core holds them apart: the product identifier in an EN 18219 scheme, the model identification, and the serial and batch on the envelope."
+    },
+    {
+      "path": "bat:Battery/dpp:manufacturingDate",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:manufacturingDate"
+      ]
+    },
+    {
+      "path": "bat:Battery/dpp:usesFacility",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "battery:manufacturingPlace",
+        "envelope:facility"
+      ],
+      "note": "The place of manufacture is manufacturingPlace (mandatory) and the facility on the envelope is optional in core's type."
+    },
+    {
+      "path": "bat:Battery/dpp:usesFacility/dpp:hasUniqueFacilityIdentifier",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:facility.identifier",
+        "envelope:facility.scheme",
+        "envelope:facility.value"
+      ],
+      "note": "Optional in core's type, with the facility."
+    },
+    {
+      "path": "bat:Battery/dpp:usesFacility/schema:address/(schema:addressLocality|schema:addressRegion)",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:facility.locality",
+        "envelope:facility.region"
+      ],
+      "note": "Optional in core's type."
+    },
+    {
+      "path": "bat:Battery/dpp:usesFacility/schema:address/schema:addressCountry",
+      "cirpass2Requires": true,
+      "outcome": "carried",
+      "core": [
+        "envelope:facility.country"
+      ],
+      "note": "Mandatory once a facility is stated; the facility is optional in core's type."
+    }
+  ]
+}
