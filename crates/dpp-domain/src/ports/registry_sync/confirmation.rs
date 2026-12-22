@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::report::SubmissionReport;
 
-/// Whether a correlation identifier someone supplied belongs to a passport's
+/// Whether a task identifier someone supplied belongs to a passport's
 /// submission.
 ///
 /// The case is the one [`SubmissionLookup`](super::SubmissionLookup) cannot settle:

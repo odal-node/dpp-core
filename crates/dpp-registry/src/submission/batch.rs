@@ -17,7 +17,7 @@ use crate::payload::RegistrationPayload;
 /// error, all the DPPs in the same submission will be rejected."* A submission
 /// is therefore a unit with its own success, and a hundred passports that fail
 /// produce **no records at all** — nothing for a per-passport status to describe,
-/// and only the correlation identifier to hold on to.
+/// and only the identifier of the task to hold on to.
 ///
 /// This crate said all of that in prose and had no type for it: the envelope
 /// carried exactly one payload, so [`MAX_PASSPORTS_PER_SUBMISSION`] and

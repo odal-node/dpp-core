@@ -1,4 +1,5 @@
-//! What the registry's answers look like as types: a transfer notification's
+//! What the registry's answers look like as types: a record's [`RegistryStatus`], a
+//! submission's [`SubmissionAcknowledgement`] and [`SubmissionReport`], a transfer notification's
 //! [`TransferReport`] and a lookup's [`SubmissionLookup`].
 //!
 //! The request builder and the granularity mapping are in `request.rs`; the fixtures these
@@ -13,7 +14,6 @@ use super::common::{acme, make_published_passport};
 #[test]
 fn a_transfer_report_is_terminal_only_once_settled() {
     assert!(TransferReport::Accepted.is_terminal());
-    assert!(TransferReport::AlreadyHeld.is_terminal());
     assert!(
         TransferReport::Refused {
             reason: "no such record".into()
@@ -36,10 +36,6 @@ fn the_transfer_report_and_the_lookup_round_trip() {
         (
             TransferReport::Accepted,
             serde_json::json!({"outcome": "accepted"}),
-        ),
-        (
-            TransferReport::AlreadyHeld,
-            serde_json::json!({"outcome": "alreadyHeld"}),
         ),
         (
             TransferReport::Processing,
@@ -68,12 +64,12 @@ fn the_transfer_report_and_the_lookup_round_trip() {
     for (lookup, wire) in [
         (
             SubmissionLookup::Found {
-                correlation_id: "corr-1".into(),
+                task_id: "task-1".into(),
                 report: SubmissionReport::Processing,
             },
             serde_json::json!({
                 "outcome": "found",
-                "correlationId": "corr-1",
+                "taskId": "task-1",
                 "report": {"outcome": "processing"},
             }),
         ),
@@ -83,11 +79,11 @@ fn the_transfer_report_and_the_lookup_round_trip() {
         ),
         (
             SubmissionLookup::Ambiguous {
-                candidates: vec!["corr-1".into(), "corr-2".into()],
+                task_ids: vec!["task-1".into(), "task-2".into()],
             },
             serde_json::json!({
                 "outcome": "ambiguous",
-                "candidates": ["corr-1", "corr-2"],
+                "taskIds": ["task-1", "task-2"],
             }),
         ),
         (
@@ -192,7 +188,7 @@ async fn an_adapter_that_cannot_look_a_submission_up_says_so() {
         }
         async fn check_submission(
             &self,
-            _correlation_id: &str,
+            _task_id: &str,
         ) -> Result<SubmissionReport, crate::error::DppError> {
             unreachable!("not exercised")
         }
@@ -223,7 +219,145 @@ async fn an_adapter_that_cannot_look_a_submission_up_says_so() {
         SubmissionLookup::Unsupported
     );
     assert_eq!(
-        Bare.confirm_submission(&request, "corr-1").await.unwrap(),
+        Bare.confirm_submission(&request, "task-1").await.unwrap(),
         SubmissionConfirmation::Unsupported
     );
+}
+
+#[test]
+fn registry_status_serde_round_trip() {
+    for (status, wire) in [
+        (RegistryStatus::Registered, "REGISTERED"),
+        (
+            RegistryStatus::SuspendedByAuthority,
+            "SUSPENDED_BY_AUTHORITY",
+        ),
+        (RegistryStatus::Deactivated, "DEACTIVATED"),
+    ] {
+        assert_eq!(serde_json::to_value(&status).unwrap(), wire);
+        let back: RegistryStatus = serde_json::from_value(wire.into()).unwrap();
+        assert_eq!(status, back);
+    }
+}
+
+/// A record state nobody has named here reads as itself, not as a refusal.
+///
+/// `PENDING` and `REJECTED` are among them now: they were states of a
+/// submission, which `SubmissionReport` carries.
+#[test]
+fn an_unnamed_record_state_is_kept() {
+    for wire in ["VERIFICATION_LAPSED", "PENDING", "REJECTED"] {
+        let status: RegistryStatus = serde_json::from_value(wire.into()).unwrap();
+        assert_eq!(status, RegistryStatus::Unrecognised(wire.into()));
+        assert_eq!(serde_json::to_value(&status).unwrap(), wire);
+    }
+}
+
+/// A ruling ends polling, and so does a task that failed technically. An
+/// unrecognised state does not.
+#[test]
+fn a_submission_report_is_terminal_only_once_finished() {
+    assert!(!SubmissionReport::Processing.is_terminal());
+    assert!(
+        !SubmissionReport::Unrecognised {
+            state: "QUEUED".into()
+        }
+        .is_terminal()
+    );
+    assert!(
+        SubmissionReport::Registered {
+            registration_id: "URI-1".into()
+        }
+        .is_terminal()
+    );
+    assert!(
+        SubmissionReport::Refused {
+            reason: "The UPI URL is invalid.".into()
+        }
+        .is_terminal()
+    );
+    assert!(
+        SubmissionReport::Failed {
+            reason: "TECHNICAL_ERROR".into()
+        }
+        .is_terminal()
+    );
+}
+
+/// Both handles survive a queue: a caller stores them between polls.
+#[test]
+fn the_acknowledgement_and_the_report_round_trip() {
+    let accepted = SubmissionAcknowledgement::Accepted {
+        task_id: "task-1".into(),
+    };
+    let json = serde_json::to_value(&accepted).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"kind": "accepted", "taskId": "task-1"})
+    );
+    assert_eq!(
+        serde_json::from_value::<SubmissionAcknowledgement>(json).unwrap(),
+        accepted
+    );
+    assert_eq!(
+        serde_json::to_value(SubmissionAcknowledgement::KeyReused).unwrap(),
+        serde_json::json!({"kind": "keyReused"})
+    );
+
+    let registered = SubmissionReport::Registered {
+        registration_id: "URI-1".into(),
+    };
+    let json = serde_json::to_value(&registered).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"outcome": "registered", "registrationId": "URI-1"})
+    );
+    assert_eq!(
+        serde_json::from_value::<SubmissionReport>(json).unwrap(),
+        registered
+    );
+
+    let failed = SubmissionReport::Failed {
+        reason: "TECHNICAL_ERROR".into(),
+    };
+    let json = serde_json::to_value(&failed).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"outcome": "failed", "reason": "TECHNICAL_ERROR"})
+    );
+    assert_eq!(
+        serde_json::from_value::<SubmissionReport>(json).unwrap(),
+        failed
+    );
+}
+
+/// A stored answer that carries a correlation identifier is refused. Read as a
+/// task identifier it would have a caller poll a value no task route knows, and
+/// read as "already held" it would stop a caller sending what was never taken.
+#[test]
+fn an_answer_stored_under_the_old_handle_is_not_read_as_a_task() {
+    for stored in [
+        serde_json::json!({"kind": "accepted", "correlationId": "corr-1"}),
+        serde_json::json!({"kind": "alreadyHeld"}),
+    ] {
+        assert!(
+            serde_json::from_value::<SubmissionAcknowledgement>(stored.clone()).is_err(),
+            "{stored}"
+        );
+    }
+    for stored in [
+        serde_json::json!({
+            "outcome": "found",
+            "correlationId": "corr-1",
+            "report": {"outcome": "processing"},
+        }),
+        serde_json::json!({"outcome": "ambiguous", "candidates": ["corr-1", "corr-2"]}),
+    ] {
+        assert!(
+            serde_json::from_value::<SubmissionLookup>(stored.clone()).is_err(),
+            "{stored}"
+        );
+    }
+    let stored = serde_json::json!({"outcome": "alreadyHeld"});
+    assert!(serde_json::from_value::<TransferReport>(stored).is_err());
 }

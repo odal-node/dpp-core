@@ -14,8 +14,8 @@
 //! Collapsing the two loses the case that motivates the distinction: a
 //! submission of a hundred passports that fails validation produces **no
 //! records at all**, so there is nothing for a record status to describe, and
-//! the only thing a caller can hold on to is the correlation identifier the
-//! registry returned. A single enum forces that state to be expressed as a
+//! the only thing a caller can hold on to is the identifier of the task the
+//! registry opened. A single enum forces that state to be expressed as a
 //! per-passport status that the registry never assigned.
 //!
 //! # Provenance

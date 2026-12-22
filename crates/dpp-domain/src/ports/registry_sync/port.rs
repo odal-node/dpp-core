@@ -13,24 +13,22 @@ use crate::error::DppError;
 
 /// Port trait for synchronising DPP records with the EU Central Registry.
 ///
-/// No API specification is published. This trait is shaped by what IR (EU)
-/// 2026/1778 and the registry's own guide establish about the flow, and by
-/// nothing about the wire: that is the adapter's business.
+/// Shaped by the flow IR (EU) 2026/1778 establishes, and by the handles and
+/// answers of the Commission's published registry API, which the
+/// [module documentation](super) names. The wire is the adapter's business.
 ///
 /// # A registration happens in two steps, with two different handles
 ///
 /// Submitting does not register anything. The registry accepts a submission for
-/// validation and assigns it a **correlation identifier**; it rules on it
+/// validation and opens a task for it, with a **task identifier**; it rules on it
 /// afterwards (Art. 8(7)), and only a successful ruling generates the passport's
 /// **registration identifier** (Art. 8(8)). So:
 ///
-/// - [`register`](Self::register) submits, and answers with the correlation
-///   identifier;
+/// - [`register`](Self::register) submits, and answers with the task identifier;
 /// - [`check_submission`](Self::check_submission) polls the submission by it,
 ///   and answers with the registration identifier once there is one;
-/// - [`find_submission`](Self::find_submission) recovers the correlation
-///   identifier when a replayed key says the registry already holds the
-///   submission and does not say under which handle;
+/// - [`find_submission`](Self::find_submission) recovers the task identifier
+///   when submitting the same request again cannot;
 /// - [`confirm_submission`](Self::confirm_submission) checks a handle a person
 ///   supplied when that recovery could not settle it;
 /// - [`check_status`](Self::check_status) and
@@ -53,26 +51,32 @@ pub trait RegistrySyncPort: Send + Sync {
     /// Called when a passport transitions from Draft to Published. The answer
     /// is an acknowledgement, not a registration: see
     /// [`SubmissionAcknowledgement`].
+    ///
+    /// 🚨 **An adapter sends [`request.request_id`](RegistrationRequest::request_id)
+    /// as the registry's idempotency key.** A caller whose answer was lost submits
+    /// the same request again, and the key is what gets it the task accepted the
+    /// first time instead of a second registration.
     async fn register(
         &self,
         request: RegistrationRequest,
     ) -> Result<SubmissionAcknowledgement, DppError>;
 
-    /// What became of a submission, by the correlation identifier the registry
-    /// assigned it.
-    async fn check_submission(&self, correlation_id: &str) -> Result<SubmissionReport, DppError>;
+    /// What became of a submission, by the identifier of the task the registry
+    /// opened for it.
+    async fn check_submission(&self, task_id: &str) -> Result<SubmissionReport, DppError>;
 
-    /// Find the submission a request made, when its correlation identifier is no
-    /// longer held.
+    /// Find the submission a passport was sent in, when its task identifier is
+    /// not held.
     ///
-    /// For a caller that was told
-    /// [`AlreadyHeld`](SubmissionAcknowledgement::AlreadyHeld): the registry has
-    /// the submission and a replayed key does not say under which handle. An
-    /// adapter that can read the registry's record of the operator's requests
-    /// matches `request` to it by the unique product identifier the passport was
-    /// submitted under, [`data_carrier_uri`](RegistrationRequest::data_carrier_uri),
-    /// which is what the registry reports each passport against, and answers
-    /// with the handle and what became of the submission.
+    /// A lost answer alone is recovered by calling [`register`](Self::register)
+    /// again with the same request. This is for a caller that was told
+    /// [`KeyReused`](SubmissionAcknowledgement::KeyReused), or no longer has the
+    /// request as it was sent. An adapter that can read the registry's list of the
+    /// operator's tasks matches `request` to it by the unique product identifier
+    /// the passport was submitted under,
+    /// [`data_carrier_uri`](RegistrationRequest::data_carrier_uri), which is what
+    /// the registry reports each passport against, and answers with the handle and
+    /// what became of the submission.
     ///
     /// The registry's *unique product identifier* is that URL, not
     /// [`product_identifier`](RegistrationRequest::product_identifier), which is
@@ -96,8 +100,7 @@ pub trait RegistrySyncPort: Send + Sync {
         Ok(SubmissionLookup::Unsupported)
     }
 
-    /// Whether a correlation identifier a person supplied is this request's
-    /// submission.
+    /// Whether a task identifier a person supplied is this request's submission.
     ///
     /// For a caller whose [`find_submission`](Self::find_submission) could not
     /// settle the matter, because several submissions report the identifier or
@@ -122,7 +125,7 @@ pub trait RegistrySyncPort: Send + Sync {
     async fn confirm_submission(
         &self,
         _request: &RegistrationRequest,
-        _correlation_id: &str,
+        _task_id: &str,
     ) -> Result<SubmissionConfirmation, DppError> {
         Ok(SubmissionConfirmation::Unsupported)
     }
@@ -159,7 +162,9 @@ pub trait RegistrySyncPort: Send + Sync {
     /// [`Unrecognised`](TransferReport::Unrecognised) and an error) end in a
     /// caller sending the notification again, and the key is what makes that the
     /// same notification and not a second one. A caller that retries over an
-    /// adapter that does not send one is sending duplicates.
+    /// adapter that does not send one is sending duplicates. The adapter answers
+    /// the repeat with where the first notification stands now, so that asking
+    /// again can end.
     async fn notify_transfer(
         &self,
         record: &crate::transfer::TransferRecord,

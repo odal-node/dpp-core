@@ -18,6 +18,11 @@ pub struct RegistrationRequest {
     /// response is lost will be retried. A key minted per attempt would make
     /// each retry look like a fresh registration; carried on the request, it is
     /// frozen into the queued payload and survives restarts.
+    ///
+    /// A submission the registry reports as
+    /// [`Failed`](super::SubmissionReport::Failed) is finished, and its key is
+    /// answered with that finished task. Submitting the passport again after it is
+    /// a new registration attempt and takes a new key.
     #[serde(default = "uuid::Uuid::now_v7")]
     pub request_id: uuid::Uuid,
     /// The DPP passport ID (internal to our system).
