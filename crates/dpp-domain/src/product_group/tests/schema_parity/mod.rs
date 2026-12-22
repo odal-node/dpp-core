@@ -20,6 +20,8 @@
 //! test fails on an entry that no longer disagrees, as well as on one that is not listed.
 
 mod comparison;
+mod integer_reads;
 mod parity;
 mod planted;
 mod samples;
+mod shipped;

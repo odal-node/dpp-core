@@ -6,6 +6,7 @@ use crate::catalog::ProductGroupCatalog;
 use crate::error::dpp::DppError;
 use crate::product_group::{ProductGroup, ProductGroupData};
 use crate::schemas::lens::LensRegistry;
+use semver::Version;
 
 use super::common::make_passport;
 
@@ -65,6 +66,53 @@ fn from_stored_upcasts_a_legacy_country_field() {
         panic!("expected textile product_group data");
     };
     assert_eq!(textile.country_of_origin, "PT");
+}
+
+#[test]
+fn from_stored_upcasts_a_legacy_battery_with_an_integral_float_count() {
+    let passport = Passport {
+        product_group: ProductGroup::Battery,
+        product_group_data: Some(ProductGroupData::Battery(Box::new(
+            crate::test_support::sample_battery_data(),
+        ))),
+        schema_version: "2.6.0".into(),
+        ..make_passport()
+    };
+    let mut doc = serde_json::to_value(passport).expect("serialise");
+    doc["productGroupData"] = serde_json::json!({
+        "productGroup": "battery",
+        "gtin": "09506000134352",
+        "batteryChemistry": "LFP",
+        "nominalVoltageV": 3.2,
+        "nominalCapacityAh": 100.0,
+        "co2ePerUnitKg": 85.4,
+        "batteryType": "ev",
+        "expectedLifetimeCycles": 7.0
+    });
+
+    let mut payload = doc["productGroupData"].clone();
+    payload
+        .as_object_mut()
+        .expect("product-group data is an object")
+        .remove("productGroup");
+    let version = Version::parse("2.6.0").expect("valid schema version");
+    assert!(
+        crate::schemas::VersionedSchemaRegistry::new()
+            .validate("battery", &version, &payload)
+            .is_ok(),
+        "the legacy draft-07 schema accepts 7.0 as an integer"
+    );
+    assert!(
+        serde_json::from_value::<Passport>(doc.clone()).is_err(),
+        "the old bare gtin shape requires the registered lens before typed deserialization"
+    );
+
+    let back = Passport::from_stored(doc, &LensRegistry::new(), &ProductGroupCatalog::new())
+        .expect("the legacy lens and typed read accept the integral float");
+    let Some(ProductGroupData::Battery(battery)) = back.product_group_data else {
+        panic!("expected battery product-group data");
+    };
+    assert_eq!(battery.expected_lifetime_cycles, Some(7));
 }
 
 #[test]

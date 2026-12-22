@@ -181,6 +181,10 @@ state, not a migration window.
 column. It is strictly stricter than the stored one, and the stored analysis alone has
 already given the wrong answer.
 
+Integral decimal and exponent spellings that JSON Schema draft-07 §6.1.1 already considers
+integers may be normalized during typed reads; this is a read tolerance, not a stored-data
+rewrite, and does not change RFC 8785 canonical bytes within its exact-integer range.
+
 ---
 
 ## 6. What is enforced, and what is not
