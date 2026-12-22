@@ -51,8 +51,8 @@ pub enum SubmissionLookup {
     /// giving it none. The candidates are listed so a person can decide.
     #[serde(rename_all = "camelCase")]
     Ambiguous {
-        /// The task identifier of each submission that reports it.
-        candidates: Vec<String>,
+        /// The identifier of the task of each submission that reports it.
+        task_ids: Vec<String>,
     },
     /// This adapter cannot find a submission without its handle.
     ///

@@ -63,6 +63,10 @@ pub enum SubmissionReport {
 impl SubmissionReport {
     /// Whether the registry has finished with the submission, so polling can
     /// stop.
+    ///
+    /// Not whether it has ruled. [`Failed`](Self::Failed) ends polling and
+    /// decides nothing, so the passport is still unregistered and needs a new
+    /// attempt. A caller that records a decision matches the variant.
     #[must_use]
     pub fn is_terminal(&self) -> bool {
         matches!(

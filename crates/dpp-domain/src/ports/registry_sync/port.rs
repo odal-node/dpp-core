@@ -162,7 +162,9 @@ pub trait RegistrySyncPort: Send + Sync {
     /// [`Unrecognised`](TransferReport::Unrecognised) and an error) end in a
     /// caller sending the notification again, and the key is what makes that the
     /// same notification and not a second one. A caller that retries over an
-    /// adapter that does not send one is sending duplicates.
+    /// adapter that does not send one is sending duplicates. The adapter answers
+    /// the repeat with where the first notification stands now, so that asking
+    /// again can end.
     async fn notify_transfer(
         &self,
         record: &crate::transfer::TransferRecord,

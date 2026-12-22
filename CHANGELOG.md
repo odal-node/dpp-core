@@ -330,17 +330,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   reads as "already held".** The Commission's published API takes only the task identifier, so
   `SubmissionAcknowledgement::Accepted` and `SubmissionLookup::Found` carry `task_id` in place of
   `correlation_id`, on the wire `taskId`, and `check_submission` and `confirm_submission` take it.
+  `SubmissionLookup::Ambiguous` lists `task_ids` in place of `candidates`.
   `SubmissionAcknowledgement::AlreadyHeld` is replaced by `KeyReused`: a 409 for the key means it
   was used with different content and nothing was created, while a repeat with the same content is
   accepted again under its first task. `TransferReport::AlreadyHeld` is removed, since closing a
   notification on that conflict records a handover the registry never took.
-  `SubmissionReport::Failed` is new, for a task that failed technically and ruled on nothing.
+  `SubmissionReport::Failed` is new, for a task that failed technically and ruled on nothing, and
+  `is_terminal` is `true` for it, so it no longer implies a ruling.
   `GhostRegistrySync` answers with a `GHOST-TASK-` identifier. **Migration:** pass the `taskId` of
   the 202 reply, and submit the same request again when an answer was lost. Look an earlier
   submission up on `KeyReused` before submitting under a new key, answer a transfer's conflict
-  with `Refused`, and submit a `Failed` passport again under a new `request_id`. An
-  acknowledgement or a found lookup stored by an earlier version does not deserialise, because a
-  correlation identifier is not a task identifier. (#855)
+  with `Refused`, answer a repeated notification with where the first one stands now, and submit a
+  `Failed` passport again under a new `request_id`. An answer stored by an earlier version that
+  holds a correlation identifier or says "already held" does not deserialise, because a
+  correlation identifier is not a task identifier. (#869)
 
 ### Added
 

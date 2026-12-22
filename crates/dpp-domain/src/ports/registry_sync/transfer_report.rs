@@ -24,10 +24,13 @@ use serde::{Deserialize, Serialize};
 /// [`TransferRecord::transfer_id`](crate::transfer::TransferRecord::transfer_id),
 /// so an adapter sends it as the registry's idempotency key.
 ///
-/// The registry publishes no route for a transfer. What it publishes for a
-/// submission is that a repeat with the same content gets the first answer again
-/// and creates nothing new, and an adapter expects the same here: that settles a
-/// notification whose first answer was lost, unreadable or unrecognised.
+/// **An adapter answers a repeat with where the first notification stands now.**
+/// That is what settles one whose first answer was lost, unreadable or
+/// unrecognised, or was [`Processing`](Self::Processing). The registry publishes
+/// no route for a transfer. What it publishes for a submission is that a repeat
+/// with the same content creates nothing new and returns the task accepted the
+/// first time. An adapter that gets such a task back reads what became of it:
+/// passing the first reply on again would leave a caller at `Processing` for good.
 ///
 /// 🚨 **A key reused with different content is [`Refused`](Self::Refused).** The
 /// registry then took nothing from this notification, and reading the conflict
