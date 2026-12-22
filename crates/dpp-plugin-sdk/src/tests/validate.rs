@@ -19,6 +19,9 @@ impl DppProductGroupPlugin for DummyPlugin {
             name: "Dummy",
             version: "0.1.0",
             description: "Minimal plugin exercising every glue path",
+            license: "EUPL-1.2",
+            author: "Example GmbH",
+            homepage: None,
         }
     }
 
@@ -71,6 +74,10 @@ fn describe_emits_capabilities() {
 fn metadata_emits_meta() {
     let json = parse(&metadata_bytes(&DummyPlugin));
     assert_eq!(json["productGroup"], "dummy");
+    // What the plugin said, and nothing added on behalf of anyone else.
+    assert_eq!(json["license"], "EUPL-1.2");
+    assert_eq!(json["author"], "Example GmbH");
+    assert!(json.get("homepage").is_none());
 }
 
 #[test]

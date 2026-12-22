@@ -358,6 +358,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Passport::check_nothing_left_out` wherever a store or a back-up provider writes a whole
   passport. A build without this check must not write to a store that a newer one has used. (#863)
 
+- **A plugin says itself whose it is.** `PluginIdentity` gains `license`, `author` and `homepage`,
+  and `DppProductGroupPlugin::meta` no longer fills them in. Until now every plugin, a third party's
+  too, was described as written by Odal Node, under Apache-2.0, with this repository as its
+  homepage. `PluginMeta::author` is a `String`, no longer an `Option`. **Migration:** state the
+  three in `plugin_identity`, for example as `env!("CARGO_PKG_LICENSE")`, `env!("CARGO_PKG_AUTHORS")`
+  and `Some(env!("CARGO_PKG_HOMEPAGE"))`, which read them from the plugin's `Cargo.toml`. (#875)
+
+- **A plugin's `Validator` tells a value of the wrong type from a missing one.** Every check reports
+  `type` for a value that is there and is not what it asks for, and `missing` only for one that is
+  absent or `null`. Ten checks reported `missing` for both, `optional_positive_int` reported
+  `invalid_type`, and three optional number checks `out_of_range`. A negative whole number, where one
+  of at least 1 is asked for, is `out_of_range`. **Migration:** match on `type` where a code is
+  read. (#875)
+
+- **`PluginResult::metrics` is a `BTreeMap`.** A result now lists its metrics in the same order every
+  time, and a compiled plugin no longer asks its host for random numbers, which it did only to seed
+  the `HashMap`. **Migration:** replace the type where the field is built by hand. (#875)
+
 ### Added
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
@@ -798,6 +816,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   registry fetches. The `https://` scheme is now accepted in any letter case and the value
   is kept as stated; `http://` in any case is still refused. The unique product identifier
   is compared as a string, and still must start with a lower-case `https://`. (#833)
+
+- **Each product group plugin declares the schema versions it accepts.** All eleven declared every
+  version from 1.0.0 and refused each one older than `productIdentifier`, which they require. The
+  lower bound is now the first version a plugin accepts: 2.7.0 for battery, 1.4.0 for electronics,
+  1.3.0 for furniture and textile, 1.1.0 for mattress and tyre, 1.2.0 for the other five. (#875)
+
+- **The text of `PluginError::ValidationErrors` can be read.** It lists each failure as
+  `field: message (code)`, where it printed the Rust type. (#875)
 
 ## [0.25.0] - 2026-12-07
 

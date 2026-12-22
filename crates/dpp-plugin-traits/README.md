@@ -11,7 +11,7 @@ Passport systems. Part of [dpp-core](https://github.com/odal-node/dpp-core) by
 It defines the interface between a host runtime (a wasmtime host, for example) and
 product-group-specific compliance rules compiled to `wasm32-wasip1`. It holds no
 business logic, only the types both sides of the boundary agree on. It uses `std` types
-(`String`, `Vec`, `HashMap`) and is **not** `no_std`.
+(`String`, `Vec`, `BTreeMap`) and is **not** `no_std`.
 
 ## When to use this crate
 
@@ -39,6 +39,9 @@ impl DppProductGroupPlugin for BatteryPlugin {
             name: "Odal Node Battery Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU Battery Regulation 2023/1542 structural validation",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 

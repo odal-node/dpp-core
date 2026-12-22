@@ -2,7 +2,7 @@
 
 use super::super::*;
 use dpp_plugin_traits::PluginError;
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn collects_all_failures() {
@@ -167,6 +167,111 @@ fn optional_non_negative_absent_ok_negative_fails() {
             .finish()
             .is_err()
     );
+}
+
+/// The codes one check reports for `input`, in order.
+fn codes(input: Value, check: impl Fn(&mut Validator)) -> Vec<String> {
+    let mut validator = Validator::new(&input);
+    check(&mut validator);
+    match validator.finish() {
+        Ok(()) => vec![],
+        Err(PluginError::ValidationErrors(errors)) => errors.into_iter().map(|e| e.code).collect(),
+        Err(other) => panic!("expected ValidationErrors, got {other:?}"),
+    }
+}
+
+/// A value that is there as the wrong type is not a missing value.
+///
+/// Ten checks said it was, one said `invalid_type` and three `out_of_range`, so a
+/// sender was told to supply a field the document already had.
+#[test]
+fn an_absent_value_and_one_of_the_wrong_type_have_different_codes() {
+    type Check = (&'static str, fn(&mut Validator));
+    let required: [Check; 12] = [
+        ("str", |v| _ = v.require_str("x")),
+        ("enum", |v| _ = v.require_enum("x", &["a"])),
+        ("gtin", |v| _ = v.require_gtin("x")),
+        ("identifier", |v| _ = v.require_product_identifier("x")),
+        ("country", |v| _ = v.require_country("x")),
+        ("positive", |v| _ = v.require_positive("x")),
+        ("non_negative", |v| _ = v.require_non_negative("x")),
+        ("pct", |v| _ = v.require_pct("x")),
+        ("positive_int", |v| _ = v.require_positive_int("x")),
+        ("bool", |v| _ = v.require_bool("x")),
+        ("array", |v| _ = v.require_non_empty_array("x")),
+        ("object", |v| _ = v.require_object("x")),
+    ];
+    let optional: [Check; 4] = [
+        ("positive_int", |v| _ = v.optional_positive_int("x")),
+        ("pct", |v| _ = v.optional_pct("x")),
+        ("range", |v| _ = v.optional_range("x", 0.0, 1.0)),
+        ("non_negative", |v| _ = v.optional_non_negative("x")),
+    ];
+    // No check takes a list holding a list for what it asks for, except the array
+    // check, which is given a string.
+    let wrong = |name: &str| match name {
+        "array" => json!({ "x": "text" }),
+        _ => json!({ "x": [[]] }),
+    };
+    for (name, check) in required {
+        assert_eq!(codes(json!({}), check), ["missing"], "{name}, absent");
+        assert_eq!(
+            codes(json!({ "x": null }), check),
+            ["missing"],
+            "{name}, null"
+        );
+        assert_eq!(codes(wrong(name), check), ["type"], "{name}, wrong type");
+    }
+    for (name, check) in optional {
+        assert!(codes(json!({}), check).is_empty(), "{name}, absent");
+        assert!(
+            codes(json!({ "x": null }), check).is_empty(),
+            "{name}, null"
+        );
+        assert_eq!(codes(wrong(name), check), ["type"], "{name}, wrong type");
+    }
+}
+
+#[test]
+fn a_member_of_the_identifier_of_the_wrong_type_is_not_missing() {
+    for (identifier, member) in [
+        (json!({ "scheme": 1 }), "scheme"),
+        (
+            json!({ "scheme": "gs1", "gtin": 9506000134352_u64 }),
+            "gtin",
+        ),
+        (json!({ "scheme": "identificationLink", "url": {} }), "url"),
+        (
+            json!({ "scheme": "did", "did": ["did:web:a.example"] }),
+            "did",
+        ),
+    ] {
+        let input = json!({ "productIdentifier": identifier });
+        let refusal = Validator::new(&input)
+            .require_product_identifier("productIdentifier")
+            .finish();
+        let Err(PluginError::ValidationErrors(errors)) = refusal else {
+            panic!("{member} of the wrong type was accepted");
+        };
+        assert_eq!(errors[0].field, format!("/productIdentifier/{member}"));
+        assert_eq!(errors[0].code, "type", "{member}");
+    }
+}
+
+#[test]
+fn a_whole_number_below_one_is_out_of_range_and_a_fraction_is_not_a_whole_number() {
+    for (value, code) in [
+        (json!(0), "out_of_range"),
+        (json!(-3), "out_of_range"),
+        (json!(1.5), "type"),
+    ] {
+        let input = json!({ "x": value });
+        assert_eq!(
+            codes(input.clone(), |v| _ = v.require_positive_int("x")),
+            [code]
+        );
+        assert_eq!(codes(input, |v| _ = v.optional_positive_int("x")), [code]);
+    }
 }
 
 #[test]

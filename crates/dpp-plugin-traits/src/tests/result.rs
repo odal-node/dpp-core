@@ -152,7 +152,7 @@ fn plugin_meta_round_trip() {
         version: "0.2.0".into(),
         license: "Apache-2.0".into(),
         description: Some("Validates textile DPP data".into()),
-        author: Some("Odal Node".into()),
+        author: "Odal Node".into(),
         homepage: Some("https://github.com/odal-node".into()),
     };
     let json = serde_json::to_value(&meta).unwrap();
@@ -183,6 +183,30 @@ fn plugin_field_error_round_trip() {
     assert_eq!(json["code"], "out_of_range");
     let back: PluginFieldError = serde_json::from_value(json).unwrap();
     assert_eq!(err.field, back.field);
+}
+
+/// This text is what a host passes on, so it is written for the person who has to
+/// correct the document, not for the one who wrote the type.
+#[test]
+fn a_validation_error_reads_as_a_sentence_per_field() {
+    let error = |field: &str, code: &str, message: &str| PluginFieldError {
+        field: field.into(),
+        code: code.into(),
+        message: message.into(),
+    };
+    let refused = PluginError::ValidationErrors(vec![
+        error("/batteryType", "missing", "batteryType is required"),
+        error(
+            "/nominalVoltageV",
+            "type",
+            "nominalVoltageV must be a finite number",
+        ),
+    ]);
+    assert_eq!(
+        refused.to_string(),
+        "validation errors: /batteryType: batteryType is required (missing); \
+         /nominalVoltageV: nominalVoltageV must be a finite number (type)"
+    );
 }
 
 #[test]

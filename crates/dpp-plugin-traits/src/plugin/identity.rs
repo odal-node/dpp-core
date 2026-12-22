@@ -8,9 +8,11 @@ use crate::version::{AbiVersion, SchemaVersionRange};
 /// Raw JSON input passed from the host to a plugin entry point.
 pub type PluginInput = serde_json::Value;
 
-/// The identity fields that genuinely vary per plugin — everything else in
-/// [`PluginMeta`] (`license`, `author`, `homepage`) is a fixed Odal Node
-/// convention supplied by the default [`DppProductGroupPlugin::meta`].
+/// Who a plugin is and who stands behind it.
+///
+/// Every field is the author's own statement and none has a default. A default
+/// licence, author or homepage would be a claim made in the name of whoever did
+/// not write it.
 pub struct PluginIdentity {
     /// ProductGroup key this plugin handles, e.g. `"textile"`, `"steel"`, `"battery"`.
     pub product_group: &'static str,
@@ -21,6 +23,12 @@ pub struct PluginIdentity {
     pub version: &'static str,
     /// Brief description of what this plugin does.
     pub description: &'static str,
+    /// SPDX license identifier, typically `env!("CARGO_PKG_LICENSE")`.
+    pub license: &'static str,
+    /// Plugin author or organisation, typically `env!("CARGO_PKG_AUTHORS")`.
+    pub author: &'static str,
+    /// URL for plugin documentation or source code, if there is one.
+    pub homepage: Option<&'static str>,
 }
 
 /// The entry points every product group plugin must export.
@@ -36,19 +44,17 @@ pub trait DppProductGroupPlugin: Send + Sync {
 
     /// Returns static metadata about this plugin.
     ///
-    /// Built from [`Self::plugin_identity`] plus the fixed Odal Node
-    /// `license`/`author`/`homepage` convention. Override directly if a
-    /// plugin genuinely needs different values.
+    /// Built from [`Self::plugin_identity`].
     fn meta(&self) -> PluginMeta {
         let id = self.plugin_identity();
         PluginMeta {
             product_group: id.product_group.to_owned(),
             name: id.name.to_owned(),
             version: id.version.to_owned(),
-            license: "Apache-2.0".to_owned(),
+            license: id.license.to_owned(),
             description: Some(id.description.to_owned()),
-            author: Some("Odal Node".to_owned()),
-            homepage: Some("https://github.com/odal-node/dpp-core".to_owned()),
+            author: id.author.to_owned(),
+            homepage: id.homepage.map(str::to_owned),
         }
     }
 

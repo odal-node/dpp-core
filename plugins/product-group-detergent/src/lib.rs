@@ -22,12 +22,15 @@ impl DppProductGroupPlugin for DetergentPlugin {
             name: "Odal Node Detergent Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU 2026/405 detergent biodegradability validation",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
-            min_version: "1.0.0".into(),
+            min_version: "1.2.0".into(),
             max_version: "1.2.0".into(),
         }
     }
@@ -50,10 +53,16 @@ impl DppProductGroupPlugin for DetergentPlugin {
         let mut errors = Vec::new();
         if let Some(arr) = input.get("surfactants").and_then(Value::as_array) {
             for (i, s) in arr.iter().enumerate() {
-                if s.get("biodegradable").and_then(Value::as_bool).is_none() {
+                let declared = s.get("biodegradable").filter(|v| !v.is_null());
+                if declared.and_then(Value::as_bool).is_none() {
+                    let code = if declared.is_some() {
+                        "type"
+                    } else {
+                        "missing"
+                    };
                     errors.push(PluginFieldError {
                         field: format!("/surfactants/{i}/biodegradable"),
-                        code: "missing".into(),
+                        code: code.into(),
                         message: "each surfactant must declare biodegradable as a boolean".into(),
                     });
                 }

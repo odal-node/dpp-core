@@ -24,12 +24,15 @@ impl DppProductGroupPlugin for SteelPlugin {
             name: "Odal Node Steel Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU ESPR steel carbon-intensity validation and metrics",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
-            min_version: "1.0.0".into(),
+            min_version: "1.2.0".into(),
             max_version: "1.2.0".into(),
         }
     }

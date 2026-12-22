@@ -14,6 +14,32 @@ fn present<'a>(input: &'a Value, key: &str) -> Option<&'a Value> {
     }
 }
 
+/// A failure to report: its code, and what it says.
+type Failure = (&'static str, String);
+
+/// Why `name` could not be read as `what`: nothing is there, or something else is.
+///
+/// The two are different mistakes with different remedies, so they never share a
+/// code. A sender told that a field is missing, when it is there as the wrong
+/// type, looks in the wrong place.
+fn unreadable(value: Option<&Value>, name: &str, what: &str) -> Failure {
+    match value {
+        None => ("missing", format!("{name} is required")),
+        Some(_) => ("type", format!("{name} must be {what}")),
+    }
+}
+
+/// What is wrong with `value` as a whole number of at least 1, if anything is.
+fn not_a_positive_int(value: &Value, key: &str) -> Option<Failure> {
+    if value.as_u64().is_some_and(|n| n > 0) {
+        None
+    } else if value.is_u64() || value.is_i64() {
+        Some(("out_of_range", format!("{key} must be at least 1")))
+    } else {
+        Some(("type", format!("{key} must be a whole number")))
+    }
+}
+
 /// Read a finite number field (ignores absent/non-numeric/NaN/inf).
 #[must_use]
 pub fn num(input: &PluginInput, key: &str) -> Option<f64> {
@@ -96,7 +122,7 @@ impl<'a> Validator<'a> {
     /// Require a string field whose value is one of `allowed`.
     pub fn require_enum(&mut self, key: &str, allowed: &[&str]) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_str) {
-            None => Some(("missing", format!("{key} is required"))),
+            None => Some(unreadable(present(self.input, key), key, "a string")),
             Some(s) if allowed.contains(&s) => None,
             Some(_) => Some(("out_of_range", format!("{key} must be one of {allowed:?}"))),
         };
@@ -107,7 +133,7 @@ impl<'a> Validator<'a> {
     /// Require a 14-digit GS1 GTIN string with a valid check digit.
     pub fn require_gtin(&mut self, key: &str) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_str) {
-            None => Some(("missing", format!("{key} is required"))),
+            None => Some(unreadable(present(self.input, key), key, "a string")),
             Some(g) => match check_gs1_key(g, 14) {
                 Ok(()) => None,
                 Err(Gs1KeyRejection::InvalidCheckDigit { .. }) => {
@@ -152,17 +178,23 @@ impl<'a> Validator<'a> {
     /// An unrecognised scheme is refused rather than skipped: a scheme string
     /// nobody has mapped is where an invented identifier passes unexamined.
     pub fn require_product_identifier(&mut self, key: &str) -> &mut Self {
-        let Some(object) = present(self.input, key).and_then(Value::as_object) else {
-            self.push_opt(key, Some(("missing", format!("{key} is required"))));
+        let identifier = present(self.input, key);
+        let Some(object) = identifier.filter(|v| v.is_object()) else {
+            self.push_opt(key, Some(unreadable(identifier, key, "an object")));
             return self;
         };
-        let Some(scheme) = object.get("scheme").and_then(Value::as_str) else {
-            self.push_at(
-                format!("/{key}/scheme"),
-                "missing",
-                format!("{key}.scheme is required"),
-            );
+        let declared = present(object, "scheme");
+        let Some(scheme) = declared.and_then(Value::as_str) else {
+            let (code, message) = unreadable(declared, &format!("{key}.scheme"), "a string");
+            self.push_at(format!("/{key}/scheme"), code, message);
             return self;
+        };
+        let unreadable_branch = |field: &str| match present(object, field) {
+            None => (
+                "missing",
+                format!("{key}.{field} is required for scheme {scheme}"),
+            ),
+            Some(_) => ("type", format!("{key}.{field} must be a string")),
         };
         // Each arm names the one field its scheme is keyed on. The branch field
         // is required *because* the scheme was declared, so a missing one is
@@ -171,7 +203,7 @@ impl<'a> Validator<'a> {
             "gs1" => (
                 "gtin",
                 match object.get("gtin").and_then(Value::as_str) {
-                    None => Some(("missing", format!("{key}.gtin is required for scheme gs1"))),
+                    None => Some(unreadable_branch("gtin")),
                     Some(g) => match check_gs1_key(g, 14) {
                         Ok(()) => None,
                         Err(Gs1KeyRejection::InvalidCheckDigit { .. }) => Some((
@@ -187,10 +219,7 @@ impl<'a> Validator<'a> {
             "identificationLink" => (
                 "url",
                 match object.get("url").and_then(Value::as_str) {
-                    None => Some((
-                        "missing",
-                        format!("{key}.url is required for scheme identificationLink"),
-                    )),
+                    None => Some(unreadable_branch("url")),
                     // Checked only to be an absolute http(s) URL with a host, in
                     // printable ASCII. EN IEC 61406 format rules are not applied,
                     // so passing is not a conformance claim — the schema says the
@@ -221,7 +250,7 @@ impl<'a> Validator<'a> {
             "did" => (
                 "did",
                 match object.get("did").and_then(Value::as_str) {
-                    None => Some(("missing", format!("{key}.did is required for scheme did"))),
+                    None => Some(unreadable_branch("did")),
                     // The method set is closed: a DID method no reader can
                     // resolve identifies nothing.
                     Some(d) => match check_did(d) {
@@ -260,7 +289,7 @@ impl<'a> Validator<'a> {
     /// Require a recognized ISO 3166-1 alpha-2 country code.
     pub fn require_country(&mut self, key: &str) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_str) {
-            None => Some(("missing", format!("{key} is required"))),
+            None => Some(unreadable(present(self.input, key), key, "a string")),
             Some(c) if c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) => {
                 if dpp_rules::country_code_valid(c) {
                     None
@@ -283,10 +312,7 @@ impl<'a> Validator<'a> {
     /// Require a present, finite number greater than 0.
     pub fn require_positive(&mut self, key: &str) -> &mut Self {
         let err = match num(self.input, key) {
-            None => Some((
-                "missing",
-                format!("{key} is required and must be a finite number"),
-            )),
+            None => Some(unreadable(present(self.input, key), key, "a finite number")),
             Some(v) if v <= 0.0 => Some(("out_of_range", format!("{key} must be greater than 0"))),
             Some(_) => None,
         };
@@ -297,10 +323,7 @@ impl<'a> Validator<'a> {
     /// Require a present, finite number greater than or equal to 0.
     pub fn require_non_negative(&mut self, key: &str) -> &mut Self {
         let err = match num(self.input, key) {
-            None => Some((
-                "missing",
-                format!("{key} is required and must be a finite number"),
-            )),
+            None => Some(unreadable(present(self.input, key), key, "a finite number")),
             Some(v) if v < 0.0 => Some(("out_of_range", format!("{key} must be 0 or greater"))),
             Some(_) => None,
         };
@@ -311,9 +334,10 @@ impl<'a> Validator<'a> {
     /// Require a present, finite number in `[0, 100]`.
     pub fn require_pct(&mut self, key: &str) -> &mut Self {
         let err = match num(self.input, key) {
-            None => Some((
-                "missing",
-                format!("{key} is required and must be a number in 0..=100"),
+            None => Some(unreadable(
+                present(self.input, key),
+                key,
+                "a number in 0..=100",
             )),
             Some(v) if !(0.0..=100.0).contains(&v) => {
                 Some(("out_of_range", format!("{key} must be in 0..=100")))
@@ -324,15 +348,11 @@ impl<'a> Validator<'a> {
         self
     }
 
-    /// Require a present non-negative integer that is at least 1.
+    /// Require a present whole number that is at least 1.
     pub fn require_positive_int(&mut self, key: &str) -> &mut Self {
-        let err = match present(self.input, key).and_then(Value::as_u64) {
-            None => Some((
-                "missing",
-                format!("{key} is required and must be a non-negative integer"),
-            )),
-            Some(0) => Some(("out_of_range", format!("{key} must be at least 1"))),
-            Some(_) => None,
+        let err = match present(self.input, key) {
+            None => Some(unreadable(None, key, "a whole number")),
+            Some(v) => not_a_positive_int(v, key),
         };
         self.push_opt(key, err);
         self
@@ -346,17 +366,7 @@ impl<'a> Validator<'a> {
     /// [`Self::optional_non_negative`], which would admit `0` and a fractional
     /// count.
     pub fn optional_positive_int(&mut self, key: &str) -> &mut Self {
-        let err = match present(self.input, key) {
-            None => None,
-            Some(v) => match v.as_u64() {
-                None => Some((
-                    "invalid_type",
-                    format!("{key} must be a non-negative integer"),
-                )),
-                Some(0) => Some(("out_of_range", format!("{key} must be at least 1"))),
-                Some(_) => None,
-            },
-        };
+        let err = present(self.input, key).and_then(|v| not_a_positive_int(v, key));
         self.push_opt(key, err);
         self
     }
@@ -375,7 +385,7 @@ impl<'a> Validator<'a> {
     /// Require a present, non-empty array.
     pub fn require_non_empty_array(&mut self, key: &str) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_array) {
-            None => Some(("missing", format!("{key} is required and must be an array"))),
+            None => Some(unreadable(present(self.input, key), key, "an array")),
             Some(a) if a.is_empty() => Some(("empty", format!("{key} must not be empty"))),
             Some(_) => None,
         };
@@ -396,10 +406,7 @@ impl<'a> Validator<'a> {
     /// the field required.
     pub fn require_object(&mut self, key: &str) -> &mut Self {
         let err = match present(self.input, key).and_then(Value::as_object) {
-            None => Some((
-                "missing",
-                format!("{key} is required and must be an object"),
-            )),
+            None => Some(unreadable(present(self.input, key), key, "an object")),
             Some(o) if o.is_empty() => Some(("empty", format!("{key} must not be empty"))),
             Some(_) => None,
         };
@@ -413,7 +420,8 @@ impl<'a> Validator<'a> {
             None => None,
             Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
                 Some(n) if (0.0..=100.0).contains(&n) => None,
-                _ => Some(("out_of_range", format!("{key} must be a number in 0..=100"))),
+                Some(_) => Some(("out_of_range", format!("{key} must be in 0..=100"))),
+                None => Some(("type", format!("{key} must be a number in 0..=100"))),
             },
         };
         self.push_opt(key, err);
@@ -430,10 +438,8 @@ impl<'a> Validator<'a> {
             None => None,
             Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
                 Some(n) if (min..=max).contains(&n) => None,
-                _ => Some((
-                    "out_of_range",
-                    format!("{key} must be a number in {min}..={max}"),
-                )),
+                Some(_) => Some(("out_of_range", format!("{key} must be in {min}..={max}"))),
+                None => Some(("type", format!("{key} must be a number in {min}..={max}"))),
             },
         };
         self.push_opt(key, err);
@@ -446,7 +452,8 @@ impl<'a> Validator<'a> {
             None => None,
             Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
                 Some(n) if n >= 0.0 => None,
-                _ => Some(("out_of_range", format!("{key} must be a finite number ≥ 0"))),
+                Some(_) => Some(("out_of_range", format!("{key} must be 0 or greater"))),
+                None => Some(("type", format!("{key} must be a finite number"))),
             },
         };
         self.push_opt(key, err);

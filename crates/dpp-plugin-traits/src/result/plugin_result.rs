@@ -65,7 +65,7 @@ impl PluginFinding {
 /// Serialise a metric map, failing on any non-finite value instead of letting
 /// `serde_json` silently emit `null` for it.
 fn serialize_finite_metrics<S>(
-    metrics: &std::collections::HashMap<String, f64>,
+    metrics: &std::collections::BTreeMap<String, f64>,
     serializer: S,
 ) -> Result<S::Ok, S::Error>
 where
@@ -111,7 +111,7 @@ pub struct PluginResult {
     /// into this `pub` field (bypassing the `with_metric` guard) cannot slip
     /// through the ABI envelope as a spurious success.
     #[serde(default, serialize_with = "serialize_finite_metrics")]
-    pub metrics: std::collections::HashMap<String, f64>,
+    pub metrics: std::collections::BTreeMap<String, f64>,
     /// Non-numeric product group-specific data (free-form; stored verbatim in extra).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extra: Option<serde_json::Value>,
@@ -130,7 +130,7 @@ impl PluginResult {
     pub fn new(status: PluginComplianceStatus) -> Self {
         Self {
             compliance_status: status,
-            metrics: std::collections::HashMap::new(),
+            metrics: std::collections::BTreeMap::new(),
             extra: None,
             violations: Vec::new(),
             warnings: Vec::new(),

@@ -39,7 +39,7 @@ use serde_json::Value;
 struct MyPlugin;
 
 impl DppProductGroupPlugin for MyPlugin {
-    fn plugin_identity(&self) -> PluginIdentity { /* product group key, name, version, description */ }
+    fn plugin_identity(&self) -> PluginIdentity { /* product group key, name, version, licence, author */ }
     fn schema_version_range(&self) -> SchemaVersionRange { /* supported schema versions */ }
     fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> { /* field checks */ }
     fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> { /* metrics */ }
@@ -65,6 +65,8 @@ under `crates/dpp-domain/` as described in [CONTRIBUTING.md](../CONTRIBUTING.md)
 name = "product-group-myname"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
+authors = ["Your organisation"]
 
 [lib]
 crate-type = ["cdylib"]
