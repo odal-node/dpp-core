@@ -9,7 +9,6 @@ use super::{AccessLevel, ProjectionError, Subgroup, values, vocabulary};
 
 const NO_LANGUAGE: &str =
     "the model keys this text by language, and core records no language for its text";
-const TYPED_RESOURCE: &str = "the model asks for a typed resource with a content type and a link, and core records no such resource";
 const NOT_RECORDED: &str = "the measured figure is not recorded for this battery";
 
 /// Emit the restricted elements of the battery, then the res3 elements of `subgroup`.
@@ -19,17 +18,25 @@ pub(super) fn emit(
     subgroup: Subgroup,
 ) -> Result<(), ProjectionError> {
     draft.omit(AccessLevel::Res1, "detailedComposition", NO_LANGUAGE);
-    draft.omit(
+    draft.put_document(
         AccessLevel::Res1,
         "sparePartReplacementDetails",
-        TYPED_RESOURCE,
+        battery.spare_parts_document.as_ref(),
     );
-    draft.omit(AccessLevel::Res1, "dismantlingInformation", TYPED_RESOURCE);
-    draft.omit(AccessLevel::Res1, "safetyMeasures", TYPED_RESOURCE);
-    draft.omit(
+    draft.put_document(
+        AccessLevel::Res1,
+        "dismantlingInformation",
+        battery.dismantling_information_document.as_ref(),
+    );
+    draft.put_document(
+        AccessLevel::Res1,
+        "safetyMeasures",
+        battery.safety_measures_document.as_ref(),
+    );
+    draft.put_document(
         AccessLevel::Res2,
         "complianceTestReportResults",
-        TYPED_RESOURCE,
+        battery.test_report_document.as_ref(),
     );
     res3_battery(draft, battery)?;
     res3_subgroup(draft, battery, subgroup);

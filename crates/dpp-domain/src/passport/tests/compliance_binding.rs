@@ -8,10 +8,22 @@ use crate::product_group::{ProductGroup, ProductGroupData};
 use crate::status::PassportStatus;
 use crate::test_support::{sample_passport, sample_textile_data};
 
+/// A textile the schema accepts, because first publish holds the data to its declared version.
+fn valid_textile() -> crate::product_group::TextileData {
+    let mut data = sample_textile_data();
+    data.fibre_composition = vec![crate::product_group::FibreEntry {
+        fibre: "cotton".into(),
+        pct: 100.0,
+        country_of_origin: None,
+    }];
+    data
+}
+
 /// A textile draft carrying `productGroupData`, so a determination has data to bind to.
 fn draft_with_data() -> Passport {
     let mut passport = sample_passport();
-    passport.product_group_data = Some(ProductGroupData::Textile(Box::new(sample_textile_data())));
+    passport.product_group_data = Some(ProductGroupData::Textile(Box::new(valid_textile())));
+    passport.schema_version = crate::test_support::current_schema_version("textile");
     passport
 }
 
@@ -38,7 +50,7 @@ fn a_determination_from_older_data_is_refused_until_reassessed() {
         .attach_compliance_result(ComplianceResult::default())
         .unwrap();
 
-    let mut edited = sample_textile_data();
+    let mut edited = valid_textile();
     edited.country_of_origin = "DE".into();
     passport.product_group_data = Some(ProductGroupData::Textile(Box::new(edited)));
 
@@ -91,7 +103,7 @@ fn republishing_a_suspended_passport_is_not_regated() {
     passport.transition_to(PassportStatus::Published).unwrap();
     passport.transition_to(PassportStatus::Suspended).unwrap();
 
-    let mut edited = sample_textile_data();
+    let mut edited = valid_textile();
     edited.country_of_origin = "DE".into();
     passport.product_group_data = Some(ProductGroupData::Textile(Box::new(edited)));
 

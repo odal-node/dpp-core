@@ -72,14 +72,11 @@ each naming the open issues that track it and the message ids it accounts for. A
 an id no rule names fails the run, and so does a rule that names an id no projected document fails on any more,
 so the change that closes an issue deletes its rule and the list can only shrink. The gaps are:
 
-- **#787** and **#814**: `SEM-BAT-MSG-046`, the waste information as ten items.
 - **#788**: `SEM-BAT-MSG-078`, the dated self-discharge set of LMT batteries.
 - **#814**: language-keyed text, which core holds without a language: `SEM-BAT-MSG-025` (extinguishing agent),
   `SEM-BAT-MSG-032` (cycle-life reference test), `SEM-BAT-MSG-034` (the not-in-use range's test, which the
-  model requires with its range) and `SEM-BAT-MSG-059` (detailed composition).
-- **#810**: typed related resources, which core holds only as a reference: `SEM-BAT-MSG-045` (EU declaration of
-  conformity) and `SEM-BAT-MSG-060` to `063` (spare-part details, dismantling information, safety measures and
-  compliance test report results).
+  model requires with its range), `SEM-BAT-MSG-046` (the ten waste-information items, which core holds as plain
+  text) and `SEM-BAT-MSG-059` (detailed composition).
 - **#811**: `SEM-BAT-MSG-075` and `SEM-BAT-MSG-076`, the remaining capacity and power of LMT batteries, which the
   model states in ampere hours and watts where core holds percentages. They are optional for the industrial
   subgroup, which passes V1, and mandatory for LMT.

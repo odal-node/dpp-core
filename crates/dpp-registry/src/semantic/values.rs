@@ -1,7 +1,7 @@
 //! The value shapes the model uses: unit values, value ranges, and dates.
 
 use chrono::{DateTime, Datelike, SecondsFormat, Utc};
-use dpp_domain::TemperatureRange;
+use dpp_domain::{DocumentReference, TemperatureRange};
 use serde_json::{Value, json};
 
 use super::vocabulary;
@@ -31,6 +31,25 @@ pub(super) fn unit_with_range(notation: &str, value: f64, range: Option<Value>) 
         object.insert("valueRange".to_owned(), range);
     }
     Some(pair)
+}
+
+/// Why a typed resource is left out when the passport holds no typed reference for it. The
+/// model asks for a content type beside the link, and core states one only in a typed
+/// reference: it is never read from a bare link or guessed from its extension.
+pub(super) const NO_TYPED_RESOURCE: &str = "no typed document reference is recorded, and the model asks for a typed resource with a content type, which is never invented";
+
+/// The model's `relatedResource` for a document reference: the stored media type as
+/// `contentType`, the link as `url`, and the title as `resourceTitle` when there is one.
+/// The model's optional `language` is not written: core records none.
+pub(super) fn related_resource(document: &DocumentReference) -> Value {
+    let mut resource = json!({
+        "contentType": document.media_type(),
+        "url": document.url(),
+    });
+    if let (Some(title), Some(object)) = (document.title(), resource.as_object_mut()) {
+        object.insert("resourceTitle".to_owned(), json!(title));
+    }
+    resource
 }
 
 /// A temperature range the core passport records, as the model can state it.

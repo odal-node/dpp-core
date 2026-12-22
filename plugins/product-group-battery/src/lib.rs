@@ -47,11 +47,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
         }
     }
 
-    // Battery schema ships as v1.0.0 through v2.11.0 (Annex XIII + Annex VII).
+    // Battery schema ships as v1.0.0 through v2.12.0 (Annex XIII + Annex VII).
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
             min_version: "1.0.0".into(),
-            max_version: "2.11.0".into(),
+            max_version: "2.12.0".into(),
         }
     }
 
@@ -206,8 +206,14 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     let mut out = Vec::new();
     let facts = content_facts(input);
 
+    // A dotted name is a member of an object, absent when the object or the
+    // member is. Text that is only whitespace states nothing, so it is absent too.
     let missing: Vec<&str> = mandatory_fields(battery_type, facts)
-        .filter(|f| input.get(*f).is_none_or(Value::is_null))
+        .filter(|f| {
+            f.split('.')
+                .try_fold(input, |at, key| at.get(key))
+                .is_none_or(|v| v.is_null() || v.as_str().is_some_and(|t| t.trim().is_empty()))
+        })
         .collect();
     if !missing.is_empty() {
         out.push(PluginFinding::new(
@@ -215,7 +221,7 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
             "/",
             format!(
                 "{} field(s) the Commission's data-point guidance makes mandatory for a \
-                 '{battery_type}' battery are absent, and publishing will be refused until \
+                 '{battery_type}' battery are absent or blank, and publishing will be refused until \
                  they are supplied: {}",
                 missing.len(),
                 missing.join(", ")

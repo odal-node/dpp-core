@@ -15,6 +15,59 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A first publish holds `productGroupData` to the schema version the passport declares.**
+  `Passport::transition_to` now runs `Passport::check_declared_schema` on `Draft` to
+  `Published`, which validates the data strictly against the registry's schema for the
+  declared `schema_version` and refuses otherwise, naming `/schemaVersion` and every failure. A
+  draft is never upcast on a read, so one that declared an older version could be handed a key
+  only a later version knows. The content gate reads the data by category and not by declared
+  version, and a served view drops every key the declared version does not classify, so such a
+  draft would have published with those keys missing from what readers receive. A declared
+  version the registry has no schema for is refused, not skipped; an untyped product group is
+  checked only where the registry holds a schema for it. Nothing is upgraded or rewritten, and
+  a republish is not judged again. The check is not available on `wasm32`, where the registry is
+  not. **Migration:** declare the schema version the data was written for before publishing a
+  draft. (#835)
+
+- **The mandatory-content gate treats text that is only whitespace as absent.**
+  `Passport::check_category_content`, which a first publish runs, and the battery plugin's
+  content findings read a mandatory path holding a string that trims to nothing as missing,
+  for every mandatory path and not only the new ones, and say it is "absent or blank". The
+  ten `wasteBatteryManagement` members of battery schema v2.12.0 carry the same rule in
+  the schema, so a blank item no longer validates either. **Migration:** state the text, or
+  leave the field out. (#835)
+
+- **`BatteryData` gains eight fields, and the battery content table asks for the typed forms.**
+  Battery schema v2.12.0 states five pointers to documents as typed references, the ten
+  waste-battery items of Art. 74(1) points (a) to (f) of Regulation (EU) 2023/1542 one by one,
+  every Art. 13(5) symbol as a list, and the detailed composition of Annex XIII point 2(a) as
+  text. Each goes under a **new key**, beside the key it improves on, which keeps its type and
+  stays readable as a legacy field: a passport written by this build is read by a build that
+  knows only the earlier keys, and such a build refuses a known key in a new shape. The new
+  keys are `euDeclarationOfConformityDocument` (public) superseding `euDeclarationOfConformity`,
+  `dismantlingInformationDocument` (restricted) superseding `disassemblyInstructionsUrl`,
+  `safetyMeasuresDocument` (restricted) superseding `safetyMeasures`, `testReportDocument`
+  (conformity) superseding `testReportResults`, `wasteBatteryManagement` (public) superseding
+  `wasteBatteryInformation`, `chemicalSymbols` (public) superseding `hazardSymbol`,
+  `sparePartsDocument` (restricted) beside `componentPartNumbers` and `sparePartsContacts`, and
+  `detailedComposition` (restricted) beside the structured material arrays. `safetyMeasures`
+  and `testReportResults` are now superseded: they keep their type and their class and still
+  read. `wasteBatteryInformation` is never read as any one of the ten items. No new text member
+  records a language. Each Annex XIII point is owed once in the content table. The table drops
+  the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
+  `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
+  a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
+  `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
+  dotted path) and `chemicalSymbols`. `sparePartsDocument` and `detailedComposition` carry no
+  row and are optional: point 2(b) is owed through `componentPartNumbers` and
+  `sparePartsContacts`, and point 2(a) through the structured composition. A battery draft that
+  states only a superseded key is refused at first publish until it states the typed form,
+  though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
+  `dismantling_information_document: None`, `spare_parts_document: None`,
+  `safety_measures_document: None`, `test_report_document: None`,
+  `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
+  to existing `BatteryData` struct literals. (#787, #810, #825)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -100,6 +153,43 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
 ### Added
+
+- **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
+  can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
+  names, and carries no language. The `url` is a locator and is checked with
+  `check_web_locator`: an absolute `http` or `https` URL with a host, in printable ASCII, the
+  scheme in any letter case. The media type is stored as the operator declares it, and is never
+  fetched and never guessed from the extension of the link. A blank title is refused. The checks
+  run on construction and on reading, so a stored reference that could not have been built cannot
+  be read, and a member this build does not know is ignored, so a reference a later build writes
+  still reads. Battery uses it first. (#810)
+
+- **`dpp-rules` gains `check_media_type` and `is_media_type`.** In `dpp_rules::common::media_type`,
+  they check a bare `type/subtype` of RFC 6838 section 4.2 restricted names, up to 127
+  characters each, and refuse parameters. They check syntax only: that a type is registered is
+  IANA's to say. (#810)
+
+- **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
+  chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
+  an earlier key and not in its place, are under Breaking. Every new property carries
+  `x-disclosure`, the schema and the type are checked against each other by the schema
+  parity tests, and a pass-through lens reads a v2.11.0 document forward. The schema and the
+  types refuse the same values: a link with no host (including one emptied by user information
+  or a port), a blank title, a media type that is not a bare `type/subtype`, and a repeated
+  symbol. `chemicalSymbols` is a `ChemicalSymbols`, which refuses a repeat on construction and
+  on read, and the draft-07 suite file for `uniqueItems` is vendored beside the others. The AAS battery
+  submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
+  two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
+
+- **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
+  now emits the EU declaration of conformity, the dismantling information, the spare part
+  replacement details, the safety measures and the compliance test report results as the model's
+  related resource, with its `contentType` from the stored media type, its `url` and its
+  `resourceTitle` from the title. A passport that states only the superseded bare reference
+  leaves the element out, with the reason, and no content type is invented. `chemicalSymbol`
+  lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
+  and the detailed composition stay out, each with the reason that the model keys them by
+  language and core records none. (#787, #810, #825)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.

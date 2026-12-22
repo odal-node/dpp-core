@@ -3,7 +3,7 @@
 The canonical data structures for every Digital Product Passport: the reference for the
 domain types in `dpp-domain`, the JSON Schema fields, and the signed payload.
 
-> **Last updated:** 2026-12-14 for §4.1, re-read against `BatteryData` v2.11.0, and
+> **Last updated:** 2026-12-16 for §4.1, re-read against `BatteryData` v2.12.0, and
 > 2026-10-21 for §4.2 and §4.3, re-read against `TextileData` v1.4.0 and the current
 > catalog. The rest of the document was last
 > aligned on 2026-08-13 (to `BatteryData` v2.6.0, `TextileData` v1.2.0,
@@ -280,22 +280,22 @@ has its own struct and a JSON Schema at `schemas/{product-group}/v{version}.json
 **Serde:** `ProductGroupData` uses `rename_all = "camelCase"` with the internally tagged
 format.
 
-### 4.1 Battery product group (`BatteryData`), schema v2.11.0
+### 4.1 Battery product group (`BatteryData`), schema v2.12.0
 
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
 
-**This section does not list every field.** `BatteryData` carries 69, and a
+**This section does not list every field.** `BatteryData` carries 77, and a
 hand-maintained copy of that list is the same drift that let four Annex VI Part A fields
 sit in the type for seven schema versions with no schema property to validate against.
 The authoritative pair is:
 
 - `crates/dpp-domain/src/product_group/data/battery/data.rs`: the type, with a
   regulatory citation on each field's doc comment.
-- `crates/dpp-domain/schemas/battery/v2.11.0.json`: the wire contract, with an
+- `crates/dpp-domain/schemas/battery/v2.12.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  69 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  77 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
   that the two sets are equal, in both directions and at every depth, for every typed
   product group: a sample with every `Option` set is serialised and its keys are compared
   with the current schema's properties. A schema alternative the sample does not select
@@ -337,10 +337,41 @@ Point 4 is per **item** rather than per model, so those fields nest into
 sitting flat. A declared model figure and a measured one are different claims and must
 not sit side by side under near-identical names.
 
-**Legacy fields.** `state_of_health_pct`, `round_trip_efficiency_pct` and
-`internal_resistance_mohm` are superseded but kept: a stored record keeps its value under
-the name it was written with. The type's own doc comment gives the rule, and explains why
-deletion is reserved for cases where keeping the field is itself the defect.
+**Legacy fields.** `state_of_health_pct`, `round_trip_efficiency_pct`,
+`internal_resistance_mohm`, `eu_declaration_of_conformity`, `disassembly_instructions_url`,
+`waste_battery_information`, `hazard_symbol`, `safety_measures` and `test_report_results`
+are superseded but kept: a stored record
+keeps its value under the name it was written with. The type's own doc comment gives the
+rule, and explains why deletion is reserved for cases where keeping the field is itself
+the defect.
+
+**A superseded field gets a new key, never a new type.** A passport written by a newer
+build is read by an older one, and an older build ignores a key it does not know but
+refuses a known key in a shape it does not accept. A fetched passport is signed and cannot
+be rewritten, so a changed type would make it unreadable for good. Schema v2.12.0 follows
+the rule for six fields:
+
+| New key | Supersedes | Holds |
+|---|---|---|
+| `euDeclarationOfConformityDocument` | `euDeclarationOfConformity` | a `DocumentReference` |
+| `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentReference` |
+| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentReference` |
+| `testReportDocument` | `testReportResults` | a `DocumentReference` |
+| `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each plain text |
+| `chemicalSymbols` | `hazardSymbol` | every Art. 13(5) symbol, as a list |
+
+`wasteBatteryInformation` is never read as any one of the ten items: it holds one text and
+says nothing about which item it answers. Two more fields are added beside fields that
+stay current: `sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`)
+and `detailedComposition`, plain text beside the structured material arrays. Each Annex XIII
+point is owed once in the content table: the part numbers and contacts owe point 2(b), and
+the structured materials owe point 2(a), so those two new fields are optional and have no
+row. None of the text fields records a language.
+
+A `DocumentReference` is a link, a media type and an optional title. The link is a locator,
+checked as an absolute `http` or `https` URL. The media type is stored as the operator
+declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restricted
+names, and never fetched or guessed from the extension of the link.
 
 **Helper types:**
 
@@ -348,8 +379,12 @@ deletion is reserved for cases where keeping the field is itself the defect.
 - `CriticalRawMaterial { name, cas_number, weight_grams, country_of_origin }`
 - `HazardousSubstance { name, cas_number, concentration_pct }`
 - `TemperatureRange { min_c, max_c }`
+- `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
+  Art. 74(1) points (a) to (f)
+- `DocumentReference { url, media_type, title }`: shared by every product group
+- `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 
-Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.11.0}.json`. Older versions stay registered
+Schemas: `schemas/battery/v{1.0.0, 2.0.0 … 2.12.0}.json`. Older versions stay registered
 so a passport validated against one remains verifiable, and each carries its own
 disclosure classes, which stops a reclassification from changing the bytes served for an
 already-published passport.

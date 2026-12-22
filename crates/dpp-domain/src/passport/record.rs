@@ -1185,6 +1185,8 @@ impl Passport {
     /// `Retired`, `Superseded` and `Deactivated` are terminal.
     ///
     /// On the first `Draft → Published` transition this method also:
+    /// - Refuses `productGroupData` that does not conform to the declared `schema_version`
+    ///   ([`check_declared_schema`](Self::check_declared_schema); not on `wasm32`).
     /// - Refuses a compliance determination not bound to the current `productGroupData`.
     /// - Sets `retention_locked = true` (ESPR retention obligation).
     /// - Sets `published_at` to the current timestamp.
@@ -1211,6 +1213,8 @@ impl Passport {
                     "a draft passport must not carry published_at".into(),
                 ));
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            self.check_declared_schema()?;
             self.check_mandatory_content()?;
             self.check_compliance_binding()?;
             self.retention_locked = true;
@@ -1299,6 +1303,77 @@ impl Passport {
             return Ok(());
         }
         self.check_category_content()
+    }
+
+    /// Refuse a first publish whose `productGroupData` does not conform to the schema
+    /// version the passport **declares**.
+    ///
+    /// A stored draft is never upcast on a read, so a draft that declares an older
+    /// version can still be handed keys only a later version knows. The content gate
+    /// reads the data by battery category and not by declared version, and a served
+    /// view drops every key the declared version does not classify, so such a draft
+    /// would publish with its newer keys silently left out of what readers receive.
+    /// This holds the data to the version it declares, strictly: a version the
+    /// registry has no schema for is refused too, not skipped.
+    ///
+    /// The remedy is the author's: declare the version the data was written for. Nothing
+    /// is rewritten, and nothing is upcast. Only a first publish is judged, for the reason
+    /// [`check_mandatory_content`](Self::check_mandatory_content) gives: a published
+    /// document is never re-judged.
+    ///
+    /// A product group with no typed variant in this build is checked only where the
+    /// registry holds a schema for its key and declared version, because its own validators
+    /// live outside this crate.
+    ///
+    /// Not available on `wasm32`, where the schema registry is not: a build for that target
+    /// does not run it, and `transition_to` skips it there.
+    ///
+    /// # Errors
+    ///
+    /// [`DppError::Validation`](crate::error::dpp::DppError::Validation) naming `/schemaVersion` and
+    /// every schema failure.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn check_declared_schema(&self) -> Result<(), crate::error::dpp::DppError> {
+        use crate::field_error::{FieldError, ValidationErrors};
+        use std::sync::OnceLock;
+
+        let Some(data) = self.product_group_data.as_ref() else {
+            return Ok(());
+        };
+        static REGISTRY: OnceLock<crate::schemas::VersionedSchemaRegistry> = OnceLock::new();
+        let registry = REGISTRY.get_or_init(crate::schemas::VersionedSchemaRegistry::new);
+
+        let mut instance = serde_json::to_value(data).expect("ProductGroupData serializes");
+        if let Some(object) = instance.as_object_mut() {
+            object.remove("productGroup");
+        }
+        let (key, strict) = match data {
+            ProductGroupData::Other(unmodelled) => (unmodelled.product_group().to_owned(), false),
+            typed => (typed.product_group().catalog_key().to_owned(), true),
+        };
+        let verdict = if strict {
+            registry.validate_strict(&key, &self.schema_version, &instance)
+        } else {
+            registry.validate_if_present(&key, &self.schema_version, &instance)
+        };
+        let Err(failures) = verdict else {
+            return Ok(());
+        };
+        let mut errors = vec![FieldError {
+            field: "/schemaVersion".to_owned(),
+            message: format!(
+                "the product group data does not conform to the declared schema version '{}'; \
+                 declare the version the data was written for, as nothing upgrades a draft",
+                self.schema_version
+            ),
+        }];
+        errors.extend(failures.errors.into_iter().map(|e| FieldError {
+            field: format!("/productGroupData{}", e.field),
+            message: e.message,
+        }));
+        Err(crate::error::dpp::DppError::Validation(ValidationErrors {
+            errors,
+        }))
     }
 
     /// Refuse a first publish whose compliance determination is not bound to the
@@ -1475,13 +1550,21 @@ impl Passport {
 
         // A key present but null is absent: `skip_serializing_if` means a `None`
         // never reaches the wire, so an explicit null came from somewhere else
-        // and carries no value either way.
+        // and carries no value either way. A dotted name is a member of an
+        // object, absent when the object or the member is. Text that is only
+        // whitespace states nothing, so it is absent too, for every path.
         let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
-            .filter(|f| value.get(*f).is_none_or(serde_json::Value::is_null))
+            .filter(|f| {
+                f.split('.')
+                    .try_fold(&value, |at, key| at.get(key))
+                    .is_none_or(|v| {
+                        v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
+                    })
+            })
             .map(|f| FieldError {
-                field: format!("/productGroupData/{f}"),
+                field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
-                    "'{f}' is mandatory for a '{battery_type}' battery and is absent; \
+                    "'{f}' is mandatory for a '{battery_type}' battery and is absent or blank; \
                      a passport omitting it does not carry the content the Battery \
                      Regulation requires of this category"
                 ),

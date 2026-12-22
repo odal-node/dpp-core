@@ -2,3 +2,4 @@
 
 mod battery_content;
 mod scope;
+mod typed_forms;
