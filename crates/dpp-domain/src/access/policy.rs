@@ -1,8 +1,10 @@
 //! ProductGroup access policy types and disclosure-class lookup.
 
+use dpp_rules::common::language::canonical_language_tag;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
+use crate::localized_text::marks_language_map;
 use crate::{Disclosure, PASSPORT_FIELD_DISCLOSURE};
 
 /// Maps JSON field names to their disclosure class.
@@ -65,6 +67,15 @@ pub struct ProductGroupAccessPolicy {
     /// The names come from a schema that never described the envelope, so
     /// applying them there was never right.
     pub field_disclosure: HashMap<String, Disclosure>,
+    /// Where the schema declares a language map (`x-multilingual`): the steps that lead there from the
+    /// root of `productGroupData`, `Some` for a key in the schema's own spelling and `None` for a step
+    /// into a list. In JSON, `["notes", null]` is a map in each item of `notes`. Read through
+    /// [`Self::is_language_map`].
+    ///
+    /// Steps and not a dotted path, because a property may be called anything: in a path, one named
+    /// with nothing or with a separator reads as another position, and a mark would open that one.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub language_map_paths: BTreeSet<Vec<Option<String>>>,
     /// Map of JSON field name → disclosure class that applies **anywhere** in
     /// the document.
     ///
@@ -225,6 +236,7 @@ fn parse_disclosure(token: &str) -> Option<Disclosure> {
 #[derive(Default)]
 struct Collected {
     classes: HashMap<String, Disclosure>,
+    language_map_paths: BTreeSet<Vec<Option<String>>>,
     visits: usize,
     refused: bool,
 }
@@ -302,6 +314,40 @@ fn resolve_local_ref<'a>(
     Some((target, pointer.to_owned()))
 }
 
+/// What [`collect_disclosures`] does with a language map mark where it stands.
+#[derive(Clone)]
+enum LanguageMaps {
+    /// The declaration always applies, at this position, written as
+    /// [`ProductGroupAccessPolicy::language_map_paths`] writes it. A class goes by its keys alone; a
+    /// map also needs its lists, because a schema can describe a list and an object at one key and
+    /// mark only one of them.
+    Record(Vec<Option<String>>),
+    /// The declaration applies only when a condition holds. Reading the mark always would open an
+    /// ordinary object where it does not, so the schema is refused.
+    Refuse,
+    /// The position is not named here: a shared definition, whose marks are read where a `$ref`
+    /// uses it, or a key the document chooses.
+    Ignore,
+}
+
+impl LanguageMaps {
+    /// One step further: `Some` to a key, `None` into a list.
+    fn after(&self, step: Option<&str>) -> Self {
+        let mut next = self.clone();
+        if let Self::Record(position) = &mut next {
+            position.push(step.map(str::to_owned));
+        }
+        next
+    }
+
+    fn in_a_branch(&self) -> Self {
+        match self {
+            Self::Record(_) => Self::Refuse,
+            other => other.clone(),
+        }
+    }
+}
+
 /// Walk every `properties` map in a schema and record each declared class.
 ///
 /// Descends through nested `properties`, array `items`, `additionalProperties`,
@@ -362,6 +408,7 @@ fn collect_disclosures(
     root: &serde_json::Value,
     active_refs: &mut Vec<String>,
     out: &mut Collected,
+    maps: &LanguageMaps,
 ) {
     let Some(object) = node.as_object() else {
         return;
@@ -372,6 +419,27 @@ fn collect_disclosures(
         return;
     }
 
+    // A language map is one value, so nothing beneath the mark is a field. A class written there
+    // could never be applied, and refuses the schema.
+    match marks_language_map(object) {
+        Ok(false) => {}
+        Ok(true) if !object.values().any(contains_disclosure_annotation) => {
+            match maps {
+                LanguageMaps::Record(position) if !position.is_empty() => {
+                    out.language_map_paths.insert(position.clone());
+                }
+                LanguageMaps::Ignore => {}
+                // A mark on the payload itself would call all of its fields one text.
+                LanguageMaps::Record(_) | LanguageMaps::Refuse => out.refused = true,
+            }
+            return;
+        }
+        Ok(true) | Err(_) => {
+            out.refused = true;
+            return;
+        }
+    }
+
     // A `$ref` describes the position its holder occupies, so the target is
     // walked at `path` unchanged — the same rule `items` follows, and why
     // `items: { $ref: ... }` lands a definition on the array's own path.
@@ -379,7 +447,7 @@ fn collect_disclosures(
         && !active_refs.iter().any(|seen| seen == &pointer)
     {
         active_refs.push(pointer);
-        collect_disclosures(target, path, root, active_refs, out);
+        collect_disclosures(target, path, root, active_refs, out, maps);
         active_refs.pop();
     }
 
@@ -404,12 +472,20 @@ fn collect_disclosures(
             {
                 record_disclosure(out, child_path.clone(), class);
             }
-            collect_disclosures(prop, &child_path, root, active_refs, out);
+            collect_disclosures(
+                prop,
+                &child_path,
+                root,
+                active_refs,
+                out,
+                &maps.after(Some(name)),
+            );
         }
     }
 
     // An array element sits at the same path its key does — the filter does not
     // treat an index as a segment either — so `items` carries `path` unchanged.
+    // Only the position of a language map records the step.
     // The draft-07 tuple form, an array of schemas, is not read, so an annotation
     // in it refuses the schema like one under an unread keyword.
     if let Some(child) = object.get("items") {
@@ -418,7 +494,7 @@ fn collect_disclosures(
                 out.refused = true;
             }
         } else {
-            collect_disclosures(child, path, root, active_refs, out);
+            collect_disclosures(child, path, root, active_refs, out, &maps.after(None));
         }
     }
 
@@ -428,7 +504,7 @@ fn collect_disclosures(
     // field would fall to the `Public` default. These restart at the empty path
     // instead and keep bare-leaf keys, which match at any depth.
     if let Some(child) = object.get("additionalProperties") {
-        collect_disclosures(child, "", root, active_refs, out);
+        collect_disclosures(child, "", root, active_refs, out, &LanguageMaps::Ignore);
     }
 
     // Walked at the root as the floor described above, independently of whether
@@ -436,17 +512,25 @@ fn collect_disclosures(
     for key in ["definitions", "$defs"] {
         if let Some(block) = object.get(key).and_then(|b| b.as_object()) {
             for definition in block.values() {
-                collect_disclosures(definition, "", root, active_refs, out);
+                collect_disclosures(
+                    definition,
+                    "",
+                    root,
+                    active_refs,
+                    out,
+                    &LanguageMaps::Ignore,
+                );
             }
         }
     }
 
     // A conditional branch describes the object its parent does. Its rules are
     // collected unconditionally: a restriction that applies only sometimes is
-    // applied always, which is the safe error.
+    // applied always, which is the safe error. A language map mark is the
+    // opposite, because it stops the classes beneath it from being asked for.
     for key in ["if", "then", "else"] {
         if let Some(child) = object.get(key) {
-            collect_disclosures(child, path, root, active_refs, out);
+            collect_disclosures(child, path, root, active_refs, out, &maps.in_a_branch());
         }
     }
 
@@ -461,9 +545,15 @@ fn collect_disclosures(
     // Combinators describe the same object their parent does, so they add no
     // segment.
     for key in ["allOf", "anyOf", "oneOf"] {
+        // Every branch of `allOf` applies; one of the others may not.
+        let maps = if key == "allOf" {
+            maps.clone()
+        } else {
+            maps.in_a_branch()
+        };
         if let Some(branches) = object.get(key).and_then(|b| b.as_array()) {
             for branch in branches {
-                collect_disclosures(branch, path, root, active_refs, out);
+                collect_disclosures(branch, path, root, active_refs, out, &maps);
             }
         }
     }
@@ -518,6 +608,7 @@ impl ProductGroupAccessPolicy {
         policy.name = product_group.name.clone();
         policy.product_group = product_group.product_group.clone();
         policy.field_disclosure = product_group.field_disclosure;
+        policy.language_map_paths = product_group.language_map_paths;
         policy.public_envelope_fields = product_group.public_envelope_fields;
         Some(policy)
     }
@@ -581,13 +672,21 @@ impl ProductGroupAccessPolicy {
 
         let mut collected = Collected::default();
         let mut active_refs: Vec<String> = Vec::new();
-        collect_disclosures(&schema, "", &schema, &mut active_refs, &mut collected);
+        collect_disclosures(
+            &schema,
+            "",
+            &schema,
+            &mut active_refs,
+            &mut collected,
+            &LanguageMaps::Record(Vec::new()),
+        );
         // A schema that cannot be read in full yields no policy. A partial one would
         // leave the fields it missed to the Public default.
         if collected.refused {
             return None;
         }
         let field_disclosure = collected.classes;
+        let language_map_paths = collected.language_map_paths;
 
         // An opening outside the allow-list refuses the whole policy rather
         // than being skipped: skipping would leave the schema reading as though
@@ -608,6 +707,7 @@ impl ProductGroupAccessPolicy {
             name: format!("{product_group_key}-{version}"),
             product_group: product_group_key.to_owned(),
             field_disclosure,
+            language_map_paths,
             envelope_disclosure: common_conformity(),
             default_disclosure: Disclosure::Public,
             public_envelope_fields,
@@ -642,6 +742,7 @@ impl ProductGroupAccessPolicy {
             // No product group's schema is in play here, so there is nothing
             // this policy could say about a payload it cannot identify.
             field_disclosure: HashMap::new(),
+            language_map_paths: BTreeSet::new(),
             envelope_disclosure,
             default_disclosure: Disclosure::Public,
             // Openings belong to a product group; this policy has none in play.
@@ -754,6 +855,56 @@ impl ProductGroupAccessPolicy {
             .iter()
             .filter(|(policy_key, _)| path_suffix_depth(policy_key, path).is_some())
             .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor))
+    }
+
+    /// Whether `value`, found at `path` below `productGroupData`, is a language map: one text,
+    /// keyed by the languages it is stated in.
+    ///
+    /// Whoever walks a document asks this before stepping into an object. A language map is one
+    /// value, so its field's class covers it whole. Its keys are chosen by the document, and
+    /// classified as field names they would answer to rules written for something else: `se-AL`
+    /// is `seal` once the separator is dropped, an authority-only envelope field.
+    ///
+    /// `path` leads there from the root of the payload, innermost last and without
+    /// `productGroupData` itself: `Some` for an object key, `None` for a step into a list. Unlike in
+    /// [`Self::disclosure_for_path`] the lists count, so a map in a list and a map on its own are
+    /// two positions, and a mark on one does not open the other. Keys are compared **as written**,
+    /// unlike a policy key: `noteText` answers to a rule for `note_text`, and is still not the map
+    /// that name declares.
+    ///
+    /// `false` leaves the walk to classify each key as usual. That is the answer for anything but
+    /// texts keyed by language, so nothing nested at the position is served on the map's class,
+    /// and for a map in which a rule names one of the languages, so that rule still applies. The
+    /// other languages of that map then take the class any unlisted key takes, not the map's.
+    #[must_use]
+    pub fn is_language_map(&self, path: &[Option<&str>], value: &serde_json::Value) -> bool {
+        // A rule names the entry when its last segment matches the tag and the segments before it, as
+        // far as it has any, are the ones that lead here. A rule that is a bare name has nothing to
+        // say it means this map, so it has to be written like a tag: `seal` is a field.
+        let ruled = |tag: &str| {
+            self.field_disclosure
+                .keys()
+                .chain(self.envelope_disclosure.keys())
+                .any(|rule| {
+                    let mut steps = rule.rsplit('.');
+                    steps.next().is_some_and(|leaf| {
+                        keys_match_normalized(leaf, tag)
+                            && (leaf.len() == tag.len() || rule.contains('.'))
+                    }) && steps
+                        .zip(path.iter().rev().flatten())
+                        .all(|(step, key)| keys_match_normalized(step, key))
+                })
+        };
+        self.language_map_paths.iter().any(|declared| {
+            declared
+                .iter()
+                .map(Option::as_deref)
+                .eq(path.iter().copied())
+        }) && value.as_object().is_some_and(|entries| {
+            entries.iter().all(|(tag, text)| {
+                text.is_string() && canonical_language_tag(tag).is_ok() && !ruled(tag)
+            })
+        })
     }
 
     /// Get the disclosure class for a field, matched by normalized key name

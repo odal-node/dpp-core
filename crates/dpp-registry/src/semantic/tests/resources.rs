@@ -47,7 +47,7 @@ fn every_stated_chemical_symbol_is_emitted_and_the_list_wins_over_the_legacy_sym
 
 /// A typed document reference reaches the model as its `relatedResource`: the media type the
 /// passport stores as `contentType`, the link as `url`, the title as `resourceTitle`. Nothing
-/// is read from the link, and no `language` is written.
+/// is read from the link, and the `language` is written only where the passport declares one.
 #[test]
 fn a_typed_document_reference_is_the_models_related_resource() {
     let data = with_fields(
@@ -236,4 +236,58 @@ fn a_list_of_several_references_is_left_out_where_the_model_takes_one() {
             .unwrap_or_else(|| panic!("`{element_name}` is listed as omitted"));
         assert!(omitted.reason.contains("several"), "{}", omitted.reason);
     }
+}
+
+/// A document reference that declares the language it is written in reaches the model as the
+/// resource's `language`, in canonical case, whichever element carries it.
+#[test]
+fn a_declared_document_language_is_the_resources_language() {
+    let data = with_fields(
+        "industrial",
+        json!({
+            "euDeclarationOfConformityDocument": {
+                "url": "https://example.com/docs/declaration.pdf",
+                "mediaType": "application/pdf",
+                "language": "EN-ie"
+            },
+            "dismantlingInformationDocument": [{
+                "url": "https://example.com/docs/dismantling",
+                "mediaType": "text/html",
+                "title": "Dismantling",
+                "language": "ga-IE"
+            }],
+            "testReportDocument": [{
+                "url": "https://example.com/docs/test-report.pdf",
+                "mediaType": "application/pdf"
+            }]
+        }),
+    );
+    let projection = project(&passport_with(data));
+    assert_eq!(
+        element(&projection, AccessLevel::Pub, "euDeclarationOfConformity"),
+        &json!({
+            "contentType": "application/pdf",
+            "url": "https://example.com/docs/declaration.pdf",
+            "language": "en-IE"
+        })
+    );
+    assert_eq!(
+        element(&projection, AccessLevel::Res1, "dismantlingInformation"),
+        &json!({
+            "contentType": "text/html",
+            "url": "https://example.com/docs/dismantling",
+            "resourceTitle": "Dismantling",
+            "language": "ga-IE"
+        })
+    );
+    // One that declares none writes none.
+    assert!(
+        element(
+            &projection,
+            AccessLevel::Res2,
+            "complianceTestReportResults"
+        )
+        .get("language")
+        .is_none()
+    );
 }

@@ -15,8 +15,6 @@ use super::values::Range;
 use super::{AccessLevel, ProjectionError, Subgroup, country, values, vocabulary};
 
 const PUB: AccessLevel = AccessLevel::Pub;
-const NO_LANGUAGE: &str =
-    "the model keys this text by language, and core records no language for its text";
 
 /// Emit the public battery elements, then the public elements of `subgroup`.
 pub(super) fn emit(
@@ -65,7 +63,13 @@ pub(super) fn emit(
         hazardous_substances(battery),
         "the list of hazardous substances is not recorded",
     );
-    draft.omit(PUB, "extinguishingAgent", NO_LANGUAGE);
+    draft.put_text(
+        PUB,
+        "extinguishingAgent",
+        battery.extinguishing_agent.as_ref(),
+        battery.usable_extinguishing_agent.is_some(),
+        "the extinguishing agent is not recorded",
+    );
     draft.put(
         PUB,
         "criticalRawMaterials",
@@ -88,7 +92,7 @@ pub(super) fn emit(
         "the original power capability is not recorded",
     );
     power_limits(draft, battery);
-    draft.omit(PUB, "notInUseTemperatureRange", NO_LANGUAGE);
+    not_in_use_temperature_range(draft, battery);
     draft.put(
         PUB,
         "commercialWarrantyPeriod",
@@ -134,7 +138,7 @@ pub(super) fn emit(
         "euDeclarationOfConformity",
         battery.eu_declaration_of_conformity_document.as_ref(),
     );
-    waste_battery_information(draft);
+    waste_battery_information(draft, battery);
     subgroup_elements(draft, battery, subgroup);
     Ok(())
 }
@@ -168,13 +172,106 @@ const WASTE_ITEMS: [&str; 10] = [
     "wasteBatteryPreventionManagementInfo.batterySubstancesImpact",
 ];
 
-/// The waste-battery information is left out as a whole and item by item: core holds each of
-/// the ten as plain text, and the model keys each by language.
-fn waste_battery_information(draft: &mut Draft) {
-    draft.omit(PUB, "wasteBatteryPreventionManagementInfo", NO_LANGUAGE);
-    for item in WASTE_ITEMS {
-        draft.omit(PUB, item, NO_LANGUAGE);
+/// The model's element for the Art. 74(1) information, and the prefix of each item's own name.
+const WASTE_BLOCK: &str = "wasteBatteryPreventionManagementInfo";
+
+/// The waste-battery information is stated whole or not at all: the model's element holds
+/// all ten items and requires each. When every item is recorded the element is emitted, each
+/// item as its language map. Otherwise the element is left out, and so is each item that is
+/// not recorded, with its reason.
+///
+/// The single legacy text, `wasteBatteryInformation`, is never read as any one of the ten, and
+/// it records no language, so it states none of them.
+fn waste_battery_information(draft: &mut Draft, battery: &BatteryData) {
+    const NOT_RECORDED: &str = "the item is not recorded";
+    let management = battery.waste_battery_management.as_ref();
+    let stated = management.map(|m| {
+        [
+            &m.end_user_role_in_waste_prevention,
+            &m.end_user_role_in_separate_collection,
+            &m.separate_collection_points,
+            &m.take_back_collection_points,
+            &m.preparation_for_reuse_facilities,
+            &m.preparation_for_repurposing_facilities,
+            &m.waste_battery_treatment_facilities,
+            &m.waste_battery_safety_instructions,
+            &m.battery_label_symbol_meaning,
+            &m.battery_substances_impact,
+        ]
+    });
+    let Some(stated) = stated else {
+        let reason = if battery.waste_battery_information.is_some() {
+            "the passport states the information only as one plain text with no language, which is not read as any of the ten items, and the model keys each item by language"
+        } else {
+            "the waste-battery information is not recorded"
+        };
+        draft.omit(PUB, WASTE_BLOCK, reason);
+        for item in WASTE_ITEMS {
+            draft.omit(PUB, item, NOT_RECORDED);
+        }
+        return;
+    };
+    if stated.iter().all(|text| text.is_some()) {
+        let block: Map<String, Value> = WASTE_ITEMS
+            .iter()
+            .zip(stated)
+            .filter_map(|(element, text)| {
+                let member = element.strip_prefix(WASTE_BLOCK)?.trim_start_matches('.');
+                Some((member.to_owned(), values::language_keyed(text.as_ref()?)))
+            })
+            .collect();
+        draft.emit(PUB, WASTE_BLOCK, Value::Object(block));
+        return;
     }
+    draft.omit(
+        PUB,
+        WASTE_BLOCK,
+        "the model's element holds all ten items together, and not every one is recorded, so none is stated",
+    );
+    for (item, text) in WASTE_ITEMS.into_iter().zip(stated) {
+        if text.is_none() {
+            draft.omit(PUB, item, NOT_RECORDED);
+        }
+    }
+}
+
+/// The model's `notInUseTemperatureRange`: the range and the test it was measured under, which
+/// the model states together and requires both of. The plain-text test of an earlier schema
+/// version records no language, so a passport that holds only that one states no range here.
+fn not_in_use_temperature_range(draft: &mut Draft, battery: &BatteryData) {
+    const ELEMENT: &str = "notInUseTemperatureRange";
+    let range = match values::temperature_range(battery.not_in_use_temperature_range) {
+        Range::Absent => {
+            draft.omit(
+                PUB,
+                ELEMENT,
+                "the not-in-use temperature range is not recorded",
+            );
+            return;
+        }
+        Range::NotFinite => {
+            draft.omit(PUB, ELEMENT, values::NOT_FINITE);
+            return;
+        }
+        Range::Stated(range) => range,
+    };
+    let Some(test) = battery.not_in_use_temperature_range_test.as_ref() else {
+        let reason = if battery.not_in_use_temperature_reference_test.is_some() {
+            values::PLAIN_TEXT_HAS_NO_LANGUAGE
+        } else {
+            "the test the not-in-use temperature range was measured under is not recorded, and the model requires it with the range"
+        };
+        draft.omit(PUB, ELEMENT, reason);
+        return;
+    };
+    draft.emit(
+        PUB,
+        ELEMENT,
+        json!({
+            "notInUseTemperatureRangeTest": values::language_keyed(test),
+            "valueRange": range,
+        }),
+    );
 }
 
 /// The model's `batteryIdentification`. A model identifier and a batch number are
@@ -558,7 +655,13 @@ fn subgroup_elements(draft: &mut Draft, battery: &BatteryData, subgroup: Subgrou
         battery.cycle_life_test_c_rate,
         "the C-rate of the cycle-life test is not recorded",
     );
-    draft.omit(PUB, "cycleLifeReferenceTest", NO_LANGUAGE);
+    draft.put_text(
+        PUB,
+        "cycleLifeReferenceTest",
+        battery.cycle_life_reference_test.as_ref(),
+        battery.expected_lifetime_reference_test.is_some(),
+        "the reference test of the cycle lifetime is not recorded",
+    );
     draft.put_cycles(
         PUB,
         "expectedLifetimeCycles",

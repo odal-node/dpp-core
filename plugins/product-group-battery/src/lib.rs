@@ -208,11 +208,16 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     let facts = content_facts(input);
 
     // A dotted name is a member of an object, absent when the object or the
-    // member is. Text that is only whitespace states nothing, so it is absent too.
+    // member is. Text that is only whitespace states nothing, so it is absent too,
+    // and so is a text keyed by language (`{"en-IE": "..."}`) with no entry or
+    // with only blank texts: an object states nothing when every member is blank.
+    let blank = |v: &Value| v.as_str().is_some_and(|t| t.trim().is_empty());
     let absent = |path: &str| {
         path.split('.')
             .try_fold(input, |at, key| at.get(key))
-            .is_none_or(|v| v.is_null() || v.as_str().is_some_and(|t| t.trim().is_empty()))
+            .is_none_or(|v| {
+                v.is_null() || blank(v) || v.as_object().is_some_and(|map| map.values().all(blank))
+            })
     };
     let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
         .filter(|f| absent(f))

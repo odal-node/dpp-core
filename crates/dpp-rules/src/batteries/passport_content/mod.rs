@@ -93,7 +93,11 @@
 //!   `componentPartNumbers` and `sparePartsContacts` have no row. Data point 46 is
 //!   carried by `detailedComposition` and 41 by `separateCollectionSymbolApplied`,
 //!   the keys of the formats version 4 gives them, so the structured composition and
-//!   `markingInformation` have none.
+//!   `markingInformation` have none. The extinguishing agent (Annex VI Part A point 9)
+//!   and the reference tests of Annex XIII points 1(j) and 1(l) are carried by
+//!   `extinguishingAgent`, `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest`,
+//!   the keys that state the text by language, so the plain-text keys they supersede
+//!   have none.
 //! - **Deferred by the guidance**: data points 17 to 23 and 45 are *"not to be
 //!   filled/displayed as of 18 February 2027"*. The seven with a modelled field
 //!   (`carbonFootprintDeclaration`, `carbonFootprintClass`, `dueDiligenceUrl`, and

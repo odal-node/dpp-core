@@ -1699,6 +1699,13 @@ fn battery_case() -> (ProductGroup, ProductGroupData, &'static str) {
         "disassemblyInstructionsUrl": "https://acme.example.com/disassembly",
         "sohMethodology": "IEC 62660-1 capacity fade",
         "stateOfHealthPct": 97.5,
+        // Texts stated by language, so the committed Environment holds a MultiLanguageProperty
+        // and the external AAS implementations load one.
+        "extinguishingAgent": {
+            "en-IE": "Water mist or ABC dry powder",
+            "ga-IE": "Ceo uisce nó púdar tirim ABC"
+        },
+        "cycleLifeReferenceTest": { "en-IE": "IEC 62660-1, 1 C charge at 25 C" },
         "batteryType": "ev"
     }))
     .expect("the battery wire form is valid");

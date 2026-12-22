@@ -288,7 +288,7 @@ format.
 Source: Battery Regulation (EU) 2023/1542. The battery passport is mandatory from
 18 February 2027.
 
-**This section does not list every field.** `BatteryData` carries 89, and a
+**This section does not list every field.** `BatteryData` carries 92, and a
 hand-maintained copy of that list is the same drift that let four Annex VI Part A fields
 sit in the type for seven schema versions with no schema property to validate against.
 The authoritative pair is:
@@ -298,7 +298,7 @@ The authoritative pair is:
 - `crates/dpp-domain/schemas/battery/v2.12.0.json`: the wire contract, with an
   `x-disclosure` class on every property. `additionalProperties` is `false`, so a field
   the type emits that the schema does not declare fails validation. Both carry the same
-  89 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
+  92 fields today. `crates/dpp-domain/src/product_group/tests/schema_parity/` asserts
   that the two sets are equal, in both directions and at every depth, for every typed
   product group: a sample with every `Option` set is serialised and its keys are compared
   with the current schema's properties. A schema alternative the sample does not select
@@ -373,7 +373,7 @@ the defect.
 build is read by an older one, and an older build ignores a key it does not know but
 refuses a known key in a shape it does not accept. A fetched passport is signed and cannot
 be rewritten, so a changed type would make it unreadable for good. Schema v2.12.0 follows
-the rule for six fields:
+the rule for ten fields:
 
 | New key | Supersedes | Holds |
 |---|---|---|
@@ -381,19 +381,51 @@ the rule for six fields:
 | `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentList` |
 | `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentList` |
 | `testReportDocument` | `testReportResults` | a `DocumentList` |
-| `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each plain text |
+| `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each a text keyed by language |
 | `chemicalSymbols` | `hazardSymbol` | every Art. 13(5) symbol, as a list |
+| `extinguishingAgent` | `usableExtinguishingAgent` | a `LocalizedText` |
+| `cycleLifeReferenceTest` | `expectedLifetimeReferenceTest` | a `LocalizedText` |
+| `notInUseTemperatureRangeTest` | `notInUseTemperatureReferenceTest` | a `LocalizedText` |
+| `usageHistory.negativeEventsDescription` | `usageHistory.negativeEvents`, a list of texts | one `LocalizedText` |
 
 `wasteBatteryInformation` is never read as any one of the ten items: it holds one text and
 says nothing about which item it answers. Two more fields are added beside fields that
 stay current: `sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`)
-and `detailedComposition`, plain text beside the structured material arrays. Each Annex XIII
-point is owed once in the content table, through the key that states the format version 4 of
-the guidance gives it: `sparePartsDocument` owes point 2(b) and `detailedComposition` owes
-point 2(a), and the keys beside them are optional and have no row. None of the text fields
-records a language.
+and `detailedComposition`, free text keyed by language beside the structured material arrays. Each
+Annex XIII point is owed once in the content table, through the key that states the format
+version 4 of the guidance gives it: `sparePartsDocument` owes point 2(b) and
+`detailedComposition` owes point 2(a), and the keys beside them are optional and have no row.
 
-A `DocumentReference` is a link, a media type, an optional title and an optional integrity.
+**Fifteen values are keyed by language.** The European Commission's semantic model for
+batteries (version 1.0.0) keys 15 text values by language: the ten waste items, the detailed
+composition, the extinguishing agent, the reference tests of points 1(j) and 1(l), and the
+negative events. Each is a `LocalizedText`, a map from a language tag to the text in that
+language, written as the Commission's JSON object (`{"en-IE": "None recorded"}`) and marked
+`x-multilingual` in the schema beside its `x-disclosure`. A tag is a two-letter ISO 639-1
+language and a two-letter ISO 3166-1 country joined by a hyphen
+(`dpp_rules::common::language::canonical_language_tag`). It is read without regard to letter
+case and stored in canonical case, so `EN-ie` is stored as `en-IE`. A tag with no country (`en`),
+with a script or a variant (`zh-Hant-TW`), or with a code that is not assigned (`zz-IE`,
+`en-ZZ`, `en-UK`, and the withdrawn `iw`) is refused. A map holds at least one entry and no
+blank text, and two keys that differ only in case are refused, so no text is dropped silently.
+The entries are written in the order of their tags. The ten waste items and the detailed
+composition are new in v2.12.0 and so take the type in place. The extinguishing agent and the
+two reference tests were plain text in earlier versions, and the negative events a list of
+texts, so each has a successor key beside it (the table above) and the legacy key stays
+readable, is never given a language, and has no row in the content table. The negative events
+are **one** text for each language and not a list: adding an event is an amendment of the text.
+Both negative-events keys are marked as able to hold personal data, and a statement made about
+the legacy key does not cover the successor. Which languages a market asks for, and whether the
+texts of one passport agree with each other, are not decided in core.
+
+The schema checks the shape of a tag, two letters, a hyphen and two letters in any letter case,
+and the type checks the rest, so two things a valid document can hold are refused only on read:
+a code that is not assigned, and two tags that differ only in case. A JSON Schema cannot hold a
+list of assigned codes without restating it, and cannot compare one key with another.
+`crates/dpp-domain/src/schemas/tests/typed_language.rs` pins both gaps.
+
+A `DocumentReference` is a link, a media type, an optional title, an optional integrity and an
+optional language.
 The link is a locator, checked as an absolute `http` or `https` URL. The media type is
 stored as the operator declares it, checked only as a bare `type/subtype` of RFC 6838
 section 4.2 restricted names, and never fetched or guessed from the extension of the link.
@@ -403,7 +435,9 @@ in lower case, and the standard padded base64 of a digest of that algorithm's le
 (`dpp_rules::common::integrity::check_integrity`). It is stored as declared and never
 computed or checked against the document. The wider forms Subresource Integrity allows,
 several hashes, options and the URL-safe alphabet, are refused. The Commission's semantic
-model has no element for it, so the projection writes nothing for it.
+model has no element for it, so the projection writes nothing for it. The language is the one the
+document is written in, by the tag rule below, stored in canonical case and never detected from
+the document; the projection writes it as the resource's `language`.
 
 Four of the document keys hold a **list** of references, because version 4 of the Commission's
 guidance (19 November 2026) links "web link(s) to the document(s)" for them:
@@ -538,7 +572,8 @@ Yes/No), where either answer satisfies it.
 - `TemperatureRange { min_c, max_c }`
 - `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
   Art. 74(1) points (a) to (f)
-- `DocumentReference { url, media_type, title, integrity }`: shared by every product group
+- `DocumentReference { url, media_type, title, integrity, language }`: shared by every product group
+- `LocalizedText`: a text keyed by language, never empty, tags in canonical case, shared by every product group
 - `DocumentList`: references to the several documents of one data point, never empty and never repeating
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was

@@ -126,6 +126,38 @@ fn from_stored_reads_a_schema_valid_battery_with_a_wrong_gtin_check_digit() {
     );
 }
 
+/// A schema holds the shape of a language tag and not the list of assigned codes, so a stored text
+/// can carry a tag the table does not hold, as one would after a code is withdrawn and dropped from
+/// it. The record is kept as it was written and stays readable; it is not refused, and the text is
+/// not dropped from it.
+#[test]
+fn from_stored_keeps_a_text_in_a_language_that_is_not_assigned() {
+    let passport = Passport {
+        product_group: ProductGroup::Battery,
+        product_group_data: Some(ProductGroupData::Battery(Box::new(
+            crate::test_support::sample_battery_data(),
+        ))),
+        schema_version: crate::test_support::current_schema_version("battery"),
+        ..crate::test_support::sample_passport()
+    };
+    let mut doc = serde_json::to_value(&passport).expect("serialise");
+    doc["productGroupData"]["extinguishingAgent"] =
+        serde_json::json!({ "en-IE": "Sand", "zz-IE": "Sand" });
+
+    let back = Passport::from_stored(
+        doc.clone(),
+        &LensRegistry::new(),
+        &ProductGroupCatalog::new(),
+    )
+    .expect("a schema-valid stored passport remains readable");
+
+    assert_eq!(serde_json::to_value(&back).expect("serialise back"), doc);
+    let Some(ProductGroupData::Unread { reason, .. }) = back.product_group_data.as_ref() else {
+        panic!("a text in an unassigned language must be retained as unread")
+    };
+    assert!(reason.contains("zz-IE"), "{reason}");
+}
+
 #[test]
 fn from_stored_upcasts_a_legacy_country_field() {
     // A real textile 1.1.0 document: the old country-of-origin key, and a bare

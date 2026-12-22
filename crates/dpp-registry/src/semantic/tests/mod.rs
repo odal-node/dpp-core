@@ -6,6 +6,7 @@ mod country;
 mod coverage;
 mod error_messages;
 mod figures;
+mod language;
 mod mapping;
 mod materials;
 mod model_and_footprint;

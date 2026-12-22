@@ -139,7 +139,10 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("nominalCapacityAh", M, M, M),
     ("batteryChemistry", M, M, M),
     ("hazardousSubstances", M, M, M),
-    ("usableExtinguishingAgent", M, M, M),
+    // Annex VI Part A point 9 is owed through `extinguishingAgent`, the text keyed by
+    // language. The legacy `usableExtinguishingAgent` beside it keeps no row, which makes it
+    // optional and never barred: it stays readable and may be stated.
+    ("extinguishingAgent", M, M, M),
     ("criticalRawMaterials", M, M, M),
     // ── Annex XIII point 1 ─────────────────────────────────────────────────
     // Guidance data points 17 to 23 are *"not to be filled/displayed as of 18
@@ -212,12 +215,16 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("powerLimitMaxW", M, M, M),
     // 1(j), data points 31 and 32: "only applicable for some industrial batteries
     // where lifetime can be expressed in cycles".
+    // The reference test is owed through `cycleLifeReferenceTest`, the text keyed by language,
+    // and the legacy `expectedLifetimeReferenceTest` keeps no row.
     ("expectedLifetimeCycles", M, M, C),
-    ("expectedLifetimeReferenceTest", M, M, C),
+    ("cycleLifeReferenceTest", M, M, C),
     // 1(k), data point 33: mandatory for EV only, and explicitly not for the other two.
     ("capacityThresholdForExhaustionPct", M, X, X),
+    // The test of the range is owed through `notInUseTemperatureRangeTest`, the text keyed by
+    // language, and the legacy `notInUseTemperatureReferenceTest` keeps no row.
     ("notInUseTemperatureRange", M, M, M),
-    ("notInUseTemperatureReferenceTest", M, M, M),
+    ("notInUseTemperatureRangeTest", M, M, M),
     // 1(m), data point 35: "if applicable (if commercial warranty envisaged)".
     ("commercialWarrantyPeriodMonths", C, C, C),
     // 1(n), data points 36 and 37: "only applicable for some industrial batteries".

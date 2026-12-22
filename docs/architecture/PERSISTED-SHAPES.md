@@ -108,6 +108,22 @@ disclosure policy, so `inputHash` is public with it, and the signature covers it
 passport without the key reads with `None`; one with it reads a plain string that an older
 build ignores. Neither is grounds to refuse a fetched document.
 
+**Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
+as a plain string. The Commission's model keys that text by language, and a language map is a
+different type, so the key could not change type: a build that knows only the string refuses a
+map, and a fetched passport cannot be rewritten. The map went under a new key,
+`extinguishingAgent`, and the string stayed as it was, never given a language. The same shape
+holds for the two reference tests and the negative events. A key added in the same unreleased
+schema version, such as the ten waste items, is the exception that proves the rule: no stored
+document holds it yet, so it takes the language-keyed type directly. `LocalizedText` is valid by
+construction and on read, so a stored map that could not have been built cannot be read.
+
+**A code list read against stored data only grows.** A language tag is checked against the ISO
+639-1 and ISO 3166-1 tables each time a passport is read. Removing a code from either table is
+therefore a non-additive change, even when the standard has withdrawn it: a battery passport that
+names it would no longer read as typed data, and a signed one cannot be rewritten. Add new codes,
+and keep the old ones.
+
 ---
 
 ## 4. The escape hatch, and its exact reach

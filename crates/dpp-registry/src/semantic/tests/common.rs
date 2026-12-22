@@ -63,6 +63,8 @@ pub(super) fn battery(category: &str) -> BatteryData {
         "powerTemperatureRange": { "minC": -10.0, "maxC": 55.0 },
         "notInUseTemperatureRange": { "minC": -20.0, "maxC": 45.0 },
         "notInUseTemperatureReferenceTest": "IEC 62660-1, storage",
+        "notInUseTemperatureRangeTest": { "en-IE": "IEC 62660-1, storage" },
+        "cycleLifeReferenceTest": { "en-IE": "IEC 62660-1, 1 C charge at 25 C" },
         "commercialWarrantyPeriodMonths": 24,
         "internalCellResistanceMohm": 0.9,
         "internalPackResistanceMohm": 45.0,
@@ -87,6 +89,8 @@ pub(super) fn battery(category: &str) -> BatteryData {
                 { "name": "Electrolyte solvent" }
             ],
             "usableExtinguishingAgent": "Dry powder for small fires",
+            "extinguishingAgent": { "en-IE": "Dry powder for small fires" },
+            "detailedComposition": { "en-IE": "LiFePO4 cathode, graphite anode, LiPF6 electrolyte" },
             "criticalRawMaterials": [
                 { "name": "lithium" },
                 { "name": "natural graphite" }
@@ -120,6 +124,7 @@ pub(super) fn battery(category: &str) -> BatteryData {
                 "chargingCycles": 420,
                 "dischargingCycles": 409,
                 "negativeEvents": ["None recorded"],
+                "negativeEventsDescription": { "en-IE": "None recorded" },
                 "operatingConditions": [
                     { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 21.5 }
                 ],

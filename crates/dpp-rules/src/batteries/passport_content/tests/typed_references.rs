@@ -96,6 +96,10 @@ fn a_superseded_key_has_no_row() {
         "hazardSymbol",
         "safetyMeasures",
         "testReportResults",
+        // The three prose fields moved to a key that states the text by language.
+        "usableExtinguishingAgent",
+        "expectedLifetimeReferenceTest",
+        "notInUseTemperatureReferenceTest",
     ] {
         for category in CATEGORIES {
             assert_eq!(
@@ -206,6 +210,49 @@ fn optional_and_repeated_data_points_have_no_row() {
             } else {
                 Requirement::Mandatory
             }
+        );
+    }
+}
+
+/// The extinguishing agent and the two reference tests are owed through the keys that state
+/// them by language, with the row the plain-text key had, and the plain-text key is optional
+/// and never barred.
+#[test]
+fn the_prose_fields_are_owed_through_the_keys_that_state_them_by_language() {
+    for category in CATEGORIES {
+        assert_eq!(
+            requirement("extinguishingAgent", category),
+            Requirement::Mandatory
+        );
+        assert_eq!(
+            requirement("notInUseTemperatureRangeTest", category),
+            Requirement::Mandatory
+        );
+    }
+    // The test of the cycle lifetime is conditional for an industrial battery, as the
+    // lifetime in cycles is.
+    assert_eq!(
+        requirement("cycleLifeReferenceTest", "ev"),
+        Requirement::Mandatory
+    );
+    assert_eq!(
+        requirement("cycleLifeReferenceTest", "lmt"),
+        Requirement::Mandatory
+    );
+    assert_eq!(
+        requirement("cycleLifeReferenceTest", "industrial"),
+        Requirement::Conditional
+    );
+    let owed: Vec<&str> = mandatory_fields("ev", BatteryFacts::default()).collect();
+    for legacy in [
+        "usableExtinguishingAgent",
+        "expectedLifetimeReferenceTest",
+        "notInUseTemperatureReferenceTest",
+    ] {
+        assert!(!owed.contains(&legacy), "{legacy}");
+        assert!(
+            requirement(legacy, "ev").permits_presence(),
+            "{legacy} is never barred"
         );
     }
 }

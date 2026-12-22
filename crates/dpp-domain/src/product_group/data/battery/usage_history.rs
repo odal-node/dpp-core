@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::environmental_reading::EnvironmentalReading;
 use super::pinned_histograms::{StateOfChargeHistogram, TemperatureHistogram};
 use super::state_of_charge_reading::StateOfChargeReading;
+use crate::localized_text::LocalizedText;
 
 /// Recorded use history of one physical battery — Annex XIII point 4(d).
 ///
@@ -37,9 +38,30 @@ pub struct UsageHistory {
     /// [`charging_cycles`](Self::charging_cycles) is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discharging_cycles: Option<u32>,
-    /// Negative events, such as accidents.
+    /// **Legacy.** Negative events, such as accidents, as a list of texts with no language.
+    ///
+    /// Retained so a record written against v2.11.0 or earlier keeps its value, and so a
+    /// build that knows only this key still reads a passport that carries it. It is never
+    /// given a language and the Commission's projection leaves it out. New passports
+    /// populate [`negative_events_description`](Self::negative_events_description).
+    ///
+    /// Marked as able to hold personal data, and a statement about it applies to this key
+    /// alone: the successor has a statement of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub negative_events: Option<Vec<String>>,
+    /// The negative events, such as accidents, as **one** text keyed by language, for Annex
+    /// XIII point 4(d). Supersedes [`negative_events`](Self::negative_events).
+    ///
+    /// One text for each language, as the Commission's semantic model holds the value, and
+    /// not a list: adding an event is an amendment of the text. Named for the
+    /// Commission's element `negativeEvents`, which the legacy key already uses at this
+    /// position. Describe the event and what it did to the battery, not the people involved.
+    ///
+    /// Marked as able to hold personal data, as the legacy key is, and **a statement about
+    /// the legacy key does not cover it**: it needs its own entry in the passport's
+    /// personal data statements. See [`LocalizedText`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub negative_events_description: Option<LocalizedText>,
     /// Periodically recorded operating environmental conditions, including
     /// temperature.
     #[serde(skip_serializing_if = "Option::is_none")]

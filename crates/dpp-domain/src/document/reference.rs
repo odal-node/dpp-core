@@ -2,6 +2,7 @@
 
 use dpp_rules::common::identifier::check_web_locator;
 use dpp_rules::common::integrity::check_integrity;
+use dpp_rules::common::language::canonical_language_tag;
 use dpp_rules::common::media_type::check_media_type;
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +33,13 @@ use super::error::DocumentReferenceError;
 ///   Integrity allows (several hashes, options, the URL-safe alphabet) are refused. The
 ///   algorithm travels in the value, so a move to a stronger one needs no new member. Left
 ///   out when the operator states none.
+/// - **`language`** is the language the document is written in, as a two-letter ISO 639-1
+///   language and a two-letter ISO 3166-1 country joined by a hyphen (`en-IE`), the form EN 18223
+///   gives a related resource's language. It is read without regard to letter case and **stored
+///   in canonical case** ([`canonical_language_tag`]), and a tag with no country, with a script or
+///   a variant, or that is not assigned is refused. It is set with [`DocumentReference::with_language`],
+///   **stored as declared and never detected from the document**, and left out when the operator
+///   states none.
 ///
 /// Valid by construction and valid on read: [`DocumentReference::new`] and
 /// deserialisation run the same checks, so a stored reference that could not have
@@ -46,6 +54,8 @@ pub struct DocumentReference {
     title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     integrity: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<String>,
 }
 
 /// The stored shape of a [`DocumentReference`], read before it is checked.
@@ -58,13 +68,19 @@ struct Wire {
     title: Option<String>,
     #[serde(default)]
     integrity: Option<String>,
+    #[serde(default)]
+    language: Option<String>,
 }
 
 impl TryFrom<Wire> for DocumentReference {
     type Error = DocumentReferenceError;
 
     fn try_from(wire: Wire) -> Result<Self, Self::Error> {
-        Self::new(wire.url, wire.media_type, wire.title, wire.integrity)
+        let reference = Self::new(wire.url, wire.media_type, wire.title, wire.integrity)?;
+        match wire.language {
+            Some(language) => reference.with_language(language),
+            None => Ok(reference),
+        }
     }
 }
 
@@ -109,7 +125,30 @@ impl DocumentReference {
             media_type,
             title,
             integrity,
+            language: None,
         })
+    }
+
+    /// State the language the document is written in, refusing a tag that is not a two-letter
+    /// ISO 639-1 language and a two-letter ISO 3166-1 country. The tag is stored in canonical
+    /// case, so `EN-ie` is stored as `en-IE`.
+    ///
+    /// # Errors
+    ///
+    /// [`DocumentReferenceError::Language`], naming the tag as given and the part that fails.
+    pub fn with_language(
+        mut self,
+        language: impl AsRef<str>,
+    ) -> Result<Self, DocumentReferenceError> {
+        let language = language.as_ref();
+        let canonical = canonical_language_tag(language).map_err(|reason| {
+            DocumentReferenceError::Language {
+                language: language.to_owned(),
+                reason,
+            }
+        })?;
+        self.language = Some(canonical);
+        Ok(self)
     }
 
     /// Where the document is.
@@ -135,5 +174,12 @@ impl DocumentReference {
     #[must_use]
     pub fn integrity(&self) -> Option<&str> {
         self.integrity.as_deref()
+    }
+
+    /// The language the operator declared the document is written in, in canonical case
+    /// (`en-IE`). Never detected from the document.
+    #[must_use]
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
     }
 }

@@ -192,7 +192,8 @@ No property or requirement changed.
 | `chemicalSymbols` | added | absent | `array\|null` |
 | `commercialWarrantyPeriodMonths` | constraint changed | none | `maximum=4294967295` |
 | `cycleLifeDischargeCRate` | added | absent | `number\|null` |
-| `detailedComposition` | added | absent | `string\|null` |
+| `cycleLifeReferenceTest` | added | absent | `object\|null` |
+| `detailedComposition` | added | absent | `object\|null` |
 | `dismantlingInformationDocument` | added | absent | `array\|null` |
 | `dueDiligenceAssurances` | added | absent | `array\|null` |
 | `dynamicPerformance/expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
@@ -205,10 +206,12 @@ No property or requirement changed.
 | `expectedLifetime/harmfulEvents/hoursChargingBelowTemperatureRange` | added | absent | `number\|null` |
 | `expectedLifetime/harmfulEvents/overchargeEvents` | added | absent | `integer\|null` |
 | `expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
+| `extinguishingAgent` | added | absent | `object\|null` |
 | `initialSelfDischargeRate` | added | absent | `object\|null` |
 | `maximumVoltageTemperatureRange` | added | absent | `object\|null` |
 | `minimalVoltageTemperatureRange` | added | absent | `object\|null` |
 | `nominalVoltageTemperatureRange` | added | absent | `object\|null` |
+| `notInUseTemperatureRangeTest` | added | absent | `object\|null` |
 | `powerToEnergyRatioWPerWh` | added | absent | `number\|null` |
 | `safetyMeasuresDocument` | added | absent | `array\|null` |
 | `separateCollectionSymbolApplied` | added | absent | `boolean\|null` |
@@ -217,6 +220,7 @@ No property or requirement changed.
 | `usageHistory/chargeDischargeCycles` | constraint changed | none | `maximum=4294967295` |
 | `usageHistory/chargingCycles` | added | absent | `integer\|null` |
 | `usageHistory/dischargingCycles` | added | absent | `integer\|null` |
+| `usageHistory/negativeEventsDescription` | added | absent | `object\|null` |
 | `usageHistory/stateOfChargeHistogram` | added | absent | none |
 | `usageHistory/temperatureHistogram` | added | absent | none |
 | `wasteBatteryManagement` | added | absent | `object\|null` |

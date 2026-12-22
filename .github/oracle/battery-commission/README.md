@@ -72,14 +72,20 @@ each naming the open issues that track it and the message ids it accounts for. A
 an id no rule names fails the run, and so does a rule that names an id no projected document fails on any more,
 so the change that closes an issue deletes its rule and the list can only shrink. The self-discharge set, the
 remaining capacity and the remaining power of LMT batteries were gaps, closed by the dated series and the measured
-values core now stores; their rules are gone and the LMT `res3` document is valid and conformant. One gap is left:
+values core now stores; their rules are gone and the LMT `res3` document is valid and conformant. The language-keyed
+text was the last gap: core held the extinguishing agent, the two reference tests, the ten waste-information items, the
+detailed composition and the negative events without a language, so `SEM-BAT-MSG-025`, `-032`, `-034`, `-046` and `-059`
+were tracked. Core now stores each as a map from a language tag to the text, the projection emits it, and **the list
+is empty**: the twelve projected documents are valid against the schemas and conform to the shapes, each judged on one
+focus node at least.
 
-- **#814**: language-keyed text, which core holds without a language: `SEM-BAT-MSG-025` (extinguishing agent),
-  `SEM-BAT-MSG-032` (cycle-life reference test), `SEM-BAT-MSG-034` (the not-in-use range's test, which the
-  model requires with its range), `SEM-BAT-MSG-046` (the ten waste-information items, which core holds as plain
-  text) and `SEM-BAT-MSG-059` (detailed composition).
+One thing the Commission's own model does is worth knowing when a passport states a text in several languages. Its JSON
+Schemas take any number of languages for each of the fifteen language-keyed values, but its SHACL shapes cap the ten
+waste-information items, the detailed composition and the not-in-use range's test at **one** language value
+(`sh:maxCount 1`), and leave the extinguishing agent, the cycle-life reference test and the negative events open. The
+corpus therefore states a second language on the extinguishing agent only.
 
-`SEM-MSG-003` is not among them: the projection states item level, which Art. 77 of Regulation (EU) 2023/1542
+`SEM-MSG-003` is not a gap: the projection states item level, which Art. 77 of Regulation (EU) 2023/1542
 fixes for a battery.
 
 The run fails when a control misbehaves, when an outcome differs from `expected.json`, when an outcome

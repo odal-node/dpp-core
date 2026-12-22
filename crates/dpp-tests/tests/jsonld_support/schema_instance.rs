@@ -78,6 +78,12 @@ fn gather(
         active.pop();
     }
 
+    // A language map has no declared members: its keys are language tags the document chooses,
+    // so a document that carries it holds one entry, under a tag.
+    if object.get("x-multilingual") == Some(&Value::Bool(true)) {
+        members.insert("en-IE".to_owned(), Value::String("x".into()));
+    }
+
     if let Some(properties) = object.get("properties").and_then(Value::as_object) {
         for (name, member) in properties {
             let filled = instance(member, root, active);

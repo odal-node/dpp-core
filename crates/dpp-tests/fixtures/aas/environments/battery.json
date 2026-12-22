@@ -372,6 +372,30 @@
           "value": "1000"
         },
         {
+          "modelType": "MultiLanguageProperty",
+          "idShort": "extinguishingAgent",
+          "value": [
+            {
+              "language": "en-IE",
+              "text": "Water mist or ABC dry powder"
+            },
+            {
+              "language": "ga-IE",
+              "text": "Ceo uisce nó púdar tirim ABC"
+            }
+          ]
+        },
+        {
+          "modelType": "MultiLanguageProperty",
+          "idShort": "cycleLifeReferenceTest",
+          "value": [
+            {
+              "language": "en-IE",
+              "text": "IEC 62660-1, 1 C charge at 25 C"
+            }
+          ]
+        },
+        {
           "modelType": "ReferenceElement",
           "idShort": "dueDiligenceUrl",
           "value": {
