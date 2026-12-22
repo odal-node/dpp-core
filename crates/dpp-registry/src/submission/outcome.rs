@@ -12,10 +12,10 @@ use serde::{Deserialize, Serialize};
 /// 2026-10-14. A registration's dashboard task carried a `status` of
 /// `PROCESSING`, `SUCCESS` or `FAILURE`, and its `resultPayload.outcomeResult`
 /// said `SUCCEEDED` or `FAILED`; the interface showed the latter when it was
-/// present and the former otherwise. Both read as the same outcome here, so a
-/// caller can take either field without an outcome turning into
-/// [`Unrecognised`](Self::Unrecognised) — which is not terminal, and would keep
-/// a finished submission polled. A value is written in the `status` spelling.
+/// present and the former otherwise. Both read as the same outcome here, so
+/// neither turns into [`Unrecognised`](Self::Unrecognised) — which is not
+/// terminal, and would keep a finished submission polled. A value is written
+/// in the `status` spelling.
 ///
 /// 📄 **Published vocabulary**, the Commission's OpenAPI of 18 December 2026
 /// (*DPP Activity Dashboard Service API*, 2.0.0). It names the two fields
@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 /// `PROCESSING`, `COMPLETED` or `ERROR`, and a finished task's
 /// `outcome.outcomeResult` is `SUCCEEDED` or `FAILED`. Every one of those
 /// values reads as a named variant here, and the observed `SUCCESS` and
-/// `FAILURE` are still read, so a caller can take either field.
+/// `FAILURE` are still read.
 ///
 /// 🚨 **`COMPLETED` is not `SUCCESS`.** A task is `COMPLETED` when processing
 /// finished, whatever the business result: the specification's own example is
@@ -33,6 +33,11 @@ use serde::{Deserialize, Serialize};
 /// result is in `outcomeResult`. `ERROR` is likewise not a rejection of the
 /// data but a technical failure of the task, so it is [`Error`](Self::Error)
 /// and not [`Failure`](Self::Failure).
+///
+/// 🚨 **`outcomeResult` alone does not tell the two apart.** A task in `ERROR`
+/// carries `outcomeResult: FAILED` too, so a caller that reads only the result
+/// gets [`Failure`](Self::Failure) for a task that ruled on nothing. Read
+/// `status` as well.
 ///
 /// Deliberately **not** merged with
 /// [`RegistryStatusCode`](crate::RegistryStatusCode) — see the module
@@ -70,7 +75,8 @@ pub enum SubmissionOutcome {
     Error,
     /// Every passport in the submission was accepted.
     Success,
-    /// The submission was rejected.
+    /// The submission was rejected. Read from an `outcomeResult`, it can also
+    /// be a technical failure, see the type's documentation.
     ///
     /// 🚨 **All of it.** User Guide v1.02: *"When submitting multiple DPPs, if a
     /// single DPP has an error, all the DPPs in the same submission will be
