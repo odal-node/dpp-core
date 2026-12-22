@@ -1405,9 +1405,11 @@ impl Passport {
     /// - Sets `published_at` to the current timestamp.
     /// - Updates `updated_at`.
     ///
-    /// Every transition is refused for a passport this build did not read in full
-    /// ([`check_nothing_left_out`](Self::check_nothing_left_out)), because saving the result
-    /// would drop the rest.
+    /// Publishing, for the first time or again, is refused for a passport this build did not
+    /// read in full ([`check_nothing_left_out`](Self::check_nothing_left_out)): what it would
+    /// sign is not what the store holds. The other transitions are not refused. They withdraw a
+    /// passport and change nothing but its status, and a recall must not wait for a newer build.
+    /// A store that then writes the whole passport back, and not only the status, asks itself.
     ///
     /// On a republish from `Suspended` it refuses product-group data this build cannot read as
     /// typed data, and an actor identifier that fails [`Self::validate`]: a record stored before
@@ -1424,7 +1426,9 @@ impl Passport {
                 required: next.to_string(),
             });
         }
-        self.check_nothing_left_out()?;
+        if next == PassportStatus::Published {
+            self.check_nothing_left_out()?;
+        }
 
         let now = chrono::Utc::now();
 

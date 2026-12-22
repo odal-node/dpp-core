@@ -350,13 +350,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   no error, after a rollback or during a rolling upgrade. `Passport::from_stored` now compares the
   document with what it would write back and records the difference in the new field
   `Passport::left_out`: a key at any depth, and a value read as `Other` because this build does not
-  know it, such as a new battery chemistry. `Passport::transition_to` and the default
-  `PassportRepository::patch_fields` refuse such a passport with the new `DppError::LeftOut`, which
-  names every key and value as a JSON pointer. The field is not serialised, and a newer document
-  read in full can be saved. **Migration:** add `left_out: Default::default()` to `Passport` struct
-  literals, and call `Passport::check_nothing_left_out` wherever a store or a back-up provider
-  writes a whole passport. A build without this check must not write to a store that a newer one
-  has used. (#863)
+  know it, such as a new battery chemistry. `Passport::transition_to` refuses to publish such a
+  passport, and the default `PassportRepository::patch_fields` refuses to change it, with the new
+  `DppError::LeftOut`, which names every key and value as a JSON pointer. Suspending or retiring it
+  stays possible. The field is not serialised, and a newer document read in full can be saved.
+  **Migration:** add `left_out: Default::default()` to `Passport` struct literals, and call
+  `Passport::check_nothing_left_out` wherever a store or a back-up provider writes a whole
+  passport. A build without this check must not write to a store that a newer one has used. (#863)
 
 ### Added
 

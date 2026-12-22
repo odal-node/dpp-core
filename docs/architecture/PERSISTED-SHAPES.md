@@ -194,16 +194,18 @@ JSON pointers:
   holds that, because the comparison knows it by that name.
 
 A document that went through a lens is compared after it, and a payload kept as `Unread` is
-written back unchanged. The passport can be read and shown. `Passport::transition_to` and the
-default `patch_fields` refuse it with `DppError::LeftOut`, which names every pointer. A store
-that writes whole documents calls `Passport::check_nothing_left_out` in its own `create` and
-`update`, and a back-up provider before it writes a copy: nothing in this repository can see one
-that does not. A newer schema version is no reason to refuse on its own; a passport read in full
+written back unchanged. The passport can be read and shown. Publishing it, for the first time or
+again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names every
+pointer. Suspending, retiring, deactivating and superseding it are not refused: they change only
+the status, and a recall must not wait for a newer build. A store that writes whole documents
+calls `Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
+before it writes a copy: nothing in this repository can see one that does not. A newer schema version is no reason to refuse on its own; a passport read in full
 can be saved.
 
 A type that starts to write a stored value in another place, as `ComponentRef` did when it took
 the bare reference into `reference`, must say so in `crates/dpp-domain/src/passport/left_out.rs`.
-Otherwise the stored key looks lost, and every document that holds it can no longer be saved.
+Otherwise the stored key looks lost, and every document that holds it can no longer be saved. The
+same file lists the fields inside the envelope's objects that are not written when they are empty.
 
 The check protects only a build that has it. An older release without it must not write to a
 store that a newer one has used.

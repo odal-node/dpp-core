@@ -32,8 +32,9 @@ use crate::error::dpp::DppError;
 ///
 /// What does not count, because nothing is lost:
 ///
-/// - `null`, and an empty text, list or map in an envelope field, which is not
-///   written when it is empty. In the product group data an empty list counts:
+/// - `null`, and an empty text, list or map in an envelope field that this build
+///   knows and does not write when it is empty. An empty value under a key it
+///   does not know counts, and so does an empty list in the product group data:
 ///   it can declare that there is none;
 /// - what a lens renamed or restructured. A document read through a lens is
 ///   compared after it;
@@ -75,10 +76,11 @@ impl Passport {
     /// more than this build reads.
     ///
     /// For whoever writes a whole passport: a store's `create` and `update`, or a
-    /// back-up provider. [`transition_to`](Self::transition_to) and the default
+    /// back-up provider. The default
     /// [`patch_fields`](crate::ports::passport_repo::PassportRepository::patch_fields)
-    /// already ask. A write that touches only named keys and leaves the rest of
-    /// the stored document as it is loses nothing and need not.
+    /// already asks, and so does [`transition_to`](Self::transition_to) when it
+    /// publishes. A write that touches only named keys and leaves the rest of the
+    /// stored document as it is loses nothing and need not.
     ///
     /// # Errors
     ///
@@ -107,13 +109,11 @@ fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<
         (Value::Object(stored), Value::Object(written)) => {
             for (key, value) in stored {
                 let end = at.len();
-                let kept = written.get(key);
-                let nothing = kept.is_none() && holds_nothing(value, key, at);
                 at.push('/');
                 at.push_str(&key.replace('~', "~0").replace('/', "~1"));
-                match kept {
+                match written.get(key) {
                     Some(kept) => compare(value, kept, at, left_out),
-                    None if nothing => {}
+                    None if holds_nothing(value, at) => {}
                     None => left_out.push(at.clone()),
                 }
                 at.truncate(end);
@@ -143,24 +143,41 @@ fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<
     }
 }
 
-/// Whether leaving `value` out loses nothing. `parent` is the pointer to the
-/// object that holds it under `key`.
-fn holds_nothing(value: &Value, key: &str, parent: &str) -> bool {
-    let empty = match value {
-        Value::Null => return true,
-        Value::String(text) => text.is_empty(),
-        Value::Array(items) => items.is_empty(),
-        Value::Object(members) => members.is_empty(),
+/// The envelope fields below the top level that are not written when they are
+/// empty, each as its pointer without the first `/` and without list positions.
+pub(super) const NESTED_OMITTED_WHEN_EMPTY: &[&str] = &[
+    "complianceResult/violations",
+    "complianceResult/violations/field",
+    "complianceResult/warnings",
+    "complianceResult/warnings/field",
+    "lintResult/findings",
+    "repairabilityScore/criteria",
+];
+
+/// Whether leaving out `value`, which stood at the pointer `at`, loses nothing.
+fn holds_nothing(value: &Value, at: &str) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.is_empty() && omitted_when_empty(at),
+        Value::Array(items) => items.is_empty() && omitted_when_empty(at),
+        Value::Object(members) => members.is_empty() && omitted_when_empty(at),
         Value::Bool(_) | Value::Number(_) => false,
-    };
-    // An envelope field this build knows is not written when it is empty. An
-    // unknown one, and any field of the product group data, says something.
-    let says_something = if parent.is_empty() {
-        !PASSPORT_WIRE_KEYS.contains(&key)
-    } else {
-        parent.starts_with("/productGroupData")
-    };
-    empty && !says_something
+    }
+}
+
+/// Whether `at` is an envelope field this build knows and does not write when it
+/// is empty. An empty value anywhere else says something: an unknown key, or a
+/// list in the product group data that declares there is none.
+fn omitted_when_empty(at: &str) -> bool {
+    let field = at.strip_prefix('/').unwrap_or(at);
+    if !field.contains('/') {
+        return PASSPORT_WIRE_KEYS.contains(&field);
+    }
+    let names: Vec<&str> = field
+        .split('/')
+        .filter(|step| step.parse::<usize>().is_err())
+        .collect();
+    NESTED_OMITTED_WHEN_EMPTY.contains(&names.join("/").as_str())
 }
 
 /// Where `written` holds what `stored` held. A component used to be stored as
