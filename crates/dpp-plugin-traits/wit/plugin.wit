@@ -126,9 +126,6 @@ interface product-group {
 
     /// Assesses product data. Data that `validate` would refuse is refused here too.
     calculate-metrics: func(data: string, context: context) -> result<assessment, plugin-error>;
-
-    /// Returns the product data to store, as JSON text.
-    generate-passport: func(data: string, context: context) -> result<string, plugin-error>;
 }
 
 world product-group-plugin {

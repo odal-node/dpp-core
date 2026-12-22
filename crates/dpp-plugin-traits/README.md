@@ -27,7 +27,6 @@ use dpp_plugin_traits::{
     DppProductGroupPlugin, PluginContext, PluginError, PluginIdentity, PluginInput, PluginResult,
     SchemaVersionRange,
 };
-use serde_json::Value;
 
 struct BatteryPlugin;
 
@@ -68,14 +67,6 @@ impl DppProductGroupPlugin for BatteryPlugin {
     ) -> Result<PluginResult, PluginError> {
         // product-group-specific compliance metrics
         todo!()
-    }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        Ok(input)
     }
 }
 ```

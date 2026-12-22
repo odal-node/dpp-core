@@ -12,7 +12,7 @@ use dpp_plugin_sdk::traits::{
     PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of, threshold_status};
-use serde_json::{Value, json};
+use serde_json::json;
 
 #[derive(Default)]
 struct SteelPlugin;
@@ -80,15 +80,6 @@ impl DppProductGroupPlugin for SteelPlugin {
                 "productionRoute": route,
                 "thresholdTco2ePerTonne": threshold,
             })))
-    }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
     }
 }
 

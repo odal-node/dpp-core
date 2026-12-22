@@ -183,17 +183,6 @@ impl DppProductGroupPlugin for BatteryPlugin {
             .into_iter()
             .fold(result, PluginResult::with_warning))
     }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        // Battery data is stored verbatim once structurally valid; no
-        // normalisation is required by the schema today.
-        self.validate_input(&input, context)?;
-        Ok(input)
-    }
 }
 
 /// Annex XIII content the battery's category owes, and content it must not

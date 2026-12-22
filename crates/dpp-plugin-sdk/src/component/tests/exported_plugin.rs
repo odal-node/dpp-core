@@ -1,5 +1,4 @@
 //! A plugin author's implementation, called the way a host calls the component.
-
 use dpp_plugin_traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
     PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
@@ -54,15 +53,6 @@ impl DppProductGroupPlugin for SamplePlugin {
             .with_violation(PluginFinding::new("sample.v", "/a", "a violation"))
             .with_warning(PluginFinding::new("sample.w", "/b", "a warning")))
     }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
-    }
 }
 
 // The macro has to expand for the machine an author tests on, not only for Wasm.
@@ -107,11 +97,11 @@ fn an_assessment_reaches_the_host_whole() {
     assert_eq!(assessment.warnings[0].message, "a warning");
 }
 
-/// The plugin saw the whole context, and saw it beside the data.
+/// The plugin saw the whole context.
 #[test]
-fn the_context_reaches_the_plugin_and_not_the_data() {
+fn the_context_reaches_the_plugin() {
     let data = json!({ "ok": true }).to_string();
-    let extra = Sample::calculate_metrics(data.clone(), context())
+    let extra = Sample::calculate_metrics(data, context())
         .expect("valid data")
         .extra
         .expect("the sample reports its context");
@@ -122,21 +112,14 @@ fn the_context_reaches_the_plugin_and_not_the_data() {
     };
     let extra: Value = serde_json::from_str(&extra).expect("extra is JSON text");
     assert_eq!(extra["context"], format!("{expected:?}"));
-
-    assert_eq!(
-        Sample::generate_passport(data.clone(), context()).unwrap(),
-        data
-    );
 }
 
 #[test]
 fn a_refused_field_reaches_the_host_with_its_code() {
     type Call = fn(String, Context) -> Result<(), WireError>;
-    let calls: [Call; 3] = [
-        Sample::validate,
-        |data, context| Sample::calculate_metrics(data, context).map(drop),
-        |data, context| Sample::generate_passport(data, context).map(drop),
-    ];
+    let calls: [Call; 2] = [Sample::validate, |data, context| {
+        Sample::calculate_metrics(data, context).map(drop)
+    }];
     for call in calls {
         assert!(call(json!({ "ok": true }).to_string(), context()).is_ok());
         let Err(WireError::ValidationErrors(errors)) = call("{}".into(), context()) else {

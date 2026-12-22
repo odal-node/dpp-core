@@ -384,8 +384,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   clock nor random numbers. A plugin compiles for `wasm32-unknown-unknown` with the linker
   `wasm-component-ld`, which comes with Rust, and no longer for `wasm32-wasip1`. A plugin compiled
   before this does not load. **Migration for a plugin:** set that linker in `.cargo/config.toml`,
-  add the parameter `context: &PluginContext` to `validate_input`, `calculate_metrics` and
-  `generate_passport`, and compile again. **Migration for a host:** generate bindings from the
+  add the parameter `context: &PluginContext` to `validate_input` and `calculate_metrics`, and
+  compile again. **Migration for a host:** generate bindings from the
   interface file, and grant the component nothing. (#876)
 
 - **A host learns which contract a plugin was built for before the plugin runs.** The version is part
@@ -424,6 +424,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   a metric that does not apply. The value is now kept, and the SDK refuses the result and names the
   metric. **Migration:** leave out a metric that has no value, as `maybe_metric` does for `None`.
   (#880)
+
+- **A plugin no longer returns the product data to store.** `generate_passport` is gone from the
+  contract and from `DppProductGroupPlugin`. Every plugin here returned the data it was given, and it
+  let a plugin change what an operator had declared before that was signed. A plugin assesses product
+  data and leaves it as it is. **Migration:** delete the method, and store the data the operator
+  declared. (#881)
 
 ### Added
 

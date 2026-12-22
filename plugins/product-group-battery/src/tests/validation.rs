@@ -176,12 +176,3 @@ fn metrics_reject_invalid_input() {
             .is_err()
     );
 }
-
-#[test]
-fn generate_passport_is_passthrough_on_valid() {
-    let data = valid_battery();
-    let out = BatteryPlugin
-        .generate_passport(data, &PluginContext::default())
-        .unwrap();
-    assert_eq!(out["productIdentifier"]["gtin"], "12345678901231");
-}

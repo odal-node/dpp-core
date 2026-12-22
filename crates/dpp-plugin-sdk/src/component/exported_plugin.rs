@@ -63,13 +63,4 @@ impl<P: DppProductGroupPlugin + Default> wire::Guest for ExportedPlugin<P> {
         let result = plugin.calculate_metrics(&input, &context)?;
         Ok(result.try_into()?)
     }
-
-    fn generate_passport(
-        data: String,
-        context: wire::Context,
-    ) -> Result<String, wire::PluginError> {
-        let plugin = P::default();
-        let (input, context) = read(&plugin, &data, context)?;
-        Ok(plugin.generate_passport(input, &context)?.to_string())
-    }
 }
