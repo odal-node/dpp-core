@@ -27,7 +27,7 @@ pub struct SubmissionReceipt {
     /// What the registry reported about each passport, once the submission is
     /// complete.
     ///
-    /// Empty while the outcome is
+    /// Empty while the outcome is [`Pending`](SubmissionOutcome::Pending) or
     /// [`Processing`](SubmissionOutcome::Processing): nothing has been ruled on.
     /// On [`Success`](SubmissionOutcome::Success) each passport carries its
     /// Art. 8(8) registration identifier; on

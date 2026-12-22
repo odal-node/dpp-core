@@ -612,6 +612,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **`SubmissionOutcome` reads every value of the Commission's task status.** The registry's
+  OpenAPI of 18 December 2026 (*DPP Activity Dashboard Service API* 2.0.0) gives a task a
+  `status` of `PENDING`, `PROCESSING`, `COMPLETED` or `ERROR`, and a finished task an
+  `outcome.outcomeResult` of `SUCCEEDED` or `FAILED`. `COMPLETED` and `ERROR` were not known,
+  so they came back as `Unrecognised`, which is not terminal, and a caller polling on `status`
+  never stopped. The enum gains `Pending` (not terminal), `Completed` and `Error` (both
+  terminal). `Completed` is deliberately not `Success`: a `COMPLETED` task can carry an
+  `outcomeResult` of `FAILED`, as the specification's own example does, and `Error` is a failure
+  of the task rather than a refusal of the passports, so it is not `Failure` either. A value
+  outside these still reads as `Unrecognised`. (#862)
+
 - **Typed product-group reads normalize integral decimal and exponent numbers.** JSON Schema
   draft-07 §6.1.1 treats `7.0` and `7e0` as integers, but serde's fixed-width unsigned fields
   refused them after schema validation. Typed reads now convert exact integral floats within
