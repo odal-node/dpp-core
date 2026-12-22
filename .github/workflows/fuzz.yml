@@ -58,10 +58,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: nightly
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: fuzz
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # No build cache here. Its key holds the toolchain's version, and nightly is a
+      # new one every day, so no run found what the run before it had saved.
       - name: Restore and seed corpus
         env:
           GH_TOKEN: ${{ github.token }}
