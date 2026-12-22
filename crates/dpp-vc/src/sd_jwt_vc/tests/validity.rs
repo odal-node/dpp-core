@@ -309,6 +309,7 @@ fn a_passport_member_sharing_a_registered_claim_name_is_concealed_at_every_depth
         name: "nested-registered-name".into(),
         product_group: "battery".into(),
         field_disclosure,
+        language_map_paths: Default::default(),
         envelope_disclosure,
         default_disclosure: Disclosure::Public,
         public_envelope_fields: Default::default(),

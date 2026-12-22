@@ -64,6 +64,7 @@ fn individual_item_data_is_withheld_from_authorities() {
         name: "lattice-test".into(),
         product_group: "battery".into(),
         field_disclosure,
+        language_map_paths: Default::default(),
         envelope_disclosure: HashMap::new(),
         default_disclosure: Disclosure::Public,
         public_envelope_fields: Default::default(),

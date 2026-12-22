@@ -94,8 +94,8 @@ use Requirement::{Conditional as C, Mandatory as M, NotApplicable as X};
 
 /// One row per data point: the wire field name, then EV, LMT, industrial.
 ///
-/// Ordered to follow the Commission's own numbering, so the two can be read
-/// side by side. Fields the guidance marks mandatory for all three are included
+/// Numbered and ordered as version 4 of the Commission's guidance (19 November 2026)
+/// numbers its data points, so the two can be read side by side. Fields the guidance marks mandatory for all three are included
 /// rather than defaulted, because "we checked and it is uniform" and "we did not
 /// check" must not look the same in this table.
 const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
@@ -108,11 +108,29 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // A `batteryPassportNumber` field required here would be a second home for
     // one identifier, free to disagree with the one the label actually carries.
     // ── Annex VI Part A, reached by Annex XIII point 1(a) ──────────────────
+    // Guidance data point 5, the manufacturer's web and email address, is *"Optional,
+    // to be filled if such data is available"* for all three categories, and has **no
+    // row**: this table has no `Optional` level, and a field with no row is owed by
+    // no category. The addresses are `ManufacturerInfo::website` and `email` on the
+    // passport's envelope, which this table does not read.
+    //
+    // Guidance data point 6, the battery category, Annex VI Part A point 2.
     ("batteryType", M, M, M),
-    // Guidance data point 7 — "model identification and batch or serial
+    // Guidance data point 7: "model identification and batch or serial
     // number, or product number or another element allowing their
-    // identification", the second half of Part A point 2.
+    // identification" ("at least one of"), the second half of Part A point 2.
+    //
+    // **Any one of three.** Art. 38(6) has the battery bear a model identification
+    // with a batch or serial number, *"or product number or another element allowing
+    // their identification"*, and the guidance row reads the same. The three keys
+    // below are alternatives, listed in `ANY_ONE_OF`: each answers `Mandatory` by
+    // name, and the point is met when any one is present and not blank. They are
+    // therefore not in `mandatory_fields`, and `mandatory_alternatives` yields the
+    // group instead. The batch or serial number the first alternative goes with is
+    // on the passport's envelope, which this table does not read.
     ("batteryModelId", M, M, M),
+    ("batteryProductNumber", M, M, M),
+    ("batteryOtherIdentificationElement", M, M, M),
     // Guidance data point 8 — Part A point 3.
     ("manufacturingPlace", M, M, M),
     // Guidance data point 9 — Part A point 4, "month and year".
@@ -121,33 +139,41 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("nominalCapacityAh", M, M, M),
     ("batteryChemistry", M, M, M),
     ("hazardousSubstances", M, M, M),
-    ("usableExtinguishingAgent", M, M, M),
+    // Annex VI Part A point 9 is owed through `extinguishingAgent`, the text keyed by
+    // language. The legacy `usableExtinguishingAgent` beside it keeps no row, which makes it
+    // optional and never barred: it stays readable and may be stated.
+    ("extinguishingAgent", M, M, M),
     ("criticalRawMaterials", M, M, M),
     // ── Annex XIII point 1 ─────────────────────────────────────────────────
-    // Guidance rows 17 to 23 are *"not to be filled/displayed as of February
-    // 2027"* for all three categories, each with its own reason:
+    // Guidance data points 17 to 23 are *"not to be filled/displayed as of 18
+    // February 2027"* for all three categories, each with its own reason:
     //
-    // - Rows 17 and 18, the carbon footprint: the format is still to be
+    // - Points 17 and 18, the carbon footprint: the format is still to be
     //   specified in the upcoming implementing act.
-    // - Row 19, the due diligence report: as provided in Article 48(1),
-    //   required from August 2027. Art. 48(1), as replaced by Reg. (EU)
-    //   2025/1561, applies from 18 August 2027. v1.0 gave the implementing-act
-    //   reason here too; v2.0 names the date instead. This table records the
-    //   obligation as of February 2027, so the row stays `NotApplicable`, and
-    //   `scheduled` answers for it instead: not to be filled before that date,
-    //   then owed unless Art. 47 exempts the battery. It is not a plain
-    //   `Mandatory` from that date, because Art. 47 takes two cases out of the
-    //   chapter that the guidance does not mention.
-    // - Rows 20 to 23, the shares of cobalt, lithium, nickel and lead recovered
-    //   from waste: to be applied in line with Article 8 and the relevant
-    //   delegated act. v1.0 had them `Mandatory` for all three.
+    // - Point 19, the due diligence report: *"as envisaged by Article 52(3),
+    //   required from 18 August 2028"*. Version 2.0 said *"as provided in Article
+    //   48(1), required from August 2027"*. **The law did not move:** Art. 48(1), as
+    //   replaced by Reg. (EU) 2025/1561, applies the due diligence obligations from 18
+    //   August 2027. The data point is the information "as indicated in the report
+    //   referred to in Article 52(3)" (Annex XIII point 1(d)), and version 4 has the
+    //   passport carry it from 2028, so the passport's date is that one
+    //   (`DUE_DILIGENCE_PASSPORT_FROM`) and the date of the duty is left where it
+    //   is (`DUE_DILIGENCE_REQUIRED_FROM`). This table records the obligation as of
+    //   February 2027, so the row stays `NotApplicable`, and `scheduled` answers for
+    //   it instead: not to be filled before 18 August 2028, then owed unless Art. 47
+    //   exempts the battery. It is not a plain `Mandatory` from that date, because
+    //   Art. 47 takes two cases out of the chapter that the guidance does not
+    //   mention. A battery placed between the two dates owes due diligence and is
+    //   refused at first publish if it states the address.
+    // - Points 20 to 23, the shares of cobalt, lithium, nickel and lead recovered
+    //   from waste: *"to be applied as envisaged by Article 8"*. Version 1.0 had them
+    //   `Mandatory` for all three.
     //
-    // `NotApplicable` is the honest class for each, and it is the same one
-    // `ratedCapacityAh` carries below. It is not a statement that the field is
-    // wrong; it is the guidance saying a value filed today cannot be the one
+    // `NotApplicable` is the honest class for each. It is not a statement that the
+    // field is wrong; it is the guidance saying a value filed today cannot be the one
     // that will be asked for.
     //
-    // `co2ePerUnitKg` is not a guidance row. It is barred beside row 17
+    // `co2ePerUnitKg` is not a guidance data point. It is barred beside point 17
     // because a per-unit figure labelled carbon footprint states a footprint
     // the guidance says not to display, in a unit that is not the one
     // Article 7(1)(d) sets for the declaration (per kWh of total energy over the
@@ -159,80 +185,213 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // the second.
     ("co2ePerUnitKg", X, X, X),
     ("carbonFootprintClass", X, X, X),
+    // Data point 17, the carbon footprint declaration of Annex XIII point 1(c), is the
+    // row `carbonFootprintDeclaration` answers: the footprint per kWh, the footprint
+    // per life cycle stage, the declaration's number, the study link and the class per
+    // plant of Art. 7(1)(d) to (g) and 7(2). Data point 18, the label, has no key of its own.
+    // The label shows the per-kWh figure and the class, which the declaration holds, so
+    // it is not stated twice. The legacy `carbonFootprintClass` keeps its row beside it.
+    ("carbonFootprintDeclaration", X, X, X),
     ("dueDiligenceUrl", X, X, X),
     ("recycledContentCobaltPct", X, X, X),
     ("recycledContentLithiumPct", X, X, X),
     ("recycledContentNickelPct", X, X, X),
     ("recycledContentLeadPct", X, X, X),
-    // Row 24, point 1(f), is mandatory in both versions.
+    // Data point 24, point 1(f), is mandatory in every version.
     ("renewableContentPct", M, M, M),
-    // Point 1(g) is "not to be filled/displayed" for every category. The Ah
-    // figure a passport does carry is Annex VI Part A point 6, above.
-    ("ratedCapacityAh", X, X, X),
+    // Data point 25, the rated capacity of point 1(g), is *"not to be filled/displayed
+    // - repetition, same data required under data point 11"* for every category, and
+    // has **no row**, as data point 16 has none. The Ah figure a passport does carry is
+    // Annex VI Part A point 6 (data point 11), `nominalCapacityAh`, above. A row here
+    // named a top-level key that does not exist: the schema's top level is closed, and
+    // `dynamicPerformance.ratedCapacityAh` is the measured figure of data point 51, a
+    // different data point, so the row could never be reached. A field with no row is
+    // `Unknown`, which bars nothing.
     ("minimalVoltageV", M, M, M),
     ("nominalVoltageV", M, M, M),
     ("maximumVoltageV", M, M, M),
     ("originalPowerCapabilityW", M, M, M),
     ("powerLimitMinW", M, M, M),
     ("powerLimitMaxW", M, M, M),
-    // 1(j): "only applicable for some industrial batteries where lifetime can
-    // be expressed in cycles".
+    // 1(j), data points 31 and 32: "only applicable for some industrial batteries
+    // where lifetime can be expressed in cycles".
+    // The reference test is owed through `cycleLifeReferenceTest`, the text keyed by language,
+    // and the legacy `expectedLifetimeReferenceTest` keeps no row.
     ("expectedLifetimeCycles", M, M, C),
-    ("expectedLifetimeReferenceTest", M, M, C),
-    // 1(k): mandatory for EV only, and explicitly not for the other two.
+    ("cycleLifeReferenceTest", M, M, C),
+    // 1(k), data point 33: mandatory for EV only, and explicitly not for the other two.
     ("capacityThresholdForExhaustionPct", M, X, X),
+    // The test of the range is owed through `notInUseTemperatureRangeTest`, the text keyed by
+    // language, and the legacy `notInUseTemperatureReferenceTest` keeps no row.
     ("notInUseTemperatureRange", M, M, M),
-    ("notInUseTemperatureReferenceTest", M, M, M),
-    // 1(m): "only if applicable (if commercial warranty envisaged)".
+    ("notInUseTemperatureRangeTest", M, M, M),
+    // 1(m), data point 35: "if applicable (if commercial warranty envisaged)".
     ("commercialWarrantyPeriodMonths", C, C, C),
-    // 1(n): "only applicable for some industrial batteries".
+    // 1(n), data points 36 and 37: "only applicable for some industrial batteries".
     ("initialRoundTripEfficiencyPct", M, M, C),
     ("roundTripEfficiencyAtHalfCycleLifePct", M, M, C),
     ("internalCellResistanceMohm", M, M, M),
     ("internalPackResistanceMohm", M, M, M),
+    // 1(p), data point 39, the **charge** C-rate: mandatory for EV and LMT, and
+    // "only applicable for some industrial batteries".
     ("cycleLifeTestCRate", M, M, C),
-    // 1(q), guidance row 40: "the marking requirements laid down in Article
-    // 13(4)" — the separate-collection symbol.
+    // Data point 40, the **discharge** C-rate of the same test, is *"Optional"* for all
+    // three categories and has **no row**: this table has no `Optional` level, and a
+    // field with no row is owed by no category. `cycleLifeDischargeCRate` carries it.
+    //
+    // 1(q), data point 41: "the marking requirements laid down in Article 13(4)
+    // [Yes/No]", mandatory for all three categories. Its format is a yes or a no, so
+    // the row is `separateCollectionSymbolApplied`, the statement that the separate
+    // collection symbol is or is not applied: **either answer satisfies it, and absent
+    // does not**. `markingInformation`, the markings as text, keeps no row. It stays
+    // readable and optional, and is never read as that statement.
     //
     // **Do not "correct" these two against the OJ text of 1(q).** It reads
     // "the marking requirements laid down in Article 13(3) and (4)", while the
-    // guidance splits 1(q) into rows 40 and 41 citing 13(4) and 13(5). The two
+    // guidance splits 1(q) into data points 41 and 42 citing 13(4) and 13(5). The two
     // instruments disagree, and this table follows the guidance because that is
     // the source it mirrors and the one that assigns per-category obligations.
     // Art. 13(3) is the non-rechargeable-portable duration label, which is
     // outside the three categories the guidance covers at all.
-    ("markingInformation", M, M, M),
-    // 1(q), guidance row 41, Art. 13(5): "cadmium or lead symbol if
-    // applicable" — the same words for all three categories.
-    ("hazardSymbol", C, C, C),
-    ("euDeclarationOfConformity", M, M, M),
-    ("wasteBatteryInformation", M, M, M),
+    ("separateCollectionSymbolApplied", M, M, M),
+    // 1(q), data point 42, Art. 13(5), "[code list]": "cadmium or lead symbol if
+    // applicable", the same words for all three categories. `chemicalSymbols`
+    // lists every symbol; the single `hazardSymbol` it supersedes has no row,
+    // like the other superseded fields that stay readable.
+    ("chemicalSymbols", C, C, C),
+    // 1(r), data point 43, "[web link to the document and corresponding integrities]":
+    // one document, so one reference, whose `integrity` is the corresponding integrity.
+    // The typed reference supersedes the bare `euDeclarationOfConformity`.
+    ("euDeclarationOfConformityDocument", M, M, M),
+    // Data point 45, the instructions for use of 1(t), is *"not to be filled/displayed
+    // as of 18 February 2027"* while its application provisions are on hold pending the
+    // Omnibus adoption, and has no field at all.
+    //
+    // 1(s), data point 44: the ten Art. 74(1) items, each mandatory for every category. A row
+    // names its member by a dotted path from the top of the data. The single
+    // `wasteBatteryInformation` text they supersede has no row, and is never
+    // read as any one of them.
+    (
+        "wasteBatteryManagement.endUserRoleInWastePrevention",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.endUserRoleInSeparateCollection",
+        M,
+        M,
+        M,
+    ),
+    ("wasteBatteryManagement.separateCollectionPoints", M, M, M),
+    ("wasteBatteryManagement.takeBackCollectionPoints", M, M, M),
+    (
+        "wasteBatteryManagement.preparationForReuseFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.preparationForRepurposingFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.wasteBatteryTreatmentFacilities",
+        M,
+        M,
+        M,
+    ),
+    (
+        "wasteBatteryManagement.wasteBatterySafetyInstructions",
+        M,
+        M,
+        M,
+    ),
+    ("wasteBatteryManagement.batteryLabelSymbolMeaning", M, M, M),
+    ("wasteBatteryManagement.batterySubstancesImpact", M, M, M),
     // ── Annex XIII points 2 and 3 ──────────────────────────────────────────
-    ("cathodeMaterial", M, M, M),
-    ("anodeMaterial", M, M, M),
-    ("electrolyteMaterial", M, M, M),
-    ("componentPartNumbers", M, M, M),
-    ("sparePartsContacts", M, M, M),
-    ("disassemblyInstructionsUrl", M, M, M),
-    ("safetyMeasures", M, M, M),
-    ("testReportResults", M, M, M),
+    // Each point is owed once, through the key that states the format version 4 of the
+    // guidance gives it. A key that stands beside it for the same point loses its row, which
+    // makes it optional and never barred: it stays readable and may be stated.
+    //
+    // 2(a), data point 46, "[free text]": the detailed composition, including the
+    // materials of the cathode, anode and electrolyte, as one text. The structured
+    // `cathodeMaterial`, `anodeMaterial` and `electrolyteMaterial` carry the active
+    // materials by weight, and keep no row.
+    ("detailedComposition", M, M, M),
+    // 2(b), data point 47, "[web link(s) to the document(s) and corresponding
+    // integrities]": the part numbers for components and the contact details of sources
+    // for replacement spares are **one** data point, given as links. `sparePartsDocument`,
+    // a list of references, carries it, and `componentPartNumbers` and `sparePartsContacts`
+    // keep no row. Any one reference satisfies it.
+    ("sparePartsDocument", M, M, M),
+    // 2(c), data point 48. The typed references supersede the bare `disassemblyInstructionsUrl`.
+    ("dismantlingInformationDocument", M, M, M),
+    // 2(d), data point 49, and 3, data point 50. The typed references supersede the texts
+    // `safetyMeasures` and `testReportResults`, which have no row.
+    ("safetyMeasuresDocument", M, M, M),
+    ("testReportDocument", M, M, M),
     // ── Annex XIII point 4 — the individual-battery tier ───────────────────
-    // 4(a): mandatory for EV and LMT, "if applicable" for industrial.
+    // 4(a), data points 51 to 60, the ten members of `DynamicPerformance`: mandatory for EV
+    // and LMT. For industrial batteries version 2.0 said "if applicable", and version 4
+    // says "only for rechargeable batteries" (data points 52 to 56 and 60), "same as data
+    // point 11 (capacity); only for rechargeable batteries" (51), "only for rechargeable
+    // batteries, if applicable" (57 and 58) and "only for rechargeable batteries and
+    // except for non-cycle applications" (59). Each is a fact about the individual
+    // battery that no schema can decide, so the level is the same, `Conditional`.
+    // Data points 57 and 58 are "if applicable" for EV and LMT too, inside the block.
     ("dynamicPerformance", M, M, C),
-    // 4(b): the two disjoint state-of-health lists. Which parameter set applies
-    // is `degradation::annex_vii_parameter_set_for`; that the block is owed at
-    // all is here.
+    // 4(b), data points 61 to 66: the two disjoint state-of-health lists. Which parameter
+    // set applies is `degradation::annex_vii_parameter_set_for`; that the block is owed
+    // at all is here. For industrial batteries version 2.0 said "if applicable" and
+    // version 4 says, for data points 62 to 66, "only for stationary battery energy
+    // storage systems and if they have a battery management system": the level stays
+    // `Conditional`.
     ("stateOfHealth", M, M, C),
+    // **`expectedLifetime` has no row, and that is deliberate.** Annex XIII point 4(b)
+    // asks only for "information on the state of health of the battery pursuant to
+    // Article 14", and the guidance's state-of-health data points cover the parameters
+    // of Annex VII Part A only. Annex VII Part B, the expected lifetime parameters of
+    // stationary and LMT batteries (the dates of manufacture and of putting into
+    // service, energy and capacity throughput, harmful events, and full equivalent
+    // cycles), is a duty Article 14(1) places on the battery management system, not a
+    // passport data point: no data point of the guidance carries it. Part B items the
+    // guidance does carry elsewhere keep their own rows (the date of manufacture, the
+    // charge and discharge cycles, the negative events). The field stays optional, so a
+    // passport may state it. The CIRPASS-2 data set, whose basis predates the guidance,
+    // asks for the Part B items for LMT batteries, which is a difference between the two
+    // sources and not a gap in this table. Do not add a row on the strength of it.
+    // Source: guidance version 4, data points 61 to 66 under Annex XIII point 4(b).
+    //
+    // 4(c), data point 67: the status of the battery, mandatory for all three.
     ("batteryStatus", M, M, M),
-    // 4(d): "if applicable" for every category.
+    // 4(d), data points 68 to 71: version 2.0 said "if applicable" and version 4 says
+    // "applicable as soon as the battery starts to be used", for every category. The level
+    // stays `Conditional`: that the battery has started to be used is a fact this table
+    // does not see.
     ("usageHistory", C, C, C),
 ];
 
+/// Groups of fields of which **any one** meets the point they share.
+///
+/// Every member has a row of its own, so the answer by name is still its category's. What
+/// changes is the question *"which fields must a passport carry"*: a member is not owed by
+/// itself, and the group is owed once, met by a member that is present and not blank. A
+/// group is owed for a category when each of its members is mandatory there, which is the
+/// same answer for all three today.
+const ANY_ONE_OF: &[&[&str]] = &[&[
+    "batteryModelId",
+    "batteryProductNumber",
+    "batteryOtherIdentificationElement",
+]];
+
 /// The answer for a row the table cannot give alone, or `None` for a row it can.
 ///
-/// One row today: guidance row 19, `dueDiligenceUrl`, for all three categories.
+/// One row today: guidance data point 19, `dueDiligenceUrl`, for all three categories.
 /// The answer is the same for each because Art. 48(1) names "batteries" without
-/// distinguishing them.
+/// distinguishing them, and the guidance gives one date for all three.
 fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
     if field != "dueDiligenceUrl" {
         return None;
@@ -260,7 +419,9 @@ fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
 /// What a battery of `battery_type` owes for the passport field `field`.
 ///
 /// `field` is the **wire** name — `expectedLifetimeCycles`, not
-/// `expected_lifetime_cycles` — because this crate is `no_std` and zero-dep and
+/// `expected_lifetime_cycles`. A member of an object is named by its dotted path
+/// from the top of the data, `wasteBatteryManagement.separateCollectionPoints`,
+/// where the block's members are owed one by one. It is the wire name because this crate is `no_std` and zero-dep and
 /// is consumed both by the domain types and by the Wasm product group plugins, which
 /// see JSON and never the Rust struct.
 ///
@@ -311,16 +472,40 @@ fn requirements(
     })
 }
 
-/// Every field this category must carry, in table order.
+/// Every field this category must carry, in table order. A name may be a dotted
+/// path to a member of an object (see [`annex_xiii_requirement`]), which a caller
+/// reads by walking the path.
 ///
 /// The publish gate's input. Iterating the table rather than exposing it keeps
 /// the rows private, so a caller cannot come to depend on their order or arity.
+///
+/// A field that is one of several alternatives is **not** listed here, because it is not
+/// owed by itself: see [`mandatory_alternatives`].
 pub fn mandatory_fields(
     battery_type: &str,
     facts: BatteryFacts,
 ) -> impl Iterator<Item = &'static str> {
-    requirements(battery_type, facts)
-        .filter_map(|(name, r)| (r == Requirement::Mandatory).then_some(name))
+    requirements(battery_type, facts).filter_map(|(name, r)| {
+        let alternative = ANY_ONE_OF.iter().any(|group| group.contains(&name));
+        (r == Requirement::Mandatory && !alternative).then_some(name)
+    })
+}
+
+/// Every group of fields this category owes **one of**, in table order. The point a group
+/// stands for is met when any one member is present and not blank, where blank text and
+/// `null` count as absent, as for [`mandatory_fields`].
+///
+/// The other half of the publish gate's input. A caller checks each group and names every
+/// member when none is stated.
+pub fn mandatory_alternatives(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static [&'static str]> {
+    ANY_ONE_OF.iter().copied().filter(move |group| {
+        group.iter().all(|field| {
+            annex_xiii_requirement(field, battery_type, facts) == Requirement::Mandatory
+        })
+    })
 }
 
 /// Every field whose answer is [`Requirement::Undetermined`], with the fact it

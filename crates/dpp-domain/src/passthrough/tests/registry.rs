@@ -165,3 +165,30 @@ fn an_empty_registry_falls_back_for_everything() {
         ComplianceStatus::PassthroughNoValidation
     );
 }
+
+#[test]
+fn an_unread_payload_is_refused_before_the_bare_passthrough_fallback() {
+    let registry = PassthroughRegistry::empty();
+    let unread = ProductGroupData::Unread {
+        product_group: ProductGroup::Electronics,
+        payload: serde_json::json!({
+            "productGroup": "electronics",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "GTIN check digit failed".to_owned(),
+    };
+
+    let error = registry
+        .compute("electronics", &unread, None)
+        .expect_err("unread data cannot receive a passthrough compliance status");
+    assert_eq!(
+        error.kind,
+        crate::compliance::ComplianceErrorKind::InvalidInput
+    );
+    assert!(error.message.contains("not evaluated"), "{}", error.message);
+    assert!(
+        error.message.contains("GTIN check digit failed"),
+        "{}",
+        error.message
+    );
+}

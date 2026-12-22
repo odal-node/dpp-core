@@ -34,6 +34,9 @@ pub struct PolicyDecision {
 /// chain of object keys leading to it — so a leaf name shared by a restricted
 /// and a public object is no longer forced to mean one thing in both.
 ///
+/// A language map is the exception: its keys are languages, not fields, so the walk stops at it and
+/// its field's class covers it whole ([`ProductGroupAccessPolicy::is_language_map`]).
+///
 /// Visibility is a lattice, not a threshold: an `Authority` is not a superset of
 /// a `LegitimateInterest` holder. Individual-item data (Annex XIII point 4) is
 /// withheld from authorities, and conformity evidence (point 3) is withheld from
@@ -70,13 +73,17 @@ pub fn filter_by_audience_in_scope(
     root_scope: DocumentScope,
 ) -> PolicyDecision {
     let mut redacted_fields = Vec::new();
-    let mut segments: Vec<String> = Vec::new();
+    let mut segments: Vec<Option<String>> = Vec::new();
+    let payload_from = match root_scope {
+        DocumentScope::ProductGroupData => Some(0),
+        DocumentScope::Envelope => None,
+    };
     let filtered_data = filter_value(
         data,
         policy,
         audience,
         "",
-        root_scope,
+        payload_from,
         &mut segments,
         &mut redacted_fields,
     );
@@ -113,17 +120,33 @@ fn visible_personal_data(
     )
 }
 
+/// `payload_from` is how many of `segments` lead to the product group's payload, once the walk is
+/// inside it, so what follows them is a position in that payload. `None` while still in the envelope.
+///
+/// A segment is an object key, or `None` for a step into an array.
 fn filter_value(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
     prefix: &str,
-    scope: DocumentScope,
-    segments: &mut Vec<String>,
+    payload_from: Option<usize>,
+    segments: &mut Vec<Option<String>>,
     redacted: &mut Vec<String>,
 ) -> serde_json::Value {
+    let scope = match payload_from {
+        Some(_) => DocumentScope::ProductGroupData,
+        None => DocumentScope::Envelope,
+    };
     match data {
         serde_json::Value::Object(map) => {
+            // One value, already covered by the class of the field that holds it.
+            if let Some(from) = payload_from {
+                let position: Vec<Option<&str>> =
+                    segments[from..].iter().map(Option::as_deref).collect();
+                if policy.is_language_map(&position, data) {
+                    return data.clone();
+                }
+            }
             let mut filtered = serde_json::Map::new();
             for (key, value) in map {
                 // A root proof is a compact JWS that carries its own payload, which
@@ -144,8 +167,8 @@ fn filter_value(
                 // The classification path is object keys only. `prefix` carries
                 // array indices too, because it is what a redaction is *reported*
                 // as, and a reader needs the index to find the element.
-                segments.push(key.clone());
-                let borrowed: Vec<&str> = segments.iter().map(String::as_str).collect();
+                segments.push(Some(key.clone()));
+                let borrowed: Vec<&str> = segments.iter().flatten().map(String::as_str).collect();
                 let class = policy.disclosure_for_path(&borrowed, scope);
                 drop(borrowed);
                 // The key itself is classified in the scope it *sits* in; its
@@ -154,13 +177,8 @@ fn filter_value(
                 // an envelope field — it is the passport's, not the product
                 // group's, and a schema must not be able to reclassify the
                 // container it is carried in.
-                let child_scope = if scope == DocumentScope::ProductGroupData
-                    || key.as_str() == PRODUCT_GROUP_DATA
-                {
-                    DocumentScope::ProductGroupData
-                } else {
-                    DocumentScope::Envelope
-                };
+                let child_payload_from =
+                    payload_from.or_else(|| (key == PRODUCT_GROUP_DATA).then_some(segments.len()));
                 if audience.may_see(class) {
                     let statements;
                     let value = if key == PERSONAL_DATA
@@ -179,7 +197,7 @@ fn filter_value(
                             policy,
                             audience,
                             &path,
-                            child_scope,
+                            child_payload_from,
                             segments,
                             redacted,
                         ),
@@ -192,22 +210,25 @@ fn filter_value(
             serde_json::Value::Object(filtered)
         }
         // An array does not change scope: its items are the same thing its key
-        // was, indexed. It adds no classification segment either — an element
-        // sits exactly where its key sits — so `segments` is passed through
-        // untouched while `prefix` gains the index for reporting.
+        // was, indexed. It adds no classification key either — an element sits
+        // exactly where its key sits — so its segment is one the classification
+        // skips and only a language map's position reads, while `prefix` gains
+        // the index for reporting.
         serde_json::Value::Array(items) => {
             let mut out = Vec::with_capacity(items.len());
+            segments.push(None);
             for (i, item) in items.iter().enumerate() {
                 out.push(filter_value(
                     item,
                     policy,
                     audience,
                     &format!("{prefix}[{i}]"),
-                    scope,
+                    payload_from,
                     segments,
                     redacted,
                 ));
             }
+            segments.pop();
             serde_json::Value::Array(out)
         }
         other => other.clone(),

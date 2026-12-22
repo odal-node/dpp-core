@@ -50,6 +50,21 @@
 //! nothing about any other vocabulary: that mapping is a separate decision, and
 //! `dpp-vocab` is where such a claim would be recorded.
 //!
+//! # Language maps
+//!
+//! A property marked `"x-multilingual": true` holds a language map: an object from a
+//! language tag to the text in that language. Its term is defined with
+//! `"@container": "@language"`, so a processor reads each key as the language of its
+//! value, and the object is not read as a node with members of its own. The schema's
+//! `propertyNames` and `additionalProperties` describe the keys and the texts of that map,
+//! and are the one place this reader does not treat them as a construct it cannot follow.
+//! A marked property declares no members, and the reader refuses one that does.
+//!
+//! The context is one scope for every version of every group, so a position has one
+//! definition. If a schema marks a position as a language map and another declares the
+//! same position without the mark, or with members, the two cannot both be right about how
+//! the value is read, and the build fails rather than choosing one.
+//!
 //! # What is not generated
 //!
 //! - `productIdentifier`. Its terms are written by hand, in the base context,
@@ -62,6 +77,7 @@
 
 use std::collections::BTreeMap;
 
+use dpp_domain::localized_text::marks_language_map;
 use dpp_domain::schemas::VersionedSchemaRegistry;
 use serde_json::{Map, Value, json};
 
@@ -76,8 +92,9 @@ const IRI_PREFIX: &str = "dpp:productGroupData.";
 /// defect this module exists to prevent, so meeting one is a build failure
 /// rather than something skipped.
 ///
-/// None is used by any embedded schema today; the list is what makes adding one
-/// a decision instead of an accident.
+/// None is used by any embedded schema today, except that a language map, marked
+/// `x-multilingual`, describes its keys with `propertyNames`; the list is what makes adding
+/// one a decision instead of an accident.
 const UNSUPPORTED: &[&str] = &[
     "patternProperties",
     "propertyNames",
@@ -94,6 +111,12 @@ const UNSUPPORTED: &[&str] = &[
 #[derive(Default)]
 struct Field {
     members: BTreeMap<String, Field>,
+    /// The first schema that marks this position as a language map, and how many
+    /// declarations have marked it.
+    language_map: Option<String>,
+    marks: usize,
+    /// The first schema that declares this position and does not mark it.
+    plain: Option<String>,
 }
 
 /// The context attached to `productGroupData`: one term per field of every
@@ -137,6 +160,12 @@ fn collect(schema: &Value, root: &Value, label: &str, into: &mut Field, active: 
         return;
     };
 
+    if marks_language_map(object).unwrap_or_else(|reason| panic!("{label} {reason}")) {
+        into.language_map.get_or_insert_with(|| label.to_owned());
+        into.marks += 1;
+        return;
+    }
+
     for keyword in UNSUPPORTED {
         assert!(
             !object.contains_key(*keyword),
@@ -176,13 +205,14 @@ fn collect(schema: &Value, root: &Value, label: &str, into: &mut Field, active: 
                 "{label} declares a field named `{name}`, which is a keyword, a compact IRI or \
                  ambiguous in a dotted path, and cannot be a term"
             );
-            collect(
-                member,
-                root,
-                label,
-                into.members.entry(name.clone()).or_default(),
-                active,
-            );
+            let field = into.members.entry(name.clone()).or_default();
+            let marks_before = field.marks;
+            collect(member, root, label, field, active);
+            // A declaration that did not mark the position is a plain one, whatever its
+            // type: a position that is both is one definition cannot describe.
+            if field.marks == marks_before && field.plain.is_none() {
+                field.plain = Some(label.to_owned());
+            }
         }
     }
 
@@ -226,6 +256,20 @@ fn scope(field: &Field, path: &str) -> Map<String, Value> {
             format!("{path}.{name}")
         };
         let iri = format!("{IRI_PREFIX}{member_path}");
+        if let Some(language_map) = &member.language_map {
+            if let Some(plain) = &member.plain {
+                panic!(
+                    "{language_map} marks `{member_path}` as a language map, and {plain} \
+                     declares the same position without the mark, so the one definition the \
+                     context holds for it would misread the value in one of them"
+                );
+            }
+            terms.insert(
+                name.clone(),
+                json!({ "@id": iri, "@container": "@language" }),
+            );
+            continue;
+        }
         let definition = if member.members.is_empty() {
             json!(iri)
         } else {

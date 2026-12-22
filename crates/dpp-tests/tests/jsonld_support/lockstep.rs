@@ -36,12 +36,18 @@ fn is_literal(definition: &Value) -> bool {
     definition.get("@type") == Some(&Value::String("@json".into()))
 }
 
+/// Whether a term is a language map, whose keys are the languages of its values and so are
+/// data, not terms.
+fn is_language_map(definition: &Value) -> bool {
+    definition.get("@container") == Some(&Value::String("@language".into()))
+}
+
 /// Walk `document` and `scope` together, reporting each key the scope has no term
 /// for at that position.
 ///
 /// A key with members must be defined with a scoped context of its own, because
 /// the scope above it does not propagate; one without need only be defined. A key
-/// typed `@json` is not descended into.
+/// typed `@json`, and a key defined as a language map, are not descended into.
 ///
 /// Every object a key holds is walked, array elements included, so a key that only a
 /// later element carries is reported. A path that several elements repeat is
@@ -62,7 +68,7 @@ pub fn missing_terms(
             report(out, here);
             continue;
         };
-        if is_literal(definition) {
+        if is_literal(definition) || is_language_map(definition) {
             continue;
         }
         for members in objects_of(value) {

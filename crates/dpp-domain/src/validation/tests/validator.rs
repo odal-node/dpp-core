@@ -3,7 +3,7 @@
 
 use super::super::*;
 use crate::field_error::FieldError;
-use crate::product_group::{BatteryData, FibreEntry, ProductGroupData, TextileData};
+use crate::product_group::{BatteryData, FibreEntry, ProductGroup, ProductGroupData, TextileData};
 use crate::schemas::VersionedSchemaRegistry;
 use semver::Version;
 
@@ -371,4 +371,22 @@ fn product_group_unknown_to_catalog_and_registry_is_still_refused() {
             .is_err(),
         "a product_group with neither a schema nor a validator must fail closed"
     );
+}
+
+#[test]
+fn unread_product_group_data_is_not_evaluated_or_passed_vacuously() {
+    let data = ProductGroupData::Unread {
+        product_group: ProductGroup::Battery,
+        payload: serde_json::json!({
+            "productGroup": "battery",
+            "productIdentifier": { "scheme": "gs1", "gtin": "09506000134351" }
+        }),
+        reason: "the GTIN check digit is invalid".to_owned(),
+    };
+
+    let error = validate_product_group_data(&data)
+        .expect_err("a payload without typed fields cannot pass validation");
+    assert_eq!(error.errors.len(), 1);
+    assert_eq!(error.errors[0].field, "/productGroupData");
+    assert!(error.errors[0].message.contains("not evaluated"));
 }

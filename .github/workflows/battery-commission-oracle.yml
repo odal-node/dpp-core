@@ -33,6 +33,11 @@
 #     and stays green; the job fails when the recorded baseline changes, so a change that moves it
 #     (the projection, a new schema version) edits the file on purpose.
 #
+#   - the crosswalk. Every property path of CIRPASS-2's shapes has an entry in `crosswalk.json` naming the core
+#     path that carries it (or why none does), and every core path an entry names is one the current battery
+#     schema, or core's JSON-LD context for the envelope, declares. It is checked both ways, and the controls
+#     plant each way it can fail.
+#
 # It states results. It does not claim conformance to anything: see the README beside the oracle.
 #
 # Deliberately **not** path-filtered. A filtered check never reports on a PR that does not touch
@@ -115,13 +120,15 @@ jobs:
           git -C target/battery-commission/inputs/commission-copy rev-parse HEAD
           sha256sum .github/oracle/battery-commission/commission-1.0.0.sha256
 
-      - name: Judge the controls and the baseline
+      - name: Judge the controls, the baseline and the crosswalk
         run: >-
           java -cp ".github/oracle/battery-commission/target/classes:.github/oracle/battery-commission/target/lib/*"
           io.odalnode.oracle.BatteryCommissionOracle
           --inputs target/battery-commission/inputs
           --corpus target/jsonld-oracle/corpus.json
           --expected .github/oracle/battery-commission/expected.json
+          --crosswalk .github/oracle/battery-commission/crosswalk.json
+          --battery-schemas crates/dpp-domain/schemas/battery
           --out target/battery-commission/results
 
       # Kept so a failure can be read without re-running locally: every outcome with the detail

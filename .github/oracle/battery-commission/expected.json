@@ -28,6 +28,33 @@
       },
       "no-unique-product-identifier" : {
         "v3" : [ "attribute-6", "attribute-7", "attribute-8" ]
+      },
+      "unhandled-inverse-path" : {
+        "v3" : [ "unhandled-construct:sh:inversePath" ]
+      },
+      "unhandled-sh-and" : {
+        "v3" : [ "unhandled-construct:sh:and" ]
+      },
+      "crosswalk-missing-entry" : {
+        "v3" : [ "missing-entry" ]
+      },
+      "crosswalk-stale-entry" : {
+        "v3" : [ "stale-entry" ]
+      },
+      "crosswalk-unknown-battery-path" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-unknown-envelope-path" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-unknown-prefix" : {
+        "v3" : [ "unknown-core-path" ]
+      },
+      "crosswalk-wrong-requires-flag" : {
+        "v3" : [ "wrong-requires-flag" ]
+      },
+      "crosswalk-two-outcomes" : {
+        "v3" : [ "malformed-entry" ]
       }
     },
     "vacuous" : {
@@ -43,22 +70,10 @@
         "v3" : [ "attribute-50", "attribute-53" ]
       }
     },
-    "tracked" : [ {
-      "issues" : [ "#787", "#814" ],
-      "messages" : [ "SEM-BAT-MSG-046" ]
-    }, {
-      "issues" : [ "#788" ],
-      "messages" : [ "SEM-BAT-MSG-078" ]
-    }, {
-      "issues" : [ "#814" ],
-      "messages" : [ "SEM-BAT-MSG-025", "SEM-BAT-MSG-032", "SEM-BAT-MSG-034", "SEM-BAT-MSG-059" ]
-    }, {
-      "issues" : [ "#810" ],
-      "messages" : [ "SEM-BAT-MSG-045", "SEM-BAT-MSG-060", "SEM-BAT-MSG-061", "SEM-BAT-MSG-062", "SEM-BAT-MSG-063" ]
-    }, {
-      "issues" : [ "#811" ],
-      "messages" : [ "SEM-BAT-MSG-075", "SEM-BAT-MSG-076" ]
-    } ]
+    "crosswalk" : {
+      "v3" : "CONSISTENT"
+    },
+    "tracked" : [ ]
   },
   "observations" : {
     "v1/baseline/a-framed-battery-passport" : {
@@ -82,6 +97,10 @@
       "messages" : "SEM-BAT-MSG-001 SEM-BAT-MSG-005 SEM-BAT-MSG-009 SEM-BAT-MSG-010 SEM-BAT-MSG-016 SEM-BAT-MSG-020 SEM-BAT-MSG-021 SEM-BAT-MSG-022 SEM-BAT-MSG-023 SEM-BAT-MSG-024 SEM-BAT-MSG-025 SEM-BAT-MSG-026 SEM-BAT-MSG-027 SEM-BAT-MSG-028 SEM-BAT-MSG-029 SEM-BAT-MSG-030 SEM-BAT-MSG-031 SEM-BAT-MSG-032 SEM-BAT-MSG-033 SEM-BAT-MSG-034 SEM-BAT-MSG-037 SEM-BAT-MSG-038 SEM-BAT-MSG-039 SEM-BAT-MSG-040 SEM-BAT-MSG-041 SEM-BAT-MSG-043 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-BAT-MSG-063 SEM-BAT-MSG-064 SEM-BAT-MSG-065 SEM-BAT-MSG-066 SEM-BAT-MSG-067 SEM-BAT-MSG-068 SEM-BAT-MSG-069 SEM-BAT-MSG-072 SEM-BAT-MSG-073 SEM-BAT-MSG-074 SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-077 SEM-BAT-MSG-078 SEM-BAT-MSG-081 SEM-BAT-MSG-082 SEM-BAT-MSG-089 SEM-BAT-MSG-090 SEM-BAT-MSG-091 SEM-MSG-001 SEM-MSG-002 SEM-MSG-003 SEM-MSG-005 SEM-MSG-006 SEM-MSG-009"
     },
     "v1/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.11.0" : {
+      "verdict" : "INVALID",
+      "messages" : "SEM-BAT-MSG-001 SEM-BAT-MSG-005 SEM-BAT-MSG-009 SEM-BAT-MSG-010 SEM-BAT-MSG-016 SEM-BAT-MSG-020 SEM-BAT-MSG-021 SEM-BAT-MSG-022 SEM-BAT-MSG-023 SEM-BAT-MSG-024 SEM-BAT-MSG-025 SEM-BAT-MSG-026 SEM-BAT-MSG-027 SEM-BAT-MSG-028 SEM-BAT-MSG-029 SEM-BAT-MSG-030 SEM-BAT-MSG-031 SEM-BAT-MSG-032 SEM-BAT-MSG-033 SEM-BAT-MSG-034 SEM-BAT-MSG-037 SEM-BAT-MSG-038 SEM-BAT-MSG-039 SEM-BAT-MSG-040 SEM-BAT-MSG-041 SEM-BAT-MSG-043 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-BAT-MSG-063 SEM-BAT-MSG-064 SEM-BAT-MSG-065 SEM-BAT-MSG-066 SEM-BAT-MSG-067 SEM-BAT-MSG-068 SEM-BAT-MSG-069 SEM-BAT-MSG-072 SEM-BAT-MSG-073 SEM-BAT-MSG-074 SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-077 SEM-BAT-MSG-078 SEM-BAT-MSG-081 SEM-BAT-MSG-082 SEM-BAT-MSG-089 SEM-BAT-MSG-090 SEM-BAT-MSG-091 SEM-MSG-001 SEM-MSG-002 SEM-MSG-003 SEM-MSG-005 SEM-MSG-006 SEM-MSG-009"
+    },
+    "v1/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.12.0" : {
       "verdict" : "INVALID",
       "messages" : "SEM-BAT-MSG-001 SEM-BAT-MSG-005 SEM-BAT-MSG-009 SEM-BAT-MSG-010 SEM-BAT-MSG-016 SEM-BAT-MSG-020 SEM-BAT-MSG-021 SEM-BAT-MSG-022 SEM-BAT-MSG-023 SEM-BAT-MSG-024 SEM-BAT-MSG-025 SEM-BAT-MSG-026 SEM-BAT-MSG-027 SEM-BAT-MSG-028 SEM-BAT-MSG-029 SEM-BAT-MSG-030 SEM-BAT-MSG-031 SEM-BAT-MSG-032 SEM-BAT-MSG-033 SEM-BAT-MSG-034 SEM-BAT-MSG-037 SEM-BAT-MSG-038 SEM-BAT-MSG-039 SEM-BAT-MSG-040 SEM-BAT-MSG-041 SEM-BAT-MSG-043 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-BAT-MSG-063 SEM-BAT-MSG-064 SEM-BAT-MSG-065 SEM-BAT-MSG-066 SEM-BAT-MSG-067 SEM-BAT-MSG-068 SEM-BAT-MSG-069 SEM-BAT-MSG-072 SEM-BAT-MSG-073 SEM-BAT-MSG-074 SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-077 SEM-BAT-MSG-078 SEM-BAT-MSG-081 SEM-BAT-MSG-082 SEM-BAT-MSG-089 SEM-BAT-MSG-090 SEM-BAT-MSG-091 SEM-MSG-001 SEM-MSG-002 SEM-MSG-003 SEM-MSG-005 SEM-MSG-006 SEM-MSG-009"
     },
@@ -313,19 +332,19 @@
       "messages" : ""
     },
     "v1/projection/evb/pub" : {
-      "verdict" : "INVALID",
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/evb/res1" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/evb/res2" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/evb/res3" : {
       "verdict" : "VALID",
@@ -333,19 +352,19 @@
       "messages" : ""
     },
     "v1/projection/ind/pub" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/ind/res1" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/ind/res2" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/ind/res3" : {
       "verdict" : "VALID",
@@ -353,24 +372,24 @@
       "messages" : ""
     },
     "v1/projection/lmt/pub" : {
-      "verdict" : "INVALID",
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/lmt/res1" : {
-      "verdict" : "INVALID",
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/lmt/res2" : {
-      "verdict" : "INVALID",
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v1/projection/lmt/res3" : {
-      "verdict" : "INVALID",
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078"
+      "verdict" : "VALID",
+      "results" : 0,
+      "messages" : ""
     },
     "v2/baseline/a-framed-battery-passport-carrying-every-field-of-schema-1.0.0/as-emitted" : {
       "verdict" : "NOT_APPLICABLE",
@@ -418,6 +437,16 @@
       "messages" : ""
     },
     "v2/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.11.0/commission-context" : {
+      "verdict" : "VIOLATIONS",
+      "focusNodes" : 12,
+      "messages" : "SEM-BAT-MSG-001 SEM-BAT-MSG-005 SEM-BAT-MSG-009 SEM-BAT-MSG-010 SEM-BAT-MSG-016 SEM-BAT-MSG-020 SEM-BAT-MSG-021 SEM-BAT-MSG-022 SEM-BAT-MSG-023 SEM-BAT-MSG-024 SEM-BAT-MSG-025 SEM-BAT-MSG-026 SEM-BAT-MSG-027 SEM-BAT-MSG-028 SEM-BAT-MSG-029 SEM-BAT-MSG-030 SEM-BAT-MSG-031 SEM-BAT-MSG-032 SEM-BAT-MSG-033 SEM-BAT-MSG-034 SEM-BAT-MSG-037 SEM-BAT-MSG-038 SEM-BAT-MSG-039 SEM-BAT-MSG-040 SEM-BAT-MSG-041 SEM-BAT-MSG-043 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-BAT-MSG-063 SEM-BAT-MSG-064 SEM-BAT-MSG-065 SEM-BAT-MSG-066 SEM-BAT-MSG-067 SEM-BAT-MSG-068 SEM-BAT-MSG-069 SEM-BAT-MSG-072 SEM-BAT-MSG-073 SEM-BAT-MSG-074 SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-077 SEM-BAT-MSG-078 SEM-BAT-MSG-081 SEM-BAT-MSG-082 SEM-BAT-MSG-089 SEM-BAT-MSG-090 SEM-BAT-MSG-091 SEM-COM-MSG-013 SEM-MSG-001 SEM-MSG-002 SEM-MSG-003 SEM-MSG-005 SEM-MSG-006 SEM-MSG-009"
+    },
+    "v2/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.12.0/as-emitted" : {
+      "verdict" : "NOT_APPLICABLE",
+      "focusNodes" : 0,
+      "messages" : ""
+    },
+    "v2/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.12.0/commission-context" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 12,
       "messages" : "SEM-BAT-MSG-001 SEM-BAT-MSG-005 SEM-BAT-MSG-009 SEM-BAT-MSG-010 SEM-BAT-MSG-016 SEM-BAT-MSG-020 SEM-BAT-MSG-021 SEM-BAT-MSG-022 SEM-BAT-MSG-023 SEM-BAT-MSG-024 SEM-BAT-MSG-025 SEM-BAT-MSG-026 SEM-BAT-MSG-027 SEM-BAT-MSG-028 SEM-BAT-MSG-029 SEM-BAT-MSG-030 SEM-BAT-MSG-031 SEM-BAT-MSG-032 SEM-BAT-MSG-033 SEM-BAT-MSG-034 SEM-BAT-MSG-037 SEM-BAT-MSG-038 SEM-BAT-MSG-039 SEM-BAT-MSG-040 SEM-BAT-MSG-041 SEM-BAT-MSG-043 SEM-BAT-MSG-045 SEM-BAT-MSG-046 SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062 SEM-BAT-MSG-063 SEM-BAT-MSG-064 SEM-BAT-MSG-065 SEM-BAT-MSG-066 SEM-BAT-MSG-067 SEM-BAT-MSG-068 SEM-BAT-MSG-069 SEM-BAT-MSG-072 SEM-BAT-MSG-073 SEM-BAT-MSG-074 SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-077 SEM-BAT-MSG-078 SEM-BAT-MSG-081 SEM-BAT-MSG-082 SEM-BAT-MSG-089 SEM-BAT-MSG-090 SEM-BAT-MSG-091 SEM-COM-MSG-013 SEM-MSG-001 SEM-MSG-002 SEM-MSG-003 SEM-MSG-005 SEM-MSG-006 SEM-MSG-009"
@@ -765,22 +794,22 @@
       "messages" : ""
     },
     "v2/projection/evb/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/evb/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/evb/res2" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/evb/res3" : {
       "verdict" : "CONFORMS",
@@ -789,22 +818,22 @@
       "messages" : ""
     },
     "v2/projection/ind/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/res2" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/ind/res3" : {
       "verdict" : "CONFORMS",
@@ -813,28 +842,28 @@
       "messages" : ""
     },
     "v2/projection/lmt/pub" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 5,
-      "messages" : "SEM-BAT-MSG-025 SEM-BAT-MSG-032 SEM-BAT-MSG-034 SEM-BAT-MSG-045 SEM-BAT-MSG-046"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/res1" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 4,
-      "messages" : "SEM-BAT-MSG-059 SEM-BAT-MSG-060 SEM-BAT-MSG-061 SEM-BAT-MSG-062"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/res2" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 1,
-      "messages" : "SEM-BAT-MSG-063"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/projection/lmt/res3" : {
-      "verdict" : "VIOLATIONS",
+      "verdict" : "CONFORMS",
       "focusNodes" : 1,
-      "results" : 3,
-      "messages" : "SEM-BAT-MSG-075 SEM-BAT-MSG-076 SEM-BAT-MSG-078"
+      "results" : 0,
+      "messages" : ""
     },
     "v2/vacuous/no-matching-type/ind-pub" : {
       "verdict" : "NOT_APPLICABLE",
@@ -874,6 +903,11 @@
       "messages" : ""
     },
     "v3/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.11.0" : {
+      "verdict" : "NOT_APPLICABLE",
+      "focusNodes" : 0,
+      "messages" : ""
+    },
+    "v3/baseline/a-framed-battery-passport-carrying-every-field-of-schema-2.12.0" : {
       "verdict" : "NOT_APPLICABLE",
       "focusNodes" : 0,
       "messages" : ""
@@ -918,11 +952,91 @@
       "focusNodes" : 0,
       "messages" : ""
     },
+    "v3/crosswalk/cirpass2" : {
+      "verdict" : "CONSISTENT",
+      "results" : 0,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/carried" : {
+      "verdict" : "COUNTED",
+      "results" : 118,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/disagreements" : {
+      "verdict" : "COUNTED",
+      "results" : 35,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/not-carried" : {
+      "verdict" : "COUNTED",
+      "results" : 2,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/out-of-core" : {
+      "verdict" : "COUNTED",
+      "results" : 0,
+      "messages" : ""
+    },
+    "v3/crosswalk/count/paths" : {
+      "verdict" : "COUNTED",
+      "results" : 120,
+      "messages" : ""
+    },
+    "v3/negative/crosswalk-missing-entry/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "missing-entry"
+    },
+    "v3/negative/crosswalk-stale-entry/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "stale-entry"
+    },
+    "v3/negative/crosswalk-two-outcomes/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "malformed-entry"
+    },
+    "v3/negative/crosswalk-unknown-battery-path/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-unknown-envelope-path/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-unknown-prefix/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unknown-core-path"
+    },
+    "v3/negative/crosswalk-wrong-requires-flag/crosswalk" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "wrong-requires-flag"
+    },
     "v3/negative/no-unique-product-identifier/cirpass2/industrial" : {
       "verdict" : "VIOLATIONS",
       "focusNodes" : 5,
       "results" : 3,
       "messages" : "attribute-6 attribute-7 attribute-8"
+    },
+    "v3/negative/unhandled-inverse-path/cirpass2/shapes" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unhandled-construct:sh:inversePath"
+    },
+    "v3/negative/unhandled-sh-and/cirpass2/shapes" : {
+      "verdict" : "VIOLATIONS",
+      "results" : 1,
+      "messages" : "unhandled-construct:sh:and"
+    },
+    "v3/paths/cirpass2" : {
+      "verdict" : "ENUMERATED",
+      "results" : 120,
+      "messages" : ""
     },
     "v3/positive/cirpass2/ev" : {
       "verdict" : "CONFORMS",

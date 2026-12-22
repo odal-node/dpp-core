@@ -34,10 +34,14 @@ enum Place {
     PutIntoServiceDate,
     /// Battery `manufacturingDate`, a `DateTime<Utc>`.
     ManufacturingDate,
+    /// Battery `carbonFootprintDeclaration.review.reviewDate`, a `NaiveDate`.
+    ReviewDate,
     /// Battery `usageHistory.operatingConditions[].recordedAt`, a `DateTime<Utc>`.
     OperatingConditionRecordedAt,
     /// Battery `usageHistory.stateOfCharge[].recordedAt`, a `DateTime<Utc>`.
     StateOfChargeRecordedAt,
+    /// Battery `stateOfHealth.selfDischargeRateSeries[].recordedAt`, a `DateTime<Utc>`.
+    SelfDischargeRecordedAt,
     /// Electronics `firmwareUpdateUntil`, a `DateTime<Utc>`.
     FirmwareUpdateUntil,
 }
@@ -75,6 +79,12 @@ impl Place {
                     }),
                 );
             }
+            Self::ReviewDate => {
+                root.insert(
+                    "carbonFootprintDeclaration".to_owned(),
+                    json!({ "review": { "reviewDate": date } }),
+                );
+            }
             Self::OperatingConditionRecordedAt => {
                 root.insert(
                     "usageHistory".to_owned(),
@@ -85,6 +95,19 @@ impl Place {
                 root.insert(
                     "usageHistory".to_owned(),
                     json!({ "stateOfCharge": [{ "recordedAt": date, "stateOfChargePct": 50.0 }] }),
+                );
+            }
+            Self::SelfDischargeRecordedAt => {
+                root.insert(
+                    "stateOfHealth".to_owned(),
+                    json!({
+                        "parameterSet": "stationaryOrLmt",
+                        "remainingCapacityPct": 90.0,
+                        "selfDischargeRatePctPerMonth": 1.0,
+                        "selfDischargeRateSeries": [
+                            { "recordedAt": date, "value": 1.0, "unit": "percentPerMonth" }
+                        ],
+                    }),
                 );
             }
         }
@@ -103,6 +126,9 @@ const CASES: &[(Place, &str, bool)] = &[
     (Place::StateOfChargeRecordedAt, "yesterday", false),
     (Place::StateOfChargeRecordedAt, "2026-01-01", false),
     (Place::StateOfChargeRecordedAt, "2026-01-01T00:00:00Z", true),
+    (Place::SelfDischargeRecordedAt, "yesterday", false),
+    (Place::SelfDischargeRecordedAt, "2026-01-01", false),
+    (Place::SelfDischargeRecordedAt, "2026-01-01T00:00:00Z", true),
     (Place::FirmwareUpdateUntil, "2030-12-31", false),
     (Place::FirmwareUpdateUntil, "soon", false),
     (Place::FirmwareUpdateUntil, "2030-12-31T00:00:00Z", true),
@@ -112,6 +138,10 @@ const CASES: &[(Place, &str, bool)] = &[
     (Place::PutIntoServiceDate, "2026-02-28", true),
     (Place::ManufacturingDate, "2026-01-01", false),
     (Place::ManufacturingDate, "2026-01-01T00:00:00Z", true),
+    (Place::ReviewDate, "2026-11-31", false),
+    (Place::ReviewDate, "2026-11-30T00:00:00Z", false),
+    (Place::ReviewDate, "last week", false),
+    (Place::ReviewDate, "2026-11-30", true),
 ];
 
 /// The schema's verdict on `data` as one version of a group's product-group data.
@@ -230,6 +260,20 @@ const TYPED_DATES: &[(&str, &str, &str, &str, &str)] = &[
         "recorded_at",
         "battery",
         "/properties/usageHistory/properties/stateOfCharge/items/properties/recordedAt",
+        "date-time",
+    ),
+    (
+        "battery/carbon_footprint_review.rs",
+        "review_date",
+        "battery",
+        "/properties/carbonFootprintDeclaration/properties/review/properties/reviewDate",
+        "date",
+    ),
+    (
+        "battery/self_discharge_reading.rs",
+        "recorded_at",
+        "battery",
+        "/properties/stateOfHealth/oneOf/1/properties/selfDischargeRateSeries/items/properties/recordedAt",
         "date-time",
     ),
     (

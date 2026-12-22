@@ -32,13 +32,17 @@ pub use carbon_footprint::{
     SystemBoundary,
 };
 pub use data::{
-    AluminiumData, BatteryChemistry, BatteryData, BatteryStatus, BatteryType, ConstructionData,
+    AluminiumData, BatteryChemistry, BatteryData, BatteryStatus, BatteryType,
+    CarbonFootprintByStage, CarbonFootprintDeclaration, CarbonFootprintReview,
+    CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError, ConstructionData,
     CriticalRawMaterial, DetergentData, DeviceType, DueDiligenceOperatorScope, DynamicPerformance,
     ElectronicsData, EnergyEfficiencyClass, EnvironmentalReading, ExpectedLifetime, FibreEntry,
-    FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, MaterialComposition,
-    MattressData, ProductGroupData, ProductionRoute, StateOfChargeReading, StateOfHealth,
-    SteelData, SurfactantEntry, SvhcSubstance, TemperatureRange, TextileData, ToyData, TyreData,
-    UnmodelledPayload, UsageHistory,
+    FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
+    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition, MattressData,
+    ProductGroupData, ProductionRoute, SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit,
+    StateOfChargeHistogram, StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry,
+    SvhcSubstance, TemperatureHistogram, TemperatureRange, TextileData, ToyData, TyreData,
+    UnmodelledPayload, UsageHistory, WasteBatteryManagement,
 };
 pub use group::ProductGroup;
 pub use payload::ProductGroupPayload;
