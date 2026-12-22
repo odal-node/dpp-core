@@ -9,7 +9,8 @@ use crate::schemas::VersionedSchemaRegistry;
 use crate::test_support::sample_discard_record;
 use crate::unsold_goods::{
     DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, DeliveryFigure, DiscardRecord,
-    RECORD_SCHEMA_KEY, UnsoldGoodsReport, document_schemas,
+    LINE_DESCRIPTIONS_SCHEMA_KEY, LineDescription, RECORD_SCHEMA_KEY, UnsoldGoodsReport,
+    document_schemas,
 };
 
 /// The first version of the disclosure schema.
@@ -162,21 +163,26 @@ fn the_disclosure_is_not_a_product_group() {
     );
 }
 
-/// The three families of the module under their own keys, every version of each, and
+/// The four families of the module under their own keys, every version of each, and
 /// nothing else in the registry.
 #[test]
-fn the_registry_holds_the_modules_three_families_and_nothing_else() {
+fn the_registry_holds_the_modules_four_families_and_nothing_else() {
     let schemas = document_schemas();
     assert_eq!(
         schemas.product_groups(),
         [
             DELIVERY_FIGURE_SCHEMA_KEY,
             RECORD_SCHEMA_KEY,
+            LINE_DESCRIPTIONS_SCHEMA_KEY,
             DISCLOSURE_SCHEMA_KEY
         ]
     );
     assert_eq!(
         schemas.versions_for(DELIVERY_FIGURE_SCHEMA_KEY),
+        ["1.0.0".parse::<Version>().as_ref().unwrap()]
+    );
+    assert_eq!(
+        schemas.versions_for(LINE_DESCRIPTIONS_SCHEMA_KEY),
         ["1.0.0".parse::<Version>().as_ref().unwrap()]
     );
     assert_eq!(
@@ -245,6 +251,7 @@ fn every_declared_version_has_a_frozen_document_that_still_validates_and_reads()
     frozen_documents_still_validate_and_read::<UnsoldGoodsReport>(DISCLOSURE_SCHEMA_KEY);
     frozen_documents_still_validate_and_read::<DiscardRecord>(RECORD_SCHEMA_KEY);
     frozen_documents_still_validate_and_read::<DeliveryFigure>(DELIVERY_FIGURE_SCHEMA_KEY);
+    frozen_documents_still_validate_and_read::<Vec<LineDescription>>(LINE_DESCRIPTIONS_SCHEMA_KEY);
 }
 
 /// Whether `body` validates against the discard-record schema v1.0.0.
@@ -334,5 +341,45 @@ fn a_record_offered_for_storage_is_held_to_its_shape() {
     ];
     for (why, value) in refused {
         assert!(!records_validate_as_v1(&value), "accepted {why}: {value}");
+    }
+}
+
+/// What the schema of the line descriptions turns away, though the type reads some of
+/// it. Two entries for the same categories are the conversion's to refuse.
+#[test]
+fn a_list_of_descriptions_offered_is_held_to_its_shape() {
+    let validates = |body: &Value| {
+        document_schemas()
+            .validate(
+                LINE_DESCRIPTIONS_SCHEMA_KEY,
+                &"1.0.0".parse().unwrap(),
+                body,
+            )
+            .is_ok()
+    };
+    let entry = |categories: Value| json!([{ "cnCategories": categories, "description": "A" }]);
+    assert!(validates(&json!([])));
+    assert!(validates(&entry(json!(["62", "8418"]))));
+
+    let refused = [
+        ("no category", entry(json!([]))),
+        ("a product's own code", entry(json!(["62034231"]))),
+        ("a category twice", entry(json!(["62", "62"]))),
+        (
+            "an empty wording",
+            json!([{ "cnCategories": ["62"], "description": "" }]),
+        ),
+        ("no wording", json!([{ "cnCategories": ["62"] }])),
+        (
+            "a misspelt property",
+            json!([{ "cnCategories": ["62"], "description": "A", "label": "B" }]),
+        ),
+        (
+            "one entry outside a list",
+            json!({ "cnCategories": ["62"], "description": "A" }),
+        ),
+    ];
+    for (why, value) in refused {
+        assert!(!validates(&value), "accepted {why}: {value}");
     }
 }

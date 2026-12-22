@@ -704,7 +704,8 @@ ESPR Art. 24(2) and Impl. Reg. (EU) 2026/2 Art. 4), how long (`KeepUntil`: the l
 five years after the discard and five years after the disclosure covering it, with that
 disclosure `Pending`, `MadeOn` a date, or `NotOwed`) and `aggregate`, which turns a
 financial year's records into the lines of the table. A line takes the discloser's
-wording (`LineDescriptions`) and is keyed by the record's `reason_label`, a short label
+wording (`LineDescriptions`, sent as a list of `LineDescription`, which has its own schema,
+`line-descriptions` v1.0.0) and is keyed by the record's `reason_label`, a short label
 the operator keeps, not a sentence per record. Whether any of it binds an operator
 depends on its size: `EnterpriseSize::is_exempt_on` follows ESPR Arts. 24(1) and 25(1),
 which both leave out micro and small enterprises and reach medium-sized ones from

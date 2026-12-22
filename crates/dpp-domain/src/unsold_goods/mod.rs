@@ -64,6 +64,8 @@
 //! - [`aggregation`] — [`aggregate`], a year's records into the lines of the
 //!   disclosure; [`exclusion`] is what it leaves out and why; `apportion` is how
 //!   the treatment shares come to exactly 100.
+//! - [`description`] — [`LineDescription`], the discloser's wording for a line as it is
+//!   sent and received, and [`line_descriptions`], which reads a list of them.
 //!
 //! Checking a disclosure the way an authority verifies it (Impl. Reg. (EU) 2026/2
 //! Art. 5(1) and Annex III):
@@ -92,6 +94,7 @@ mod apportion;
 pub mod ban;
 pub mod delivery;
 pub mod derogation_gaps;
+pub mod description;
 pub mod entity;
 pub mod evidence;
 pub mod exclusion;
@@ -124,6 +127,9 @@ pub use delivery::{
 pub use derogation_gaps::{
     MissingDocuments, UndocumentedDerogation, derogations_missing_documents,
 };
+pub use description::{
+    LineDescription, LineDescriptionError, line_description_list, line_descriptions,
+};
 pub use entity::DisclosingEntity;
 pub use evidence::{EvidenceKind, EvidenceRequirement, derogation_evidence};
 pub use exclusion::{ExcludedRecord, ExclusionReason};
@@ -138,7 +144,8 @@ pub use record::DiscardRecord;
 pub use report::UnsoldGoodsReport;
 pub use retention::{Disclosure, KeepUntil, keep_until};
 pub use schemas::{
-    DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, RECORD_SCHEMA_KEY, document_schemas,
+    DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, LINE_DESCRIPTIONS_SCHEMA_KEY,
+    RECORD_SCHEMA_KEY, document_schemas,
 };
 pub use scope::DisclosureScope;
 pub use treatment::WasteTreatmentSplit;

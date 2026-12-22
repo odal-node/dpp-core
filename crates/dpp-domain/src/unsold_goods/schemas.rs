@@ -1,11 +1,16 @@
 //! The versioned JSON Schemas of the unsold-goods disclosure, of the discard
-//! record it is computed from, and of the figure a delivery document states.
+//! record it is computed from, of the figure a delivery document states, and of the
+//! wording a discloser gives its lines.
 //!
-//! Three families: [`DISCLOSURE_SCHEMA_KEY`], the published document;
-//! [`RECORD_SCHEMA_KEY`], the contract for a record offered for storage; and
+//! Four families: [`DISCLOSURE_SCHEMA_KEY`], the published document;
+//! [`RECORD_SCHEMA_KEY`], the contract for a record offered for storage;
 //! [`DELIVERY_FIGURE_SCHEMA_KEY`], the contract for the figure a host takes in for a
 //! delivery or reception document (see
-//! [`DeliveryFigure`](super::delivery::DeliveryFigure)). A record is read back
+//! [`DeliveryFigure`](super::delivery::DeliveryFigure)); and
+//! [`LINE_DESCRIPTIONS_SCHEMA_KEY`], the contract for the descriptions a host takes in
+//! (see [`LineDescription`](super::LineDescription)). What the module computes and a
+//! host only shows, such as [`Aggregation`](super::Aggregation), has no schema: nobody
+//! hands one in. A record is read back
 //! more leniently than its schema admits (a malformed CN code stays readable and is
 //! reported), so the schema is where a new record is held to the shape and a stored
 //! one never is.
@@ -58,6 +63,9 @@ pub const RECORD_SCHEMA_KEY: &str = "discard-record";
 /// The key the delivery figure's schema versions are held under.
 pub const DELIVERY_FIGURE_SCHEMA_KEY: &str = "delivery-figure";
 
+/// The key the schema versions of a list of line descriptions are held under.
+pub const LINE_DESCRIPTIONS_SCHEMA_KEY: &str = "line-descriptions";
+
 /// Every version of every schema in the module, as (key, version, schema),
 /// compiled into the crate so that a published crate carries its own schemas.
 const EMBEDDED: &[(&str, &str, &str)] = &[
@@ -81,10 +89,16 @@ const EMBEDDED: &[(&str, &str, &str)] = &[
         "1.0.0",
         include_str!("../../document-schemas/delivery-figure/v1.0.0.json"),
     ),
+    (
+        LINE_DESCRIPTIONS_SCHEMA_KEY,
+        "1.0.0",
+        include_str!("../../document-schemas/line-descriptions/v1.0.0.json"),
+    ),
 ];
 
 /// A registry holding the module's schema versions — the disclosure's, the
-/// discard record's and the delivery figure's — and nothing else.
+/// discard record's, the delivery figure's and the line descriptions' — and nothing
+/// else.
 #[must_use]
 pub fn document_schemas() -> VersionedSchemaRegistry {
     VersionedSchemaRegistry::from_entries(

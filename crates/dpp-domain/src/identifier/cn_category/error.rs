@@ -3,7 +3,7 @@
 use thiserror::Error;
 
 /// Error from constructing a [`CnCategory`](super::CnCategory).
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum CnCategoryError {
     /// Not 2 or 4 ASCII digits.
