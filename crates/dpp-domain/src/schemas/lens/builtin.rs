@@ -278,6 +278,19 @@ pub(super) fn builtin_lenses() -> Vec<Lens> {
             pass_through,
         ),
         Lens::new(
+            "battery",
+            Version::new(2, 11, 0),
+            Version::new(2, 12, 0),
+            false,
+            "v2.12.0 adds keys beside the ones it improves on and changes none of them: typed \
+             references to documents, the ten waste-battery items, the list of chemical \
+             symbols and the plain-text detailed composition. A document written against \
+             v2.11.0 carries none of the new keys and reads as it was written, with its \
+             bare references, its one waste-battery text and its one symbol under their \
+             own names, so it passes through untouched.",
+            pass_through,
+        ),
+        Lens::new(
             "construction",
             Version::new(1, 1, 0),
             Version::new(1, 2, 0),

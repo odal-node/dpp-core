@@ -95,8 +95,9 @@ pub enum AasDataType {
 /// which is a different failure from `unit`: a wrong *type* on a real member is
 /// caught by the schema gate, where an unknown member name is not. It is removed
 /// rather than retyped because a correctly-typed field nothing writes is
-/// speculative; add it back as `Vec<LangStringTextType>` when something needs to
-/// describe an element.
+/// speculative; add it back as `Vec<AasLangString>` when something needs to
+/// describe an element. [`AasLangString`] is that `LangStringTextType`, added for
+/// [`AasMultiLanguageProperty`], which is the first thing to need it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AasProperty {
@@ -105,6 +106,31 @@ pub struct AasProperty {
     /// Value serialised as a string (AAS convention for all types).
     pub value: String,
     /// Semantic identifier per IDTA AAS Part 1 §5.3.11 Reference type.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub semantic_id: Option<AasSemId>,
+}
+
+/// An AAS `LangStringTextType`: a text and the language it is written in.
+///
+/// IDTA AAS Part 1 types the `language` as a BCP 47 tag and the `text` as a non-empty string.
+/// A language string set states each language once, and a text keyed by language holds one
+/// entry for each tag, so a set built from one never repeats a language.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AasLangString {
+    pub language: String,
+    pub text: String,
+}
+
+/// An AAS MultiLanguageProperty: a text stated in one or more languages.
+///
+/// `value` is a non-empty array of [`AasLangString`], so a property is never built with none:
+/// the builder takes a text that holds at least one entry.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AasMultiLanguageProperty {
+    pub id_short: String,
+    pub value: Vec<AasLangString>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub semantic_id: Option<AasSemId>,
 }
@@ -149,11 +175,12 @@ impl AasReference {
     }
 }
 
-/// AAS SubmodelElement — a property, collection, or external reference.
+/// AAS SubmodelElement: a property, a text by language, a collection, or an external reference.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "modelType")]
 pub enum AasSubmodelElement {
     Property(AasProperty),
+    MultiLanguageProperty(AasMultiLanguageProperty),
     SubmodelElementCollection(AasCollection),
     /// Named for the metamodel class, because the variant name *is* the wire
     /// `modelType`. `Reference` is a different thing in AAS — the pointer type

@@ -128,8 +128,22 @@ fn collect_marks(
 /// Like [`Passport::validate`], this states what a record must meet to be
 /// written. A passport fetched from another operator is signed and cannot be
 /// changed by anyone; judge it by its signature.
+///
+/// An [`Unread`](crate::product_group::ProductGroupData::Unread) payload returns
+/// a `/productGroupData` error marked `not evaluated`; missing typed fields are
+/// not treated as an empty personal-data declaration.
 #[must_use]
 pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
+    if let Some(crate::product_group::ProductGroupData::Unread { reason, .. }) =
+        passport.product_group_data.as_ref()
+    {
+        return vec![FieldError {
+            field: "/productGroupData".to_owned(),
+            message: format!(
+                "not evaluated: this build could not deserialize the stored payload as typed data: {reason}"
+            ),
+        }];
+    }
     let key = passport.product_group.catalog_key();
     let marks = default_catalog()
         .current_schema_version(key)

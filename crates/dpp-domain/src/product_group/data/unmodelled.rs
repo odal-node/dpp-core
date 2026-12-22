@@ -81,6 +81,12 @@ impl UnmodelledPayload {
 /// other three are named differently by each act, or not defined at all, so
 /// no key in an untyped object can be taken to mean them.
 impl ProductGroupPayload for UnmodelledPayload {
+    /// An untyped payload: no key in it can be taken to be an actor identifier, so
+    /// none is named, as for the questions below.
+    fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        Vec::new()
+    }
+
     fn product_identifier(&self) -> Option<&ProductIdentifier> {
         self.identifier.as_ref()
     }

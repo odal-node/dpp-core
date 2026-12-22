@@ -52,6 +52,45 @@ fn a_statement_about_individual_data_goes_only_to_a_legitimate_interest() {
     assert!(!sees_statement(&passport, Audience::Authority));
 }
 
+/// The successor of the negative events, one text keyed by language, is individual data as the
+/// key it supersedes is: its statement goes to a legitimate interest alone, and the text is
+/// served whole to that audience and to no other.
+#[test]
+fn the_successor_of_the_negative_events_is_individual_data_too() {
+    let mut passport = with_statement(
+        ProductGroup::Battery,
+        "2.12.0",
+        "usageHistory.negativeEventsDescription",
+    );
+    if let Some(ProductGroupData::Battery(battery)) = passport.product_group_data.as_mut() {
+        battery.usage_history = Some(Box::new(crate::product_group::UsageHistory {
+            negative_events_description: Some(crate::test_support::sample_text(
+                "Collision; pack housing deformed",
+            )),
+            ..crate::product_group::UsageHistory::default()
+        }));
+    }
+    assert!(!sees_statement(&passport, Audience::Public));
+    assert!(sees_statement(&passport, Audience::LegitimateInterest));
+    assert!(!sees_statement(&passport, Audience::Authority));
+
+    for (audience, sees) in [
+        (Audience::Public, false),
+        (Audience::Authority, false),
+        (Audience::LegitimateInterest, true),
+    ] {
+        let view = redact_passport(&passport, audience).0;
+        let events = view["productGroupData"]
+            .get("usageHistory")
+            .and_then(|usage| usage.get("negativeEventsDescription"));
+        assert_eq!(
+            events.cloned(),
+            sees.then(|| serde_json::json!({ "en-IE": "Collision; pack housing deformed" })),
+            "{audience:?}"
+        );
+    }
+}
+
 /// The textile repair log is public, and its statement still is not: whether
 /// personal data about one item exists is not the public's to learn.
 #[test]

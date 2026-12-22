@@ -22,6 +22,8 @@ import tools.jackson.databind.JsonNode;
  *   <li>{@code vacuous}: per control and gate, the verdict an input that matches nothing must get.
  *   <li>{@code assumption}: per control and gate, the message ids and the verdict of an input whose
  *       only differences are ones a template assumes.
+ *   <li>{@code crosswalk}: per gate, the verdict the committed crosswalk must get, {@code CONSISTENT}. Like the
+ *       positive controls, it holds whatever the recorded outcomes say.
  *   <li>{@code tracked}: the gaps a projected document may still fail on, one rule per gap, each naming
  *       the open GitHub issues that track it and the message ids it accounts for. A projected document
  *       that fails on an id no rule names fails the run, and so does a rule naming an id that no
@@ -83,6 +85,13 @@ final class Controls {
                         }
                     }
                 }
+                case "crosswalk" -> {
+                    String want = rules.path("crosswalk").path(o.gate()).asString("");
+                    if (!want.equals(o.verdict())) {
+                        failures.add("crosswalk " + o.id() + " is " + o.verdict() + ", must be " + want + ": "
+                            + o.detail());
+                    }
+                }
                 default -> {}
             }
         }
@@ -94,6 +103,11 @@ final class Controls {
         for (String gate : rules.get("positive").propertyNames()) {
             if (gate.startsWith("v") && !observed.contains(key("positive", "", gate))) {
                 failures.add("positive rule for " + gate + " has no positive control to judge");
+            }
+        }
+        for (String gate : rules.path("crosswalk").propertyNames()) {
+            if (!observed.contains(key("crosswalk", "", gate))) {
+                failures.add("crosswalk rule for " + gate + " has no crosswalk to judge");
             }
         }
         for (String kind : List.of("negative", "vacuous", "assumption")) {

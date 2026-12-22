@@ -22,7 +22,8 @@ use dpp_plugin_sdk::rules::batteries::degradation::{
 };
 use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
 use dpp_plugin_sdk::rules::batteries::passport_content::{
-    MissingFact, fields_not_applicable, mandatory_fields, undetermined_fields,
+    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    undetermined_fields,
 };
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
 use dpp_plugin_sdk::traits::{
@@ -47,11 +48,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
         }
     }
 
-    // Battery schema ships as v1.0.0 through v2.11.0 (Annex XIII + Annex VII).
+    // Battery schema ships as v1.0.0 through v2.12.0 (Annex XIII + Annex VII).
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
             min_version: "1.0.0".into(),
-            max_version: "2.11.0".into(),
+            max_version: "2.12.0".into(),
         }
     }
 
@@ -206,16 +207,36 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     let mut out = Vec::new();
     let facts = content_facts(input);
 
-    let missing: Vec<&str> = mandatory_fields(battery_type, facts)
-        .filter(|f| input.get(*f).is_none_or(Value::is_null))
+    // A dotted name is a member of an object, absent when the object or the
+    // member is. Text that is only whitespace states nothing, so it is absent too,
+    // and so is a text keyed by language (`{"en-IE": "..."}`) with no entry or
+    // with only blank texts: an object states nothing when every member is blank.
+    let blank = |v: &Value| v.as_str().is_some_and(|t| t.trim().is_empty());
+    let absent = |path: &str| {
+        path.split('.')
+            .try_fold(input, |at, key| at.get(key))
+            .is_none_or(|v| {
+                v.is_null() || blank(v) || v.as_object().is_some_and(|map| map.values().all(blank))
+            })
+    };
+    let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
+        .filter(|f| absent(f))
+        .map(str::to_owned)
         .collect();
+    // A point several fields can meet is met by any one of them (Art. 38(6)): it
+    // is missing only when none is stated, and is then reported as the group.
+    missing.extend(
+        mandatory_alternatives(battery_type, facts)
+            .filter(|group| group.iter().all(|f| absent(f)))
+            .map(|group| format!("one of {}", group.join(" / "))),
+    );
     if !missing.is_empty() {
         out.push(PluginFinding::new(
             "battery.annex_xiii.mandatory_content_incomplete",
             "/",
             format!(
                 "{} field(s) the Commission's data-point guidance makes mandatory for a \
-                 '{battery_type}' battery are absent, and publishing will be refused until \
+                 '{battery_type}' battery are absent or blank, and publishing will be refused until \
                  they are supplied: {}",
                 missing.len(),
                 missing.join(", ")
@@ -229,7 +250,13 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     // absence.
     let present: Vec<&str> = input
         .as_object()
-        .map(|o| o.keys().map(String::as_str).collect())
+        .map(|o| {
+            // A key holding `null` states nothing, as at publish, so it is not carried.
+            o.iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, _)| k.as_str())
+                .collect()
+        })
         .unwrap_or_default();
     for field in fields_not_applicable(&present, battery_type, facts) {
         out.push(PluginFinding::new(

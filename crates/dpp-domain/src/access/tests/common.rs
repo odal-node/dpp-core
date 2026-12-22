@@ -1,6 +1,6 @@
 //! Helpers the access tests share.
 
-use crate::Audience;
+use crate::{Audience, Disclosure};
 
 use super::super::filter::filter_by_audience_in_scope;
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
@@ -31,4 +31,12 @@ pub(super) fn current_policy(product_group: &str) -> ProductGroupAccessPolicy {
 
 pub(super) fn battery_policy() -> ProductGroupAccessPolicy {
     current_policy("battery")
+}
+
+/// A policy from `schema`, with every unlisted field withheld from the public. `None` when the schema
+/// is refused.
+pub(super) fn default_restricted(schema: &serde_json::Value) -> Option<ProductGroupAccessPolicy> {
+    let mut policy = ProductGroupAccessPolicy::from_schema("test", "1.0.0", &schema.to_string())?;
+    policy.default_disclosure = Disclosure::Restricted;
+    Some(policy)
 }

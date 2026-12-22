@@ -21,7 +21,8 @@ use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_audi
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
-    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass, Gtin,
+    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
+    ChemicalSymbols, DocumentList, DocumentReference, Gtin, HazardSymbol, LocalizedText,
     ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
     RepairabilityScore,
 };
@@ -126,11 +127,95 @@ fn make_battery_passport() -> Passport {
                 spare_parts_contacts: None,
                 safety_measures: None,
                 test_report_results: None,
-                dynamic_performance: None,
+                dynamic_performance: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "ratedCapacityAh": 98.0,
+                        "expectedLifetimeCycles": 2800,
+                        "remainingUsableEnergyKwh": 61.5
+                    }))
+                    .expect("the dynamic performance"),
+                )),
                 battery_status: None,
-                usage_history: None,
+                usage_history: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "chargeDischargeCycles": 120,
+                        "chargingCycles": 125,
+                        "dischargingCycles": 118,
+                        "negativeEvents": [],
+                        "operatingConditions": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 22.0 }
+                        ],
+                        "stateOfCharge": [
+                            { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
+                        ],
+                        "temperatureHistogram": {
+                            "rangeUnit": "celsius",
+                            "valueUnit": "hours",
+                            "bins": [
+                                { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
+                                { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
+                            ]
+                        },
+                        "stateOfChargeHistogram": {
+                            "rangeUnit": "percent",
+                            "valueUnit": "percent",
+                            "bins": [
+                                { "lowerBound": 0.0, "upperBound": 50.0, "value": 35.0 },
+                                { "lowerBound": 50.0, "upperBound": 100.0, "value": 65.0 }
+                            ]
+                        }
+                    }))
+                    .expect("the usage history"),
+                )),
                 due_diligence_operator_scope: None,
-                expected_lifetime: None,
+                eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
+                dismantling_information_document: Some(documents("dismantling")),
+                spare_parts_document: Some(documents("spare-parts")),
+                safety_measures_document: Some(documents("safety-measures")),
+                test_report_document: Some(documents("test-report")),
+                // The block is non-exhaustive, so it is read from its wire form.
+                waste_battery_management: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "endUserRoleInWastePrevention": { "en-IE": "Use the battery as the manual says." },
+                        "separateCollectionPoints": { "en-IE": "Municipal collection points." }
+                    }))
+                    .expect("the waste items"),
+                ),
+                chemical_symbols: Some(
+                    ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+                        .expect("two different symbols"),
+                ),
+                detailed_composition: Some(
+                    LocalizedText::new([(
+                        "en-IE",
+                        "LiFePO4 cathode, graphite anode, LiPF6 electrolyte",
+                    )])
+                    .expect("a text"),
+                ),
+                extinguishing_agent: None,
+                cycle_life_reference_test: None,
+                not_in_use_temperature_range_test: None,
+                // The blocks are non-exhaustive or carry validated members, so they are read
+                // from their wire forms.
+                expected_lifetime: Some(Box::new(
+                    serde_json::from_value(serde_json::json!({
+                        "putIntoServiceDate": "2026-04-01",
+                        "energyThroughputKwh": 1250.0,
+                        "capacityThroughputAh": 9000.0,
+                        "harmfulEvents": {
+                            "deepDischargeEvents": 1,
+                            "hoursInExtremeTemperature": 12.0,
+                            "hoursChargingInExtremeTemperature": 2.0,
+                            "hoursAboveTemperatureRange": 8.0,
+                            "hoursBelowTemperatureRange": 4.0,
+                            "hoursChargingAboveTemperatureRange": 1.5,
+                            "hoursChargingBelowTemperatureRange": 0.5,
+                            "overchargeEvents": 2
+                        },
+                        "fullEquivalentCycles": 850.0
+                    }))
+                    .expect("the expected lifetime"),
+                )),
                 recycled_content_reporting_year: None,
                 rated_capacity_kwh: Some(0.32),
                 carbon_footprint_class: Some(CarbonFootprintClass::new("B").expect("valid label")),
@@ -179,10 +264,99 @@ fn make_battery_passport() -> Passport {
                 manufacturing_place: Some("DE:München".into()),
                 battery_model_id: Some("VD-4680-LFP".into()),
                 battery_passport_number: Some("b6c2f0a1-0000-4000-8000-000000000001".into()),
+                // The model-level values of v2.12.0. The rate and the assurances are built
+                // from their wire forms: the rate is non-exhaustive and the list is checked.
+                cycle_life_discharge_c_rate: Some(0.5),
+                battery_product_number: Some("VD-4680-LFP-PN".into()),
+                battery_other_identification_element: Some("Cell format 4680, series B".into()),
+                certified_usable_energy_kwh: Some(0.31),
+                power_to_energy_ratio_w_per_wh: Some(2.5),
+                initial_self_discharge_rate: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "value": 1.2,
+                        "unit": "percentPerMonth"
+                    }))
+                    .expect("the self-discharge rate"),
+                ),
+                due_diligence_assurances: Some(
+                    serde_json::from_value(serde_json::json!([
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-a.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-b.pdf",
+                            "mediaType": "application/pdf"
+                        }
+                    ]))
+                    .expect("the assurances"),
+                ),
+                // The declaration is read from its wire form, as it is a draft's
+                // statement: a published passport may not state it yet.
+                carbon_footprint_declaration: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "carbonFootprintKgCo2ePerKwh": 52.4,
+                        "lifeCycleStagesKgCo2ePerKwh": {
+                            "rawMaterialAcquisitionAndPreProcessing": 30.1,
+                            "mainProductProduction": 15.0,
+                            "distribution": 2.3,
+                            "endOfLifeAndRecycling": 5.0
+                        },
+                        "euDeclarationOfConformityNumber": "EU-DOC-2027-0042",
+                        "publicStudyDocument": {
+                            "url": "https://voltdynamics.example.com/docs/footprint-study.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        "review": {
+                            "reviewType": "accreditedThirdPartyReview",
+                            "reviewDate": "2026-11-30",
+                            "verifierName": "Example Notified Body"
+                        },
+                        "backgroundDatabase": "Example EF-compliant background database",
+                        "manufacturingPlantIdentifier": {
+                            "scheme": "gs1",
+                            "ai": "414",
+                            "gln": "4012345000009"
+                        },
+                        "performanceClass": "B",
+                        "performanceClassRulesetId": "test-cfb-classes",
+                        "performanceClassRulesetVersion": "0.0.0-test"
+                    }))
+                    .expect("the carbon footprint declaration"),
+                ),
+                minimal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": -10.0, "maxC": 40.0 }))
+                        .expect("a range"),
+                ),
+                nominal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 0.0, "maxC": 35.0 }))
+                        .expect("a range"),
+                ),
+                maximum_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 10.0, "maxC": 45.0 }))
+                        .expect("a range"),
+                ),
+                separate_collection_symbol_applied: Some(true),
             })),
             "2.0.0",
         )
     }
+}
+
+/// A typed reference to `https://voltdynamics.example.com/docs/<name>.pdf`.
+fn document(name: &str) -> DocumentReference {
+    DocumentReference::new(
+        format!("https://voltdynamics.example.com/docs/{name}.pdf"),
+        "application/pdf",
+        None,
+        None,
+    )
+    .expect("a valid document reference")
+}
+
+/// A list of one typed reference to `https://voltdynamics.example.com/docs/<name>.pdf`.
+fn documents(name: &str) -> DocumentList {
+    DocumentList::new(vec![document(name)]).expect("one valid reference")
 }
 
 #[test]
@@ -202,6 +376,17 @@ fn battery_passport_serialisation_round_trip() {
         assert_eq!(bd.battery_chemistry, BatteryChemistry::Lfp);
         assert_eq!(bd.expected_lifetime_cycles, Some(6000));
         assert_eq!(bd.battery_type, BatteryType::Ev);
+        assert_eq!(
+            bd.chemical_symbols.as_ref().map(ChemicalSymbols::as_slice),
+            Some([HazardSymbol::Cadmium, HazardSymbol::Lead].as_slice())
+        );
+        assert_eq!(
+            bd.test_report_document
+                .as_ref()
+                .and_then(|list| list.as_slice().first())
+                .map(DocumentReference::media_type),
+            Some("application/pdf")
+        );
         assert_eq!(bd.cathode_material.as_ref().unwrap().len(), 1);
         assert_eq!(bd.critical_raw_materials.as_ref().unwrap().len(), 1);
         assert_eq!(
@@ -396,6 +581,118 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     let conf_obj = authority.as_object().unwrap();
     assert!(conf_obj.contains_key("disassemblyInstructionsUrl"));
     assert!(conf_obj.contains_key("dueDiligenceUrl"));
+}
+
+/// What the individual-battery tier of this schema version adds is served to a reader with a
+/// legitimate interest and to no other: not to the public, and, as Annex XIII point 4 has it,
+/// not to an authority.
+#[test]
+fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    let mut data = serde_json::to_value(passport.product_group_data.as_ref().unwrap())
+        .expect("product group data serialises");
+    // The fixture is an electric-vehicle battery; the stationary set holds the new state members.
+    data["stateOfHealth"] = serde_json::json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 90.0,
+        "remainingCapacityAh": 88.5,
+        "remainingPowerCapabilityPct": 88.0,
+        "remainingPowerCapabilityW": 3100.0,
+        "selfDischargeRatePctPerMonth": 1.0,
+        "selfDischargeRateSeries": [
+            { "recordedAt": "2026-03-01T08:30:00Z", "value": 1.0, "unit": "percentPerMonth" },
+            { "recordedAt": "2026-09-01T08:30:00Z", "value": 12.5, "unit": "percentPerYear" }
+        ]
+    });
+    // The schema describes the payload and not the tag that says which product group it is.
+    let mut payload = data.clone();
+    payload
+        .as_object_mut()
+        .expect("an object")
+        .remove("productGroup");
+    let verdict = dpp_domain::schemas::VersionedSchemaRegistry::new().validate_strict(
+        "battery",
+        &passport.schema_version,
+        &payload,
+    );
+    assert!(
+        verdict.is_ok(),
+        "the fixture, with the stationary set, is valid under its declared version: {verdict:?}"
+    );
+
+    let at = |audience| {
+        filter_by_audience_in_scope(&data, &policy, audience, DocumentScope::ProductGroupData)
+            .filtered_data
+    };
+    let interested = at(Audience::LegitimateInterest);
+    assert_eq!(
+        interested["stateOfHealth"]["remainingCapacityAh"],
+        serde_json::json!(88.5)
+    );
+    assert_eq!(
+        interested["stateOfHealth"]["selfDischargeRateSeries"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["dynamicPerformance"]["remainingUsableEnergyKwh"],
+        serde_json::json!(61.5)
+    );
+    assert_eq!(
+        interested["usageHistory"]["temperatureHistogram"]["bins"]
+            .as_array()
+            .map(Vec::len),
+        Some(2)
+    );
+    assert_eq!(
+        interested["expectedLifetime"]["harmfulEvents"]["overchargeEvents"],
+        serde_json::json!(2)
+    );
+
+    for audience in [Audience::Public, Audience::Authority] {
+        let view = at(audience);
+        for key in [
+            "stateOfHealth",
+            "dynamicPerformance",
+            "usageHistory",
+            "expectedLifetime",
+        ] {
+            assert!(
+                view.get(key).is_none(),
+                "{key} is withheld from {audience:?}"
+            );
+        }
+    }
+}
+
+/// Every member of the two histograms, reached through the shared bin definition, carries its
+/// own class in the policy built from the schema, and it is the individual tier's.
+#[test]
+fn every_histogram_member_is_classified_individual_by_path() {
+    use dpp_domain::Disclosure;
+    let passport = make_battery_passport();
+    let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
+        .expect("the battery schema version this fixture declares is registered");
+    for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
+        for member in [
+            "rangeUnit",
+            "valueUnit",
+            "bins",
+            "bins.lowerBound",
+            "bins.upperBound",
+            "bins.value",
+        ] {
+            let path = format!("usageHistory.{key}.{member}");
+            assert_eq!(
+                policy.field_disclosure.get(&path),
+                Some(&Disclosure::Individual),
+                "{path}"
+            );
+        }
+    }
 }
 
 #[test]

@@ -27,6 +27,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             cas_number: None,
         }])
     };
+    let owes_exhaustion_threshold = matches!(battery_type, crate::product_group::BatteryType::Ev);
     let data = BatteryData {
         battery_type,
         battery_weight_kg: Some(400.0),
@@ -35,12 +36,11 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             cas_number: None,
             concentration_pct: None,
         }]),
-        usable_extinguishing_agent: Some("Class D dry powder".into()),
+        extinguishing_agent: Some(crate::test_support::sample_text("Class D dry powder")),
         critical_raw_materials: Some(vec![]),
-        recycled_content_cobalt_pct: Some(4.0),
-        recycled_content_lithium_pct: Some(4.0),
-        recycled_content_nickel_pct: Some(4.0),
-        recycled_content_lead_pct: Some(0.0),
+        // Not to be filled as of February 2027, so a publishable passport carries none of the
+        // recycled shares and no footprint figure: the gate refuses them.
+        co2e_per_unit_kg: None,
         renewable_content_pct: Some(10.0),
         minimal_voltage_v: Some(2.5),
         maximum_voltage_v: Some(4.2),
@@ -48,26 +48,42 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         power_limit_min_w: Some(1_000.0),
         power_limit_max_w: Some(180_000.0),
         expected_lifetime_cycles: Some(3000),
-        expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
-        capacity_threshold_for_exhaustion_pct: Some(80.0),
+        cycle_life_reference_test: Some(crate::test_support::sample_text("IEC 62660-1:2018")),
+        // Point 1(k) is the electric-vehicle row only; the gate refuses it elsewhere.
+        capacity_threshold_for_exhaustion_pct: owes_exhaustion_threshold.then_some(80.0),
         not_in_use_temperature_range: Some(range),
-        not_in_use_temperature_reference_test: Some("IEC 62660-1:2018".into()),
+        not_in_use_temperature_range_test: Some(crate::test_support::sample_text(
+            "IEC 62660-1:2018",
+        )),
         initial_round_trip_efficiency_pct: Some(96.0),
         round_trip_efficiency_at_half_cycle_life_pct: Some(92.0),
         internal_cell_resistance_mohm: Some(1.2),
         internal_pack_resistance_mohm: Some(30.0),
         cycle_life_test_c_rate: Some(1.0),
+        // Data point 41 is a yes or a no, and either answer is a statement: `false` states
+        // that the symbol is not applied, and the gate takes it as stated.
+        separate_collection_symbol_applied: Some(true),
         marking_information: Some("Separate collection symbol".into()),
-        eu_declaration_of_conformity: Some("DoC-2027-0001".into()),
-        waste_battery_information: Some("https://example.invalid/waste".into()),
+        eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
+            "declaration-of-conformity",
+        )),
+        waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
+        // Data points 46 and 47 are one free text and one list of links; the structured
+        // composition, the part numbers and the contacts are optional detail beside them.
+        detailed_composition: Some(crate::test_support::sample_text(
+            "Cathode LiFePO4; anode graphite; electrolyte LiPF6",
+        )),
+        spare_parts_document: Some(crate::test_support::sample_documents("spare-parts")),
         cathode_material: mat(),
         anode_material: mat(),
         electrolyte_material: mat(),
         component_part_numbers: Some(vec!["PN-1".into()]),
         spare_parts_contacts: Some("spares@example.invalid".into()),
-        disassembly_instructions_url: Some("https://example.invalid/disassembly".into()),
-        safety_measures: Some("Do not puncture".into()),
-        test_report_results: Some("Report 42: pass".into()),
+        dismantling_information_document: Some(crate::test_support::sample_documents(
+            "dismantling",
+        )),
+        safety_measures_document: Some(crate::test_support::sample_documents("safety-measures")),
+        test_report_document: Some(crate::test_support::sample_documents("test-report")),
         dynamic_performance: Some(Box::new(DynamicPerformance::default())),
         state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
         battery_status: Some(BatteryStatus::Original),
@@ -88,6 +104,8 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         // and no due diligence report: the gate has every fact it needs and
         // nothing the date decides is missing. Tests about the date set their own.
         placed_on_market_date: Some(MARCH_2027),
+        // Declared, because first publish holds the data to the version it declares.
+        schema_version: crate::test_support::current_schema_version("battery"),
         ..crate::test_support::sample_passport()
     }
 }
@@ -124,14 +142,14 @@ fn a_complete_ev_battery_publishes() {
 #[test]
 fn a_missing_mandatory_field_blocks_names_it_and_leaves_no_lock() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     let err = p
         .transition_to(PassportStatus::Published)
         .expect_err("Annex VI Part A point 9 is mandatory for every covered category");
     let msg = err.to_string();
     assert!(
-        msg.contains("usableExtinguishingAgent"),
+        msg.contains("extinguishingAgent"),
         "the refusal must name the field: {msg}"
     );
     // A refused publish must leave nothing behind. Retention lock is permanent,
@@ -147,7 +165,7 @@ fn the_preview_gives_the_same_answer_as_the_attempt_and_changes_nothing() {
     // not declining: the preview returns the refusal verbatim, and the passport
     // is untouched either way.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     let previewed = p
         .check_mandatory_content()
@@ -223,6 +241,62 @@ fn each_identity_data_point_blocks_publish_on_its_own() {
     }
 }
 
+/// Art. 38(6) and guidance data point 7 make the identification elements alternatives: a
+/// model identification with a batch or serial number, *or* a product number, *or* another
+/// element. Each alone meets the point, and a draft with none is refused naming all three.
+#[test]
+fn any_one_identification_field_meets_data_point_7() {
+    type Set = fn(&mut BatteryData, Option<String>);
+    let fields: [(&str, Set); 3] = [
+        ("batteryModelId", |b, v| b.battery_model_id = v),
+        ("batteryProductNumber", |b, v| b.battery_product_number = v),
+        ("batteryOtherIdentificationElement", |b, v| {
+            b.battery_other_identification_element = v;
+        }),
+    ];
+    for category in [
+        crate::product_group::BatteryType::Ev,
+        crate::product_group::BatteryType::Lmt,
+        crate::product_group::BatteryType::Industrial,
+    ] {
+        for (name, set) in fields {
+            let mut p = publishable_battery(category.clone());
+            battery_field(&mut p, |b| {
+                for (_, clear) in fields {
+                    clear(b, None);
+                }
+                set(b, Some("ID-1".into()));
+            });
+            p.check_mandatory_content()
+                .unwrap_or_else(|e| panic!("{name} alone must meet point 7: {e}"));
+        }
+
+        let mut none = publishable_battery(category.clone());
+        battery_field(&mut none, |b| {
+            for (_, clear) in fields {
+                clear(b, None);
+            }
+        });
+        assert_eq!(
+            refusal_paths(&none),
+            ["/productGroupData/batteryModelId"],
+            "{category:?}: one error for the point, not one per alternative"
+        );
+        let msg = none.check_mandatory_content().unwrap_err().to_string();
+        for (name, _) in fields {
+            assert!(msg.contains(name), "the refusal names {name}: {msg}");
+        }
+
+        // Blank text states nothing, so a blank alternative does not meet the point.
+        let mut blank = publishable_battery(category.clone());
+        battery_field(&mut blank, |b| {
+            b.battery_model_id = Some("   ".into());
+            b.battery_product_number = Some(String::new());
+        });
+        assert_eq!(refusal_paths(&blank).len(), 1, "{category:?}");
+    }
+}
+
 /// Art. 77(3): the QR code links to the identifier the operator attributes,
 /// which is the carrier identifier on the envelope. A superseded
 /// `batteryPassportNumber` left empty therefore blocks nothing, because the
@@ -242,15 +316,15 @@ fn every_missing_field_is_reported_at_once() {
     // One-at-a-time reporting turns a single fix into N publish attempts.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
     battery_field(&mut p, |b| {
-        b.usable_extinguishing_agent = None;
-        b.marking_information = None;
+        b.extinguishing_agent = None;
+        b.separate_collection_symbol_applied = None;
     });
     let msg = p
         .transition_to(PassportStatus::Published)
         .unwrap_err()
         .to_string();
-    assert!(msg.contains("usableExtinguishingAgent"), "{msg}");
-    assert!(msg.contains("markingInformation"), "{msg}");
+    assert!(msg.contains("extinguishingAgent"), "{msg}");
+    assert!(msg.contains("separateCollectionSymbolApplied"), "{msg}");
 }
 
 #[test]
@@ -279,7 +353,7 @@ fn industrial_may_publish_without_a_cycle_lifetime() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Industrial);
     battery_field(&mut p, |b| {
         b.expected_lifetime_cycles = None;
-        b.expected_lifetime_reference_test = None;
+        b.cycle_life_reference_test = None;
         b.cycle_life_test_c_rate = None;
         b.initial_round_trip_efficiency_pct = None;
         b.round_trip_efficiency_at_half_cycle_life_pct = None;
@@ -300,8 +374,8 @@ fn portable_and_sli_are_ungated_and_that_is_deliberate() {
     ] {
         let mut p = publishable_battery(t);
         battery_field(&mut p, |b| {
-            b.usable_extinguishing_agent = None;
-            b.marking_information = None;
+            b.extinguishing_agent = None;
+            b.separate_collection_symbol_applied = None;
             b.eu_declaration_of_conformity = None;
         });
         p.transition_to(PassportStatus::Published)
@@ -320,7 +394,7 @@ fn a_republish_is_not_re_gated() {
     p.transition_to(PassportStatus::Suspended).unwrap();
 
     // Stand in for the table tightening under an already-published record.
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
 
     p.transition_to(PassportStatus::Published)
         .expect("a republish must not be blocked by a rule that arrived after issuance");
@@ -351,7 +425,7 @@ fn a_non_publish_transition_is_not_gated() {
     // Only publish is judged. An incomplete draft must stay movable, or an
     // operator cannot abandon one they decided not to finish.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.usable_extinguishing_agent = None);
+    battery_field(&mut p, |b| b.extinguishing_agent = None);
     p.transition_to(PassportStatus::Retired)
         .expect("retiring an incomplete draft is not a compliance claim");
 }

@@ -295,6 +295,7 @@ fn fail_closed_default_disclosure_blocks_unlisted_fields() {
         // are classified in the envelope scope — the one the flat document below
         // sits in. A product group's schema has no say over either.
         field_disclosure: HashMap::new(),
+        language_map_paths: Default::default(),
         envelope_disclosure: {
             let mut m = HashMap::new();
             m.insert("productName".into(), Disclosure::Public);

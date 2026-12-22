@@ -99,4 +99,18 @@ pub trait ProductGroupPayload {
     /// this group has no category a passport can state, not that a value is
     /// missing.
     fn product_category(&self) -> Option<&str>;
+
+    /// Every actor identifier this payload carries, each with the JSON Pointer of
+    /// its place under `productGroupData`.
+    ///
+    /// The write gate validates each one. An identifier read from a stored or
+    /// fetched passport may be kept unrecognised or unverified, and only
+    /// [`ActorIdentifier::validate`](crate::identifier::ActorIdentifier::validate)
+    /// stops one being written. Answered in the group's own file, like the other
+    /// questions here, so a group that gains an identifier field cannot leave it
+    /// out of that check without its own file saying so.
+    ///
+    /// An empty list is a real answer: this group's data names no economic
+    /// operator or facility by identifier.
+    fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)>;
 }
