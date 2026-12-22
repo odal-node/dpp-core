@@ -132,6 +132,7 @@ pub(super) fn minimal_passport(product_group: ProductGroup) -> Passport {
         responsible_operator: None,
         facility: None,
         seal: None,
+        left_out: Default::default(),
     }
 }
 

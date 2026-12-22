@@ -420,12 +420,15 @@ fn every_passport_key_has_a_term_and_every_term_has_a_key() {
 /// The wire key of every field on `Passport`, read from its declaration.
 ///
 /// `Passport` is `#[serde(rename_all = "camelCase")]` with no per-field
-/// `rename` and no `skip`, so the wire key of each field is its name in
-/// camelCase and nothing else. Both halves of that are asserted here rather
-/// than assumed: a `rename` or a `skip` appearing later would make this
-/// conversion quietly wrong, which is the same class of defect the test exists
-/// to catch.
+/// `rename`, so the wire key of each field is its name in camelCase and nothing
+/// else. A field marked `#[serde(skip)]` is never written, so it has no wire key
+/// and is not returned. Both are asserted here rather than assumed: a `rename`,
+/// or a `skip` in another spelling, would make this conversion quietly wrong,
+/// which is the same class of defect the test exists to catch.
 fn passport_wire_keys() -> Vec<String> {
+    /// The attribute of a field that is never written.
+    const SKIPPED: &str = "#[serde(skip)]";
+
     let source = std::fs::read_to_string(
         // CARGO_MANIFEST_DIR is crates/dpp-tests.
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -456,13 +459,19 @@ fn passport_wire_keys() -> Vec<String> {
         !body.contains("rename ="),
         "a field carries an explicit serde rename; read it rather than deriving it"
     );
+    let other_attributes = body.replace(SKIPPED, "");
     assert!(
-        !body.contains("skip)") && !body.contains("skip,"),
-        "a field is serde(skip) and must not get a term"
+        !other_attributes.contains("skip)") && !other_attributes.contains("skip,"),
+        "a field is skipped in a spelling this reader does not know"
     );
 
+    let mut skipped = false;
     body.lines()
-        .filter_map(|line| line.strip_prefix("    pub "))
+        .filter_map(|line| {
+            skipped |= line.trim() == SKIPPED;
+            let field = line.strip_prefix("    pub ")?;
+            (!std::mem::take(&mut skipped)).then_some(field)
+        })
         .filter_map(|rest| rest.split(':').next())
         .filter(|name| {
             !name.is_empty()

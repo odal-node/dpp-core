@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    ComponentRef, DerivationRef, FacilitySnapshot, LifeStatus, ManufacturerInfo, MaterialEntry,
-    PassportId,
+    ComponentRef, DerivationRef, FacilitySnapshot, LeftOut, LifeStatus, ManufacturerInfo,
+    MaterialEntry, PassportId,
 };
 use crate::catalog::Granularity;
 use crate::compliance::{ComplianceResult, compliance_input_hash};
@@ -461,6 +461,16 @@ pub struct Passport {
     /// `None` until a seal (real or placeholder) has been applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seal: Option<SealedEnvelope>,
+
+    // ── Not part of the document ───────────────────────────────────────────
+    /// What the stored document held that this build did not read. Empty for a
+    /// passport that was built here or read in full.
+    ///
+    /// Never serialised. [`Passport::from_stored`] fills it, and
+    /// [`Passport::check_nothing_left_out`] refuses to save a passport while it
+    /// holds anything.
+    #[serde(skip)]
+    pub left_out: LeftOut,
 }
 
 fn default_version() -> u32 {
@@ -753,6 +763,11 @@ impl Passport {
     /// apply to an envelope failure: the envelope must still deserialize with
     /// `productGroupData` absent.
     ///
+    /// **What this build does not know is ignored, and remembered.** A document
+    /// written by a newer build reads, and [`Passport::left_out`] names what was
+    /// not read. The passport can be shown; saving it is refused. See
+    /// [`LeftOut`].
+    ///
     /// Two distinct failure shapes, both typed rather than a generic error:
     /// - [`crate::error::dpp::DppError::SchemaIncompatible`] — the recorded `schemaVersion` is
     ///   older than current, no registered lens bridges any of the gap, and the
@@ -783,7 +798,7 @@ impl Passport {
         }
 
         let direct_err = match Self::deserialize(&doc) {
-            Ok(passport) => return Ok(passport),
+            Ok(passport) => return passport.noting_what_was_left_out(&doc),
             Err(e) => e,
         };
 
@@ -805,8 +820,8 @@ impl Passport {
                 Ok(derived) => {
                     let mut upcast_doc = doc.clone();
                     upcast_doc["productGroupData"] = derived.data;
-                    match serde_json::from_value(upcast_doc) {
-                        Ok(passport) => return Ok(passport),
+                    match Self::deserialize(&upcast_doc) {
+                        Ok(passport) => return passport.noting_what_was_left_out(&upcast_doc),
                         Err(error) => typed_error = DppError::Serialisation(error.to_string()),
                     }
                 }
@@ -839,8 +854,10 @@ impl Passport {
 
         let mut envelope_doc = doc;
         envelope_doc["productGroupData"] = serde_json::Value::Null;
-        let mut passport: Passport = serde_json::from_value(envelope_doc)
-            .map_err(|error| DppError::Serialisation(error.to_string()))?;
+        let mut passport = Self::deserialize(&envelope_doc)
+            .map_err(|error| DppError::Serialisation(error.to_string()))?
+            // The payload is kept as it was, so only the envelope can lose anything.
+            .noting_what_was_left_out(&envelope_doc)?;
         passport.product_group_data = Some(ProductGroupData::Unread {
             product_group,
             payload,
@@ -1388,6 +1405,10 @@ impl Passport {
     /// - Sets `published_at` to the current timestamp.
     /// - Updates `updated_at`.
     ///
+    /// Every transition is refused for a passport this build did not read in full
+    /// ([`check_nothing_left_out`](Self::check_nothing_left_out)), because saving the result
+    /// would drop the rest.
+    ///
     /// On a republish from `Suspended` it refuses product-group data this build cannot read as
     /// typed data, and an actor identifier that fails [`Self::validate`]: a record stored before
     /// this build could read those could not have been checked for them. It does not run the
@@ -1403,6 +1424,7 @@ impl Passport {
                 required: next.to_string(),
             });
         }
+        self.check_nothing_left_out()?;
 
         let now = chrono::Utc::now();
 
