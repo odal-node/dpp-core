@@ -15,11 +15,11 @@
 //! [`RegistryEndpoint::token_endpoint`] and any exchange performed against it
 //! are ours. **Do not treat them as an implementation target.**
 //!
-//! Routes and headers follow the OpenAPI documents the Commission published on
-//! 18 December 2026, and [`endpoint`] says for each one whether it is published
-//! or ours. The request and reply **types** are not the published ones:
-//! [`RegistrationPayload`] models the registration data, not the body the API
-//! takes.
+//! Routes, headers and the submission request follow the OpenAPI documents the
+//! Commission published on 18 December 2026, and [`endpoint`] says for each route
+//! whether it is published or ours. The body the API takes is
+//! [`SubmissionRequest`]; [`RegistrationPayload`] models the registration data,
+//! which holds more. The **reply** types are not the published ones yet.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
@@ -42,8 +42,9 @@
 //! - **Persistent identifiers** (Annex III; Art. 13 stores them): every DPP registers a
 //!   unique product identifier, product item identifier, facility identifier,
 //!   and economic operator identifier.
-//! - **Registration envelope**: the data payload sent to the EU registry when
-//!   publishing or updating a DPP.
+//! - **Registration payload**: the registration data of one passport.
+//! - **Submission request**: the published body that registers passports, or
+//!   corrects registered ones.
 //! - **Asynchronous processing**: a submission opens a task, which is read back
 //!   for its status and its result.
 //! - **Transfer notification**: when a transfer of responsibility occurs, the
@@ -57,13 +58,14 @@
 //! - [`granularity`] — [`Granularity`] and [`RegistrationLevel`]: the model /
 //!   batch / item level a registration declares and the higher-level
 //!   identifiers it must link.
-//! - [`payload`] — [`RegistrationPayload`] and its [`EuRegistryEnvelope`].
+//! - [`payload`] — [`RegistrationPayload`], its [`EuRegistryEnvelope`], and the
+//!   published [`SubmissionRequest`].
 //! - [`coherence`] — whether a registration agrees with the passport it
 //!   registers, as the registry checks on submission (Art. 8(7)(b)–(c)).
 //! - [`product_groups`] — the registry's codes for product groups
-//!   ([`registry_product_group`]).
+//!   ([`registry_product_group`]) and sub-groups ([`ProductSubGroup`]).
 //! - [`submission`] — [`RegistrationSubmission`]: the passports that travel and
-//!   fail together, and the caps, task type and outcome of one act of
+//!   fail together, and the caps, operation, task type and outcome of one act of
 //!   submitting.
 //! - [`response`] — [`EuRegistryResponse`], [`StatusResponse`],
 //!   [`RegistryStatusCode`].
@@ -115,15 +117,15 @@ pub use identifiers::{
     ProductItemIdentifier, SCHEME_DID, SCHEME_GTIN, SCHEME_IDENTIFICATION_LINK,
     ServiceProviderReference, UniqueRegistrationIdentifier,
 };
-pub use payload::{EuRegistryEnvelope, RegistrationPayload};
-pub use product_groups::{PRODUCT_GROUP_BATTERIES, registry_product_group};
+pub use payload::{EuRegistryEnvelope, RegistrationPayload, SubmissionItem, SubmissionRequest};
+pub use product_groups::{PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_product_group};
 pub use proof::{AVAILABILITY_DAYS, ProofOfRegistration};
 pub use response::{EuRegistryResponse, RegistryStatusCode, StatusResponse};
 pub use submission::{
-    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_PASSPORTS_PER_SUBMISSION,
-    MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES, PassportOutcome, PassportResult,
-    REGISTRATION_ERROR_CODES, RegistrationSubmission, SubmissionOutcome, SubmissionReceipt,
-    TaskType, fits_file_limit,
+    MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS, MAX_ITEM_IDENTIFIER_CHARS,
+    MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS, MAX_SUBMISSION_BYTES,
+    PassportOutcome, PassportResult, REGISTRATION_ERROR_CODES, RegistrationSubmission,
+    SubmissionOperation, SubmissionOutcome, SubmissionReceipt, TaskType, fits_file_limit,
 };
 pub use transfer::TransferNotification;
 

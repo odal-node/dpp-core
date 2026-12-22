@@ -167,29 +167,35 @@ impl RegistrationPayload {
                 return Err(RegistryValidationError::MissingRequiredField(name.into()));
             }
         }
-        // 👁️ User Guide v1.03 chapter 6.2: the identifier is a URL starting with
-        // `https://`, and one that names a non-permitted port is refused. Which
-        // ports are permitted is not stated, so only the default one is assumed
-        // to be.
-        if let Some(reason) = upi_url_defect(&self.digital_link_url) {
-            return Err(RegistryValidationError::InvalidProductIdentifierUrl {
-                value: self.digital_link_url.clone(),
-                reason,
-            });
-        }
-        // The registry caps the unique product identifier. Counted in `char`s
-        // rather than bytes: the guide says "chars", and a host with a non-ASCII
-        // internationalised domain would otherwise be measured as longer than
-        // what the registry counts.
-        let identifier_chars = self.digital_link_url.chars().count();
-        if identifier_chars > MAX_PRODUCT_IDENTIFIER_CHARS {
-            return Err(RegistryValidationError::ProductIdentifierTooLong {
-                chars: identifier_chars,
-                max: MAX_PRODUCT_IDENTIFIER_CHARS,
-            });
-        }
-        Ok(())
+        check_product_identifier(&self.digital_link_url)
     }
+}
+
+/// What a unique product identifier is refused for, in every body that carries
+/// one.
+pub(super) fn check_product_identifier(url: &str) -> Result<(), RegistryValidationError> {
+    // 👁️ User Guide v1.03 chapter 6.2: the identifier is a URL starting with
+    // `https://`, and one that names a non-permitted port is refused. Which
+    // ports are permitted is not stated, so only the default one is assumed
+    // to be.
+    if let Some(reason) = upi_url_defect(url) {
+        return Err(RegistryValidationError::InvalidProductIdentifierUrl {
+            value: url.to_owned(),
+            reason,
+        });
+    }
+    // The registry caps the unique product identifier. Counted in `char`s
+    // rather than bytes: the guide says "chars", and a host with a non-ASCII
+    // internationalised domain would otherwise be measured as longer than
+    // what the registry counts.
+    let identifier_chars = url.chars().count();
+    if identifier_chars > MAX_PRODUCT_IDENTIFIER_CHARS {
+        return Err(RegistryValidationError::ProductIdentifierTooLong {
+            chars: identifier_chars,
+            max: MAX_PRODUCT_IDENTIFIER_CHARS,
+        });
+    }
+    Ok(())
 }
 
 /// What the registry would refuse about `url` as a unique product identifier.

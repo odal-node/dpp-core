@@ -328,6 +328,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`dpp-registry` builds the published submission request.** `SubmissionRequest` is the body
+  that registers passports and that corrects registered ones, with `SubmissionItem`,
+  `ProductSubGroup` and `SubmissionOperation`, which names the method and the task it opens.
+  `SubmissionRequest::from_submission` builds it from a `RegistrationSubmission` and the
+  caller's sub-group. The published body has no field for the facility and operator
+  identifiers, the commodity code or the back-up data, so those are not sent. (#866)
+
 - **`dpp-registry` names the registration record routes, the registration identifier and the task
   types.** `UniqueRegistrationIdentifier` checks the published shape, `TaskType` includes the
   correction task, and `CORRELATION_ID_HEADER`, `MAX_IDEMPOTENCY_KEY_CHARS` and

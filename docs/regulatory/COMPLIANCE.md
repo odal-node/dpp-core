@@ -232,16 +232,18 @@ confused.
 The Commission published the registry's OpenAPI documents on 18 December 2026: the *DPP
 Registry Service API* 2.0.0 and the *DPP Activity Dashboard Service API* 2.0.0. The
 crate follows their routes (submission, product groups, registration records and tasks),
-hosts and API version, the `Idempotency-Key` and `X-Correlation-Id` headers and their
-lengths, the shape of the registration identifier, the task types and status values, and
-the error body with its statuses.
+hosts and API version, the submission request for a registration and a correction, the
+`Idempotency-Key` and `X-Correlation-Id` headers and their lengths, the shape of the
+registration identifier, the task types and status values, and the error body with its
+statuses.
 
 ### Still open
 
-- **Request and reply bodies** are not the published ones. `RegistrationPayload` carries
-  the data Art. 8 requires, not the published submission body (`productGroup`,
-  `productSubGroup` and the items), and `SubmissionReceipt` lacks the `taskId` the task
-  routes need. The replies of the record and product-group routes are not modelled.
+- **Reply bodies** are not the published ones. `SubmissionReceipt` lacks the `taskId` the
+  task routes need. The replies of the record and product-group routes are not modelled.
+- **The submission request holds less than the registration data.** The published body has
+  no field for the facility and operator identifiers, the commodity code or the back-up
+  data that `RegistrationPayload` carries, so `SubmissionRequest` does not send them.
 - **Authentication** has two layers that must not be confused. A token in front of the
   API fits the act: **Art. 2(3)** defines an *authentication token* for sessions and
   delegated access between applications and the registry, and **Art. 18(1)(b)** stores

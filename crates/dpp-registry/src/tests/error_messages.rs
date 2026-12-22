@@ -120,6 +120,23 @@ fn validation_cases() -> Vec<(RegistryValidationError, &'static str)> {
             "unique product identifier 'abc' is not an absolute URL",
         ),
         (
+            RegistryValidationError::MixedProductGroups {
+                index: 1,
+                first: "BATTERIES".into(),
+                other: "TEXTILES".into(),
+            },
+            "one submission names one product group: passport at index 1 is of 'TEXTILES', \
+             not 'BATTERIES'",
+        ),
+        (
+            RegistryValidationError::IdentifierTooLong {
+                field: "modelIdentifier",
+                chars: 2001,
+                max: 2000,
+            },
+            "modelIdentifier is 2001 characters; the registry accepts 2000",
+        ),
+        (
             RegistryValidationError::InvalidRegistrationIdentifier {
                 value: "URI-1".into(),
             },

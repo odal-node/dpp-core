@@ -12,4 +12,5 @@ mod provider;
 mod registration_identifier;
 mod scheme_conversion;
 mod serde;
+mod submission_request;
 mod transfer;
