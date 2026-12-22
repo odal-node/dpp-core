@@ -171,7 +171,8 @@ impl SubmissionItem {
     /// # Errors
     ///
     /// What [`RegistrationPayload::validate`] refuses about a unique product
-    /// identifier, what [`RegistrationLevel::validate`] refuses, and
+    /// identifier, what [`RegistrationLevel::validate`] refuses, naming
+    /// `modelIdentifier` and `batchIdentifier` as this body does, and
     /// [`RegistryValidationError::IdentifierTooLong`].
     pub fn validate(&self) -> Result<(), RegistryValidationError> {
         check_product_identifier(&self.unique_product_identifier)?;
@@ -180,7 +181,7 @@ impl SubmissionItem {
             model_id: self.model_identifier.clone(),
             batch_id: self.batch_identifier.clone(),
         }
-        .validate()?;
+        .validate_named("modelIdentifier", "batchIdentifier")?;
         for (field, value) in [
             ("batchIdentifier", &self.batch_identifier),
             ("modelIdentifier", &self.model_identifier),

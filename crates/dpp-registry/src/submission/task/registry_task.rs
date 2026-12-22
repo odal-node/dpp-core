@@ -58,6 +58,10 @@ impl RegistryTask {
     /// `None` where the result is not known, which is not a failure: the task is
     /// still running, or the reply carries no result, as a list row asked
     /// without `extended=true` does not.
+    ///
+    /// `Some(false)` is not always the registry refusing the data. A task that
+    /// failed technically, with `status` `ERROR`, carries
+    /// `outcomeResult: FAILED` too, and `status` tells the two apart.
     #[must_use]
     pub fn succeeded(&self) -> Option<bool> {
         if !self.status.is_terminal() {

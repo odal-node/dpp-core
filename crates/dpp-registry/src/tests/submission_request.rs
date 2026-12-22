@@ -127,7 +127,21 @@ fn an_item_the_schema_would_refuse_is_named() {
                 granularity: Granularity::Model,
                 ..item("https://id.example.com/dpp/2")
             },
-            "a 'model'-level registration must not carry a 'batchId'",
+            "a 'model'-level registration must not carry a 'batchIdentifier'",
+        ),
+        (
+            SubmissionItem {
+                batch_identifier: Some("  ".into()),
+                ..item("https://id.example.com/dpp/2")
+            },
+            "required field 'batchIdentifier' is empty",
+        ),
+        (
+            SubmissionItem {
+                model_identifier: Some(String::new()),
+                ..item("https://id.example.com/dpp/2")
+            },
+            "required field 'modelIdentifier' is empty",
         ),
     ] {
         let request = SubmissionRequest {
@@ -180,6 +194,30 @@ fn the_item_count_and_identifiers_are_held_to_the_published_bounds() {
             second: 1
         })
     );
+}
+
+/// Each limit is the last value accepted, and the identifiers are counted in
+/// characters, not bytes.
+#[test]
+fn a_request_at_the_published_bounds_is_accepted() {
+    let request = |submission_items| SubmissionRequest {
+        product_group: PRODUCT_GROUP_BATTERIES.into(),
+        product_sub_group: evb(),
+        submission_items,
+    };
+
+    let full = (0..MAX_PASSPORTS_PER_SUBMISSION)
+        .map(|n| item(&format!("https://id.example.com/dpp/{n}")))
+        .collect();
+    assert_eq!(request(full).validate(), Ok(()));
+
+    let longest = "é".repeat(MAX_ITEM_IDENTIFIER_CHARS);
+    let longest_item = SubmissionItem {
+        batch_identifier: Some(longest.clone()),
+        model_identifier: Some(longest),
+        ..item("https://id.example.com/dpp/1")
+    };
+    assert_eq!(request(vec![longest_item]).validate(), Ok(()));
 }
 
 /// The method is all that separates a correction from a registration, and each
