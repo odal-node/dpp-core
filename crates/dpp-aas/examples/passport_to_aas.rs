@@ -158,6 +158,13 @@ fn main() {
                 AasSubmodelElement::Property(p) => {
                     println!("    Property  {} = {}", p.id_short, p.value);
                 }
+                AasSubmodelElement::MultiLanguageProperty(p) => {
+                    println!(
+                        "    Text       {} in {} language(s)",
+                        p.id_short,
+                        p.value.len()
+                    );
+                }
                 AasSubmodelElement::SubmodelElementCollection(c) => {
                     println!("    Collection {} ({} children)", c.id_short, c.value.len());
                 }

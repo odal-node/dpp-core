@@ -23,6 +23,7 @@ pub mod catalog;
 pub mod compliance;
 pub mod credential;
 pub mod disclosure;
+pub mod document;
 pub mod eol;
 pub mod error;
 pub mod facility;
@@ -31,6 +32,7 @@ pub mod graph;
 pub mod identifier;
 pub mod instrument;
 pub mod lint;
+pub mod localized_text;
 pub mod manufacturer;
 pub mod material;
 pub mod operator;
@@ -68,12 +70,14 @@ pub use instrument::{
 pub use crate::{
     credential::{PassportCredential, PassportCredentialSubject, SignedCredential},
     disclosure::{Audience, Disclosure, PASSPORT_FIELD_DISCLOSURE},
+    document::{DocumentList, DocumentListError, DocumentReference, DocumentReferenceError},
     identifier::{
         ActorIdentifier, ActorIdentifierError, ActorPosition, CnCategory, CnCategoryError,
         CommodityCode, CommodityCodeError, DeclaredCommodityCode, Gln, GlnAi, GlnError, Gtin,
         GtinError, Icd, ProductIdentifier, ProductIdentifierError, gs1_check_digit,
     },
     lint::{LintFinding, LintResult, LintSeverity, lint_product_group_data},
+    localized_text::{LocalizedText, LocalizedTextError},
     operator::{
         OperatorRole, ResponsibilityBasis, ResponsibleOperator, ResponsibleOperatorSnapshot,
     },
@@ -86,14 +90,18 @@ pub use crate::{
     product::ProductIdentity,
     product_group::{
         AluminiumData, BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprint,
-        CarbonFootprintClass, CarbonFootprintClassError, ConstructionData, DetergentData,
-        DeviceType, DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData,
-        EnergyEfficiencyClass, EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData,
-        HarmfulEvents, HazardSymbol, HazardousSubstance, LifecycleStage, MaterialComposition,
-        MattressData, ProductGroup, ProductGroupData, ProductionRoute, RepairCriterion,
-        RepairabilityScore, StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry,
-        SvhcSubstance, SystemBoundary, TemperatureRange, TextileData, ToyData, TyreData,
-        UnmodelledPayload, UsageHistory,
+        CarbonFootprintByStage, CarbonFootprintClass, CarbonFootprintClassError,
+        CarbonFootprintDeclaration, CarbonFootprintReview, CarbonFootprintReviewType,
+        ChemicalSymbols, ChemicalSymbolsError, ConstructionData, DetergentData, DeviceType,
+        DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData, EnergyEfficiencyClass,
+        EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData, HarmfulEvents,
+        HazardSymbol, HazardousSubstance, Histogram, HistogramBin, HistogramError,
+        HistogramRangeUnit, HistogramValueUnit, LifecycleStage, MaterialComposition, MattressData,
+        ProductGroup, ProductGroupData, ProductionRoute, RepairCriterion, RepairabilityScore,
+        SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram,
+        StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
+        SystemBoundary, TemperatureHistogram, TemperatureRange, TextileData, ToyData, TyreData,
+        UnmodelledPayload, UsageHistory, WasteBatteryManagement,
     },
     status::PassportStatus,
     transfer::{

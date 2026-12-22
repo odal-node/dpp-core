@@ -299,9 +299,15 @@ pub trait PassportRepository: Send + Sync {
     /// write. Returns `None` on no match; `batch_id: None` matches only
     /// passports with no batch set.
     ///
-    /// Default implementation is an unindexed `list()` scan — correctness
-    /// only, suitable for tests and small in-memory stores. A database-backed
-    /// implementor should override it with an indexed query.
+    /// A `Draft` or `Published` record of the identity's product group whose product-group data is
+    /// unread cannot be evaluated, so the lookup fails with the same "not evaluated" error a write
+    /// gets. Answering `None` would tell the caller there is no match where the truth is that the
+    /// lookup cannot tell. Records of other product groups cannot match and are not read. An
+    /// override must not treat a record it cannot read as absent.
+    ///
+    /// Default implementation is an unindexed `list()` scan, correct but suitable only for tests
+    /// and small in-memory stores. A database-backed implementor should override it with an
+    /// indexed query.
     async fn find_by_identity(
         &self,
         identity: &ProductIdentity,
@@ -312,9 +318,16 @@ pub trait PassportRepository: Send + Sync {
         let published = self
             .list(Some(PassportStatus::Published), None, None, u32::MAX, 0)
             .await?;
-        Ok(drafts
+        let candidates: Vec<Passport> = drafts
             .into_iter()
             .chain(published)
+            .filter(|p| p.product_group == identity.product_group)
+            .collect();
+        for passport in &candidates {
+            passport.check_unread_product_group_data()?;
+        }
+        Ok(candidates
+            .into_iter()
             .find(|p| ProductIdentity::from_passport(p).as_ref() == Some(identity)))
     }
 

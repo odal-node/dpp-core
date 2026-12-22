@@ -33,7 +33,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <pre>
  * java -cp classes:lib/* io.odalnode.oracle.BatteryCommissionOracle \
- *     --inputs DIR --corpus corpus.json --expected expected.json --out DIR [--record]
+ *     --inputs DIR --corpus corpus.json --expected expected.json --crosswalk crosswalk.json \
+ *     --battery-schemas DIR --out DIR [--record]
  * </pre>
  */
 public final class BatteryCommissionOracle {
@@ -45,10 +46,14 @@ public final class BatteryCommissionOracle {
     private final ShaclGate shacl = new ShaclGate();
     private final Cirpass2 cirpass2;
     private final Path inputs;
+    private final Path crosswalk;
+    private final Path batterySchemas;
     private final List<Observation> observations = new ArrayList<>();
 
-    private BatteryCommissionOracle(Path inputs) {
+    private BatteryCommissionOracle(Path inputs, Path crosswalk, Path batterySchemas) {
         this.inputs = inputs;
+        this.crosswalk = crosswalk;
+        this.batterySchemas = batterySchemas;
         this.commission = new Commission(inputs.resolve("commission"));
         this.schemas = new SchemaGate(commission);
         this.cirpass2 = new Cirpass2(inputs, shacl);
@@ -57,21 +62,26 @@ public final class BatteryCommissionOracle {
     public static void main(String[] args) throws IOException {
         // Jena warns once per odd literal in core's passports, hundreds of lines that bury the result.
         System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "error");
-        Path inputs = null, corpus = null, expected = null, out = null;
+        Path inputs = null, corpus = null, expected = null, out = null, crosswalk = null, schemas = null;
         boolean record = false;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--inputs" -> inputs = Path.of(args[++i]);
                 case "--corpus" -> corpus = Path.of(args[++i]);
                 case "--expected" -> expected = Path.of(args[++i]);
+                case "--crosswalk" -> crosswalk = Path.of(args[++i]);
+                case "--battery-schemas" -> schemas = Path.of(args[++i]);
                 case "--out" -> out = Path.of(args[++i]);
                 case "--record" -> record = true;
                 default -> usage();
             }
         }
-        if (inputs == null || corpus == null || expected == null || out == null) usage();
+        if (inputs == null || corpus == null || expected == null || out == null || crosswalk == null
+                || schemas == null) {
+            usage();
+        }
 
-        BatteryCommissionOracle oracle = new BatteryCommissionOracle(inputs);
+        BatteryCommissionOracle oracle = new BatteryCommissionOracle(inputs, crosswalk, schemas);
         oracle.run(corpus);
         Files.createDirectories(out);
         oracle.write(out.resolve("results.json"));
@@ -79,7 +89,8 @@ public final class BatteryCommissionOracle {
     }
 
     private static void usage() {
-        System.err.println("usage: BatteryCommissionOracle --inputs DIR --corpus FILE --expected FILE --out DIR [--record]");
+        System.err.println("usage: BatteryCommissionOracle --inputs DIR --corpus FILE --expected FILE"
+            + " --crosswalk FILE --battery-schemas DIR --out DIR [--record]");
         System.exit(2);
     }
 
@@ -89,8 +100,16 @@ public final class BatteryCommissionOracle {
         positiveControls();
         plantedDefects();
         cirpass2.run(commission, this::add);
+        cirpass2.enumerate(this::add);
+        crosswalk(corpus);
         baseline(corpus);
         projected(corpus);
+    }
+
+    /** The committed crosswalk of CIRPASS-2's paths to core's, against what core declares today. */
+    private void crosswalk(Path corpus) {
+        CoreDeclarations core = CoreDeclarations.read(batterySchemas, Commission.read(corpus));
+        CrosswalkGate.run(Commission.read(crosswalk), cirpass2.paths(), core, this::add);
     }
 
     void add(Observation o) {

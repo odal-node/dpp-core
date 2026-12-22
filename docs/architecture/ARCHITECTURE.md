@@ -94,11 +94,13 @@ import graph, not a judgement about what each module does.
 | `credential` | 2 | The W3C Verifiable Credential 2.0 envelope that binds a passport to its signed payload |
 | `compliance` | 2 | The determination value objects: `ComplianceResult`, its findings, status and error |
 | `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2 rather than 3 because `Passport::redact` takes an `Audience`, so the vocabulary cannot sit with the policy that filters by it |
+| `document` | 2 | `DocumentReference`: a typed pointer to a document (link, media type, optional title) that any product group can use |
 | `eol` | 5 | End-of-life declarations, and the derogation a destruction the Art. 25 ban reaches must cite |
 | `field_error` | 2 | `FieldError` and `ValidationErrors`: the per-field detail of a validation failure. Split from `error` because the two sit at different levels, and holding them together was a cycle |
 | `facility` | 2 | `FacilitySnapshot`: where a product was made, as recorded at issuance |
 | `graph` | 5 | The bill-of-materials graph a passport sits in |
 | `instrument` | 3 | The legal acts, their `PassportObligation`, and one `InstrumentBinding` per (act, product group) pair. **This is where the law lives** |
+| `localized_text` | 2 | `LocalizedText`: one text stated in one or more languages, keyed by a language and country tag such as `en-IE`, that any product group can use |
 | `manufacturer` | 2 | `ManufacturerInfo`: the economic operator that placed the product on the market |
 | `material` | 2 | `MaterialEntry`: one declared constituent material |
 | `operator` | 2 | `ResponsibleOperator` and the `ResponsibilityBasis` that makes it answerable (Annex III(k)). Shared by `passport` and `transfer`, so owned by neither |
@@ -141,8 +143,10 @@ graph
 identifier
 credential
 disclosure
+document
 instrument
 lint
+localized_text
 manufacturer
 material
 operator

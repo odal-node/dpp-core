@@ -15,6 +15,191 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
+  v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
+  from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
+  not yet released. The three prose strings `usableExtinguishingAgent`,
+  `expectedLifetimeReferenceTest` and `notInUseTemperatureReferenceTest`, and the list
+  `usageHistory.negativeEvents`, are already released as plain text, so each stays under its key,
+  marked Legacy, and its successor is a new key beside it: `extinguishingAgent`,
+  `cycleLifeReferenceTest`, `notInUseTemperatureRangeTest` and
+  `usageHistory.negativeEventsDescription`, the last one text for the whole history, not a list.
+  Each successor carries the disclosure of its legacy key, and the last also carries its
+  personal-data mark. The requirement rows move to the new keys, so a first publish refuses a
+  battery that omits the three and no longer refuses one that omits the legacy strings, which stay
+  readable and optional. In the typed battery the ten waste items and `detailed_composition` are
+  `Option<LocalizedText>` instead of `Option<String>`, and four fields are added. A tag is a
+  two-letter ISO 639-1 language and a two-letter ISO 3166-1 country, read in either case and
+  written in canonical case. **Migration:** write each of the fifteen values as a language map,
+  and state the three new keys before a first publish. A plain string under a changed key no
+  longer reads. (#814)
+
+- **`AasSubmodelElement` gains a variant, `MultiLanguageProperty`.** The enum is not
+  `#[non_exhaustive]`, so a `match` over its variants with no wildcard arm stops compiling. The arm
+  is reached as well as required: the battery projection returns one for each of
+  `extinguishingAgent`, `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest` that a battery
+  states. Its `value` is a non-empty list of `AasLangString`, a language and a text. **Migration:**
+  add an arm for `AasSubmodelElement::MultiLanguageProperty`, or a wildcard arm where the element
+  is of no interest. (#814)
+
+- **`ProductGroupAccessPolicy` gains a public field, `language_map_paths`.** It lists where the
+  schema declares a language map, as the steps that lead there: `Some` for a key, `None` for a step
+  into a list. A struct literal that names every field stops compiling.
+  **Migration:** add `language_map_paths: Default::default()` to a policy written by hand for a
+  payload with no language map. A policy built from a schema fills it. (#814)
+
+- **The battery content table follows version 4 of the Commission's guidance, and three points move
+  to the key that states their format.** *Digital Batteries Passport, data points by category*,
+  version 4 (19 November 2026), gives each data point a format. Data point 41, the marking of
+  Art. 13(4), is Yes/No, so its row moves from `markingInformation` to
+  `separateCollectionSymbolApplied`: either answer is a statement and satisfies it, and absent
+  does not. Data point 46, the detailed composition, is free text, so its rows move from
+  `cathodeMaterial`, `anodeMaterial` and `electrolyteMaterial` to `detailedComposition`. Data point
+  47, the part numbers and the contacts of sources for replacement spares, is one data point given
+  as web link(s), so its rows move from `componentPartNumbers` and `sparePartsContacts` to
+  `sparePartsDocument`, any one reference of which satisfies it. Each key that loses a row stays
+  readable and becomes optional, and is never barred. A first publish therefore refuses a battery
+  that omits the new three, and no longer refuses one that omits the six. Data point 25, the rated
+  capacity of point 1(g), is not to be filled as a repetition of data point 11, and its row is
+  dropped: it named a top-level key no schema declares, so it could never be reached, and
+  `annex_xiii_requirement("ratedCapacityAh", ..)` now answers `Unknown`, not `NotApplicable`. Data
+  points 5 (the manufacturer's web and email address) and 40 (the discharge C-rate) are optional
+  in version 4 and have no row, as the table has no optional level. The table and its comments
+  cite the version and its numbering, the applicability wording version 4 gives for data points 51
+  to 71 is recorded and changes no level, and the CIRPASS-2 crosswalk follows the moved rows.
+  **Migration:** state `separateCollectionSymbolApplied` (`true` or `false`), `detailedComposition`
+  and `sparePartsDocument` before a first publish. The structured composition, the part numbers,
+  the contacts and the marking text may still be stated. (#844)
+
+- **`dueDiligenceUrl` is not to be filled before 18 August 2028, a year later than it was.** Data
+  point 19 of version 4 of the Commission's guidance has the information of the report of Art.
+  52(3) required in the passport from 18 August 2028, where version 2.0 said August 2027. The law
+  has not moved: Art. 48(1), as replaced by Regulation (EU) 2025/1561, applies the due diligence
+  obligations from 18 August 2027, and `DUE_DILIGENCE_REQUIRED_FROM` stays that date. Only the
+  passport's content moves, to the new constant `DUE_DILIGENCE_PASSPORT_FROM`.
+  `due_diligence_scope` answers `NotYetBinding` for a battery placed before it, the row of the
+  table follows, and the obligation calendar's `battery.due-diligence-report` event is on 18 August
+  2028, citing Art. 52(3) and the guidance. **A change of behaviour:** a battery placed on the
+  market from 18 August 2027 to 17 August 2028 that states `dueDiligenceUrl` is refused at first
+  publish, where it was accepted from 2027, and an operator placing a battery in that window is no
+  longer asked for `dueDiligenceOperatorScope`. A battery placed from 18 August 2028 is judged as a
+  battery placed from 18 August 2027 was. **Migration:** leave `dueDiligenceUrl` out of a battery
+  placed before 18 August 2028. (#844)
+
+- **A first publish holds `productGroupData` to the schema version the passport declares.**
+  `Passport::transition_to` now runs `Passport::check_declared_schema` on `Draft` to
+  `Published`, which validates the data strictly against the registry's schema for the
+  declared `schema_version` and refuses otherwise, naming `/schemaVersion` and every failure. A
+  draft is never upcast on a read, so one that declared an older version could be handed a key
+  only a later version knows. The content gate reads the data by category and not by declared
+  version, and a served view drops every key the declared version does not classify, so such a
+  draft would have published with those keys missing from what readers receive. A declared
+  version the registry has no schema for is refused, not skipped; an untyped product group is
+  checked only where the registry holds a schema for it. Nothing is upgraded or rewritten, and
+  a republish is not judged again. The check is not available on `wasm32`, where the registry is
+  not. **Migration:** declare the schema version the data was written for before publishing a
+  draft. (#835)
+
+- **The mandatory-content gate treats text that is only whitespace as absent.**
+  `Passport::check_category_content`, which a first publish runs, and the battery plugin's
+  content findings read a mandatory path holding a string that trims to nothing as missing,
+  for every mandatory path and not only the new ones, and say it is "absent or blank". The
+  ten `wasteBatteryManagement` members of battery schema v2.12.0 carry the same rule in
+  the schema, so a blank item no longer validates either. **Migration:** state the text, or
+  leave the field out. (#835)
+
+- **`BatteryData` gains eight fields, and the battery content table asks for the typed forms.**
+  Battery schema v2.12.0 states five pointers to documents as typed references, the ten
+  waste-battery items of Art. 74(1) points (a) to (f) of Regulation (EU) 2023/1542 one by one,
+  every Art. 13(5) symbol as a list, and the detailed composition of Annex XIII point 2(a) as
+  text. Each goes under a **new key**, beside the key it improves on, which keeps its type and
+  stays readable as a legacy field: a passport written by this build is read by a build that
+  knows only the earlier keys, and such a build refuses a known key in a new shape. The new
+  keys are `euDeclarationOfConformityDocument` (public) superseding `euDeclarationOfConformity`,
+  `dismantlingInformationDocument` (restricted) superseding `disassemblyInstructionsUrl`,
+  `safetyMeasuresDocument` (restricted) superseding `safetyMeasures`, `testReportDocument`
+  (conformity) superseding `testReportResults`, `wasteBatteryManagement` (public) superseding
+  `wasteBatteryInformation`, `chemicalSymbols` (public) superseding `hazardSymbol`,
+  `sparePartsDocument` (restricted) beside `componentPartNumbers` and `sparePartsContacts`, and
+  `detailedComposition` (restricted) beside the structured material arrays. `safetyMeasures`
+  and `testReportResults` are now superseded: they keep their type and their class and still
+  read. `wasteBatteryInformation` is never read as any one of the ten items. No new text member
+  records a language. Each Annex XIII point is owed once in the content table. The table drops
+  the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
+  `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
+  a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
+  `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
+  dotted path) and `chemicalSymbols`. `sparePartsDocument` and `detailedComposition` carry the
+  rows of points 2(b) and 2(a), as version 4 of the Commission's guidance gives those points as
+  links and as free text (see the entry on that version). A battery draft that
+  states only a superseded key is refused at first publish until it states the typed form,
+  though it still reads. **Migration:** add `eu_declaration_of_conformity_document: None`,
+  `dismantling_information_document: None`, `spare_parts_document: None`,
+  `safety_measures_document: None`, `test_report_document: None`,
+  `waste_battery_management: None`, `chemical_symbols: None` and `detailed_composition: None`
+  to existing `BatteryData` struct literals. (#787, #810, #825)
+
+- **`HarmfulEvents` gains five fields, and the stationary and light-means state of health three.**
+  Battery schema v2.12.0 adds to `harmfulEvents` the hours above and below the temperature range,
+  in any state and while charging, and `overchargeEvents`. The `StationaryOrLmt` set of
+  `StateOfHealth` gains `remaining_capacity_ah`, `remaining_power_capability_w` and
+  `self_discharge_rate_series`. A struct literal of `HarmfulEvents`, or of that set, that names
+  every field no longer compiles. Every new member is optional and omitted when absent, so a
+  passport written before them reads as it did, and one that carries them reads on a build that
+  knows only the earlier members, which ignores a key it does not know. No existing member
+  changes its type or becomes optional: `self_discharge_rate_pct_per_month` stays required in
+  its set. **Migration:** end existing `HarmfulEvents` literals with `..HarmfulEvents::default()`
+  and add `remaining_capacity_ah: None`, `remaining_power_capability_w: None` and
+  `self_discharge_rate_series: None` to existing `StationaryOrLmt` literals. (#788, #811, #817)
+
+- **Publishing refuses a field the guidance marks not to be filled.**
+  `Passport::check_mandatory_content` and `check_category_content`, which a first publish
+  runs, now refuse a battery that states a field the content table marks not applicable for its
+  category and facts, with one error at the field, when the value is not `null` and not
+  blank. Until now only the battery plugin warned. The fields are the deferred ones
+  (`carbonFootprintDeclaration`, `carbonFootprintClass`, `co2ePerUnitKg` and the four
+  `recycledContent*Pct` shares) and the one a category does
+  not owe (`capacityThresholdForExhaustionPct` for LMT and industrial batteries).
+  `dueDiligenceUrl` is refused only while the table says it is not to be filled for the placing
+  date, and is accepted from 18 August 2028 where Art. 47 does not exempt the battery (see the
+  entry on that date). A
+  republish is not judged again. The plugin's warning is unchanged. **Migration:** remove those
+  fields from a draft before publishing it. (#839)
+
+- **The battery identification is any one of three fields, and `mandatory_fields` no longer lists
+  `batteryModelId`.** Art. 38(6) has a battery bear a model identification with a batch or
+  serial number, or a product number, or another element allowing its identification, and the
+  Commission's guidance row for it reads the same. `batteryModelId`, `batteryProductNumber` and
+  `batteryOtherIdentificationElement` are now alternatives, each mandatory by name in every
+  category and met when any one is present and not blank, where `null` and blank text count as
+  absent. `dpp_rules::batteries::passport_content::mandatory_alternatives` yields the group
+  for a category, and `mandatory_fields` leaves its members out, since none is owed alone. The
+  publish gate refuses a battery that states none with one error naming all three, and the battery
+  plugin reports the group as one entry of its missing-content finding. A battery identified only by
+  a product number or another element no longer fails first publish. **Migration:** a caller of
+  `mandatory_fields` that checked the identification there also calls `mandatory_alternatives`
+  and accepts a group met by any member. (#839)
+
+- **`BatteryData` gains twelve fields.** Battery schema v2.12.0 adds
+  `cycle_life_discharge_c_rate`, `battery_product_number`,
+  `battery_other_identification_element`, `certified_usable_energy_kwh`,
+  `power_to_energy_ratio_w_per_wh`, `initial_self_discharge_rate`, `due_diligence_assurances`,
+  `carbon_footprint_declaration`, `minimal_voltage_temperature_range`,
+  `nominal_voltage_temperature_range`, `maximum_voltage_temperature_range` and
+  `separate_collection_symbol_applied`, each optional and omitted when absent, so a passport
+  written before them reads as it did and one that carries them reads on a build that knows
+  only the earlier keys. `dpp-domain` gains the types `SelfDischargeRate`,
+  `CarbonFootprintDeclaration`, `CarbonFootprintByStage`, `CarbonFootprintReview` and
+  `CarbonFootprintReviewType`; `due_diligence_assurances` holds a `DocumentList` (see the entry on
+  document lists).
+  **Migration:** add `cycle_life_discharge_c_rate: None`, `battery_product_number: None`,
+  `battery_other_identification_element: None`, `certified_usable_energy_kwh: None`,
+  `power_to_energy_ratio_w_per_wh: None`, `initial_self_discharge_rate: None`,
+  `due_diligence_assurances: None`, `carbon_footprint_declaration: None`,
+  `minimal_voltage_temperature_range: None`, `nominal_voltage_temperature_range: None`,
+  `maximum_voltage_temperature_range: None` and `separate_collection_symbol_applied: None` to
+  existing `BatteryData` struct literals. (#804, #817, #818, #819)
+
 - **`ManufacturerInfo` gains `website`, `email` and `telephone`.** Art. 38(7) of Regulation (EU)
   2023/1542 has a manufacturer indicate its "postal address, indicating a single contact point,
   and, if available, web and email address", and Annex VI Part A(b) of Regulation (EU) 2026/405
@@ -99,7 +284,275 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   A field named `source` is reserved as an error's cause under the standard error convention,
   and the message already carries the inner error. **Migration:** match on `cause`. (#830)
 
+- **`ProductGroupPayload` gains a required method, and `Passport::validate` checks every
+  actor identifier.** `actor_identifiers` names each economic operator or facility identifier
+  a product group's data holds, with its JSON pointer. Each group answers in its own file, and
+  only the battery's answer can be non-empty: the manufacturing plant of its carbon footprint
+  declaration. The method has no default and the trait is not sealed, so an implementation
+  outside this crate stops compiling. `Passport::validate` now checks the identifiers of the
+  manufacturer, the responsible operator, the facility and those the method names, and refuses
+  one read as `Unrecognised` or `Gs1Unverified`. A facility identifier under a scheme this
+  build does not know used to pass. The default `find_by_identity` now fails with the "not
+  evaluated" validation error when a draft or published passport of the identity's product
+  group holds product-group data this build cannot read, where it answered `None`; records of
+  other product groups are not checked. A republish from `Suspended` refuses the same unread
+  data and an actor identifier that fails its check, and does not run the content requirements
+  again. **Migration:** answer `actor_identifiers`, with an empty list where the act names no
+  operator or facility by identifier, and replace an unrecognised or unverified identifier
+  before writing. Treat a row whose `find_by_identity` lookup fails as one that cannot be
+  classified, not as a new row, and do not report an unreadable record as absent in an
+  override. A suspended passport that holds unread data or an unverified identifier stays
+  suspended, since a published record cannot be edited: keep it suspended until a build can
+  read it, or retire it and publish a corrected passport. (#840)
+
 ### Added
+
+- **`LocalizedText`, a text keyed by language.** It holds at least one entry, refuses a blank
+  text, canonicalises each tag, refuses two tags that differ only in case, and serialises as
+  `{"en-IE": "..."}` in the order of the tags. `dpp_rules::common::language` carries the check it
+  uses, `canonical_language_tag` and `language_code_valid`, against 183 assigned ISO 639-1
+  language codes and the assigned ISO 3166-1 country codes, in a `no_std` module with no
+  dependency. (#814)
+
+- **A language map is one value to the audience filter and to the SD-JWT VC issuer.** Both stop at
+  a position the schema marks `x-multilingual`, so the class of its field covers the text whole, in
+  every language it is stated in. Its keys are languages and are never matched as field names, where
+  `se-AL` would answer to a rule for `seal`. `ProductGroupAccessPolicy::is_language_map` is the test
+  both make: the position is compared as the schema writes it, lists included, so a mark on the items
+  of a list does not cover an object at the same key, and the value holds language tags and texts and
+  nothing else. Any other value there is walked member by member as before, and so is a map
+  in which a rule of the policy names one of the languages. `ProductGroupAccessPolicy::from_schema`
+  refuses a schema whose mark it cannot apply: one that is not `true`, that sits on a field with
+  members or above another class, that holds only in a branch of `if`, `anyOf` or `oneOf`, or that
+  covers the whole payload. A mark under `additionalProperties`, or under a keyword the policy does
+  not read, such as `patternProperties`, refuses nothing and gives no position: the values there are
+  walked member by member.
+  `dpp_domain::localized_text::marks_language_map` reads the mark, for this and for the JSON-LD
+  context. (#814)
+
+- **`DocumentReference` carries an optional `language`.** It takes the same tag, reads it in either
+  case, writes it in canonical case, and refuses a tag that is not one through
+  `DocumentReference::with_language`. A reference without one reads and writes as before. (#814)
+
+- **The battery's language-keyed text reaches the three projections.** A schema property marked
+  `x-multilingual` is a JSON-LD `@container: @language` term, and the context generator fails the
+  build on a position that is a language map in one schema version and a plain value in another.
+  The AAS projection states three of them as a `MultiLanguageProperty`: `extinguishingAgent`,
+  `cycleLifeReferenceTest` and `notInUseTemperatureRangeTest`. The other twelve, the ten waste
+  items, `detailedComposition` and `usageHistory.negativeEventsDescription`, are not projected to
+  the AAS, as their plain-text forms were not. `multi_language_property` refuses a text longer
+  than the 1023 characters an AAS language string holds with the new
+  `AasError::LanguageTextTooLong`, and never cuts it to fit. That refuses the whole export of the
+  passport, the shell and every submodel, and falls back to no plain string. A passport is
+  published without an AAS being built, and `LocalizedText` has no length limit, so a text no AAS
+  can carry is found when an export is asked for. **Integrations that need the AAS** build it
+  before they publish, and answer the refusal by correcting the text in a new revision, never by
+  rewriting the signed record. The registry projection emits all fifteen as the Commission's
+  language map, and `relatedResource.language` from a document's language. A battery that holds
+  only a legacy plain string still omits that element, with a reason saying the text has no
+  language. (#814)
+
+- **`DocumentReference` implements `Hash`.** It already compared by every member, and the hash
+  agrees with that comparison. A due diligence assurance list is now checked for a repeated
+  reference in one pass instead of by comparing every pair. (#839)
+
+- **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
+  can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
+  names, and carries no language. The `url` is a locator and is checked with
+  `check_web_locator`: an absolute `http` or `https` URL with a host, in printable ASCII, the
+  scheme in any letter case. The media type is stored as the operator declares it, and is never
+  fetched and never guessed from the extension of the link. A blank title is refused. The checks
+  run on construction and on reading, so a stored reference that could not have been built cannot
+  be read, and a member this build does not know is ignored, so a reference a later build writes
+  still reads. Battery uses it first. (#810)
+
+- **`dpp-rules` gains `check_media_type` and `is_media_type`.** In `dpp_rules::common::media_type`,
+  they check a bare `type/subtype` of RFC 6838 section 4.2 restricted names, up to 127
+  characters each, and refuse parameters. They check syntax only: that a type is registered is
+  IANA's to say. (#810)
+
+- **`DocumentReference` gains an optional `integrity`, and `dpp-rules` gains `check_integrity` and
+  `is_integrity`.** Version 4 of the Commission's guidance (19 November 2026) has the documents of
+  data points 43 and 47 to 50 linked "and corresponding integrities". `integrity` is the digest the
+  document at the link is expected to have, in the W3C Subresource Integrity syntax
+  `<algorithm>-<base64 digest>`: `sha256`, `sha384` or `sha512` in lower case, a hyphen, and the
+  standard padded base64 of a digest of exactly that algorithm's length (44 characters ending in
+  one `=`, 64 and none, 88 ending in `==`). It is **one** hash: a list of hashes, an option, the
+  URL-safe alphabet and surrounding whitespace are refused, where Subresource Integrity itself
+  would allow them. The algorithm travels in the value, so a move to a stronger one needs no new
+  member. The value is stored as declared and never computed or checked against the document, and
+  nothing in the workspace hashes anything for it. `check_integrity` in
+  `dpp_rules::common::integrity` checks the syntax, `no_std` and without a dependency, and
+  `DocumentReference::new`, which now takes the value as a fourth argument, and reading both run
+  it, so a stored reference that could not have been built cannot be read. Battery schema v2.12.0
+  declares `integrity` in every place a reference sits, labelled as the reference is, and a
+  schema test holds the pattern and the type to the same answer. The Commission's semantic model
+  has no element for an integrity value, so the projection writes nothing for it, and a test pins
+  that. The JSON-LD context gets its term from the schema, under `dpp:`. (#844)
+
+- **`dismantlingInformationDocument`, `sparePartsDocument`, `safetyMeasuresDocument` and
+  `testReportDocument` hold a list of references, and `dpp-domain` gains `DocumentList` and
+  `DocumentListError`.** Version 4 of the Commission's guidance (19 November 2026) has the
+  documents of its data points 47 to 50 linked as "web link(s) to the document(s)", so each of the
+  four is `Option<DocumentList>` in `BatteryData` and an array in battery schema v2.12.0: never
+  empty (`minItems`), and no reference twice (`uniqueItems`). The type refuses the same lists on
+  construction and on read, and a test holds the schema and the type to one answer on empty
+  lists, repeats, references that differ in one member, and the single object of the earlier
+  shape. The four keys were added in this release, so nothing released changes shape. A reference
+  that differs from another in its media type, title or integrity is another reference.
+  `euDeclarationOfConformityDocument` stays one reference, as data point 43 links one document.
+  The AAS battery submodel projects the dismantling information as one reference element for each
+  document, in a collection of the key's name. The Commission projection's element holds one
+  resource, so it emits the reference of a list of one, and leaves the element out, with its
+  reason, for a list of several: it neither chooses one nor drops the others silently.
+  `due_diligence_assurances` holds the same list, one reference to each assurance. **Migration:**
+  wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array. (#844)
+
+- **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
+  chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
+  an earlier key and not in its place, are under Breaking. Every new property carries
+  `x-disclosure`, the schema and the type are checked against each other by the schema
+  parity tests, and a pass-through lens reads a v2.11.0 document forward. The schema and the
+  types refuse the same values: a link with no host (including one emptied by user information
+  or a port), a blank title, a media type that is not a bare `type/subtype`, and a repeated
+  symbol. `chemicalSymbols` is a `ChemicalSymbols`, which refuses a repeat on construction and
+  on read, and the draft-07 suite file for `uniqueItems` is vendored beside the others. The AAS battery
+  submodel projects `chemicalSymbols` and `dismantlingInformationDocument`, as it projects the
+  two they supersede. The JSON-LD context takes a term for each new key from the schema. (#787, #810, #825)
+
+  The same schema also records more of one battery's use, every member optional, none derived
+  from another, and each labelled `individual` as the member it stands beside is.
+  `usageHistory` gains `chargingCycles` and `dischargingCycles` beside `chargeDischargeCycles`,
+  which is now documented as the count of full cycles, and `temperatureHistogram` and
+  `stateOfChargeHistogram` beside the dated readings, which stay. A histogram is stored as its
+  recorder made it: a range unit, a value unit and at least one bin of a lower bound, an upper
+  bound and a value that is not negative. The key fixes the quantity, so it fixes the range
+  unit: the bounds of `temperatureHistogram` are in `celsius` and those of
+  `stateOfChargeHistogram` in `percent`, and each is refused in the other's unit by the schema
+  and by the types `TemperatureHistogram` and `StateOfChargeHistogram`, on construction and on
+  read. `rangeUnit` stays in the document, which keeps it self-describing. The schema and the
+  types refuse the same documents, and neither compares one bound with another, because the
+  schema language cannot. `harmfulEvents` gains the time above and below the temperature range, while charging
+  or not, beside the two totals, which are not read as the sum of their halves, and
+  `overchargeEvents`. A count is a `u32` in the type, so the schema states the same maximum. It now does so for
+  the five counts that were already there, `chargeDischargeCycles`, `deepDischargeEvents`,
+  `commercialWarrantyPeriodMonths`, `expectedLifetimeCycles` and
+  `dynamicPerformance.expectedLifetimeCycles`, which refuses only values the type already could
+  not read.
+
+  The state of health of a stationary or light-means battery gains `remainingCapacityAh` and
+  `remainingPowerCapabilityW`, the values as measured, beside the two percentages, which stay,
+  and `selfDischargeRateSeries`, the dated rates, each with the unit it was measured in (percent
+  per month or per year), beside `selfDischargeRatePctPerMonth`, which stays the current rate and
+  stays required. `dynamicPerformance` gains `remainingUsableEnergyKwh`, in the block of the other
+  measured figures, because the electric-vehicle set of the state of health holds the state of
+  certified energy and nothing else. The values are stored and never derived: a percentage
+  times a rated figure would hold only if both were measured under the same conditions, and
+  nothing in a passport shows that. The self-discharge series is read as recorded, in the order
+  it was written. Each of these is voluntary beside the member that carries the point, or has
+  no existing member to carry it, and no requirement row is added. The AAS battery submodel
+  projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
+  health, the use history and the harmful events where they were, not projected.
+  (#788, #804, #811, #817)
+
+  The same schema also adds model-level values, every one optional and none derived.
+  `cycleLifeDischargeCRate` is the discharge C-rate of the cycle-life test, public, beside
+  `cycleLifeTestCRate`, which is documented as the charge C-rate and keeps its requirement row.
+  `batteryProductNumber` and `batteryOtherIdentificationElement`, public, are the two elements
+  Art. 38(6) of Regulation (EU) 2023/1542 allows in place of a model identification with a
+  batch or serial number; the registered trade mark of Art. 38(7) is already
+  `ManufacturerInfo::registered_trade_mark`. `certifiedUsableEnergyKwh` sits beside the other
+  model-level energy values, and `powerToEnergyRatioWPerWh` is the ratio of Annex IV Part B
+  point 2 as declared, in watts per watt-hour, both public. `initialSelfDischargeRate` is a
+  rate with the unit it is stated in, percent per month or per year, labelled `restricted`
+  because the list it comes from shows it to persons with a legitimate interest and to
+  authorities and not to the public. `dueDiligenceAssurances` is a list of
+  `DocumentReference`, one per third-party assurance of a recognised due diligence scheme,
+  public, never empty and never repeating, in the schema and in the type. A figure is
+  refused when negative by the schema, and read by the type as the number it is; a text is
+  refused when blank by the schema, and every unit is fixed by its key except the rate's,
+  which states its own. The identification elements are the exception: each has a Mandatory
+  row, as one of the alternatives that any one of the group satisfies. None of the other new
+  keys has a requirement row: the Commission's guidance lists none of these points.
+  The AAS battery submodel projects the figures and the identification elements as it
+  projects their neighbours, and the initial self-discharge rate as a collection of its figure
+  and its unit, and leaves the list of assurances out with the other document-shaped items. (#804, #817)
+
+  It also adds `carbonFootprintDeclaration`, the carbon footprint declaration of Art. 7 of
+  Regulation (EU) 2023/1542 (Annex XIII point 1(c)), as one public object whose members are all
+  optional and none derived. It holds the footprint in kg CO2e per kWh of the total energy
+  provided over the expected service life (Art. 7(1)(d)); the footprint per life cycle stage
+  (Art. 7(1)(e)) as an object with one member for each of the four stages of Annex II point 4,
+  so that a stage cannot be stated twice; the number of the EU declaration of conformity
+  (Art. 7(1)(f)); the public version of the supporting study as a `DocumentReference`
+  (Art. 7(1)(g)); the review of the study, its kind from the closed list of six of the ILCD data
+  format, its day, its verifier and its report; the background database; and the performance
+  class of Art. 7(2) with the ruleset that produced it. Art. 7 has the declaration, and the
+  class, per battery model per manufacturing plant, so the object names the plant by the
+  `ActorIdentifier` a `facility` carries, held by value and never compared with the passport's
+  own facility. `carbonFootprintClass` and its ruleset keys stay readable as the legacy form of
+  the class, and `co2ePerUnitKg` and the envelope's `co2ePerUnit` are untouched. The content
+  table gains one row, `carbonFootprintDeclaration`, not applicable in all three categories,
+  as the Commission's guidance has the declaration not filled or displayed as of February 2027
+  until an implementing act sets its format: the battery plugin reports a passport that states
+  it, and the publish gate refuses it (see the entry on barred fields below). The schema and the types accept and refuse the same declarations, except
+  where the schema is the strict side (a negative figure, a blank text, a key the type does not
+  know) and for a GLN with a wrong check digit, which a schema cannot compute and only the type
+  refuses. (#818)
+
+  The same schema states what the projection used to infer. `minimalVoltageTemperatureRange`,
+  `nominalVoltageTemperatureRange` and `maximumVoltageTemperatureRange` give each voltage the
+  range it is stated at, beside `voltageTemperatureRange`, which stays the one range the three
+  share, and `separateCollectionSymbolApplied` states that the symbol of Art. 13(4) is
+  applied. Both are public and optional, and neither is derived: a voltage with no range of its
+  own is not given the shared one in the data, and the statement is never read from
+  `markingInformation`. The statement carries the row of the marking point, as version 4 of the
+  Commission's guidance gives it as Yes/No (see the entry on that version). The AAS battery submodel projects the three ranges as it projects the
+  shared one. (#819)
+
+- **The battery projection emits the typed resources and every chemical symbol.** `project_battery`
+  now emits the EU declaration of conformity, the dismantling information, the spare part
+  replacement details, the safety measures and the compliance test report results as the model's
+  related resource, with its `contentType` from the stored media type, its `url` and its
+  `resourceTitle` from the title. A passport that states only the superseded bare reference
+  leaves the element out, with the reason, and no content type is invented. `chemicalSymbol`
+  lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
+  and the detailed composition stay out, each with the reason that the model keys them by
+  language and core records none. (#787, #810, #825)
+
+  It also emits what the individual-battery tier now stores. `selfDischargingRateSet` is the
+  dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
+  and `recordedTime` is the time of the newest rate. A rate stored per month is multiplied by
+  twelve, a conversion `percent_per_year` names and states where the value is emitted, as
+  `ohms_from_milliohms` does for a resistance. A series in which any rate is not a finite
+  number once converted is not stated at all, because leaving one rate out would leave a hole
+  in the evolution; the set is listed as omitted, with that reason. `remainingCapacity` and `remainingPowerCapability` are emitted only from the
+  values stored in ampere-hours and watts, and never computed from a percentage; where only the
+  percentages are stored the elements are listed as omitted, with that reason.
+  `numberOfChargingCycles` and `numberOfDischargingCycles` are each stored count as the model's
+  one-element array, and the full cycle count is neither split nor taken for either. The
+  temperature histogram becomes the `environmentalConditionHistogramSet`, with the temperature
+  as the characteristic it observes, and the state-of-charge histogram the model's
+  `stateOfChargeHistogram`, each with its units as the model's measurement-unit concepts. The
+  dated readings are never turned into histograms. The LMT battery's `res3` document is now
+  valid and conformant under the Commission's schemas and shapes, and the two gaps the oracle
+  tracked for it are closed. (#788, #804, #811)
+
+  It also emits the model-level values, and states what it used to infer.
+  `cycleLifeDischargeCRate` is the stored discharge C-rate, in the unit of the charge rate.
+  `batteryIdentification` gains `productNumber` and `otherIdentificationElement`, each of which
+  identifies the battery on its own, as the model allows. Each voltage is stated at its own
+  temperature range where core holds one, and at the range the three share otherwise. The
+  projection has no channel that says which of the two it took, so the choice is made in one
+  place, where the range is chosen, and a test pins it. A range that is stated and cannot be
+  stated, because a bound is not a finite number, leaves its voltage out and is not replaced by
+  the shared one. `separateCollectionSymbol` is read from `separateCollectionSymbolApplied`
+  and is no longer inferred from the text of `markingInformation`: stated as applied it is
+  `true`, and not stated, or stated as not applied, it is left out, with a reason for each.
+  The Commission's model names no carbon footprint element, so a stored declaration, class or
+  figure is neither emitted nor listed as omitted. The oracle's observations are unchanged: 6 of
+  the 12 projected documents are valid under the Commission's schemas and 6 conform to its
+  shapes, and every one of them judges the passport node. (#804, #818, #819)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
@@ -169,6 +622,29 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `outcomeResult` of `FAILED`, as the specification's own example does, and `Error` is a failure
   of the task rather than a refusal of the passports, so it is not `Failure` either. A value
   outside these still reads as `Unrecognised`. (#862)
+
+- **Typed product-group reads normalize integral decimal and exponent numbers.** JSON Schema
+  draft-07 §6.1.1 treats `7.0` and `7e0` as integers, but serde's fixed-width unsigned fields
+  refused them after schema validation. Typed reads now convert exact integral floats within
+  2^53 − 1 to integer JSON numbers; fractions and larger magnitudes remain floats, while negative
+  values become signed integers that unsigned fields refuse. Input parsing accepts and stores an
+  integral spelling as an integer, as the schema already allows. RFC 8785 already canonicalizes
+  `7.0` as `7`, serialization is unchanged, and the recursive walk is bounded by serde_json's
+  parse limit; `f64` fields are unaffected. (#838)
+
+- **A wrong GS1 check digit no longer makes a schema-valid signed passport unreadable.** A
+  wrong GLN is read as `ActorIdentifier::Gs1Unverified`, retains its wire members, and fails
+  `validate()` at every write gate. `ProductIdentifier` and GTIN deserialization remain strict;
+  if a known product group's payload passes its recorded schema but its typed read fails,
+  `Passport::from_stored` keeps the tagged payload as `ProductGroupData::Unread` with the typed
+  error reason. It serialises unchanged, is refused at first publish, and typed checks answer
+  not evaluated rather than passing vacuously. No schema or core-written identifier changes.
+  (#840)
+
+- **The battery plugin treats a key holding `null` as absent when it looks for barred fields.**
+  A passport carrying `"carbonFootprintDeclaration": null` was flagged as stating the
+  declaration, though the publish gate already reads `null` as nothing. The plugin now agrees
+  with the gate. (#839)
 
 - **`check_web_url` and `is_absolute_web_url` refuse a URL whose host is empty.** `https://@/x`
   and `https://user@/x` have user information and no host, and `https://:443/x` has a port and

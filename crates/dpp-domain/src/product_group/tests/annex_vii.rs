@@ -17,9 +17,12 @@ fn state_of_health_round_trips_both_annex_vii_parameter_sets() {
 
     let stationary = StateOfHealth::StationaryOrLmt {
         remaining_capacity_pct: 88.0,
+        remaining_capacity_ah: None,
         remaining_power_capability_pct: None,
+        remaining_power_capability_w: None,
         remaining_round_trip_efficiency_pct: Some(94.0),
         self_discharge_rate_pct_per_month: 1.5,
+        self_discharge_rate_series: None,
         ohmic_resistance_mohm: None,
     };
     let json = serde_json::to_value(&stationary).unwrap();
@@ -30,6 +33,14 @@ fn state_of_health_round_trips_both_annex_vii_parameter_sets() {
     assert_eq!(json["selfDischargeRatePctPerMonth"], 1.5);
     assert!(json.get("remainingPowerCapabilityPct").is_none());
     assert!(json.get("ohmicResistanceMohm").is_none());
+    // The measured values and the series beside the percentages are omitted the same way.
+    for key in [
+        "remainingCapacityAh",
+        "remainingPowerCapabilityW",
+        "selfDischargeRateSeries",
+    ] {
+        assert!(json.get(key).is_none(), "{key}");
+    }
     assert_eq!(
         serde_json::from_value::<StateOfHealth>(json).unwrap(),
         stationary
@@ -100,6 +111,7 @@ fn expected_lifetime_round_trips_with_illustrative_harmful_events() {
             // Annex VII Part B item 4 lists its examples "such as", so an
             // untracked one is an omission, not a malformed record.
             hours_charging_in_extreme_temperature: None,
+            ..HarmfulEvents::default()
         },
         full_equivalent_cycles: 812.0,
     };

@@ -3,7 +3,7 @@
 use dpp_rules::common::identifier::{is_duns, is_valid_lei};
 use serde::{Deserialize, Serialize};
 
-use super::super::gln::Gln;
+use super::super::gln::{Gln, GlnError};
 use super::error::ActorIdentifierError;
 use super::gln_ai::GlnAi;
 use super::icd::{DUNS, Icd, LEI};
@@ -46,15 +46,17 @@ use super::position::ActorPosition;
 /// ```
 ///
 /// 🚨 **Reading is not issuing.** The constructors check a value's shape and
-/// refuse a bad one. Deserialization checks only that the document is the right
-/// *shape*: four digits for an ICD, a valid GLN for a GLN, since each is
-/// validated by its own type. It does **not** apply the LEI checksum or the
-/// D-U-N-S digit count. An operator identifier is part of a passport that can
-/// arrive from another operator, signed and unrewritable, and a reader that
-/// refused a value it could not have refused when it was written would refuse
-/// correct data permanently. What stops a bad value persisting is the write path:
-/// it goes through [`Self::iso6523`], and [`Self::validate`] is there to ask
-/// again.
+/// refuse a bad one. Deserialization checks the document's shape: four digits
+/// for an ICD and thirteen ASCII digits for a GLN. A GLN with only a wrong
+/// check digit is retained as [`Self::Gs1Unverified`]; the calculation is in
+/// the GS1 General Specifications Standard, Release 26.0, §7.9.1. It does **not**
+/// apply the LEI checksum or the D-U-N-S digit count. An operator identifier is
+/// part of a passport that can arrive from another operator, signed and
+/// unrewritable, and a reader
+/// that refused a value it could not have refused when it was written would
+/// refuse correct data permanently. What stops an unverified value persisting
+/// is the write path: it goes through [`Self::iso6523`] or [`Self::gs1`], and
+/// [`Self::validate`] is there to ask again.
 ///
 /// 🚨 **A scheme this build does not know is read too.** The same passport can
 /// come from a build that knows a scheme this one does not, and refusing the
@@ -62,7 +64,8 @@ use super::position::ActorPosition;
 /// version difference. So any `scheme` other than `icd` and `gs1`, and a `gs1`
 /// identifier under an AI [`GlnAi`] does not name, is read into
 /// [`Unrecognised`](Self::Unrecognised) and written back as it came. A known
-/// scheme in the wrong shape is still refused: no build writes one.
+/// scheme in the wrong format is still refused: only a thirteen-digit GLN with
+/// a wrong check digit is retained as [`Self::Gs1Unverified`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ActorIdentifier {
@@ -81,6 +84,18 @@ pub enum ActorIdentifier {
         /// The Global Location Number, check digit verified.
         gln: Gln,
     },
+    /// A schema-valid GLN retained from a stored or fetched passport whose
+    /// check digit does not match the GS1 modulo-10 calculation.
+    ///
+    /// JSON Schema can require thirteen digits but cannot calculate the check
+    /// digit described by the GS1 General Specifications Standard, Release 26.0,
+    /// §7.9.1. The passport that carries this value is signed and cannot be
+    /// rewritten, so reading it must not refuse the whole document. This variant keeps its original
+    /// members unchanged, but is deliberately not a key: its value accessors
+    /// return `None` and [`validate`](Self::validate) refuses it with the
+    /// expected and actual digits. It is read, never issued; no constructor
+    /// makes it, and every write path must call [`validate`](Self::validate).
+    Gs1Unverified(serde_json::Map<String, serde_json::Value>),
     /// An identifier in a scheme this build has no name for, kept member for
     /// member as it was read, `scheme` included.
     ///
@@ -113,6 +128,7 @@ impl Serialize for ActorIdentifier {
                 gln: gln.clone(),
             }
             .serialize(serializer),
+            Self::Gs1Unverified(members) => members.serialize(serializer),
             Self::Unrecognised(members) => members.serialize(serializer),
         }
     }
@@ -138,6 +154,19 @@ impl<'de> Deserialize<'de> for ActorIdentifier {
         };
         if !known {
             return Ok(Self::Unrecognised(members));
+        }
+        if matches!(members.get("scheme"), Some(serde_json::Value::String(scheme)) if scheme == "gs1")
+            && let Some(serde_json::Value::String(gln)) = members.get("gln")
+            && let Err(GlnError::InvalidCheckDigit { expected, .. }) = Gln::parse(gln)
+        {
+            let verified_gln = format!("{}{}", &gln[..gln.len() - 1], char::from(b'0' + expected));
+            let mut verified_members = members.clone();
+            verified_members.insert("gln".to_owned(), serde_json::Value::String(verified_gln));
+            // Validate every other known-field constraint before retaining the
+            // wire map; the check digit is the only tolerated defect.
+            Known::deserialize(serde_json::Value::Object(verified_members))
+                .map_err(D::Error::custom)?;
+            return Ok(Self::Gs1Unverified(members));
         }
         match Known::deserialize(serde_json::Value::Object(members)).map_err(D::Error::custom)? {
             Known::Icd { icd, value } => Ok(Self::Icd { icd, value }),
@@ -229,7 +258,10 @@ impl ActorIdentifier {
     /// # Errors
     ///
     /// As [`Self::iso6523`]. A scheme 7 identifier holds a [`Gln`] that was
-    /// validated when it was made, so it cannot fail here.
+    /// validated when it was made, so it cannot fail here. A
+    /// [`Gs1Unverified`](Self::Gs1Unverified) value is refused with
+    /// [`ActorIdentifierError::GlnCheckDigit`], which names the expected and
+    /// actual digits.
     /// [`ActorIdentifierError::UnrecognisedScheme`] for an
     /// [`Unrecognised`](Self::Unrecognised) identifier: it was read and kept, and
     /// this build cannot say whether its value fits, so it is not one to issue.
@@ -237,6 +269,32 @@ impl ActorIdentifier {
         let (icd, value) = match self {
             Self::Icd { icd, value } => (icd, value),
             Self::Gs1 { .. } => return Ok(()),
+            Self::Gs1Unverified(members) => {
+                let value = members
+                    .get("gln")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
+                return match Gln::parse(value) {
+                    Err(GlnError::InvalidCheckDigit {
+                        gln,
+                        expected,
+                        actual,
+                    }) => Err(ActorIdentifierError::GlnCheckDigit {
+                        value: gln,
+                        expected,
+                        actual,
+                    }),
+                    Err(error) => Err(ActorIdentifierError::InvalidGln {
+                        value: value.to_owned(),
+                        reason: error.to_string(),
+                    }),
+                    Ok(_) => Err(ActorIdentifierError::InvalidGln {
+                        value: value.to_owned(),
+                        reason: "the value was retained as unverified despite a valid check digit"
+                            .to_owned(),
+                    }),
+                };
+            }
             Self::Unrecognised(members) => {
                 return Err(ActorIdentifierError::UnrecognisedScheme {
                     scheme: describe(members),
@@ -263,25 +321,28 @@ impl ActorIdentifier {
     }
 
     /// The EN 18219 scheme number this identifier follows: 6 or 7, or `None`
-    /// for an [`Unrecognised`](Self::Unrecognised) one, whose scheme this build
-    /// cannot number.
+    /// for an [`Unrecognised`](Self::Unrecognised) or [`Gs1Unverified`](Self::Gs1Unverified)
+    /// value, which is not an admissible key.
     #[must_use]
     pub fn en_18219_scheme(&self) -> Option<u8> {
         match self {
             Self::Icd { .. } => Some(6),
             Self::Gs1 { .. } => Some(7),
+            Self::Gs1Unverified(_) => None,
             Self::Unrecognised(_) => None,
         }
     }
 
     /// The identifier's value, without its scheme, or `None` for an
     /// [`Unrecognised`](Self::Unrecognised) one, whose members this build cannot
-    /// name.
+    /// name, or [`Gs1Unverified`](Self::Gs1Unverified), which is not an admissible
+    /// key.
     #[must_use]
     pub fn value(&self) -> Option<&str> {
         match self {
             Self::Icd { value, .. } => Some(value),
             Self::Gs1 { gln, .. } => Some(gln.as_str()),
+            Self::Gs1Unverified(_) => None,
             Self::Unrecognised(_) => None,
         }
     }

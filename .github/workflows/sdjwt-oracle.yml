@@ -163,6 +163,8 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
+          # Without its own key, every Maven job shares one cache and only the first to save fills it.
+          cache-dependency-path: .github/oracle/sdjwt-jvm/pom.xml
 
       # `-C` fails the build on an artefact whose checksum is not the
       # repository's, which covers the build-time artefacts the manifest below

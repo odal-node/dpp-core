@@ -6,6 +6,7 @@ mod common;
 mod expiry;
 mod issuer_metadata;
 mod key_binding;
+mod language_maps;
 mod passport_claim;
 mod status;
 mod validity;

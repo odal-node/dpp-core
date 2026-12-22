@@ -152,6 +152,11 @@ pub(crate) const EMBEDDED: &[EmbeddedSchema] = &[
         json: include_str!("../../schemas/battery/v2.11.0.json"),
     },
     EmbeddedSchema {
+        product_group: "battery",
+        version: "2.12.0",
+        json: include_str!("../../schemas/battery/v2.12.0.json"),
+    },
+    EmbeddedSchema {
         product_group: "textile",
         version: "1.0.0",
         json: include_str!("../../schemas/textile/v1.0.0.json"),

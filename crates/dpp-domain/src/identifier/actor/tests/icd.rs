@@ -164,7 +164,8 @@ fn a_document_is_read_as_it_is_and_its_value_is_checked_when_asked() {
     for wire in [
         json!({ "scheme": "icd", "icd": "199", "value": "x" }),
         json!({ "scheme": "icd", "icd": "0199" }),
-        json!({ "scheme": "gs1", "ai": "417", "gln": "9506000134353" }),
+        json!({ "scheme": "gs1", "ai": "417", "gln": "950600013435" }),
+        json!({ "scheme": "gs1", "ai": "417", "gln": "950600013435A" }),
         json!({ "scheme": "gs1", "gln": GLN }),
         json!({ "icd": "0199", "value": LEI }),
         json!({ "scheme": 6, "value": LEI }),
@@ -174,6 +175,27 @@ fn a_document_is_read_as_it_is_and_its_value_is_checked_when_asked() {
             "{wire} was read"
         );
     }
+}
+
+/// A wrong GLN check digit is retained on read, but the identifier is not a key
+/// and cannot pass the write-time check.
+#[test]
+fn a_gln_with_only_a_wrong_check_digit_is_kept_unverified() {
+    let wire = json!({ "scheme": "gs1", "ai": "417", "gln": "9506000134353" });
+    let read: ActorIdentifier =
+        serde_json::from_value(wire.clone()).expect("a signed identifier remains readable");
+
+    assert_eq!(serde_json::to_value(&read).expect("serialises"), wire);
+    assert_eq!(read.en_18219_scheme(), None);
+    assert_eq!(read.value(), None);
+    assert_eq!(
+        read.validate(),
+        Err(ActorIdentifierError::GlnCheckDigit {
+            value: "9506000134353".into(),
+            expected: 2,
+            actual: 3,
+        })
+    );
 }
 
 /// 🚨 A scheme or an AI this build does not know is read, and written back as it
