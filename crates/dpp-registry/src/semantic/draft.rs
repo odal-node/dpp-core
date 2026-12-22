@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use dpp_domain::{DocumentList, DocumentReference, LocalizedText};
 use serde_json::{Map, Value};
 
 use super::{AccessLevel, BatteryProjection, Omitted, Subgroup, values};
@@ -48,6 +49,61 @@ impl Draft {
             Some(value) => self.emit(level, element, value),
             None => self.omit(level, element, reason),
         }
+    }
+
+    /// Emit a document reference as the model's `relatedResource`, or record the omission
+    /// when the passport holds no typed reference for it.
+    pub(super) fn put_document(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        document: Option<&DocumentReference>,
+    ) {
+        self.put(
+            level,
+            element,
+            document.map(values::related_resource),
+            values::NO_TYPED_RESOURCE,
+        );
+    }
+
+    /// Emit a list of document references as the model's `relatedResource`, or record the
+    /// omission when the passport holds none, or holds several.
+    ///
+    /// The model's element holds **one** resource, so a list of several has no honest
+    /// projection: choosing one would state a value the passport gave no preference for, and
+    /// dropping the rest would be silent. The element is left out, with that reason, and the
+    /// passport still carries every reference.
+    pub(super) fn put_documents(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        documents: Option<&DocumentList>,
+    ) {
+        match documents.map(DocumentList::as_slice) {
+            Some([only]) => self.put_document(level, element, Some(only)),
+            Some([_, _, ..]) => self.omit(level, element, values::SEVERAL_RESOURCES),
+            _ => self.omit(level, element, values::NO_TYPED_RESOURCE),
+        }
+    }
+
+    /// Emit a text keyed by language as the model's language map, or record the omission: with
+    /// [`values::PLAIN_TEXT_HAS_NO_LANGUAGE`] when only a plain text with no language is
+    /// recorded, and with `reason` when the passport states neither.
+    pub(super) fn put_text(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        text: Option<&LocalizedText>,
+        plain_text_recorded: bool,
+        reason: &'static str,
+    ) {
+        let reason = if plain_text_recorded {
+            values::PLAIN_TEXT_HAS_NO_LANGUAGE
+        } else {
+            reason
+        };
+        self.put(level, element, text.map(values::language_keyed), reason);
     }
 
     /// Emit a measured quantity as the model's `unitValue` in `notation`, or record the

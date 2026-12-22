@@ -30,6 +30,27 @@ pub enum AasError {
     /// Checked here because nothing downstream does: the AAS reference
     /// implementation verifies `globalAssetId`'s length and not its syntax.
     UnusableAssetIdentity(String),
+    /// A text stated in one language is longer than an AAS language string can hold.
+    ///
+    /// IDTA AAS Part 1 caps the `text` of a `LangStringTextType` at
+    /// [`MAX_LANG_STRING_TEXT_CHARS`](crate::property::MAX_LANG_STRING_TEXT_CHARS) characters.
+    /// The text is not cut to fit: a shortened text would state less than the passport does,
+    /// under the passport's name.
+    ///
+    /// **The whole export is refused, not the one element.** The domain accepts a text of any
+    /// length, and publishing does not build an AAS, so a passport can be signed and stored
+    /// with a translation that no AAS can carry, and the refusal then comes when a consumer
+    /// asks for the export. An integration that needs the AAS builds it before it publishes,
+    /// and treats this error as a reason to correct the text in a new revision. The signed
+    /// record is never rewritten to make an export fit.
+    LanguageTextTooLong {
+        /// The `idShort` of the element the text belongs to.
+        id_short: String,
+        /// The language tag of the text.
+        language: String,
+        /// The text's length, in characters.
+        length: usize,
+    },
 }
 
 impl std::fmt::Display for AasError {
@@ -44,6 +65,16 @@ impl std::fmt::Display for AasError {
             Self::UnusableAssetIdentity(m) => {
                 write!(f, "asset identity cannot form an identifier: {m}")
             }
+            Self::LanguageTextTooLong {
+                id_short,
+                language,
+                length,
+            } => write!(
+                f,
+                "the {language} text of '{id_short}' is {length} characters, and an AAS \
+                 language string holds at most {}",
+                crate::property::MAX_LANG_STRING_TEXT_CHARS
+            ),
         }
     }
 }
@@ -97,6 +128,14 @@ impl std::error::Error for AasError {}
 /// [`AasError::Masking`] if the filtered document no longer deserialises into a
 /// `Passport` — a required field was classified non-public, which is a policy
 /// defect rather than a caller error.
+///
+/// [`AasError::LanguageTextTooLong`] if a text the battery states by language, in
+/// `extinguishingAgent`, `cycleLifeReferenceTest` or `notInUseTemperatureRangeTest`, has an
+/// entry longer than an AAS language string holds. It refuses the whole result: the shell and
+/// every submodel, not that element alone, and no part of it falls back to the plain string
+/// a battery may also state. A text is never cut to fit. The passport is valid and stays so;
+/// only its AAS export is refused, and a caller that needs one checks by building it before
+/// it publishes, since publishing does not.
 pub fn build_aas_from_passport(
     passport: &Passport,
     identity: AssetIdentity<'_>,
@@ -149,7 +188,7 @@ pub fn build_aas_from_passport(
         submodels.push(product_groups::build_product_group_submodel(
             sd,
             &passport_id,
-        ));
+        )?);
     }
 
     let shell = AasShell {
@@ -184,10 +223,38 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
     //
     // `redact_passport` now owns policy resolution, the filter, both backstops
     // and the proof strip. Everything downstream of this line is projection.
+    let unread = match passport.product_group_data.as_ref() {
+        Some(dpp_domain::ProductGroupData::Unread {
+            product_group,
+            reason,
+            ..
+        }) => Some((product_group.clone(), reason.clone())),
+        _ => None,
+    };
     let view = redact_passport(passport, audience).into_value();
 
+    if let Some((product_group, reason)) = unread {
+        // The redacted view is intentionally allowed to omit schema-required
+        // fields. Preserve exactly the audience-filtered payload without
+        // attempting to turn it back into typed product-group data.
+        let mut envelope = view.clone();
+        let payload = envelope
+            .as_object_mut()
+            .and_then(|object| object.remove("productGroupData"));
+        let mut masked: Passport = serde_json::from_value(envelope)
+            .map_err(|error| AasError::Masking(format!("redacted envelope is invalid: {error}")))?;
+        if let Some(payload) = payload.filter(|payload| !payload.is_null()) {
+            masked.product_group_data = Some(dpp_domain::ProductGroupData::Unread {
+                product_group,
+                payload,
+                reason,
+            });
+        }
+        return Ok(masked);
+    }
+
     serde_json::from_value(view)
-        .map_err(|e| AasError::Masking(format!("redacted document no longer valid: {e}")))
+        .map_err(|error| AasError::Masking(format!("redacted document no longer valid: {error}")))
 }
 
 /// Build a complete [`AasEnvironment`] — the self-contained document form,

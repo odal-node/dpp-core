@@ -17,6 +17,61 @@ use super::unmodelled::UnmodelledPayload;
 use crate::product_group::ProductGroup;
 use crate::product_group::payload::ProductGroupPayload;
 
+/// The largest integer in RFC 8785's interoperable exact-integer range.
+const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_991.0;
+
+/// Convert integral floating-point JSON numbers to integer JSON numbers before a typed read.
+///
+/// JSON Schema Validation draft-07 §6.1.1 defines an integer as a number with no fractional
+/// part, not as a number written without a decimal point or exponent. A fetched passport can
+/// therefore validate with `7.0` or `7e0` but fail a fixed-width integer read; that passport is
+/// signed and cannot be rewritten. Normalizing here keeps the typed read consistent with the
+/// schema without changing serialization.
+///
+/// Values above 2^53 − 1 stay floating-point numbers. That is the bound the workspace's RFC 8785
+/// canonicaliser enforces: it refuses an integer above it, because two such integers can share
+/// one canonical form, but it prints a double of the same value. Converting one would make a
+/// document that canonicalised before refuse to canonicalise after. The bound is restated here
+/// to avoid a dependency on a canonicalization crate. Negative values
+/// become signed integers and are still refused by unsigned fields; non-integral and out-of-range
+/// values likewise remain subject to serde's normal checks.
+///
+/// This also applies when `ProductGroupData` is used to parse input: an integral decimal or
+/// exponent spelling is accepted and stored as an integer, as the schema already allows. The
+/// recursive walk is bounded by serde_json's input nesting limit. Only fixed-width unsigned
+/// integer fields gain anything; `f64` fields already read these spellings alike, and a decimal
+/// such as `1.0000000000000001` is the same `1.0` to both serde_json and the schema. Proofs over
+/// the received document are unaffected because RFC 8785 already canonicalizes `7.0` as `7`.
+pub(super) fn integral_numbers(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(object) => {
+            for value in object.values_mut() {
+                integral_numbers(value);
+            }
+        }
+        serde_json::Value::Array(values) => {
+            for value in values {
+                integral_numbers(value);
+            }
+        }
+        serde_json::Value::Number(number) if number.is_f64() => {
+            let Some(float) = number.as_f64() else {
+                return;
+            };
+            if !float.is_finite() || float.fract() != 0.0 || float.abs() > MAX_EXACT_INTEGER {
+                return;
+            }
+            let integer = if float < 0.0 {
+                serde_json::Number::from(float as i64)
+            } else {
+                serde_json::Number::from(float as u64)
+            };
+            *value = serde_json::Value::Number(integer);
+        }
+        _ => {}
+    }
+}
+
 /// Typed, product group-specific DPP data — replaces the opaque `compliance_data: Value`.
 ///
 /// Serialises as an internally-tagged object where `"productGroup"` is the
@@ -28,8 +83,9 @@ use crate::product_group::payload::ProductGroupPayload;
 /// { "productGroup": "textile", "fibreComposition": [...], "countryOfOrigin": "BD" }
 /// ```
 /// An unknown `product_group` tag deserialises to [`ProductGroupData::Other`], which keeps
-/// both the tag and the payload verbatim — see the hand-written `Deserialize`
-/// below for why the derive cannot do this.
+/// both the tag and the payload verbatim. A known, schema-valid payload that this build
+/// cannot read is retained by `Passport::from_stored` as [`ProductGroupData::Unread`]; the
+/// hand-written `Deserialize` below never produces that variant.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum ProductGroupData {
@@ -65,6 +121,24 @@ pub enum ProductGroupData {
     /// data change rather than a release. See [`UnmodelledPayload`] for why it
     /// can only be built by deserialising or through [`Self::other`].
     Other(UnmodelledPayload),
+    /// A known product group whose stored payload passed its recorded schema,
+    /// but this build could not deserialize into its typed model.
+    ///
+    /// A schema can require the digits of a GS1 GTIN but cannot calculate its
+    /// check digit (GS1 General Specifications, Release 26.0, §7.9.1). A
+    /// signed passport fetched from another producer cannot be rewritten, so
+    /// the stored read keeps its complete tagged payload and typed-read reason
+    /// rather than refusing the passport. This variant is read, never issued:
+    /// deserialization of input does not produce it, and every write path must
+    /// refuse it as not evaluated.
+    Unread {
+        /// The known product group named by the stored payload.
+        product_group: ProductGroup,
+        /// The complete payload, including its `productGroup` tag.
+        payload: serde_json::Value,
+        /// Why this build's typed product-group model could not read the payload.
+        reason: String,
+    },
 }
 
 // ─── Wire format ─────────────────────────────────────────────────────────────
@@ -98,6 +172,7 @@ impl Serialize for ProductGroupData {
             Self::Mattress(d) => serde_json::to_value(d),
             Self::Detergent(d) => serde_json::to_value(d),
             Self::Other(unmodelled) => Ok(unmodelled.data().clone()),
+            Self::Unread { payload, .. } => Ok(payload.clone()),
         }
         .map_err(serde::ser::Error::custom)?;
 
@@ -126,11 +201,13 @@ impl<'de> Deserialize<'de> for ProductGroupData {
         // A typed variant ignores the `product_group` key it does not declare, so the
         // whole object can be handed to it unchanged.
         macro_rules! typed {
-            ($variant:ident) => {
-                serde_json::from_value(value.clone())
+            ($variant:ident) => {{
+                let mut typed_value = value.clone();
+                integral_numbers(&mut typed_value);
+                serde_json::from_value(typed_value)
                     .map(Self::$variant)
                     .map_err(D::Error::custom)
-            };
+            }};
         }
 
         match ProductGroup::from_wire_tag(&tag) {
@@ -237,6 +314,7 @@ impl ProductGroupData {
             ProductGroupData::Other(unmodelled) => {
                 ProductGroup::Other(unmodelled.product_group().to_owned())
             }
+            ProductGroupData::Unread { product_group, .. } => product_group.clone(),
         }
     }
 
@@ -251,12 +329,13 @@ impl ProductGroupData {
     ///
     /// `None` is a substantive answer, not a fallback: it says this product
     /// group models no model identifier, which is the lawful state for products
-    /// that have no model design. It must never be returned merely because a
-    /// product group was overlooked — hence the exhaustive match.
+    /// that have no model design. An [`Unread`](Self::Unread) payload has no
+    /// typed answer either, so callers must not treat it as a pass.
     ///
-    /// [`ProductGroupData::Other`] always returns `None`: the payload is an untyped
-    /// object for a product group this build has no variant for, so nothing here
-    /// can say which of its keys is a model identifier.
+    /// [`ProductGroupData::Other`] returns `None` because the payload is untyped
+    /// and this build cannot say which key is a model identifier. `Unread` also
+    /// returns `None`, because its model identifier was not validated by the
+    /// typed model.
     #[must_use]
     /// Each group answers this in its own file, and
     /// [`ProductGroupPayload`] gives it no default — so adding a product group
@@ -264,29 +343,29 @@ impl ProductGroupData {
     /// answer down. That was the exhaustive match's whole purpose; it is now
     /// enforced next to the data instead of three matches away from it.
     pub fn model_identifier(&self) -> Option<&str> {
-        self.payload().model_identifier()
+        self.payload()?.model_identifier()
     }
 
     /// The payload behind this variant, as the questions it can answer.
     ///
     /// One `match` where there were three. [`ProductGroupData::Other`] answers
-    /// too: its identifier is readable without a typed variant, and the
-    /// questions only an act can define it answers with `None` — see
-    /// [`UnmodelledPayload`].
-    fn payload(&self) -> &dyn ProductGroupPayload {
+    /// what its untyped payload can answer, while `Unread` returns no typed
+    /// answers because this build could not validate the data.
+    fn payload(&self) -> Option<&dyn ProductGroupPayload> {
         match self {
-            Self::Battery(d) => &**d,
-            Self::Textile(d) => &**d,
-            Self::Steel(d) => d,
-            Self::Electronics(d) => d,
-            Self::Construction(d) => d,
-            Self::Tyre(d) => d,
-            Self::Toy(d) => d,
-            Self::Aluminium(d) => d,
-            Self::Furniture(d) => d,
-            Self::Mattress(d) => d,
-            Self::Detergent(d) => d,
-            Self::Other(unmodelled) => unmodelled,
+            Self::Battery(d) => Some(&**d),
+            Self::Textile(d) => Some(&**d),
+            Self::Steel(d) => Some(d),
+            Self::Electronics(d) => Some(d),
+            Self::Construction(d) => Some(d),
+            Self::Tyre(d) => Some(d),
+            Self::Toy(d) => Some(d),
+            Self::Aluminium(d) => Some(d),
+            Self::Furniture(d) => Some(d),
+            Self::Mattress(d) => Some(d),
+            Self::Detergent(d) => Some(d),
+            Self::Other(unmodelled) => Some(unmodelled),
+            Self::Unread { .. } => None,
         }
     }
 
@@ -302,20 +381,36 @@ impl ProductGroupData {
     /// than by any one act, so it can be read without a typed variant — and a
     /// product group added to the catalog after this crate shipped then still
     /// registers and prints a carrier. A payload carrying none, or one that is
-    /// not a valid clause 5 identifier, answers `None`.
+    /// not a valid clause 5 identifier, answers `None`. `Unread` also answers
+    /// `None`: its identifier was not validated by the typed model and cannot
+    /// be used as a key.
     pub fn product_identifier(&self) -> Option<&crate::identifier::ProductIdentifier> {
-        self.payload().product_identifier()
+        self.payload()?.product_identifier()
     }
 
     /// The GTIN carried by this product group's typed data, if any.
     ///
-    /// 🚨 `None` has two meanings now: the group carries no identifier at all,
-    /// **or** it carries one issued under EN 18219 scheme 2 or 3, which are
-    /// self-issuing and have no GTIN. A caller using this as a
-    /// "does this identify a product?" check is asking the wrong question —
-    /// [`Self::product_identifier`] is the one that always answers.
+    /// 🚨 `None` can mean the group carries no identifier, carries an identifier
+    /// under EN 18219 scheme 2 or 3 (which have no GTIN), carries an untyped
+    /// [`Other`](Self::Other) identifier that cannot be validated as a GTIN, or
+    /// is [`Unread`](Self::Unread) and has no typed identifier. A caller using
+    /// this as a "does this identify a product?" check is asking the wrong
+    /// question: [`Self::product_identifier`] is the one to use when the data
+    /// is typed.
     pub fn gtin(&self) -> Option<&str> {
-        self.payload().gtin()
+        self.payload()?.gtin()
+    }
+
+    /// Every actor identifier this product group's typed data carries, each with the
+    /// JSON Pointer of its place under `productGroupData`, as the group's own file
+    /// answers it.
+    ///
+    /// `Unread` answers with none: its data has no typed reading, and it is refused
+    /// at the write gate on its own account.
+    pub fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
+        self.payload()
+            .map(ProductGroupPayload::actor_identifiers)
+            .unwrap_or_default()
     }
 
     /// Substances of very high concern declared by this product group's typed
@@ -323,9 +418,11 @@ impl ProductGroupData {
     ///
     /// `None` distinguishes "this group was never asked" from `Some(&[])`,
     /// "asked and none present" — the SVHC lints run on the second and stay
-    /// silent on the first, so an unasked group is never rendered as cleared.
+    /// silent on the first. It also means `Unread`, whose SVHC declarations
+    /// have not been evaluated; use the lint result, which marks that case
+    /// explicitly, rather than treating it as cleared.
     pub fn svhc_substances(&self) -> Option<&[super::common::SvhcSubstance]> {
-        self.payload().svhc_substances()
+        self.payload()?.svhc_substances()
     }
 
     /// The product category this passport's data declares, if its group has
@@ -335,10 +432,10 @@ impl ProductGroupData {
     /// credential may narrow itself to a category, and until something could
     /// read one off a passport there was nothing to compare it against.
     ///
-    /// **`None` does not mean "unscoped".** Five groups model no category and a
-    /// sixth ([`ProductGroupData::Other`]) is an untyped payload whose keys
-    /// this build cannot interpret. A caller enforcing scope must treat an
-    /// unanswerable axis as *unsatisfied* — a restriction that cannot be
+    /// **`None` does not mean "unscoped".** Five groups model no category;
+    /// [`ProductGroupData::Other`] and [`ProductGroupData::Unread`] are untyped
+    /// payloads whose keys this build cannot interpret. A caller enforcing
+    /// scope must treat an unanswerable axis as *unsatisfied* — a restriction that cannot be
     /// evaluated has not been met — never as satisfied, which would read the
     /// restriction as its opposite.
     ///
@@ -346,6 +443,6 @@ impl ProductGroupData {
     /// answers with and why.
     #[must_use]
     pub fn product_category(&self) -> Option<&str> {
-        self.payload().product_category()
+        self.payload()?.product_category()
     }
 }

@@ -49,6 +49,167 @@ fn a_covered_category_is_warned_about_missing_mandatory_content() {
     );
 }
 
+/// Art. 38(6) identifies a battery by a model identification, or a product number, or
+/// another element. Any one meets the point; none is reported once, as the group.
+#[test]
+fn any_one_identification_field_meets_the_point() {
+    const INCOMPLETE: &str = "battery.annex_xiii.mandatory_content_incomplete";
+    for field in [
+        "batteryModelId",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        let none = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&none, INCOMPLETE).unwrap();
+        assert!(
+            msg.contains(
+                "one of batteryModelId / batteryProductNumber / batteryOtherIdentificationElement"
+            ),
+            "none stated: {msg}"
+        );
+
+        data[field] = json!("X-1");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let msg = message(&result, INCOMPLETE).unwrap();
+        assert!(
+            !msg.contains("one of batteryModelId"),
+            "{field} alone meets the point: {msg}"
+        );
+
+        // Blank or null states nothing.
+        for empty in [json!("  "), json!(null)] {
+            data[field] = empty;
+            let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+            assert!(
+                message(&result, INCOMPLETE)
+                    .unwrap()
+                    .contains("one of batteryModelId"),
+                "{field} empty"
+            );
+        }
+    }
+}
+
+/// A member of an object is named by its dotted path, and is absent when the object or the
+/// member is: the ten waste items are owed one by one, and one stated item takes only itself
+/// off the list.
+#[test]
+fn a_waste_item_is_owed_by_its_own_path() {
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    let message = |data: &serde_json::Value| {
+        BatteryPlugin
+            .calculate_metrics(data)
+            .unwrap()
+            .warnings
+            .into_iter()
+            .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+            .expect("content is missing")
+            .message
+    };
+    let none = message(&data);
+    assert!(
+        none.contains("wasteBatteryManagement.endUserRoleInWastePrevention")
+            && none.contains("wasteBatteryManagement.batterySubstancesImpact"),
+        "{none}"
+    );
+
+    data["wasteBatteryManagement"] =
+        json!({ "endUserRoleInWastePrevention": { "en-IE": "Avoid damage." } });
+    let one = message(&data);
+    assert!(
+        !one.contains("wasteBatteryManagement.endUserRoleInWastePrevention"),
+        "{one}"
+    );
+    assert!(
+        one.contains("wasteBatteryManagement.separateCollectionPoints"),
+        "{one}"
+    );
+    // The superseded text names no item and takes none off the list.
+    data["wasteBatteryInformation"] = json!("Return to a collection point.");
+    assert!(message(&data).contains("wasteBatteryManagement.takeBackCollectionPoints"));
+}
+
+/// Text that is only whitespace states nothing, so a mandatory path holding it is listed as
+/// missing, as an absent one is.
+#[test]
+fn a_blank_mandatory_text_is_listed_as_missing() {
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    data["manufacturingPlace"] = json!("   ");
+    data["extinguishingAgent"] = json!(null);
+    // A text keyed by language states nothing with no entry, or with only blank texts.
+    data["cycleLifeReferenceTest"] = json!({});
+    data["wasteBatteryManagement"] = json!({ "separateCollectionPoints": { "en-IE": "\t" } });
+    let message = BatteryPlugin
+        .calculate_metrics(&data)
+        .unwrap()
+        .warnings
+        .into_iter()
+        .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+        .expect("content is missing")
+        .message;
+    assert!(message.contains("manufacturingPlace"), "{message}");
+    assert!(message.contains("extinguishingAgent"), "{message}");
+    assert!(message.contains("cycleLifeReferenceTest"), "{message}");
+    assert!(
+        message.contains("wasteBatteryManagement.separateCollectionPoints"),
+        "{message}"
+    );
+}
+
+/// The three prose keys are owed by language, and the plain-text key beside each states
+/// nothing the table reads: it neither satisfies the row nor is reported as not to be filled.
+#[test]
+fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_not_warned() {
+    const KEYS: [&str; 3] = [
+        "extinguishingAgent",
+        "cycleLifeReferenceTest",
+        "notInUseTemperatureRangeTest",
+    ];
+    let incomplete = |data: &serde_json::Value| {
+        BatteryPlugin
+            .calculate_metrics(data)
+            .unwrap()
+            .warnings
+            .into_iter()
+            .find(|w| w.code == "battery.annex_xiii.mandatory_content_incomplete")
+            .map(|w| w.message)
+            .unwrap_or_default()
+    };
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    data["usableExtinguishingAgent"] = json!("Dry powder");
+    data["expectedLifetimeReferenceTest"] = json!("IEC 62660-1");
+    data["notInUseTemperatureReferenceTest"] = json!("IEC 62660-1");
+    let missing = incomplete(&data);
+    for key in KEYS {
+        assert!(missing.contains(key), "{key}: {missing}");
+    }
+    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    for legacy in [
+        "usableExtinguishingAgent",
+        "expectedLifetimeReferenceTest",
+        "notInUseTemperatureReferenceTest",
+    ] {
+        assert!(
+            !codes(&result)
+                .contains(&format!("battery.annex_xiii.{legacy}_not_applicable").as_str()),
+            "{legacy} is optional and never barred"
+        );
+    }
+
+    data["extinguishingAgent"] = json!({ "en-IE": "Dry powder" });
+    data["cycleLifeReferenceTest"] = json!({ "en-IE": "IEC 62660-1" });
+    data["notInUseTemperatureRangeTest"] = json!({ "en-IE": "IEC 62660-1" });
+    let missing = incomplete(&data);
+    for key in KEYS {
+        assert!(!missing.contains(key), "{key}: {missing}");
+    }
+}
+
 /// The guidance covers EV, LMT and industrial batteries and says nothing
 /// about portable or SLI ones. Silence is not a requirement to invent.
 #[test]
@@ -87,6 +248,81 @@ fn a_field_the_guidance_bars_is_flagged_when_present() {
     );
 }
 
+/// The carbon footprint declaration of Annex XIII point 1(c) is guidance row 17, not to be
+/// filled until the implementing act sets its format, in every category. A draft may state
+/// it; the plugin reports it and the passport's gate refuses it. The legacy class beside it is barred as before.
+#[test]
+fn the_carbon_footprint_declaration_is_flagged_for_every_category() {
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+        data["carbonFootprintDeclaration"] = json!({
+            "carbonFootprintKgCo2ePerKwh": 52.4,
+            "performanceClass": "B"
+        });
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: {:?}",
+            codes(&result)
+        );
+
+        data.as_object_mut()
+            .unwrap()
+            .remove("carbonFootprintDeclaration");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result)
+                .contains(&"battery.annex_xiii.carbonFootprintDeclaration_not_applicable"),
+            "{category}: absent, it is not mentioned"
+        );
+    }
+}
+
+/// A key holding `null` states nothing: the declaration is flagged when it is an object and
+/// not when it is `null`, and the same holds for the other fields the table bars.
+#[test]
+fn a_barred_field_holding_null_is_not_flagged() {
+    const CODE: &str = "battery.annex_xiii.carbonFootprintDeclaration_not_applicable";
+    for category in ["ev", "lmt", "industrial"] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!(category);
+
+        data["carbonFootprintDeclaration"] = json!(null);
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            !codes(&result).contains(&CODE),
+            "{category}: null states nothing: {:?}",
+            codes(&result)
+        );
+
+        data["carbonFootprintDeclaration"] = json!({"carbonFootprintKgCo2ePerKwh": 52.4});
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result).contains(&CODE),
+            "{category}: an object is a declaration: {:?}",
+            codes(&result)
+        );
+    }
+
+    let mut data = valid_battery();
+    data["batteryType"] = json!("lmt");
+    data["capacityThresholdForExhaustionPct"] = json!(null);
+    data["co2ePerUnitKg"] = json!(null);
+    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    for code in [
+        "battery.annex_xiii.capacityThresholdForExhaustionPct_not_applicable",
+        "battery.annex_xiii.co2ePerUnitKg_not_applicable",
+    ] {
+        assert!(
+            !codes(&result).contains(&code),
+            "{code}: {:?}",
+            codes(&result)
+        );
+    }
+}
+
 // ── Row 19: the due diligence report, by date and Art. 47 ────────────────
 
 fn message<'a>(result: &'a PluginResult, code: &str) -> Option<&'a str> {
@@ -120,7 +356,7 @@ fn a_missing_placing_date_is_named_with_what_waits_on_it() {
 fn from_the_date_the_report_is_owed_by_a_declared_subject() {
     let mut data = valid_battery();
     data["batteryType"] = json!("lmt");
-    data["placedOnMarketDate"] = json!("2027-08-18");
+    data["placedOnMarketDate"] = json!("2028-08-18");
 
     // Undeclared: the operator is asked, not excused. The declaration has no
     // second home, so this refusal is unconditional.
@@ -164,18 +400,33 @@ fn a_second_life_battery_is_not_asked_for_a_date() {
     );
 }
 
+/// The passport carries the report's address from 18 August 2028, and Art. 48(1) applies
+/// the due diligence obligations from 18 August 2027. Before the passport's date the field is
+/// not to be filled, on either side of the date of the duty, and no declaration is asked for.
 #[test]
 fn before_the_date_the_report_is_not_to_be_filled() {
-    let mut data = valid_battery();
-    data["batteryType"] = json!("ev");
-    data["placedOnMarketDate"] = json!("2027-08-17");
-    data["dueDiligenceUrl"] = json!("https://example.invalid/report");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
-    assert!(
-        codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"),
-        "got: {:?}",
-        codes(&result)
-    );
+    for placed in [
+        "2027-02-18",
+        "2027-08-17",
+        "2027-08-18",
+        "2028-03-01",
+        "2028-08-17",
+    ] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        data["placedOnMarketDate"] = json!(placed);
+        data["dueDiligenceUrl"] = json!("https://example.invalid/report");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"),
+            "{placed}: {:?}",
+            codes(&result)
+        );
+        assert!(
+            !codes(&result).contains(&"battery.annex_xiii.dueDiligenceOperatorScope_missing"),
+            "{placed}: no declaration is asked for before the date"
+        );
+    }
 }
 
 // ── Annex VII state of health ────────────────────────────────────────────

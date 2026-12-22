@@ -51,7 +51,10 @@ pub struct ProductIdentity {
 
 impl ProductIdentity {
     /// Derive the compound identity from a passport, or `None` if it has no
-    /// product group data or its product group carries no identifier.
+    /// product group data, carries no identifier, or the identifier is not available
+    /// from the typed model (as with [`ProductGroupData::Unread`]).
+    ///
+    /// [`ProductGroupData::Unread`]: crate::product_group::ProductGroupData::Unread
     pub fn from_passport(passport: &Passport) -> Option<Self> {
         let identifier = passport
             .product_group_data

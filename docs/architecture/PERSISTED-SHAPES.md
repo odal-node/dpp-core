@@ -108,6 +108,22 @@ disclosure policy, so `inputHash` is public with it, and the signature covers it
 passport without the key reads with `None`; one with it reads a plain string that an older
 build ignores. Neither is grounds to refuse a fetched document.
 
+**Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
+as a plain string. The Commission's model keys that text by language, and a language map is a
+different type, so the key could not change type: a build that knows only the string refuses a
+map, and a fetched passport cannot be rewritten. The map went under a new key,
+`extinguishingAgent`, and the string stayed as it was, never given a language. The same shape
+holds for the two reference tests and the negative events. A key added in the same unreleased
+schema version, such as the ten waste items, is the exception that proves the rule: no stored
+document holds it yet, so it takes the language-keyed type directly. `LocalizedText` is valid by
+construction and on read, so a stored map that could not have been built cannot be read.
+
+**A code list read against stored data only grows.** A language tag is checked against the ISO
+639-1 and ISO 3166-1 tables each time a passport is read. Removing a code from either table is
+therefore a non-additive change, even when the standard has withdrawn it: a battery passport that
+names it would no longer read as typed data, and a signed one cannot be rewritten. Add new codes,
+and keep the old ones.
+
 ---
 
 ## 4. The escape hatch, and its exact reach
@@ -121,10 +137,27 @@ A non-additive change to `product_group_data` is allowed when it ships with:
 `Passport::from_stored` then upcasts a stored document through the registered lens chain
 before deserialising it.
 
-**A lens may refuse.** Battery documents before `v2.5.0` are a documented refusal: `v2.5.0`
-made `batteryType` required, because Annex VI Part A point 2 makes the battery category
-mandatory public content, and no lens can invent a category for a record that predates the
-requirement. Refusing is correct; inventing a value would be a fabricated regulatory claim.
+If the direct read and lens-upcast read both fail, `from_stored` has one narrower fallback:
+for a **known** product group, it validates the complete `productGroupData` payload against
+the schema version recorded on that document. If that schema accepts the payload, the read
+keeps the original tagged object and the typed deserialization error as
+`ProductGroupData::Unread`. This covers, for example, a thirteen- or fourteen-digit GS1
+identifier whose shape passes JSON Schema but whose check digit the typed identifier refuses
+(GS1 General Specifications Standard, Release 26.0, §7.9.1). The payload is serialised back
+unchanged; it is not upgraded or repaired.
+
+This is a stored-read fallback, not an input relaxation: deserialising a request body into
+`ProductGroupData` still refuses a bad GTIN. A payload the recorded schema rejects, an unknown
+product group, or an envelope failure is still refused by `from_stored`. `Unread` is never
+eligible for a write: first publish and typed validation refuse it as **not evaluated**, and a
+registry coherence check does the same rather than passing with no typed fields to compare.
+
+**A lens may refuse, and the schema gate decides whether the raw fallback applies.** Battery
+documents before `v2.5.0` may lack `batteryType`, which `v2.5.0` made required because Annex VI
+Part A point 2 makes the category mandatory public content. If the recorded older schema
+accepts such a document but no lens can supply the category, the read retains it as `Unread`;
+it does not invent a regulatory claim, and the write gate refuses the unevaluated data. If the
+recorded schema rejects it, `from_stored` still refuses it.
 
 **None of this reaches the envelope.** There is no envelope lens, so an envelope change
 has exactly one allowed form: additive, per §3.
@@ -161,8 +194,10 @@ the two surfaces need opposite failure behaviour.
 | Can it be rewritten? | **yes**, by its owner | **never, by anyone** |
 | Right failure mode | **loud**: name a problem its owner can fix | **tolerant**: it must keep parsing indefinitely |
 
-For a stored document, refusing to read is a good failure: it is visible, and the owner of
-the bytes can migrate them.
+For a stored document that fails its recorded schema, refusing to read is a good failure: it
+is visible, and the owner of the bytes can migrate them. A schema-valid payload that only the
+current typed model cannot read is instead retained as `Unread`, but cannot be written or
+given a passing typed check.
 
 For a fetched one it is not. A passport fetched from another operator is signed and
 belongs to them. It cannot be migrated into a new shape, not by us, and not by them
@@ -180,6 +215,10 @@ state, not a migration window.
 **Rule:** for any field in the signed public view, decide compatibility from the *fetched*
 column. It is strictly stricter than the stored one, and the stored analysis alone has
 already given the wrong answer.
+
+Integral decimal and exponent spellings that JSON Schema draft-07 §6.1.1 already considers
+integers may be normalized during typed reads; this is a read tolerance, not a stored-data
+rewrite, and does not change RFC 8785 canonical bytes within its exact-integer range.
 
 ---
 

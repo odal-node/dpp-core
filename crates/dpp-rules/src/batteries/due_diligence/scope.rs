@@ -3,23 +3,48 @@
 //!
 //! ✅ COMPLIANCE-PIN: EU 2023/1542, Art. 48(1) as replaced by Regulation (EU)
 //! 2025/1561 (consolidated text 31.07.2025, p. 45), read on 2026-10-21: the duty
-//! applies from 18 August 2027.
+//! applies from 18 August 2027. The Commission's guidance, *Digital Batteries
+//! Passport, data points by category*, version 4 (19 November 2026), data point
+//! 19, has the information of the Art. 52(3) report required in the passport from
+//! 18 August 2028, which is the date the passport answers by.
 
 use super::{DueDiligenceSecondLife, OperatorScope};
 use crate::batteries::schedule::{ChangeKind, ScheduledChange};
 use crate::common::date::CalendarDate;
 
-/// First day Art. 48(1) applies — 18 August 2027, as replaced by Regulation
-/// (EU) 2025/1561.
+/// First day Art. 48(1) applies: 18 August 2027, as replaced by Regulation (EU)
+/// 2025/1561. The day an operator's due diligence obligations begin.
+///
+/// **No passport rule reads this date.** The duty falls on the economic operator, and the
+/// passport carries the address of the report from [`DUE_DILIGENCE_PASSPORT_FROM`], so
+/// [`due_diligence_scope`] answers by that one. It stays as the date of the law, and is not
+/// on the obligation calendar, whose changes are keyed on a product's placing date.
 pub const DUE_DILIGENCE_REQUIRED_FROM: CalendarDate = CalendarDate::new(2027, 8, 18);
 
-/// The change [`DUE_DILIGENCE_REQUIRED_FROM`] schedules.
+// ✅ COMPLIANCE-PIN: Commission guidance, Digital Batteries Passport, data points by
+// category, version 4 (19 November 2026), data point 19, read on 2026-12-16: "not to be
+// filled/displayed as of 18 February 2027 ... as envisaged by Article 52(3), required from
+// 18 August 2028". Art. 52(3) is the annual report on the due diligence policy, and Annex XIII
+// point 1(d) puts the information of that report in the passport. Art. 48(1), as replaced by
+// Regulation (EU) 2025/1561, applies the due diligence duty from 18 August 2027, which is
+// [`DUE_DILIGENCE_REQUIRED_FROM`] and is not this date.
+/// First day a battery's passport carries the address of the Art. 52(3) report:
+/// 18 August 2028.
+///
+/// The point is the information "as indicated in the report ... referred to in Article
+/// 52(3)", so it follows the report's own date in the guidance and not the date from which
+/// the obligations apply. The law has not moved, and the guidance says it extends no
+/// obligation.
+pub const DUE_DILIGENCE_PASSPORT_FROM: CalendarDate = CalendarDate::new(2028, 8, 18);
+
+/// The change [`DUE_DILIGENCE_PASSPORT_FROM`] schedules.
 pub const SCHEDULE: &[ScheduledChange] = &[ScheduledChange {
     id: "battery.due-diligence-report",
-    date: DUE_DILIGENCE_REQUIRED_FROM,
+    date: DUE_DILIGENCE_PASSPORT_FROM,
     kind: ChangeKind::ContentRequirement,
-    citation: "Regulation (EU) 2023/1542 Art. 48(1), as replaced by Regulation (EU) \
-               2025/1561, and Annex XIII point 1(d)",
+    citation: "Regulation (EU) 2023/1542 Art. 52(3) and Annex XIII point 1(d); Commission \
+               guidance, Digital Batteries Passport data points by category, version 4 \
+               (19 November 2026), data point 19",
     summary: "The passport of a battery placed on the market from this date carries the \
               address of its operator's due diligence report, unless Art. 47 takes the \
               operator or the battery out of the due diligence chapter.",
@@ -43,10 +68,12 @@ pub enum DueDiligenceScope {
     /// The placing-on-market date was not given, so Art. 48(1) cannot be applied.
     /// **Not an exemption.**
     PlacingDateUnknown,
-    /// Placed on the market before 18 August 2027. No report is owed for this
-    /// battery, and the guidance says the field is not to be filled.
+    /// Placed on the market before 18 August 2028. The guidance says the field is
+    /// not to be filled, whatever the operator's due diligence obligations are:
+    /// they apply from 18 August 2027, and the passport carries the report's
+    /// address a year later.
     NotYetBinding,
-    /// Placed from 18 August 2027, but the operator has not declared its
+    /// Placed from 18 August 2028, but the operator has not declared its
     /// [`OperatorScope`]. **Not an exemption.**
     OperatorScopeUndeclared,
     /// Art. 47, first paragraph: the operator declares it is under the turnover
@@ -73,7 +100,7 @@ impl DueDiligenceScope {
 /// not depend on any date: a second-life battery is out of the chapter whether
 /// or not its placing date was given. The date answers next, and the operator's
 /// declaration only matters once the date has been reached, so a battery placed
-/// before 18 August 2027 is never asked for one.
+/// before 18 August 2028 is never asked for one.
 ///
 /// The categories are not inputs. Art. 48(1) names "batteries" without
 /// distinguishing them, and which categories carry a passport at all is
@@ -91,7 +118,7 @@ pub fn due_diligence_scope(
     let Some(placed) = placed_on_market else {
         return DueDiligenceScope::PlacingDateUnknown;
     };
-    if placed < DUE_DILIGENCE_REQUIRED_FROM {
+    if placed < DUE_DILIGENCE_PASSPORT_FROM {
         return DueDiligenceScope::NotYetBinding;
     }
     match operator {

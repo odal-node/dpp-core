@@ -1,12 +1,17 @@
 use dpp_domain::BatteryData;
 
+use crate::builder::AasError;
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
-    double_property, enum_wire_str, integer_property, opt_enum_wire_str, string_property,
+    double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
+    string_property,
 };
 use crate::semantic_ids;
 
-pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasSubmodel {
+pub(super) fn build_battery_submodel(
+    b: &BatteryData,
+    passport_id: &str,
+) -> Result<AasSubmodel, AasError> {
     let mut elements = vec![
         string_property("batteryChemistry", b.battery_chemistry.wire_str(), None),
         double_property("nominalVoltageV", b.nominal_voltage_v, None),
@@ -88,20 +93,39 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // oversight — a distinction the absence itself cannot make:
     //
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
-    //   `markingInformation`, `wasteBatteryInformation`. This submodel is a
+    //   `euDeclarationOfConformityDocument`, `markingInformation`,
+    //   `wasteBatteryInformation`, `wasteBatteryManagement`,
+    //   `separateCollectionSymbolApplied` (the statement about a marking, beside
+    //   `markingInformation`),
+    //   `dueDiligenceAssurances` (a list of references to assurance documents) and
+    //   `carbonFootprintDeclaration` (a declaration whose study and review are documents,
+    //   and which the guidance has not filled yet).
+    //   This submodel is a
     //   technical-data snapshot, and a reference to a document is not a
     //   property of the asset.
     // - **Annex XIII points 2 and 3** — `componentPartNumbers`,
-    //   `sparePartsContacts`, `safetyMeasures`, `testReportResults`. Same
-    //   reason: documents and contacts. They are still carried on the passport
+    //   `sparePartsContacts`, `sparePartsDocument`, `safetyMeasures`,
+    //   `safetyMeasuresDocument`, `testReportResults`, `testReportDocument`,
+    //   `detailedComposition`. Same reason: documents and contacts. The one
+    //   exception is the dismantling information, projected as a reference
+    //   like the `disassemblyInstructionsUrl` it supersedes, one for each document
+    //   of its list. Only the link projects: the media type, the title and the integrity
+    //   of a reference do not. They are still carried on the passport
     //   and still gated by their disclosure classes; they just do not project.
+    // - **Texts keyed by language that are not properties of the asset**: the ten items
+    //   of `wasteBatteryManagement` and `detailedComposition` are the document-shaped
+    //   items listed above, and `usageHistory.negativeEventsDescription` is point 4(d)
+    //   below. Only the extinguishing agent and the two reference tests project as a
+    //   `MultiLanguageProperty`.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
     //
     // `expectedLifetime` and `stateOfHealth` are in none of those categories.
     // Both are measurements and both belong in a technical snapshot; they are
     // absent because nobody has mapped them, which is a gap rather than a
-    // decision, and the only one left in this mapper.
+    // decision, and the only one left in this mapper. The members added to
+    // them, the measured remaining capacity and power, the self-discharge
+    // series and the split of the harmful-event hours, share that gap.
     push_opt_double!(b.minimal_voltage_v, "minimalVoltageV");
     push_opt_double!(b.maximum_voltage_v, "maximumVoltageV");
     push_opt_double!(b.original_power_capability_w, "originalPowerCapabilityW");
@@ -113,6 +137,10 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         "capacityThresholdForExhaustionPct"
     );
     push_opt_double!(b.cycle_life_test_c_rate, "cycleLifeTestCRate");
+    push_opt_double!(b.cycle_life_discharge_c_rate, "cycleLifeDischargeCRate");
+    // Model-level values with their unit in the key, as their neighbours have.
+    push_opt_double!(b.certified_usable_energy_kwh, "certifiedUsableEnergyKwh");
+    push_opt_double!(b.power_to_energy_ratio_w_per_wh, "powerToEnergyRatioWPerWh");
     push_opt_double!(b.operating_temp_min_c, "operatingTempMinC");
     push_opt_double!(b.operating_temp_max_c, "operatingTempMaxC");
     push_opt_double!(b.recycled_content_lead_pct, "recycledContentLeadPct");
@@ -141,6 +169,11 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // passport envelope and never sees product group data; this is the only place they
     // can reach a consumer at all.
     push_opt_str!(b.battery_model_id, "batteryModelId");
+    push_opt_str!(b.battery_product_number, "batteryProductNumber");
+    push_opt_str!(
+        b.battery_other_identification_element,
+        "batteryOtherIdentificationElement"
+    );
     push_opt_str!(b.battery_passport_number, "batteryPassportNumber");
     push_opt_str!(b.manufacturing_place, "manufacturingPlace");
     if let Some(when) = b.manufacturing_date {
@@ -164,8 +197,45 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         b.not_in_use_temperature_reference_test,
         "notInUseTemperatureReferenceTest"
     );
+    // The texts keyed by language, beside the plain strings they supersede. A plain string is
+    // projected as it is stored and is never given a language here.
+    for (id_short, text) in [
+        ("extinguishingAgent", &b.extinguishing_agent),
+        ("cycleLifeReferenceTest", &b.cycle_life_reference_test),
+        (
+            "notInUseTemperatureRangeTest",
+            &b.not_in_use_temperature_range_test,
+        ),
+    ] {
+        if let Some(text) = text {
+            elements.push(multi_language_property(id_short, text, None)?);
+        }
+    }
     if let Some(ref sym) = b.hazard_symbol {
         elements.push(string_property("hazardSymbol", &enum_wire_str(sym), None));
+    }
+    // Annex XIII point 1(q), Art. 13(5): every symbol the battery is marked with.
+    // The symbols themselves, so a property of the asset like the single one above.
+    if let Some(symbols) = b
+        .chemical_symbols
+        .as_ref()
+        .map(dpp_domain::ChemicalSymbols::as_slice)
+        .filter(|s| !s.is_empty())
+    {
+        let items = symbols
+            .iter()
+            .enumerate()
+            .map(|(i, sym)| {
+                string_property(&format!("chemicalSymbol_{i}"), &enum_wire_str(sym), None)
+            })
+            .collect();
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "chemicalSymbols".to_owned(),
+                value: items,
+                semantic_id: None,
+            },
+        ));
     }
     if let Some(months) = b.commercial_warranty_period_months {
         elements.push(integer_property(
@@ -194,6 +264,18 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     // as a collection rather than two loose properties named by convention.
     for (label, opt_range) in [
         ("voltageTemperatureRange", b.voltage_temperature_range),
+        (
+            "minimalVoltageTemperatureRange",
+            b.minimal_voltage_temperature_range,
+        ),
+        (
+            "nominalVoltageTemperatureRange",
+            b.nominal_voltage_temperature_range,
+        ),
+        (
+            "maximumVoltageTemperatureRange",
+            b.maximum_voltage_temperature_range,
+        ),
         ("powerTemperatureRange", b.power_temperature_range),
         ("notInUseTemperatureRange", b.not_in_use_temperature_range),
     ] {
@@ -209,6 +291,21 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
                 },
             ));
         }
+    }
+
+    // The self-discharge rate of the model when new. A rate means nothing without its
+    // unit, so it projects as a collection, as a temperature range does.
+    if let Some(rate) = b.initial_self_discharge_rate {
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "initialSelfDischargeRate".to_owned(),
+                value: vec![
+                    double_property("value", rate.value, None),
+                    string_property("unit", &enum_wire_str(&rate.unit), None),
+                ],
+                semantic_id: None,
+            },
+        ));
     }
 
     // Annex VI Part A point 8 — the substances themselves, not a document about
@@ -250,6 +347,28 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     if let Some(ref url) = b.disassembly_instructions_url {
         elements.push(AasSubmodelElement::ReferenceElement(
             AasReference::external("disassemblyInstructionsUrl", url),
+        ));
+    }
+    // One reference element to each document, as the single link was projected, under a
+    // collection of the key's name so that no two siblings share an `idShort`.
+    if let Some(ref documents) = b.dismantling_information_document {
+        let references = documents
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(i, document)| {
+                AasSubmodelElement::ReferenceElement(AasReference::external(
+                    &format!("dismantlingInformationDocument_{i}"),
+                    document.url(),
+                ))
+            })
+            .collect();
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "dismantlingInformationDocument".to_owned(),
+                value: references,
+                semantic_id: None,
+            },
         ));
     }
 
@@ -313,6 +432,7 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
                 dp.round_trip_efficiency_fade_pct,
             ),
             ("expectedLifetimeYears", dp.expected_lifetime_years),
+            ("remainingUsableEnergyKwh", dp.remaining_usable_energy_kwh),
         ] {
             if let Some(v) = value {
                 dyn_elems.push(double_property(label, v, None));
@@ -367,12 +487,12 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
         ));
     }
 
-    AasSubmodel {
+    Ok(AasSubmodel {
         id: format!("urn:odal-node:dpp:{passport_id}:battery-technical-data"),
         id_short: "BatteryTechnicalData".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
         semantic_id: Some(AasSemId::external(semantic_ids::BATTERY_TECHNICAL_DATA)),
         submodel_elements: elements,
-    }
+    })
 }

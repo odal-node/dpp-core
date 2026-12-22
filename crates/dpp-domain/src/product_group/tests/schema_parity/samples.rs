@@ -11,6 +11,11 @@ use crate::product_group::data::electronics::{
     IndexScopeExclusion, PriorityPartScores, RepairabilityIndexDeclaration,
 };
 use crate::product_group::*;
+use crate::test_support::{
+    sample_carbon_footprint_declaration, sample_document, sample_documents,
+    sample_due_diligence_assurances, sample_state_of_charge_histogram,
+    sample_temperature_histogram, sample_text, sample_waste_battery_management,
+};
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
     ProductIdentifier::gs1(crate::Gtin::parse("09506000134352").expect("valid GTIN literal"))
@@ -105,6 +110,11 @@ pub(super) fn battery() -> ProductGroupData {
                 deep_discharge_events: Some(1),
                 hours_in_extreme_temperature: Some(12.0),
                 hours_charging_in_extreme_temperature: Some(2.0),
+                hours_above_temperature_range: Some(8.0),
+                hours_below_temperature_range: Some(4.0),
+                hours_charging_above_temperature_range: Some(1.5),
+                hours_charging_below_temperature_range: Some(0.5),
+                overcharge_events: Some(2),
             },
             full_equivalent_cycles: 850.0,
         })),
@@ -158,11 +168,15 @@ pub(super) fn battery() -> ProductGroupData {
             round_trip_efficiency_fade_pct: Some(1.0),
             expected_lifetime_cycles: Some(3000),
             expected_lifetime_years: Some(10.0),
+            remaining_usable_energy_kwh: Some(61.5),
         })),
         battery_status: Some(BatteryStatus::Original),
         usage_history: Some(Box::new(UsageHistory {
             charge_discharge_cycles: Some(120),
+            charging_cycles: Some(125),
+            discharging_cycles: Some(118),
             negative_events: Some(vec!["overcurrent".into()]),
+            negative_events_description: Some(sample_text("Overcurrent on 2026-05-03")),
             operating_conditions: Some(vec![EnvironmentalReading {
                 recorded_at: at(),
                 temperature_c: Some(22.0),
@@ -172,8 +186,50 @@ pub(super) fn battery() -> ProductGroupData {
                 recorded_at: at(),
                 state_of_charge_pct: 80.0,
             }]),
+            temperature_histogram: Some(sample_temperature_histogram()),
+            state_of_charge_histogram: Some(sample_state_of_charge_histogram()),
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::BelowTurnoverThreshold),
+        eu_declaration_of_conformity_document: Some(sample_document("declaration-of-conformity")),
+        dismantling_information_document: Some(sample_documents("dismantling")),
+        spare_parts_document: Some(sample_documents("spare-parts")),
+        safety_measures_document: Some(sample_documents("safety-measures")),
+        test_report_document: Some(sample_documents("test-report")),
+        waste_battery_management: Some(sample_waste_battery_management()),
+        chemical_symbols: Some(
+            ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
+                .expect("two different symbols"),
+        ),
+        detailed_composition: Some(sample_text(
+            "Cathode LiFePO4, anode graphite, electrolyte LiPF6",
+        )),
+        extinguishing_agent: Some(sample_text("Dry powder")),
+        cycle_life_reference_test: Some(sample_text("IEC 62660-1:2018")),
+        not_in_use_temperature_range_test: Some(sample_text("IEC 62620")),
+        cycle_life_discharge_c_rate: Some(0.5),
+        battery_product_number: Some("PN-4680-LFP".into()),
+        battery_other_identification_element: Some("Series 4680, cell format B".into()),
+        certified_usable_energy_kwh: Some(0.31),
+        power_to_energy_ratio_w_per_wh: Some(2.5),
+        initial_self_discharge_rate: Some(SelfDischargeRate::new(
+            1.2,
+            SelfDischargeUnit::PercentPerMonth,
+        )),
+        due_diligence_assurances: Some(sample_due_diligence_assurances()),
+        carbon_footprint_declaration: Some(sample_carbon_footprint_declaration()),
+        minimal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: -10.0,
+            max_c: 40.0,
+        }),
+        nominal_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 0.0,
+            max_c: 35.0,
+        }),
+        maximum_voltage_temperature_range: Some(TemperatureRange {
+            min_c: 10.0,
+            max_c: 45.0,
+        }),
+        separate_collection_symbol_applied: Some(true),
     }))
 }
 

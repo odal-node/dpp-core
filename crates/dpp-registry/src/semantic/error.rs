@@ -7,7 +7,7 @@
 /// listed, see [`Omitted`](super::Omitted).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProjectionError {
-    /// The passport carries no battery product group data.
+    /// The passport carries no typed battery product group data.
     #[error("the passport carries no battery product group data")]
     NotABattery,
     /// The battery category has no subgroup in the model. Portable and

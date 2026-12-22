@@ -154,8 +154,8 @@ fn a_bundle_adds_a_date_this_build_does_not_hold() {
 #[test]
 fn a_bundle_cannot_move_a_rule_date_either_way() {
     for (moved_to, bundle_date) in [
-        ("2027-02-18", day(2027, 2, 18)),
-        ("2028-08-18", day(2028, 8, 18)),
+        ("2027-08-18", day(2027, 8, 18)),
+        ("2029-08-18", day(2029, 8, 18)),
     ] {
         let acceptance = schedule(vec![entry(
             "battery.due-diligence-report",
@@ -174,7 +174,7 @@ fn a_bundle_cannot_move_a_rule_date_either_way() {
             calendar.conflicts(),
             [ScheduleConflict {
                 id: "battery.due-diligence-report".to_owned(),
-                build_date: day(2027, 8, 18),
+                build_date: day(2028, 8, 18),
                 bundle_date,
                 bundle: origin(&acceptance),
             }]
@@ -204,7 +204,7 @@ fn a_bundle_cannot_move_a_sourced_passport_start_later() {
 fn a_bundle_agreeing_with_a_sourced_date_changes_nothing() {
     let calendar = with_schedule(vec![entry(
         "battery.due-diligence-report",
-        "2027-08-18",
+        "2028-08-18",
         "sourced",
     )])
     .unwrap();

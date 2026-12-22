@@ -67,4 +67,13 @@ pub struct DynamicPerformance {
     /// calendar-life expectation and no meaningful cycle count.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_lifetime_years: Option<f64>,
+    /// The usable energy the battery holds now, in kilowatt-hours, as measured. The
+    /// remaining counterpart of the usable energy certified at the start of the battery's
+    /// life, from which the state of certified energy of
+    /// [`StateOfHealth::ElectricVehicle`](crate::product_group::StateOfHealth::ElectricVehicle)
+    /// is taken, and stored beside the other measured figures of this block, whatever the
+    /// battery's category. Voluntary: Annex VII Part A names no such figure for any
+    /// category, and no existing field carries it. Never computed from a percentage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining_usable_energy_kwh: Option<f64>,
 }
