@@ -7,11 +7,16 @@
 
 use std::path::PathBuf;
 
-use dpp_plugin_traits::{ContractVersion, PluginDescriptor, SchemaVersionRange};
+use dpp_plugin_traits::PluginRefusal;
 use plugin_conformance::bindings::exports::odal::plugin::product_group::{
     Assessment, Context, PluginError,
 };
-use plugin_conformance::{FUEL, Plugin, product_groups, repository};
+use plugin_conformance::{FUEL, Plugin, compiled, product_groups, repository};
+
+fn load(product_group: &str) -> Plugin {
+    Plugin::load(&compiled(product_group), product_group)
+        .unwrap_or_else(|refusal| panic!("{product_group}: {refusal}"))
+}
 
 /// The frozen documents of a product group with their schema versions.
 fn documents(product_group: &str) -> Vec<(String, String)> {
@@ -44,29 +49,6 @@ fn context(schema_version: Option<&str>) -> Context {
     }
 }
 
-fn describe(plugin: &Plugin) -> PluginDescriptor {
-    let (d, _) = plugin
-        .call(|guest, store| guest.call_describe(store))
-        .expect("describe answers");
-    PluginDescriptor {
-        product_group: d.product_group,
-        name: d.name,
-        version: d.version,
-        description: d.description,
-        license: d.license,
-        author: d.author,
-        homepage: d.homepage,
-        schemas: d
-            .schemas
-            .into_iter()
-            .map(|range| SchemaVersionRange {
-                min_version: range.min_version,
-                max_version: range.max_version,
-            })
-            .collect(),
-    }
-}
-
 fn validate(plugin: &Plugin, data: &str, schema_version: Option<&str>) -> Result<(), PluginError> {
     plugin
         .call(|guest, store| guest.call_validate(store, data, &context(schema_version)))
@@ -86,14 +68,24 @@ fn a_host_may_run_every_plugin_and_for_its_own_product_group() {
     // A loop over a list that came out short passes. Change the number on purpose.
     assert_eq!(groups.len(), 11, "{groups:?}");
     for group in groups {
-        let plugin = Plugin::compiled(&group);
-        assert_eq!(plugin.contract(), Ok(ContractVersion::CURRENT), "{group}");
-        let descriptor = describe(&plugin);
-        assert_eq!(descriptor.check_product_group(&group), Ok(()));
-        for stated in [&descriptor.name, &descriptor.license, &descriptor.author] {
+        let plugin = load(&group);
+        let who = &plugin.descriptor;
+        for stated in [&who.name, &who.license, &who.author] {
             assert!(!stated.is_empty(), "{group} leaves out who it is");
         }
     }
+}
+
+/// A file under the wrong name never sees the data of the product group it is named for.
+#[test]
+fn a_plugin_is_refused_for_a_product_group_it_does_not_serve() {
+    assert_eq!(
+        Plugin::load(&compiled("steel"), "toy").err(),
+        Some(PluginRefusal::ProductGroup {
+            wanted: "toy".to_owned(),
+            served: "steel".to_owned(),
+        })
+    );
 }
 
 /// A plugin that declares more than it accepts gets data it refuses, and one that
@@ -101,12 +93,11 @@ fn a_host_may_run_every_plugin_and_for_its_own_product_group() {
 #[test]
 fn a_plugin_accepts_the_schema_versions_it_declares_and_no_others() {
     for group in product_groups() {
-        let plugin = Plugin::compiled(&group);
-        let descriptor = describe(&plugin);
+        let plugin = load(&group);
         let mut accepted = 0;
         for (version, data) in documents(&group) {
             let taken = validate(&plugin, &data, None);
-            if descriptor.check_schema_version(&version).is_ok() {
+            if plugin.descriptor.check_schema_version(&version).is_ok() {
                 accepted += 1;
                 assert!(taken.is_ok(), "{group} {version}: {taken:?}");
                 assert!(validate(&plugin, &data, Some(&version)).is_ok());
@@ -132,10 +123,10 @@ fn a_plugin_accepts_the_schema_versions_it_declares_and_no_others() {
 /// has to see it, or it leaves out the checks that turn on it.
 #[test]
 fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
-    let plugin = Plugin::compiled("battery");
+    let plugin = load("battery");
     let (_, data) = documents("battery")
         .into_iter()
-        .find(|(version, _)| describe(&plugin).schemas[0].max_version == *version)
+        .find(|(version, _)| plugin.descriptor.schemas[0].max_version == *version)
         .expect("a document in the newest version the plugin declares");
     let mut battery: serde_json::Value = serde_json::from_str(&data).expect("JSON text");
     battery["batteryType"] = "ev".into();
@@ -177,10 +168,9 @@ fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
 #[test]
 fn an_assessment_is_the_same_each_time_and_uses_little() {
     for group in product_groups() {
-        let plugin = Plugin::compiled(&group);
-        let descriptor = describe(&plugin);
+        let plugin = load(&group);
         for (version, data) in documents(&group) {
-            if descriptor.check_schema_version(&version).is_err() {
+            if plugin.descriptor.check_schema_version(&version).is_err() {
                 continue;
             }
             let (first, fuel) = assess(&plugin, &data);
@@ -198,22 +188,24 @@ fn an_assessment_is_the_same_each_time_and_uses_little() {
     }
 }
 
+fn store(plugin: &Plugin, data: &str, schema_version: Option<&str>) -> Result<String, PluginError> {
+    plugin
+        .call(|guest, store| guest.call_generate_passport(store, data, &context(schema_version)))
+        .expect("generate-passport answers and does not trap")
+        .0
+}
+
 /// The context comes beside the data, so none of it is in what is stored.
 #[test]
 fn the_data_to_store_is_the_data_that_came_in() {
     for group in product_groups() {
-        let plugin = Plugin::compiled(&group);
-        let descriptor = describe(&plugin);
+        let plugin = load(&group);
         for (version, data) in documents(&group) {
-            if descriptor.check_schema_version(&version).is_err() {
+            if plugin.descriptor.check_schema_version(&version).is_err() {
                 continue;
             }
-            let (stored, _) = plugin
-                .call(|guest, store| {
-                    guest.call_generate_passport(store, &data, &context(Some(&version)))
-                })
-                .expect("generate-passport answers");
-            let stored = stored.unwrap_or_else(|e| panic!("{group} {version}: {e:?}"));
+            let stored = store(&plugin, &data, Some(&version))
+                .unwrap_or_else(|e| panic!("{group} {version}: {e:?}"));
             let json = |text: &str| -> serde_json::Value {
                 serde_json::from_str(text).expect("JSON text")
             };
@@ -236,7 +228,7 @@ fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
         r#"{"productIdentifier":[]}"#,
     ];
     for group in product_groups() {
-        let plugin = Plugin::compiled(&group);
+        let plugin = load(&group);
         for data in unreadable {
             assert!(
                 matches!(
@@ -245,6 +237,12 @@ fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
                 ),
                 "{group}: {data:.20}"
             );
+            let (assessed, _) = assess(&plugin, data);
+            assert!(matches!(assessed, Err(PluginError::InvalidInput(_))));
+            assert!(matches!(
+                store(&plugin, data, None),
+                Err(PluginError::InvalidInput(_))
+            ));
         }
         for data in not_product_data {
             assert!(
@@ -255,6 +253,7 @@ fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
                 "{group}: {data}"
             );
             assert!(assess(&plugin, data).0.is_err(), "{group}: {data}");
+            assert!(store(&plugin, data, None).is_err(), "{group}: {data}");
         }
     }
 }

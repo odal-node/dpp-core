@@ -249,14 +249,21 @@ input, uses memory and processor time, and returns an answer.
 |---|---|
 | Files, network, clock, random numbers, environment, threads | Not reachable. `check_contract` refuses a plugin that asks for any of them |
 | Processor time | The host sets a limit, for example by fuel metering |
-| Memory | The host sets a limit per instance |
+| Memory | The host sets a limit on the size of a memory and of a table, and on how many of each there may be |
 | The size of an answer | The host sets a limit on what is copied out of the plugin |
 
 This library ships no host, so the three limits in the lower rows are yours to set, and to
-set before you start a plugin, because starting it can already run its code. The limit on
-memory does not bound an answer: a list can name the same text many times, and each one is
-copied. A runtime has a setting of its own for that (`Store::set_hostcall_fuel` in Wasmtime,
-128 MiB unless you set it), and an assessment needs a few kilobytes.
+set before you start a plugin, because starting it can already run its code.
+
+A limit on the size of a memory is not enough by itself. A component may hold many memories,
+and a runtime holds each to that size separately: with 16 MiB set and no limit on their
+number, a test component of 257 bytes made its host use 650 MiB. A plugin built with the SDK
+has one. In Wasmtime, `StoreLimitsBuilder` sets the sizes and the numbers.
+
+The limit on memory does not bound an answer either: a list can name the same text many
+times, and each one is copied. A runtime has a setting of its own for that
+(`Store::set_hostcall_fuel` in Wasmtime, 128 MiB unless you set it), and an assessment needs a
+few kilobytes.
 
 Use a new instance for each call. A plugin then cannot carry anything from one operator's
 data to the next.

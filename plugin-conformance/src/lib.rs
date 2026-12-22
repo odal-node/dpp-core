@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use dpp_plugin_traits::{ContractVersion, PluginRefusal, check_contract};
+use dpp_plugin_traits::{PluginDescriptor, PluginRefusal, SchemaVersionRange, check_contract};
 use wasmtime::component::{Component, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
@@ -19,12 +19,17 @@ pub mod bindings {
 }
 
 use bindings::ProductGroupPlugin;
-use bindings::exports::odal::plugin::product_group::Guest;
+use bindings::exports::odal::plugin::product_group::{Descriptor, Guest};
 
 /// The fuel one call may use. A plugin needs a small part of it.
 pub const FUEL: u64 = 10_000_000;
-/// The memory one instance may grow to, in bytes.
+/// The memory a plugin may use, in bytes. It gets one memory: a runtime holds each to
+/// this size by itself, so several would add up.
 pub const MEMORY: usize = 16 * 1024 * 1024;
+/// The entries one table may have. A table is host memory that [`MEMORY`] leaves out.
+pub const TABLE_ENTRIES: usize = 10_000;
+/// The tables, and the core instances, one plugin may have.
+pub const PARTS: usize = 10;
 /// What may be copied out of a plugin in one answer, in bytes. The limit on memory does
 /// not bound it, because a list can name the same text many times.
 pub const ANSWER: usize = 256 * 1024;
@@ -50,37 +55,50 @@ pub fn product_groups() -> Vec<String> {
     groups
 }
 
-/// A compiled plugin that has not run yet.
+/// The file a plugin of `product_group` is compiled to.
+pub fn compiled(product_group: &str) -> PathBuf {
+    repository()
+        .join("plugins/target/wasm32-unknown-unknown/release")
+        .join(format!("product_group_{product_group}.wasm"))
+}
+
+/// A compiled plugin this host has agreed to run.
 pub struct Plugin {
     engine: Engine,
     component: Component,
+    /// What the plugin says about itself.
+    pub descriptor: PluginDescriptor,
 }
 
 impl Plugin {
-    /// Read the compiled plugin of `product_group`.
-    pub fn compiled(product_group: &str) -> Self {
+    /// Load the plugin in `file` for `product_group`, or say why this host does not
+    /// run it. No product data reaches a plugin that is refused here.
+    pub fn load(file: &Path, product_group: &str) -> Result<Self, PluginRefusal> {
         let mut config = Config::new();
         config.consume_fuel(true);
         let engine = Engine::new(&config).expect("a runtime with fuel metering");
-        let path = repository()
-            .join("plugins/target/wasm32-unknown-unknown/release")
-            .join(format!("product_group_{product_group}.wasm"));
-        let component = Component::from_file(&engine, &path).unwrap_or_else(|e| {
+        let component = Component::from_file(&engine, file).unwrap_or_else(|e| {
             panic!(
                 "{} is not a component: {e:#}\nBuild the plugins first: just build-plugins",
-                path.display()
+                file.display()
             )
         });
-        Self { engine, component }
-    }
-
-    /// Ask what a host asks before it runs a plugin.
-    pub fn contract(&self) -> Result<ContractVersion, PluginRefusal> {
-        let names = self.component.component_type();
+        let names = component.component_type();
         check_contract(
-            names.imports(&self.engine).map(|(name, _)| name),
-            names.exports(&self.engine).map(|(name, _)| name),
-        )
+            names.imports(&engine).map(|(name, _)| name),
+            names.exports(&engine).map(|(name, _)| name),
+        )?;
+        let (stated, _) = run(&engine, &component, |guest, store| {
+            guest.call_describe(store)
+        })
+        .expect("describe answers");
+        let descriptor = descriptor(stated);
+        descriptor.check_product_group(product_group)?;
+        Ok(Self {
+            engine,
+            component,
+            descriptor,
+        })
     }
 
     /// Start a new instance with nothing granted, make one call, and return its
@@ -91,18 +109,48 @@ impl Plugin {
         &self,
         call: impl FnOnce(&Guest, &mut Store<StoreLimits>) -> wasmtime::Result<T>,
     ) -> wasmtime::Result<(T, u64)> {
-        let limits = StoreLimitsBuilder::new().memory_size(MEMORY).build();
-        let mut store = Store::new(&self.engine, limits);
-        store.limiter(|limits| limits);
-        store.set_fuel(FUEL)?;
-        store.set_hostcall_fuel(ANSWER);
-        let plugin = ProductGroupPlugin::instantiate(
-            &mut store,
-            &self.component,
-            &Linker::new(&self.engine),
-        )?;
-        let answer = call(plugin.odal_plugin_product_group(), &mut store)?;
-        let used = FUEL - store.get_fuel()?;
-        Ok((answer, used))
+        run(&self.engine, &self.component, call)
+    }
+}
+
+fn run<T>(
+    engine: &Engine,
+    component: &Component,
+    call: impl FnOnce(&Guest, &mut Store<StoreLimits>) -> wasmtime::Result<T>,
+) -> wasmtime::Result<(T, u64)> {
+    let limits = StoreLimitsBuilder::new()
+        .memory_size(MEMORY)
+        .memories(1)
+        .table_elements(TABLE_ENTRIES)
+        .tables(PARTS)
+        .instances(PARTS)
+        .build();
+    let mut store = Store::new(engine, limits);
+    store.limiter(|limits| limits);
+    store.set_fuel(FUEL)?;
+    store.set_hostcall_fuel(ANSWER);
+    let plugin = ProductGroupPlugin::instantiate(&mut store, component, &Linker::new(engine))?;
+    let answer = call(plugin.odal_plugin_product_group(), &mut store)?;
+    let used = FUEL - store.get_fuel()?;
+    Ok((answer, used))
+}
+
+fn descriptor(stated: Descriptor) -> PluginDescriptor {
+    PluginDescriptor {
+        product_group: stated.product_group,
+        name: stated.name,
+        version: stated.version,
+        description: stated.description,
+        license: stated.license,
+        author: stated.author,
+        homepage: stated.homepage,
+        schemas: stated
+            .schemas
+            .into_iter()
+            .map(|range| SchemaVersionRange {
+                min_version: range.min_version,
+                max_version: range.max_version,
+            })
+            .collect(),
     }
 }
