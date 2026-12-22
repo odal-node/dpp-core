@@ -1271,6 +1271,18 @@ impl Passport {
     /// A failure names **every** missing field at once rather than the first,
     /// so one call is a complete answer.
     ///
+    /// # A field the guidance bars is refused too
+    ///
+    /// The table also marks fields *not to be filled or displayed*: a data point
+    /// whose format an implementing act has not set, one that repeats another,
+    /// or one a category does not owe. A battery that states such a field, with
+    /// a value that is not `null` and not blank, is refused with one error at
+    /// the field, because a first publish fixes the content for good and a value
+    /// filed today cannot be the one the table will ask for. The answer is the
+    /// table's for this battery's category and facts, so `dueDiligenceUrl` is
+    /// refused only while its scheduled rule says it is not to be filled, and
+    /// is accepted from the date it is owed. Remove the field from the draft.
+    ///
     /// [`transition_to`]: Passport::transition_to
     /// [`DppError`]: crate::error::dpp::DppError
     ///
@@ -1514,7 +1526,8 @@ impl Passport {
     pub fn check_category_content(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
         use dpp_rules::batteries::passport_content::{
-            MissingFact, mandatory_fields, undetermined_fields,
+            MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+            undetermined_fields,
         };
 
         if self.product_group != ProductGroup::Battery {
@@ -1553,14 +1566,15 @@ impl Passport {
         // and carries no value either way. A dotted name is a member of an
         // object, absent when the object or the member is. Text that is only
         // whitespace states nothing, so it is absent too, for every path.
+        let absent = |path: &str| {
+            path.split('.')
+                .try_fold(&value, |at, key| at.get(key))
+                .is_none_or(|v| {
+                    v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
+                })
+        };
         let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
-            .filter(|f| {
-                f.split('.')
-                    .try_fold(&value, |at, key| at.get(key))
-                    .is_none_or(|v| {
-                        v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
-                    })
-            })
+            .filter(|f| absent(f))
             .map(|f| FieldError {
                 field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
@@ -1570,6 +1584,49 @@ impl Passport {
                 ),
             })
             .collect();
+
+        // A point several fields can meet is met by any one of them. The refusal names
+        // every alternative and sits at the first, which is where a form would put it.
+        for group in mandatory_alternatives(battery_type, facts) {
+            if group.iter().all(|f| absent(f)) {
+                errors.push(FieldError {
+                    field: format!("/productGroupData/{}", group[0].replace('.', "/")),
+                    message: format!(
+                        "one of {} is mandatory for a '{battery_type}' battery and none is \
+                         stated or all are blank; a passport must identify the battery by at \
+                         least one of them",
+                        group
+                            .iter()
+                            .map(|f| format!("'{f}'"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                });
+            }
+        }
+
+        // The other half of the table: a field the guidance bars for this battery. Only a
+        // top-level key can be one, and a key with no value states nothing.
+        let present: Vec<&str> = value
+            .as_object()
+            .map(|o| {
+                o.keys()
+                    .map(String::as_str)
+                    .filter(|key| !absent(key))
+                    .collect()
+            })
+            .unwrap_or_default();
+        errors.extend(
+            fields_not_applicable(&present, battery_type, facts).map(|f| FieldError {
+                field: format!("/productGroupData/{f}"),
+                message: format!(
+                    "'{f}' is not to be filled for a '{battery_type}' battery on the \
+                     Commission's data-point guidance, because its format is not yet set, \
+                     it repeats another data point, or this category does not owe it; \
+                     remove it from the draft before publishing"
+                ),
+            }),
+        );
 
         let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
         for (field, fact) in undetermined_fields(battery_type, facts) {

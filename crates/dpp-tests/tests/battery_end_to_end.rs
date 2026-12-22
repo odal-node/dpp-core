@@ -256,6 +256,79 @@ fn make_battery_passport() -> Passport {
                 manufacturing_place: Some("DE:München".into()),
                 battery_model_id: Some("VD-4680-LFP".into()),
                 battery_passport_number: Some("b6c2f0a1-0000-4000-8000-000000000001".into()),
+                // The model-level values of v2.12.0. The rate and the assurances are built
+                // from their wire forms: the rate is non-exhaustive and the list is checked.
+                cycle_life_discharge_c_rate: Some(0.5),
+                battery_product_number: Some("VD-4680-LFP-PN".into()),
+                battery_other_identification_element: Some("Cell format 4680, series B".into()),
+                certified_usable_energy_kwh: Some(0.31),
+                power_to_energy_ratio_w_per_wh: Some(2.5),
+                initial_self_discharge_rate: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "value": 1.2,
+                        "unit": "percentPerMonth"
+                    }))
+                    .expect("the self-discharge rate"),
+                ),
+                due_diligence_assurances: Some(
+                    serde_json::from_value(serde_json::json!([
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-a.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        {
+                            "url": "https://voltdynamics.example.com/docs/assurance-b.pdf",
+                            "mediaType": "application/pdf"
+                        }
+                    ]))
+                    .expect("the assurances"),
+                ),
+                // The declaration is read from its wire form, as it is a draft's
+                // statement: a published passport may not state it yet.
+                carbon_footprint_declaration: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "carbonFootprintKgCo2ePerKwh": 52.4,
+                        "lifeCycleStagesKgCo2ePerKwh": {
+                            "rawMaterialAcquisitionAndPreProcessing": 30.1,
+                            "mainProductProduction": 15.0,
+                            "distribution": 2.3,
+                            "endOfLifeAndRecycling": 5.0
+                        },
+                        "euDeclarationOfConformityNumber": "EU-DOC-2027-0042",
+                        "publicStudyDocument": {
+                            "url": "https://voltdynamics.example.com/docs/footprint-study.pdf",
+                            "mediaType": "application/pdf"
+                        },
+                        "review": {
+                            "reviewType": "accreditedThirdPartyReview",
+                            "reviewDate": "2026-11-30",
+                            "verifierName": "Example Notified Body"
+                        },
+                        "backgroundDatabase": "Example EF-compliant background database",
+                        "manufacturingPlantIdentifier": {
+                            "scheme": "gs1",
+                            "ai": "414",
+                            "gln": "4012345000009"
+                        },
+                        "performanceClass": "B",
+                        "performanceClassRulesetId": "test-cfb-classes",
+                        "performanceClassRulesetVersion": "0.0.0-test"
+                    }))
+                    .expect("the carbon footprint declaration"),
+                ),
+                minimal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": -10.0, "maxC": 40.0 }))
+                        .expect("a range"),
+                ),
+                nominal_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 0.0, "maxC": 35.0 }))
+                        .expect("a range"),
+                ),
+                maximum_voltage_temperature_range: Some(
+                    serde_json::from_value(serde_json::json!({ "minC": 10.0, "maxC": 45.0 }))
+                        .expect("a range"),
+                ),
+                separate_collection_symbol_applied: Some(true),
             })),
             "2.0.0",
         )

@@ -22,7 +22,8 @@ use dpp_plugin_sdk::rules::batteries::degradation::{
 };
 use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
 use dpp_plugin_sdk::rules::batteries::passport_content::{
-    MissingFact, fields_not_applicable, mandatory_fields, undetermined_fields,
+    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    undetermined_fields,
 };
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
 use dpp_plugin_sdk::traits::{
@@ -208,13 +209,22 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
 
     // A dotted name is a member of an object, absent when the object or the
     // member is. Text that is only whitespace states nothing, so it is absent too.
-    let missing: Vec<&str> = mandatory_fields(battery_type, facts)
-        .filter(|f| {
-            f.split('.')
-                .try_fold(input, |at, key| at.get(key))
-                .is_none_or(|v| v.is_null() || v.as_str().is_some_and(|t| t.trim().is_empty()))
-        })
+    let absent = |path: &str| {
+        path.split('.')
+            .try_fold(input, |at, key| at.get(key))
+            .is_none_or(|v| v.is_null() || v.as_str().is_some_and(|t| t.trim().is_empty()))
+    };
+    let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
+        .filter(|f| absent(f))
+        .map(str::to_owned)
         .collect();
+    // A point several fields can meet is met by any one of them (Art. 38(6)): it
+    // is missing only when none is stated, and is then reported as the group.
+    missing.extend(
+        mandatory_alternatives(battery_type, facts)
+            .filter(|group| group.iter().all(|f| absent(f)))
+            .map(|group| format!("one of {}", group.join(" / "))),
+    );
     if !missing.is_empty() {
         out.push(PluginFinding::new(
             "battery.annex_xiii.mandatory_content_incomplete",
@@ -235,7 +245,13 @@ fn annex_xiii_content_findings(input: &PluginInput, battery_type: &str) -> Vec<P
     // absence.
     let present: Vec<&str> = input
         .as_object()
-        .map(|o| o.keys().map(String::as_str).collect())
+        .map(|o| {
+            // A key holding `null` states nothing, as at publish, so it is not carried.
+            o.iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, _)| k.as_str())
+                .collect()
+        })
         .unwrap_or_default();
     for field in fields_not_applicable(&present, battery_type, facts) {
         out.push(PluginFinding::new(

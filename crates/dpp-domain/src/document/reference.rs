@@ -26,7 +26,7 @@ use super::error::DocumentReferenceError;
 /// deserialisation run the same checks, so a stored reference that could not have
 /// been built cannot be read. A reader tolerates a member it does not know, so a
 /// reference a later build writes with more in it still reads here.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "Wire")]
 pub struct DocumentReference {
     url: String,

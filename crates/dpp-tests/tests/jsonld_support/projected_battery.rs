@@ -188,6 +188,60 @@ fn battery(category: &str) -> BatteryData {
             "detailedComposition": "Cathode: LiFePO4; anode: graphite; electrolyte: LiPF6 in organic carbonates"
         }),
     );
+    // The model-level values, the footprint declaration, a range for each voltage and the
+    // statement about the symbol, beside the keys they stand next to. The declaration is
+    // built here and not through a publish gate, which bars it today.
+    merge(
+        &mut value,
+        json!({
+            "cycleLifeDischargeCRate": 0.5,
+            "batteryProductNumber": "PN-4680-LFP",
+            "batteryOtherIdentificationElement": "Cell format B",
+            "certifiedUsableEnergyKwh": 0.31,
+            "powerToEnergyRatioWPerWh": 2.5,
+            "initialSelfDischargeRate": { "value": 1.2, "unit": "percentPerMonth" },
+            "dueDiligenceAssurances": [
+                {
+                    "url": "https://example.com/docs/assurance-a.pdf",
+                    "mediaType": "application/pdf",
+                    "title": "Third-party assurance A"
+                },
+                { "url": "https://example.com/docs/assurance-b.pdf", "mediaType": "application/pdf" }
+            ],
+            "minimalVoltageTemperatureRange": { "minC": -10.0, "maxC": 40.0 },
+            "nominalVoltageTemperatureRange": { "minC": 5.0, "maxC": 35.0 },
+            "maximumVoltageTemperatureRange": { "minC": 10.0, "maxC": 30.0 },
+            "separateCollectionSymbolApplied": true,
+            "carbonFootprintDeclaration": {
+                "carbonFootprintKgCo2ePerKwh": 52.4,
+                "lifeCycleStagesKgCo2ePerKwh": {
+                    "rawMaterialAcquisitionAndPreProcessing": 30.1,
+                    "mainProductProduction": 15.0,
+                    "distribution": 2.3,
+                    "endOfLifeAndRecycling": 5.0
+                },
+                "euDeclarationOfConformityNumber": "EU-DOC-2026-0042",
+                "publicStudyDocument": {
+                    "url": "https://example.com/docs/footprint-study.pdf",
+                    "mediaType": "application/pdf"
+                },
+                "review": {
+                    "reviewType": "accreditedThirdPartyReview",
+                    "reviewDate": "2026-11-30",
+                    "verifierName": "Example Notified Body",
+                    "reportDocument": {
+                        "url": "https://example.com/docs/footprint-review.pdf",
+                        "mediaType": "application/pdf"
+                    }
+                },
+                "backgroundDatabase": "Example EF-compliant background database",
+                "manufacturingPlantIdentifier": { "scheme": "gs1", "ai": "414", "gln": "4012345000009" },
+                "performanceClass": "B",
+                "performanceClassRulesetId": "example-classes",
+                "performanceClassRulesetVersion": "0.0.0-test"
+            }
+        }),
+    );
     merge(
         &mut value,
         json!({

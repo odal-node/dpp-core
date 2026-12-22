@@ -56,6 +56,7 @@ pub(super) fn related_resource(document: &DocumentReference) -> Value {
 }
 
 /// A temperature range the core passport records, as the model can state it.
+#[derive(Clone)]
 pub(super) enum Range {
     /// The passport records no range.
     Absent,

@@ -52,6 +52,7 @@ pub(super) fn battery(category: &str) -> BatteryData {
         "initialRoundTripEfficiencyPct": 95.0,
         "roundTripEfficiencyAtHalfCycleLifePct": 93.0,
         "cycleLifeTestCRate": 1.0,
+        "cycleLifeDischargeCRate": 0.5,
         "capacityThresholdForExhaustionPct": 70.0,
         "minimalVoltageV": 2.5,
         "maximumVoltageV": 3.65,
@@ -70,6 +71,7 @@ pub(super) fn battery(category: &str) -> BatteryData {
         &mut value,
         json!({
             "markingInformation": "Crossed-out wheeled bin symbol; Li-ion marking",
+            "separateCollectionSymbolApplied": true,
             "hazardSymbol": "cadmium",
             "euDeclarationOfConformity": "https://example.com/docs/eu-doc-0001.pdf",
             "wasteBatteryInformation": "Return spent batteries to a collection point.",
