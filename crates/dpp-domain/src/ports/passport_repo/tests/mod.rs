@@ -3,6 +3,7 @@
 mod carrier_lookup;
 mod common;
 mod identifier_lookup;
+mod newer_document;
 mod port;
 mod product_identifier_lookup;
 mod protected_fields;

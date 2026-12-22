@@ -459,6 +459,15 @@ pub trait PassportRepository: Send + Sync {
         })
     }
 
+    /// Replace the stored passport.
+    ///
+    /// 🚨 **An implementation that writes the whole document calls
+    /// [`Passport::check_nothing_left_out`] first.** A passport read from a document
+    /// that a newer build wrote does not hold everything the store holds, and
+    /// writing it drops the rest with no error. The same goes for
+    /// [`create`](Self::create), which can be handed a passport read elsewhere, and
+    /// for an [`update_status`](Self::update_status) that loads and writes the whole
+    /// document.
     async fn update(&self, passport: Passport) -> Result<Passport, DppError>;
 
     /// Merge a JSON delta into an existing passport, touching only the
@@ -482,6 +491,12 @@ pub trait PassportRepository: Send + Sync {
     /// passport version (`supersedesId`), not an in-place edit. Patching either
     /// would leave the served body no longer verifying against its own
     /// signature. See `docs/architecture/PRODUCT-LINEAGE.md`.
+    ///
+    /// This default is refused with [`DppError::LeftOut`] for a passport this
+    /// build did not read in full, because it writes the whole passport back. An
+    /// override that merges only the named keys into the stored document leaves
+    /// the rest as it is and need not ask, unless the delta replaces an object
+    /// that holds something left out.
     async fn patch_fields(
         &self,
         id: PassportId,
@@ -508,6 +523,9 @@ pub trait PassportRepository: Send + Sync {
         let Some(mut passport) = self.find_by_id(id).await? else {
             return Err(DppError::NotFound(id.to_string()));
         };
+        // This default writes the whole passport back, so whatever the read left
+        // out would be gone from the store.
+        passport.check_nothing_left_out()?;
         // Once retention is locked, only the fields that stay writable after
         // publication may change. Checking the loaded record here, rather than
         // leaving it to the backend, keeps this default honest for every store.

@@ -7,6 +7,7 @@ pub(crate) mod tests;
 pub mod carrier;
 pub mod component;
 pub mod derivation;
+pub mod left_out;
 pub mod life_status;
 pub mod record;
 pub mod reference;
@@ -19,6 +20,7 @@ pub use carrier::{CarrierLevel, CarrierQualifier};
 pub use component::{ComponentRef, Quantity};
 pub use derivation::{DerivationRef, SecondLifeOperation};
 pub use id::PassportId;
+pub use left_out::LeftOut;
 pub use life_status::LifeStatus;
 pub use record::{
     PASSPORT_PROOF_FIELDS, PASSPORT_WIRE_KEYS, Passport, REMOVED_ENVELOPE_KEYS,
