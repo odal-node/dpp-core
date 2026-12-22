@@ -315,9 +315,24 @@ figures or the exhaustion threshold of a non-EV battery. A key holding `null`, o
 only whitespace, states nothing and is neither. The battery identification (Art. 38(6)) is any
 one of `batteryModelId`, `batteryProductNumber` and `batteryOtherIdentificationElement`.
 
+**The table follows version 4 of the Commission's guidance (19 November 2026), and each data
+point is owed through the key that states the format version 4 gives it.** The marking of
+Art. 13(4) (data point 41, Yes/No) is `separateCollectionSymbolApplied`, where either `true` or
+`false` is a statement and absent is not. The detailed composition (46, free text) is
+`detailedComposition`. The part numbers and the contacts of sources for replacement spares (47,
+web link(s)) are one data point, carried by `sparePartsDocument`, any one reference of which
+satisfies it. `markingInformation`, the structured `cathodeMaterial`, `anodeMaterial` and
+`electrolyteMaterial`, `componentPartNumbers` and `sparePartsContacts` stay readable and
+optional: losing a row never bars a key. The rated capacity of point 1(g) (25) repeats the
+capacity of data point 11 and has no row, as the composition of point 1(b) (16) has none; the
+optional data points 5 and 40 have none either, as the table has no optional level.
+
 **One row also depends on facts about the battery.** `dueDiligenceUrl` (Annex XIII point
-1(d)) is not filled for a battery placed on the market before 18 August 2027, and is owed
-from that date (Art. 48(1)) unless Art. 47 takes the battery out of scope.
+1(d)) is not filled for a battery placed on the market before 18 August 2028, and is owed
+from that date unless Art. 47 takes the battery out of scope. The date is the one data point 19
+of version 4 of the guidance gives for the information of the report of Art. 52(3); the due
+diligence obligations themselves apply from 18 August 2027 (Art. 48(1)), so a battery placed
+in between is under the chapter and does not yet carry the address.
 `dueDiligenceOperatorScope` declares whether the operator is under the turnover
 threshold, and a repurposed, re-used or remanufactured `batteryStatus` is the
 second-life exemption. So the placing date (`placedOnMarketDate`, on the envelope or
@@ -360,9 +375,9 @@ the rule for six fields:
 | New key | Supersedes | Holds |
 |---|---|---|
 | `euDeclarationOfConformityDocument` | `euDeclarationOfConformity` | a `DocumentReference` |
-| `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentReference` |
-| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentReference` |
-| `testReportDocument` | `testReportResults` | a `DocumentReference` |
+| `dismantlingInformationDocument` | `disassemblyInstructionsUrl` | a `DocumentList` |
+| `safetyMeasuresDocument` | `safetyMeasures` | a `DocumentList` |
+| `testReportDocument` | `testReportResults` | a `DocumentList` |
 | `wasteBatteryManagement` | `wasteBatteryInformation` | the ten Art. 74(1) items, each plain text |
 | `chemicalSymbols` | `hazardSymbol` | every Art. 13(5) symbol, as a list |
 
@@ -370,14 +385,33 @@ the rule for six fields:
 says nothing about which item it answers. Two more fields are added beside fields that
 stay current: `sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`)
 and `detailedComposition`, plain text beside the structured material arrays. Each Annex XIII
-point is owed once in the content table: the part numbers and contacts owe point 2(b), and
-the structured materials owe point 2(a), so those two new fields are optional and have no
-row. None of the text fields records a language.
+point is owed once in the content table, through the key that states the format version 4 of
+the guidance gives it: `sparePartsDocument` owes point 2(b) and `detailedComposition` owes
+point 2(a), and the keys beside them are optional and have no row. None of the text fields
+records a language.
 
-A `DocumentReference` is a link, a media type and an optional title. The link is a locator,
-checked as an absolute `http` or `https` URL. The media type is stored as the operator
-declares it, checked only as a bare `type/subtype` of RFC 6838 section 4.2 restricted
-names, and never fetched or guessed from the extension of the link.
+A `DocumentReference` is a link, a media type, an optional title and an optional integrity.
+The link is a locator, checked as an absolute `http` or `https` URL. The media type is
+stored as the operator declares it, checked only as a bare `type/subtype` of RFC 6838
+section 4.2 restricted names, and never fetched or guessed from the extension of the link.
+The integrity is the digest the document is expected to have, in the W3C Subresource
+Integrity syntax `<algorithm>-<base64 digest>`: one hash, `sha256`, `sha384` or `sha512`
+in lower case, and the standard padded base64 of a digest of that algorithm's length
+(`dpp_rules::common::integrity::check_integrity`). It is stored as declared and never
+computed or checked against the document. The wider forms Subresource Integrity allows,
+several hashes, options and the URL-safe alphabet, are refused. The Commission's semantic
+model has no element for it, so the projection writes nothing for it.
+
+Four of the document keys hold a **list** of references, because version 4 of the Commission's
+guidance (19 November 2026) links "web link(s) to the document(s)" for them:
+`dismantlingInformationDocument`, `sparePartsDocument`, `safetyMeasuresDocument` and
+`testReportDocument`. A `DocumentList` is never empty and never repeats a reference, which the
+schema declares as `minItems` and `uniqueItems` and the type refuses on construction and on
+read. `euDeclarationOfConformityDocument` is one reference, as the guidance links one document
+there. The Commission's model takes one resource for each of these elements, so its projection
+emits the one resource of a one-item list and leaves the element out, with its reason, for a
+list of several. The AAS projection of the dismantling information carries one reference element
+for each document.
 
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
 Every one is optional and carries `individual`. Each sits beside the member that carries
@@ -422,7 +456,7 @@ optional. Each is stored as declared and never computed from a figure beside it:
 | `certifiedUsableEnergyKwh` | `ratedCapacityKwh`, `ratedEnergyWh` | `public` | the certified usable energy of the model, in kilowatt-hours |
 | `powerToEnergyRatioWPerWh` | `originalPowerCapabilityW`, `ratedEnergyWh` | `public` | the ratio of Annex IV Part B point 2, in watts per watt-hour, as declared |
 | `initialSelfDischargeRate.value`, `initialSelfDischargeRate.unit` | `stateOfHealth.selfDischargeRatePctPerMonth` and the series, which belong to one battery | `restricted` | the rate of the model when new and the unit it is stated in, percent per month or per year |
-| `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
+| `dueDiligenceAssurances` | `dueDiligenceUrl` | `public` | a `DocumentList`: one `DocumentReference` to each third-party assurance of a recognised due diligence scheme, each stated once |
 
 The registered trade mark of Art. 38(7) is `manufacturer.registeredTradeMark` on the
 envelope and needs no key here. The Commission's guidance does not list the points of the
@@ -487,8 +521,8 @@ voltage with no range of its own is not given the shared one in the data, and a 
 that choice. `separateCollectionSymbolApplied` (`public`, a boolean) states that the symbol
 of Art. 13(4) is applied, `true`, or is not, `false`; absent states nothing. It is a statement
 of its own and is never read from `markingInformation`, which holds the markings as text. It
-has no row in the content table: the point, Annex XIII point 1(q), is owed through
-`markingInformation`.
+carries the row of the point in the content table (Annex XIII point 1(q), data point 41,
+Yes/No), where either answer satisfies it.
 
 **Helper types:**
 
@@ -498,12 +532,12 @@ has no row in the content table: the point, Annex XIII point 1(q), is owed throu
 - `TemperatureRange { min_c, max_c }`
 - `WasteBatteryManagement { end_user_role_in_waste_prevention, … , battery_substances_impact }`: the ten items of
   Art. 74(1) points (a) to (f)
-- `DocumentReference { url, media_type, title }`: shared by every product group
+- `DocumentReference { url, media_type, title, integrity }`: shared by every product group
+- `DocumentList`: references to the several documents of one data point, never empty and never repeating
 - `ChemicalSymbols`: the Art. 13(5) symbols, each at most once, refused on read as in the schema
 - `SelfDischargeReading { recorded_at, value, unit }` and `SelfDischargeUnit`: one dated rate and the unit it was
   measured in
 - `SelfDischargeRate { value, unit }`: the same without the date, for the rate of the model when new
-- `DueDiligenceAssurances`: the third-party assurances, one `DocumentReference` each, never empty and never repeating
 - `CarbonFootprintDeclaration`, `CarbonFootprintByStage`, `CarbonFootprintReview` and `CarbonFootprintReviewType`: the declaration of Art. 7, its four stages, and the review of its study
 - `Histogram { range_unit, value_unit, bins }` and `HistogramBin { lower_bound, upper_bound, value }`: a
   distribution as recorded, refused on read when it has no bin or a negative value;

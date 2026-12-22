@@ -9,27 +9,44 @@
 //!
 //! # Source
 //!
-//! The Commission's *Guidance Document: Digital Batteries Passport — data
-//! points by category* (v2.0, 15 August 2026). The table was first read in full
-//! against v1.0 (28 July 2026); v2.0 was then compared with v1.0 line by line.
-//! Its obligations differ in rows 19 to 23 only, which are taken up below, and
-//! the rest of its changes are wording: rows 6 and 25 now give the reason they
-//! are not filled, row 35 drops an "only", and a footnote defines "if
-//! applicable". Its table has one row per data point and one column per
-//! category, which is the shape of the `REQUIREMENTS` table below — so a
-//! reviewer can diff the two directly rather than reconstructing the mapping.
+//! The Commission's *Guidance Document: Digital Batteries Passport, data
+//! points by category*, **version 4 (19 November 2026)**, 4th edition. The
+//! table was first read in full against version 1.0 (28 July 2026), compared
+//! with version 2.0 (15 August 2026) line by line, and then read again in full
+//! against version 4, whose numbering and wording it follows. Its table has one
+//! row per data point and one column per category, which is the shape of the
+//! `REQUIREMENTS` table below, so a reviewer can diff the two directly rather
+//! than reconstructing the mapping.
 //!
-//! Version 3.2 (19 October 2026) was compared with this table on 2 November 2026
-//! and changes none of its obligations. It splits the C-rate of the cycle-life
-//! test, point 1(p), into a mandatory charge C-rate, whose obligations
-//! `cycleLifeTestCRate` carries, and a discharge C-rate that is optional for every
-//! category and has no field. That renumbers rows between 40 and 50, so the row
-//! numbers cited here are 2.0's. It also adds a column for the type of
-//! information, which agrees with the battery schema's disclosure classes.
+//! Version 4 differs from version 2.0 in these ways, and each is recorded where
+//! the row it touches is:
 //!
-//! v2.0 also states its industrial scope as batteries with a capacity greater
-//! than 2 kWh. This module does not see capacity, so it answers for the
-//! `industrial` category as a whole.
+//! - **New data point 40**, the discharge C-rate of the cycle-life test, which is
+//!   `Optional` for every category. That shifts 2.0's data points 40 to 44 to 41
+//!   to 45 and its 45 to 46, and merges 2.0's 46 and 47 (part numbers, and the
+//!   contacts of sources for spares) into one data point, 47. Data points 48 to
+//!   71 keep their numbers.
+//! - **A format in square brackets for each data point**: a unit, a code list,
+//!   *"[Yes/No]"*, *"[free text]"*, or *"[web link(s) to the document(s) and
+//!   corresponding integrities]"*. Three of them decide which key carries a
+//!   point (41, 46 and 47), and the rows moved to follow them.
+//! - **Data point 19** is *"required from 18 August 2028"* and cites Article
+//!   52(3), where 2.0 said August 2027 and Article 48(1).
+//! - **Data point 25**, the rated capacity of Annex XIII point 1(g), is *"not to
+//!   be filled/displayed"* as a repetition of data point 11, as it was in 2.0,
+//!   and has no row, like data point 16.
+//! - **Applicability wording** for data points 51 to 71 on industrial batteries
+//!   (*"only for rechargeable batteries"*, *"only for stationary battery energy
+//!   storage systems and if they have a battery management system"*, *"applicable
+//!   as soon as the battery starts to be used"*), where 2.0 said *"if applicable"*.
+//!   None changes a level.
+//! - **A column for the type of information**, which agrees with the battery
+//!   schema's disclosure classes, and dates made precise (*"as of 18 February
+//!   2027"*) for data points 17 to 23 and 45.
+//!
+//! Version 4's introduction no longer says that its industrial scope is batteries
+//! with a capacity greater than 2 kWh, which version 2.0 did. This module does not
+//! see capacity, so it answers for the `industrial` category as a whole.
 //!
 //! **The guidance covers EV, LMT and industrial batteries only.** It says
 //! nothing about portable or SLI batteries, so this module answers
@@ -59,29 +76,41 @@
 //! 71 and this table's length is accounted for as follows, so a future reader
 //! can check the claim rather than take it:
 //!
-//! - **Envelope, not product group data** — rows 2, 3, 4 (registrant identity;
-//!   manufacturer name; postal address), enforced as above. Row 5
-//!   (manufacturer web and email) is *"optional, to be filled if such data is
+//! - **Envelope, not product group data**: data points 2, 3 and 4 (registrant
+//!   identity; manufacturer name; postal address), enforced as above. Data point 5
+//!   (manufacturer web and email) is *"Optional, to be filled if such data is
 //!   available"*, so it carries no obligation to enforce.
-//! - **One block, many rows** — rows 51–60 are the ten members of
-//!   `DynamicPerformance`, rows 61–66 the two disjoint `StateOfHealth`
-//!   parameter sets, and rows 68–71 the four members of `UsageHistory`. Each
+//! - **Optional, so no row**: data points 5 and 40 (the discharge C-rate of the
+//!   cycle-life test). The table has no `Optional` level, and a field with no row
+//!   is owed by no category and barred in none.
+//! - **One block, many rows**: data points 51 to 60 are the ten members of
+//!   `DynamicPerformance`, 61 to 66 the two disjoint `StateOfHealth`
+//!   parameter sets, and 68 to 71 the four members of `UsageHistory`. Each
 //!   block is one row here because the block is what a passport carries or
 //!   omits; the per-member conditions live in the types.
-//! - **Deferred by the guidance** — rows 17 to 23 and 44 are *"not to be
-//!   filled/displayed as of February 2027"*. The seven with a modelled field
+//! - **One point, one key**: data point 47 is the part numbers and the contacts of
+//!   sources for spares as one point, carried by `sparePartsDocument`, so
+//!   `componentPartNumbers` and `sparePartsContacts` have no row. Data point 46 is
+//!   carried by `detailedComposition` and 41 by `separateCollectionSymbolApplied`,
+//!   the keys of the formats version 4 gives them, so the structured composition and
+//!   `markingInformation` have none.
+//! - **Deferred by the guidance**: data points 17 to 23 and 45 are *"not to be
+//!   filled/displayed as of 18 February 2027"*. The seven with a modelled field
 //!   (`carbonFootprintDeclaration`, `carbonFootprintClass`, `dueDiligenceUrl`, and
-//!   the four recycled-content shares of rows 20 to 23) are listed below as
-//!   `NotApplicable`; row 44 (instructions for use) has no field at all, which is
+//!   the four recycled-content shares of points 20 to 23) are listed below as
+//!   `NotApplicable`; point 45 (instructions for use) has no field at all, which is
 //!   the correct state for a data point whose format has not been specified, and
-//!   row 18 (the carbon footprint label) has none of its own, since the label
-//!   shows what the declaration of row 17 holds. `co2ePerUnitKg` is barred beside
-//!   row 17: it is not the declaration, but a figure labelled carbon footprint in
+//!   point 18 (the carbon footprint label) has none of its own, since the label
+//!   shows what the declaration of point 17 holds. `co2ePerUnitKg` is barred beside
+//!   point 17: it is not the declaration, but a figure labelled carbon footprint in
 //!   a passport states one the guidance says not to display.
-//! - **Restated elsewhere in the annex** — row 16 is Annex XIII point 1(c)
-//!   material composition, deferred, but its constituents are separately
-//!   mandatory as Annex VI Part A points 7, 8 and 10 (rows 12, 13, 15) and are
-//!   enforced there.
+//! - **Repeated by another data point**: data point 16 (Annex XIII point 1(b), the
+//!   material composition, whose constituents are separately mandatory as Annex VI
+//!   Part A points 7, 8 and 10, data points 12, 13 and 15, and enforced there) and
+//!   data point 25 (Annex XIII point 1(g), the rated capacity, which repeats data
+//!   point 11). Both are *"not to be filled/displayed"* and have no row. The Ah
+//!   figure of point 25 would be a top-level key no schema declares:
+//!   `dynamicPerformance.ratedCapacityAh` is data point 51, the measured figure.
 //!
 //! Four omissions were found and closed by this audit's first pass: points 1,
 //! 7, 8 and 9 — the unique identifier, model identification, place of
@@ -93,9 +122,11 @@
 //! `REQUIREMENTS` records each obligation as of February 2027, which is what the
 //! guidance states, and it stays that way so the two can still be diffed. A row
 //! whose answer changes on a date, or turns on facts about the battery, is
-//! resolved beside the table rather than in it. There is one: row 19,
-//! `dueDiligenceUrl`, which Art. 48(1) makes due from 18 August 2027, subject to
-//! Art. 47's two exemptions (see [`super::due_diligence`]). Every function here
+//! resolved beside the table rather than in it. There is one: data point 19,
+//! `dueDiligenceUrl`, which version 4 has the passport carry from 18 August 2028
+//! (Art. 52(3)), subject to Art. 47's two exemptions (see [`super::due_diligence`]).
+//! Art. 48(1) makes the due diligence obligations themselves apply from 18 August
+//! 2027, and that date is not this row's. Every function here
 //! therefore takes the [`BatteryFacts`](crate::batteries::battery_facts::BatteryFacts) such a row reads, and a row with nothing
 //! scheduled ignores them.
 

@@ -193,7 +193,7 @@ No property or requirement changed.
 | `commercialWarrantyPeriodMonths` | constraint changed | none | `maximum=4294967295` |
 | `cycleLifeDischargeCRate` | added | absent | `number\|null` |
 | `detailedComposition` | added | absent | `string\|null` |
-| `dismantlingInformationDocument` | added | absent | `object\|null` |
+| `dismantlingInformationDocument` | added | absent | `array\|null` |
 | `dueDiligenceAssurances` | added | absent | `array\|null` |
 | `dynamicPerformance/expectedLifetimeCycles` | constraint changed | none | `maximum=4294967295` |
 | `dynamicPerformance/remainingUsableEnergyKwh` | added | absent | `number\|null` |
@@ -210,10 +210,10 @@ No property or requirement changed.
 | `minimalVoltageTemperatureRange` | added | absent | `object\|null` |
 | `nominalVoltageTemperatureRange` | added | absent | `object\|null` |
 | `powerToEnergyRatioWPerWh` | added | absent | `number\|null` |
-| `safetyMeasuresDocument` | added | absent | `object\|null` |
+| `safetyMeasuresDocument` | added | absent | `array\|null` |
 | `separateCollectionSymbolApplied` | added | absent | `boolean\|null` |
-| `sparePartsDocument` | added | absent | `object\|null` |
-| `testReportDocument` | added | absent | `object\|null` |
+| `sparePartsDocument` | added | absent | `array\|null` |
+| `testReportDocument` | added | absent | `array\|null` |
 | `usageHistory/chargeDischargeCycles` | constraint changed | none | `maximum=4294967295` |
 | `usageHistory/chargingCycles` | added | absent | `integer\|null` |
 | `usageHistory/dischargingCycles` | added | absent | `integer\|null` |

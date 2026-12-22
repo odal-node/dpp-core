@@ -96,14 +96,15 @@ fn the_exhaustion_threshold_is_refused_for_lmt_and_industrial_and_owed_by_ev() {
     );
 }
 
-/// Repetition: the table's `ratedCapacityAh` row, point 1(g), repeats the nominal capacity.
-/// A passport's data has no top-level key of that name (the measured figure is
-/// `dynamicPerformance.ratedCapacityAh`, a different data point), so the gate meets the
-/// row only when a key of that name is carried. It is refused as any barred key is.
+/// Repetition: data point 25, the rated capacity of point 1(g), repeats the nominal capacity
+/// (data point 11) and is not to be filled. It has no row, as data point 16 has none: a row
+/// named a top-level key that a passport's data cannot carry, since the measured figure is
+/// `dynamicPerformance.ratedCapacityAh`, a different data point. The Ah figure is owed through
+/// `nominalCapacityAh` alone, and nothing is barred for the repetition.
 #[test]
-fn a_repeating_data_point_is_refused_when_its_key_is_carried() {
+fn a_repeating_data_point_has_no_row_and_bars_nothing() {
     use dpp_rules::batteries::battery_facts::BatteryFacts;
-    use dpp_rules::batteries::passport_content::fields_not_applicable;
+    use dpp_rules::batteries::passport_content::{fields_not_applicable, mandatory_fields};
 
     for category in ["ev", "lmt", "industrial"] {
         let barred: Vec<&str> = fields_not_applicable(
@@ -112,20 +113,37 @@ fn a_repeating_data_point_is_refused_when_its_key_is_carried() {
             BatteryFacts::default(),
         )
         .collect();
-        assert_eq!(barred, ["ratedCapacityAh"], "{category}");
+        assert!(barred.is_empty(), "{category}: {barred:?}");
+        let owed: Vec<&str> = mandatory_fields(category, BatteryFacts::default()).collect();
+        assert!(owed.contains(&"nominalCapacityAh"), "{category}");
+        assert!(!owed.contains(&"ratedCapacityAh"), "{category}");
     }
 }
 
 // ── dueDiligenceUrl: refused while the table says so, on the date of the check ──
+//
+// The passport carries the address of the report of Art. 52(3) from 18 August 2028
+// (data point 19 of version 4 of the Commission's guidance), and the due diligence
+// obligations of Art. 48(1) apply from 18 August 2027. A battery placed in between is
+// under the chapter and states no address yet.
 
-const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2027, 8, 18).unwrap();
+const DUE_DILIGENCE_DUTY_FROM: chrono::NaiveDate =
+    chrono::NaiveDate::from_ymd_opt(2027, 8, 18).unwrap();
+const DUE_DILIGENCE_FROM: chrono::NaiveDate = chrono::NaiveDate::from_ymd_opt(2028, 8, 18).unwrap();
 
 #[test]
 fn the_due_diligence_address_is_refused_before_its_date_and_accepted_after() {
     let url = || Some("https://example.invalid/due-diligence".to_owned());
 
-    // In February and March 2027 it is not to be filled.
-    for before in [MARCH_2027, DUE_DILIGENCE_FROM.pred_opt().unwrap()] {
+    // Before the passport's date it is not to be filled: in February and March 2027, on the
+    // day Art. 48(1) applies, in the year after it, and on the day before 18 August 2028.
+    for before in [
+        MARCH_2027,
+        DUE_DILIGENCE_DUTY_FROM.pred_opt().unwrap(),
+        DUE_DILIGENCE_DUTY_FROM,
+        chrono::NaiveDate::from_ymd_opt(2028, 1, 1).unwrap(),
+        DUE_DILIGENCE_FROM.pred_opt().unwrap(),
+    ] {
         let mut p = publishable_battery(BatteryType::Ev);
         p.placed_on_market_date = Some(before);
         battery_field(&mut p, |b| b.due_diligence_url = url());
@@ -134,9 +152,14 @@ fn the_due_diligence_address_is_refused_before_its_date_and_accepted_after() {
             ["/productGroupData/dueDiligenceUrl"],
             "placed {before}"
         );
+        // Without the address the same battery publishes, and is asked for no declaration.
+        let mut p = publishable_battery(BatteryType::Ev);
+        p.placed_on_market_date = Some(before);
+        p.transition_to(PassportStatus::Published)
+            .expect("no address is owed yet, and no declaration is asked for");
     }
 
-    // From 18 August 2027 it is owed by a declared subject, and so it is accepted.
+    // From 18 August 2028 it is owed by a declared subject, and so it is accepted.
     let mut p = publishable_battery(BatteryType::Ev);
     p.placed_on_market_date = Some(DUE_DILIGENCE_FROM);
     battery_field(&mut p, |b| {
@@ -147,7 +170,7 @@ fn the_due_diligence_address_is_refused_before_its_date_and_accepted_after() {
         .expect("a declared subject states the address it owes");
 
     // An operator Art. 47 exempts owes none, and the table does not bar it: Exempt is not
-    // NotApplicable.
+    // NotApplicable. That holds from the first day.
     let mut p = publishable_battery(BatteryType::Ev);
     p.placed_on_market_date = Some(DUE_DILIGENCE_FROM);
     battery_field(&mut p, |b| {
@@ -156,6 +179,20 @@ fn the_due_diligence_address_is_refused_before_its_date_and_accepted_after() {
     });
     p.check_mandatory_content()
         .expect("only a row the table bars is refused");
+
+    // Inside the window the same exempt operator, which states the address, is refused as any
+    // operator is: the field is not to be filled yet, whoever the operator is.
+    let mut p = publishable_battery(BatteryType::Ev);
+    p.placed_on_market_date = Some(DUE_DILIGENCE_DUTY_FROM);
+    battery_field(&mut p, |b| {
+        b.due_diligence_operator_scope = Some(Scope::BelowTurnoverThreshold);
+        b.due_diligence_url = url();
+    });
+    assert_eq!(
+        refusal_paths(&p),
+        ["/productGroupData/dueDiligenceUrl"],
+        "an exempt operator is refused for stating it before the date, as any operator is"
+    );
 }
 
 /// A first publish judges the content once. A republish is not judged again, so a passport

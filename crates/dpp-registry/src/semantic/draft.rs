@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use dpp_domain::DocumentReference;
+use dpp_domain::{DocumentList, DocumentReference};
 use serde_json::{Map, Value};
 
 use super::{AccessLevel, BatteryProjection, Omitted, Subgroup, values};
@@ -65,6 +65,26 @@ impl Draft {
             document.map(values::related_resource),
             values::NO_TYPED_RESOURCE,
         );
+    }
+
+    /// Emit a list of document references as the model's `relatedResource`, or record the
+    /// omission when the passport holds none, or holds several.
+    ///
+    /// The model's element holds **one** resource, so a list of several has no honest
+    /// projection: choosing one would state a value the passport gave no preference for, and
+    /// dropping the rest would be silent. The element is left out, with that reason, and the
+    /// passport still carries every reference.
+    pub(super) fn put_documents(
+        &mut self,
+        level: AccessLevel,
+        element: &'static str,
+        documents: Option<&DocumentList>,
+    ) {
+        match documents.map(DocumentList::as_slice) {
+            Some([only]) => self.put_document(level, element, Some(only)),
+            Some([_, _, ..]) => self.omit(level, element, values::SEVERAL_RESOURCES),
+            _ => self.omit(level, element, values::NO_TYPED_RESOURCE),
+        }
     }
 
     /// Emit a measured quantity as the model's `unitValue` in `notation`, or record the

@@ -34,7 +34,7 @@ fn the_built_in_calendar_holds_every_sourced_date_in_order() {
         [
             (day(2024, 8, 18), "battery.lead.portable"),
             (day(2027, 2, 18), "battery-reg-2023-1542.passport.battery"),
-            (day(2027, 8, 18), "battery.due-diligence-report"),
+            (day(2028, 8, 18), "battery.due-diligence-report"),
             (day(2028, 8, 18), "battery.lead.zinc-air-button-cells"),
             (day(2029, 9, 23), "detergents-2026-405.passport.detergent"),
             (day(2030, 8, 1), "toy-safety-2025-2509.passport.toy"),
@@ -90,21 +90,32 @@ fn the_window_includes_both_ends_and_a_reversed_one_is_empty() {
             .map(|e| e.id.as_str())
             .collect::<Vec<_>>()
     };
-    let date = day(2027, 8, 18);
-    assert_eq!(on(date, date), ["battery.due-diligence-report"]);
+    let date = day(2028, 8, 18);
+    // Two changes fall on the day, in the order of their ids.
     assert_eq!(
-        on(day(2027, 2, 18), day(2027, 8, 18)),
+        on(date, date),
         [
-            "battery-reg-2023-1542.passport.battery",
-            "battery.due-diligence-report"
+            "battery.due-diligence-report",
+            "battery.lead.zinc-air-button-cells"
         ]
     );
-    assert!(on(day(2027, 8, 19), day(2028, 8, 17)).is_empty());
-    assert!(on(date, day(2027, 8, 17)).is_empty(), "from after to");
+    assert_eq!(
+        on(day(2027, 2, 18), day(2028, 8, 18)),
+        [
+            "battery-reg-2023-1542.passport.battery",
+            "battery.due-diligence-report",
+            "battery.lead.zinc-air-button-cells"
+        ]
+    );
+    assert!(on(day(2027, 2, 19), day(2028, 8, 17)).is_empty());
+    assert!(on(date, day(2028, 8, 17)).is_empty(), "from after to");
 }
 
-/// The due diligence report date, with its citation, reaching the three
-/// categories that carry a passport.
+/// The date from which the passport carries the due diligence report's address, with its
+/// citation, reaching the three categories that carry a passport. It is the date of version 4
+/// of the guidance and Art. 52(3), a year after Art. 48(1) applies the due diligence
+/// obligations. The date of the duty is not a change of the passport's content, so it is not
+/// an event.
 #[test]
 fn the_due_diligence_report_is_on_the_calendar() {
     let calendar = ObligationCalendar::new();
@@ -113,11 +124,37 @@ fn the_due_diligence_report_is_on_the_calendar() {
         .iter()
         .find(|e| e.id == "battery.due-diligence-report")
         .unwrap();
-    assert_eq!(event.date, day(2027, 8, 18));
+    assert_eq!(event.date, day(2028, 8, 18));
     assert_eq!(event.kind, ObligationKind::ContentRequirement);
-    assert!(event.citation.contains("Art. 48(1)"), "{}", event.citation);
+    assert!(event.citation.contains("Art. 52(3)"), "{}", event.citation);
+    assert!(event.citation.contains("version 4"), "{}", event.citation);
     assert_eq!(event.categories, ["ev", "lmt", "industrial"]);
     assert_eq!(event.product_group.as_deref(), Some("battery"));
+}
+
+/// The date of the rule and the date of the calendar are one value: a window around the day
+/// Art. 48(1) applies the duty does not report the passport's change, and one around the day
+/// the passport carries the address does.
+#[test]
+fn the_calendar_holds_the_passport_date_of_the_report_and_not_the_date_of_the_duty() {
+    use dpp_rules::batteries::due_diligence::{
+        DUE_DILIGENCE_PASSPORT_FROM, DUE_DILIGENCE_REQUIRED_FROM, SCHEDULE,
+    };
+    let calendar = ObligationCalendar::new();
+    let ids_between = |from, to| {
+        calendar
+            .between(from, to)
+            .map(|e| e.id.clone())
+            .collect::<Vec<_>>()
+    };
+    let id = "battery.due-diligence-report".to_owned();
+    assert!(!ids_between(day(2027, 8, 11), day(2027, 8, 25)).contains(&id));
+    assert!(ids_between(day(2028, 8, 11), day(2028, 8, 25)).contains(&id));
+    // The rule's constant is the schedule's date, and the duty's is on no schedule.
+    assert_eq!(SCHEDULE[0].date, DUE_DILIGENCE_PASSPORT_FROM);
+    assert_ne!(SCHEDULE[0].date, DUE_DILIGENCE_REQUIRED_FROM);
+    let event = calendar.events().iter().find(|e| e.id == id).unwrap();
+    assert_eq!(event.date, day(2028, 8, 18));
 }
 
 /// The Art. 77(1) constant is not on the calendar in its own right, because the

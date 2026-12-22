@@ -103,7 +103,9 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
     //   `safetyMeasuresDocument`, `testReportResults`, `testReportDocument`,
     //   `detailedComposition`. Same reason: documents and contacts. The one
     //   exception is the dismantling information, projected as a reference
-    //   like the `disassemblyInstructionsUrl` it supersedes. They are still carried on the passport
+    //   like the `disassemblyInstructionsUrl` it supersedes, one for each document
+    //   of its list. Only the link projects: the media type, the title and the integrity
+    //   of a reference do not. They are still carried on the passport
     //   and still gated by their disclosure classes; they just do not project.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
@@ -323,9 +325,26 @@ pub(super) fn build_battery_submodel(b: &BatteryData, passport_id: &str) -> AasS
             AasReference::external("disassemblyInstructionsUrl", url),
         ));
     }
-    if let Some(ref document) = b.dismantling_information_document {
-        elements.push(AasSubmodelElement::ReferenceElement(
-            AasReference::external("dismantlingInformationDocument", document.url()),
+    // One reference element to each document, as the single link was projected, under a
+    // collection of the key's name so that no two siblings share an `idShort`.
+    if let Some(ref documents) = b.dismantling_information_document {
+        let references = documents
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(i, document)| {
+                AasSubmodelElement::ReferenceElement(AasReference::external(
+                    &format!("dismantlingInformationDocument_{i}"),
+                    document.url(),
+                ))
+            })
+            .collect();
+        elements.push(AasSubmodelElement::SubmodelElementCollection(
+            AasCollection {
+                id_short: "dismantlingInformationDocument".to_owned(),
+                value: references,
+                semantic_id: None,
+            },
         ));
     }
 

@@ -300,7 +300,7 @@ fn a_missing_placing_date_is_named_with_what_waits_on_it() {
 fn from_the_date_the_report_is_owed_by_a_declared_subject() {
     let mut data = valid_battery();
     data["batteryType"] = json!("lmt");
-    data["placedOnMarketDate"] = json!("2027-08-18");
+    data["placedOnMarketDate"] = json!("2028-08-18");
 
     // Undeclared: the operator is asked, not excused. The declaration has no
     // second home, so this refusal is unconditional.
@@ -344,18 +344,33 @@ fn a_second_life_battery_is_not_asked_for_a_date() {
     );
 }
 
+/// The passport carries the report's address from 18 August 2028, and Art. 48(1) applies
+/// the due diligence obligations from 18 August 2027. Before the passport's date the field is
+/// not to be filled, on either side of the date of the duty, and no declaration is asked for.
 #[test]
 fn before_the_date_the_report_is_not_to_be_filled() {
-    let mut data = valid_battery();
-    data["batteryType"] = json!("ev");
-    data["placedOnMarketDate"] = json!("2027-08-17");
-    data["dueDiligenceUrl"] = json!("https://example.invalid/report");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
-    assert!(
-        codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"),
-        "got: {:?}",
-        codes(&result)
-    );
+    for placed in [
+        "2027-02-18",
+        "2027-08-17",
+        "2027-08-18",
+        "2028-03-01",
+        "2028-08-17",
+    ] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        data["placedOnMarketDate"] = json!(placed);
+        data["dueDiligenceUrl"] = json!("https://example.invalid/report");
+        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        assert!(
+            codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"),
+            "{placed}: {:?}",
+            codes(&result)
+        );
+        assert!(
+            !codes(&result).contains(&"battery.annex_xiii.dueDiligenceOperatorScope_missing"),
+            "{placed}: no declaration is asked for before the date"
+        );
+    }
 }
 
 // ── Annex VII state of health ────────────────────────────────────────────

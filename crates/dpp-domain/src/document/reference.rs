@@ -1,12 +1,14 @@
 //! [`DocumentReference`] — a link to a document, with the media type it is stored under.
 
 use dpp_rules::common::identifier::check_web_locator;
+use dpp_rules::common::integrity::check_integrity;
 use dpp_rules::common::media_type::check_media_type;
 use serde::{Deserialize, Serialize};
 
 use super::error::DocumentReferenceError;
 
-/// A reference to one document: its locator, its media type and, optionally, a title.
+/// A reference to one document: its locator, its media type and, optionally, a title and the
+/// digest the document is expected to have.
 ///
 /// The typed form of a pointer a passport used to hold as a bare link. A bare link
 /// says where a document is and nothing about what it is, so a reader had to open
@@ -21,6 +23,15 @@ use super::error::DocumentReferenceError;
 ///   passport still states what its operator declared.
 /// - **`title`** names the document for a reader, and is left out when there is no
 ///   name to give.
+/// - **`integrity`** is the digest the document at the link is expected to have, in the W3C
+///   Subresource Integrity syntax `<algorithm>-<base64 digest>` ([`check_integrity`]): `sha256`,
+///   `sha384` or `sha512`, a `-`, and the standard padded base64 of a digest of that
+///   algorithm's length. **Stored, never computed and never checked against the document**:
+///   nothing here hashes or fetches anything. The narrow form only, which is **one** hash in
+///   the standard alphabet with the algorithm in lower case; the wider forms Subresource
+///   Integrity allows (several hashes, options, the URL-safe alphabet) are refused. The
+///   algorithm travels in the value, so a move to a stronger one needs no new member. Left
+///   out when the operator states none.
 ///
 /// Valid by construction and valid on read: [`DocumentReference::new`] and
 /// deserialisation run the same checks, so a stored reference that could not have
@@ -33,6 +44,8 @@ pub struct DocumentReference {
     media_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    integrity: Option<String>,
 }
 
 /// The stored shape of a [`DocumentReference`], read before it is checked.
@@ -43,19 +56,22 @@ struct Wire {
     media_type: String,
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    integrity: Option<String>,
 }
 
 impl TryFrom<Wire> for DocumentReference {
     type Error = DocumentReferenceError;
 
     fn try_from(wire: Wire) -> Result<Self, Self::Error> {
-        Self::new(wire.url, wire.media_type, wire.title)
+        Self::new(wire.url, wire.media_type, wire.title, wire.integrity)
     }
 }
 
 impl DocumentReference {
     /// Build a reference, refusing a link that is not an absolute `http` or `https`
-    /// locator, a media type that is not a `type/subtype`, and a blank title.
+    /// locator, a media type that is not a `type/subtype`, a blank title and an
+    /// integrity value that is not one Subresource Integrity hash.
     ///
     /// The values are kept as given: a locator is stored as it was written, and a
     /// media type keeps its letter case.
@@ -67,6 +83,7 @@ impl DocumentReference {
         url: impl Into<String>,
         media_type: impl Into<String>,
         title: Option<String>,
+        integrity: Option<String>,
     ) -> Result<Self, DocumentReferenceError> {
         let url = url.into();
         let media_type = media_type.into();
@@ -81,10 +98,17 @@ impl DocumentReference {
         if title.as_deref().is_some_and(|t| t.trim().is_empty()) {
             return Err(DocumentReferenceError::BlankTitle);
         }
+        if let Some(integrity) = integrity.as_deref() {
+            check_integrity(integrity).map_err(|reason| DocumentReferenceError::Integrity {
+                integrity: integrity.to_owned(),
+                reason,
+            })?;
+        }
         Ok(Self {
             url,
             media_type,
             title,
+            integrity,
         })
     }
 
@@ -104,5 +128,12 @@ impl DocumentReference {
     #[must_use]
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
+    }
+
+    /// The digest the document is expected to have, as written: one Subresource Integrity
+    /// hash. Never computed and never checked against the document.
+    #[must_use]
+    pub fn integrity(&self) -> Option<&str> {
+        self.integrity.as_deref()
     }
 }

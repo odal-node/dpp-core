@@ -107,33 +107,85 @@ fn a_superseded_key_has_no_row() {
     }
 }
 
-/// The part numbers and the contacts are the law's own words for point 2(b), and the
-/// structured materials for point 2(a), so they keep their rows.
+/// Each data point is owed once, through the key that states the format version 4 of the
+/// guidance gives it: a yes or a no for the symbol of Art. 13(4) (data point 41), free text
+/// for the detailed composition (46), and web link(s) for the part numbers and the contacts
+/// of sources for spares (47).
 #[test]
-fn the_keys_that_state_the_point_keep_their_rows() {
-    for field in [
-        "componentPartNumbers",
-        "sparePartsContacts",
-        "cathodeMaterial",
-        "anodeMaterial",
-        "electrolyteMaterial",
+fn the_key_that_states_the_format_of_the_point_is_mandatory_for_every_category() {
+    for (point, field) in [
+        ("41", "separateCollectionSymbolApplied"),
+        ("46", "detailedComposition"),
+        ("47", "sparePartsDocument"),
+        ("48", "dismantlingInformationDocument"),
+        ("49", "safetyMeasuresDocument"),
+        ("50", "testReportDocument"),
     ] {
         for category in CATEGORIES {
             assert_eq!(
                 requirement(field, category),
                 Requirement::Mandatory,
-                "{field} for {category}"
+                "data point {point}: {field} for {category}"
             );
         }
+        let owed: Vec<&str> = mandatory_fields("ev", BatteryFacts::default()).collect();
+        assert!(owed.contains(&field), "{field}");
     }
 }
 
-/// A field that stands beside the one that owes a point states it a second time, and
-/// would make a battery say it twice to publish. It is optional: no row, so no category
-/// owes it.
+/// A key a point moved away from loses its row and stays readable. Losing a row makes it
+/// optional and never not-applicable, so a passport that states it is not refused for it,
+/// and one that omits it is not either.
 #[test]
-fn a_point_is_owed_once_so_the_fields_beside_it_are_never_mandatory() {
-    for field in ["detailedComposition", "sparePartsDocument"] {
+fn a_key_a_point_moved_away_from_is_optional_and_never_barred() {
+    for field in [
+        "markingInformation",
+        "cathodeMaterial",
+        "anodeMaterial",
+        "electrolyteMaterial",
+        "componentPartNumbers",
+        "sparePartsContacts",
+    ] {
+        for category in CATEGORIES {
+            let verdict = requirement(field, category);
+            assert_eq!(verdict, Requirement::Unknown, "{field} for {category}");
+            assert!(verdict.permits_presence(), "{field} for {category}");
+        }
+        let owed: Vec<&str> = mandatory_fields("ev", BatteryFacts::default()).collect();
+        assert!(!owed.contains(&field), "{field}");
+        let present = [field];
+        assert_eq!(
+            fields_not_applicable(&present, "ev", BatteryFacts::default()).count(),
+            0,
+            "{field}"
+        );
+    }
+}
+
+/// The symbol statement is owed as a statement: either answer is one, which the gate reads
+/// as a present key. The table only names the key.
+#[test]
+fn the_symbol_statement_has_the_row_of_the_marking_point() {
+    for category in CATEGORIES {
+        assert_eq!(
+            requirement("separateCollectionSymbolApplied", category),
+            Requirement::Mandatory
+        );
+    }
+}
+
+/// Data points 5 and 40 are optional in version 4, and the table has no optional level: a
+/// field with no row is owed by no category and barred in none. The rated capacity of data
+/// point 25 repeats data point 11, and has no row either: the Ah figure is owed through
+/// `nominalCapacityAh`.
+#[test]
+fn optional_and_repeated_data_points_have_no_row() {
+    for field in [
+        "cycleLifeDischargeCRate",
+        "ratedCapacityAh",
+        "manufacturer.website",
+        "manufacturer.email",
+    ] {
         for category in CATEGORIES {
             assert_eq!(
                 requirement(field, category),
@@ -141,30 +193,19 @@ fn a_point_is_owed_once_so_the_fields_beside_it_are_never_mandatory() {
                 "{field} for {category}"
             );
         }
-        let owed: Vec<&str> = mandatory_fields("ev", BatteryFacts::default()).collect();
-        assert!(!owed.contains(&field), "{field}");
     }
-    // Points 2(a) and 2(b) are owed through these, and 2(d) and 3 through their documents.
-    for (point, owed) in [
-        (
-            "2(a)",
-            ["cathodeMaterial", "anodeMaterial", "electrolyteMaterial"].as_slice(),
-        ),
-        (
-            "2(b)",
-            ["componentPartNumbers", "sparePartsContacts"].as_slice(),
-        ),
-        ("2(d)", ["safetyMeasuresDocument"].as_slice()),
-        ("3", ["testReportDocument"].as_slice()),
-    ] {
-        for field in owed {
-            for category in CATEGORIES {
-                assert_eq!(
-                    requirement(field, category),
-                    Requirement::Mandatory,
-                    "point {point}: {field} for {category}"
-                );
+    for category in CATEGORIES {
+        assert_eq!(
+            requirement("nominalCapacityAh", category),
+            Requirement::Mandatory
+        );
+        assert_eq!(
+            requirement("cycleLifeTestCRate", category),
+            if category == "industrial" {
+                Requirement::Conditional
+            } else {
+                Requirement::Mandatory
             }
-        }
+        );
     }
 }

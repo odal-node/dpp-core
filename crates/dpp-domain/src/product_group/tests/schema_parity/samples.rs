@@ -12,9 +12,9 @@ use crate::product_group::data::electronics::{
 };
 use crate::product_group::*;
 use crate::test_support::{
-    sample_carbon_footprint_declaration, sample_document, sample_due_diligence_assurances,
-    sample_state_of_charge_histogram, sample_temperature_histogram,
-    sample_waste_battery_management,
+    sample_carbon_footprint_declaration, sample_document, sample_documents,
+    sample_due_diligence_assurances, sample_state_of_charge_histogram,
+    sample_temperature_histogram, sample_waste_battery_management,
 };
 
 pub(super) fn gs1_identifier() -> ProductIdentifier {
@@ -190,10 +190,10 @@ pub(super) fn battery() -> ProductGroupData {
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::BelowTurnoverThreshold),
         eu_declaration_of_conformity_document: Some(sample_document("declaration-of-conformity")),
-        dismantling_information_document: Some(sample_document("dismantling")),
-        spare_parts_document: Some(sample_document("spare-parts")),
-        safety_measures_document: Some(sample_document("safety-measures")),
-        test_report_document: Some(sample_document("test-report")),
+        dismantling_information_document: Some(sample_documents("dismantling")),
+        spare_parts_document: Some(sample_documents("spare-parts")),
+        safety_measures_document: Some(sample_documents("safety-measures")),
+        test_report_document: Some(sample_documents("test-report")),
         waste_battery_management: Some(sample_waste_battery_management()),
         chemical_symbols: Some(
             ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])

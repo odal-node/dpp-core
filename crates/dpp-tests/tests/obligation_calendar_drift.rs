@@ -37,6 +37,12 @@ const NOT_SCHEDULED: &[(&str, &str)] = &[
          instrument; a calendar test asserts the two agree",
     ),
     (
+        "DUE_DILIGENCE_REQUIRED_FROM",
+        "the day Art. 48(1) applies the due diligence obligations to the operator; a \
+         scheduled change is keyed on a product's placing date and this duty falls on the \
+         operator, and no passport rule reads it",
+    ),
+    (
         "ART8_DECLARATION_FLOOR_2028",
         "the earliest the Art. 8(1) declaration duty can begin: its start turns on a \
          delegated act not yet adopted, so there is no date to announce",

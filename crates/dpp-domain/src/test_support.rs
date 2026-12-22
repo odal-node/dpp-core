@@ -87,8 +87,14 @@ pub(crate) fn sample_document(name: &str) -> crate::document::DocumentReference 
         format!("https://example.invalid/docs/{name}.pdf"),
         "application/pdf",
         Some(format!("Document {name}")),
+        Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
     )
     .expect("a valid document reference")
+}
+
+/// A list holding one valid document reference, as [`sample_document`] builds it.
+pub(crate) fn sample_documents(name: &str) -> crate::document::DocumentList {
+    crate::document::DocumentList::new(vec![sample_document(name)]).expect("one valid reference")
 }
 
 /// All ten waste-battery items, each stated.
@@ -155,8 +161,8 @@ pub(crate) fn sample_self_discharge_series() -> Vec<crate::product_group::SelfDi
 }
 
 /// Two different third-party assurance documents.
-pub(crate) fn sample_due_diligence_assurances() -> crate::product_group::DueDiligenceAssurances {
-    crate::product_group::DueDiligenceAssurances::new(vec![
+pub(crate) fn sample_due_diligence_assurances() -> crate::document::DocumentList {
+    crate::document::DocumentList::new(vec![
         sample_document("assurance-a"),
         sample_document("assurance-b"),
     ])
