@@ -91,6 +91,21 @@ fn an_entry_that_could_describe_no_line_is_refused() {
     );
 }
 
+/// A blank wording counts as none, and the schema refuses one, so it is left out of the
+/// list: written, it would have the whole list turned away.
+#[test]
+fn a_blank_wording_is_not_written() {
+    let descriptions = LineDescriptions::from([
+        (vec![category("61")], String::new()),
+        (vec![category("62")], "Clothing".to_owned()),
+        (vec![category("8418")], " ".to_owned()),
+    ]);
+    assert_eq!(
+        serde_json::to_value(line_description_list(&descriptions)).unwrap(),
+        json!([{ "cnCategories": ["62"], "description": "Clothing" }])
+    );
+}
+
 #[test]
 fn an_empty_list_describes_nothing() {
     assert!(received(json!([])).unwrap().is_empty());

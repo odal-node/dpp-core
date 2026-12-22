@@ -44,10 +44,13 @@ pub fn line_descriptions(
 }
 
 /// Write the map as a list, in the order of its categories.
+///
+/// A blank wording counts as none and is left out, since the schema refuses one.
 #[must_use]
 pub fn line_description_list(descriptions: &LineDescriptions) -> Vec<LineDescription> {
     descriptions
         .iter()
+        .filter(|(_, description)| !description.trim().is_empty())
         .map(|(cn_categories, description)| LineDescription {
             cn_categories: cn_categories.clone(),
             description: description.clone(),
