@@ -96,6 +96,10 @@ fn each_refusal_is_its_own_reason() {
         ("nbf", json!(1)),
         ("aud", json!("did:web:another-verifier.example")),
         ("aud", json!(["did:web:another-verifier.example"])),
+        // There, and no value a limit can have.
+        ("exp", json!(null)),
+        ("nbf", json!(null)),
+        ("aud", json!(null)),
     ] {
         let mut limited = credential.clone();
         limited[claim] = limit;
