@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 
 use super::super::passport_scope::{
     INDUSTRIAL_PASSPORT_THRESHOLD_KWH, PASSPORT_REQUIRED_FROM, PassportScope, passport_scope,
+    shown_to_owe_no_passport,
 };
 use crate::common::date::CalendarDate;
 
@@ -123,6 +124,35 @@ fn out_of_scope_beats_not_yet_binding() {
         PassportScope::BelowThreshold,
         "below the threshold is a category answer, not a date answer"
     );
+}
+
+/// Only what is stated excuses a battery. A gap never does.
+#[test]
+fn a_battery_owes_no_passport_only_where_what_is_stated_shows_it() {
+    let day_before = Some(CalendarDate::new(2027, 2, 17));
+    for (battery_type, capacity, placed, shown) in [
+        ("portable", None, None, true),
+        ("starting-lighting-ignition", None, None, true),
+        ("industrial", Some(2.0), None, true),
+        ("industrial", Some(2.0), Some(AFTER), true),
+        ("industrial", Some(50.0), day_before, true),
+        ("ev", None, day_before, true),
+        ("lmt", None, day_before, true),
+        ("ev", None, Some(PASSPORT_REQUIRED_FROM), false),
+        ("ev", None, None, false),
+        ("lmt", None, None, false),
+        ("industrial", Some(50.0), None, false),
+        ("industrial", None, None, false),
+        ("industrial", None, Some(PASSPORT_REQUIRED_FROM), false),
+        // Without a capacity the threshold is open, and before the first day it does not matter.
+        ("industrial", None, day_before, true),
+    ] {
+        assert_eq!(
+            shown_to_owe_no_passport(battery_type, capacity, placed),
+            shown,
+            "{battery_type}, {capacity:?} kWh, placed {placed:?}"
+        );
+    }
 }
 
 /// Wire names arrive from JSON, so the match tolerates case and padding — the

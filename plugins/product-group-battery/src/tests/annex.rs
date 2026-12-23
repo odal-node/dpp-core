@@ -304,6 +304,14 @@ fn a_barred_field_holding_null_is_not_flagged() {
         );
     }
 
+    // Nor is a blank text a due diligence address.
+    let mut data = valid_battery();
+    data["batteryType"] = json!("ev");
+    data["placedOnMarketDate"] = json!("2027-02-18");
+    data["dueDiligenceUrl"] = json!(" ");
+    let result = assess(&data);
+    assert!(!codes(&result).contains(&"battery.annex_xiii.dueDiligenceUrl_not_applicable"));
+
     let mut data = valid_battery();
     data["batteryType"] = json!("lmt");
     data["capacityThresholdForExhaustionPct"] = json!(null);

@@ -334,15 +334,29 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("safetyMeasuresDocument", M, M, M),
     ("testReportDocument", M, M, M),
     // ── Annex XIII point 4 — the individual-battery tier ───────────────────
-    // 4(a), data points 51 to 60, the ten members of `DynamicPerformance`: mandatory for EV
+    // 4(a), data points 51 to 60, the ten figures of `DynamicPerformance`: mandatory for EV
     // and LMT. For industrial batteries version 2.0 said "if applicable", and version 4
     // says "only for rechargeable batteries" (data points 52 to 56 and 60), "same as data
     // point 11 (capacity); only for rechargeable batteries" (51), "only for rechargeable
     // batteries, if applicable" (57 and 58) and "only for rechargeable batteries and
     // except for non-cycle applications" (59). Each is a fact about the individual
     // battery that no schema can decide, so the level is the same, `Conditional`.
-    // Data points 57 and 58 are "if applicable" for EV and LMT too, inside the block.
-    ("dynamicPerformance", M, M, C),
+    // Data points 57 and 58 are "if applicable" for EV and LMT too.
+    //
+    // **One row each, as for the waste items.** A row for the block was met by a block with
+    // one figure, or with none. For EV and LMT data point 51 reads "same as data point 11
+    // (capacity)", which is mandatory; it is the measured figure, and not a repetition that
+    // is not to be filled, as data point 25 is.
+    ("dynamicPerformance.ratedCapacityAh", M, M, C),
+    ("dynamicPerformance.capacityFadePct", M, M, C),
+    ("dynamicPerformance.powerW", M, M, C),
+    ("dynamicPerformance.powerFadePct", M, M, C),
+    ("dynamicPerformance.internalResistanceMohm", M, M, C),
+    ("dynamicPerformance.internalResistanceIncreasePct", M, M, C),
+    ("dynamicPerformance.roundTripEfficiencyPct", C, C, C),
+    ("dynamicPerformance.roundTripEfficiencyFadePct", C, C, C),
+    ("dynamicPerformance.expectedLifetimeCycles", M, M, C),
+    ("dynamicPerformance.expectedLifetimeYears", M, M, C),
     // 4(b), data points 61 to 66: the two disjoint state-of-health lists. Which parameter
     // set applies is `degradation::annex_vii_parameter_set_for`; that the block is owed
     // at all is here. For industrial batteries version 2.0 said "if applicable" and

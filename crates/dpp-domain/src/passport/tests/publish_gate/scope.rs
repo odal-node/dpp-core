@@ -63,6 +63,15 @@ fn an_industrial_battery_that_states_no_capacity_is_still_gated() {
     assert!(err.to_string().contains("extinguishingAgent"), "{err}");
 }
 
+/// No capacity makes a battery of that time owe a passport, so the gap leaves nothing open.
+#[test]
+fn an_industrial_battery_of_before_the_obligation_need_not_state_its_capacity() {
+    let mut p = deficient_industrial(None);
+    p.placed_on_market_date = chrono::NaiveDate::from_ymd_opt(2027, 2, 17);
+    p.transition_to(PassportStatus::Published)
+        .expect("Art. 77(1) applies from 18 February 2027");
+}
+
 #[test]
 fn the_eighteenth_of_february_2027_is_inside_the_obligation_and_the_day_before_is_not() {
     for (date, gated) in [

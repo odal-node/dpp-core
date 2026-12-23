@@ -1518,6 +1518,10 @@ impl Passport {
     /// refused only while its scheduled rule says it is not to be filled, and
     /// is accepted from the date it is owed. Remove the field from the draft.
     ///
+    /// This too is asked only where a passport is owed. The guidance describes the passports
+    /// Art. 77(1) asks for, and no later list will ask a battery outside the article for the
+    /// field in another form, so a voluntary passport may state it.
+    ///
     /// [`transition_to`]: Passport::transition_to
     /// [`DppError`]: crate::error::dpp::DppError
     ///
@@ -1650,29 +1654,10 @@ impl Passport {
     ///
     /// Deliberately phrased as "can be shown not to", not "does not". Every
     /// path that cannot establish an exemption answers `false`, so the content
-    /// gate runs. Three of those paths are worth naming, because each is a way
-    /// a statutory gate could otherwise switch itself off in silence:
-    ///
-    /// - **An unstated capacity is not an exemption.**
-    ///   [`PassportScope::CapacityUnknown`] says so in its own documentation —
-    ///   the obligation turns on a number the record does not carry, and reading
-    ///   the absence as "under the threshold" would exempt a battery on the
-    ///   strength of a missing field.
-    /// - **An unstated placing date is not an exemption either.** The date is
-    ///   substituted with [`PASSPORT_REQUIRED_FROM`] rather than with today,
-    ///   which is not a determination of when the product was placed on the
-    ///   market — it is the one value that makes the date limb a no-op, leaving
-    ///   only the two date-independent exemptions (`NotCovered`,
-    ///   `BelowThreshold`) reachable. `NotYetBinding` can never be concluded
-    ///   from a date nobody stated, which is the point: a draft for a product
-    ///   not yet on the market carries no date, and reading that as "before
-    ///   2027" would exempt every draft. Once the gate runs, the missing date is
-    ///   itself a refusal, because the content it checks depends on it (see
-    ///   [`check_category_content`](Self::check_category_content)).
-    /// - **A variant added to [`PassportScope`] later is not an exemption.**
-    ///   The type is `#[non_exhaustive]`, so the match needs a catch-all, and
-    ///   the catch-all gates. A new outcome that *should* exempt then has to say
-    ///   so here on purpose, which is the direction that fails safely.
+    /// gate runs. [`shown_to_owe_no_passport`] names the gaps that show nothing:
+    /// an unstated capacity and an unstated placing date. Once the gate runs, a
+    /// missing date is itself a refusal, because the content it checks depends
+    /// on it (see [`check_category_content`](Self::check_category_content)).
     ///
     /// Answers `false` for a non-battery record and for a battery carrying no
     /// product group data, leaving both to
@@ -1680,14 +1665,10 @@ impl Passport {
     /// waved through there and the second is a refusal, and neither is Art.
     /// 77(1)'s question to answer.
     ///
-    /// [`PassportScope`]: dpp_rules::batteries::passport_scope::PassportScope
-    /// [`PassportScope::CapacityUnknown`]: dpp_rules::batteries::passport_scope::PassportScope::CapacityUnknown
-    /// [`PASSPORT_REQUIRED_FROM`]: dpp_rules::batteries::passport_scope::PASSPORT_REQUIRED_FROM
+    /// [`shown_to_owe_no_passport`]: dpp_rules::batteries::passport_scope::shown_to_owe_no_passport
     fn art_77_1_exempts_this_record(&self) -> bool {
         use chrono::Datelike;
-        use dpp_rules::batteries::passport_scope::{
-            PASSPORT_REQUIRED_FROM, PassportScope, passport_scope,
-        };
+        use dpp_rules::batteries::passport_scope::shown_to_owe_no_passport;
         use dpp_rules::common::date::CalendarDate;
 
         let Some(ProductGroupData::Battery(battery)) = self.product_group_data.as_ref() else {
@@ -1711,21 +1692,11 @@ impl Passport {
         let Ok(placed) = battery.declared_placing_date(self.placed_on_market_date) else {
             return false;
         };
-        let placed = placed.map_or(PASSPORT_REQUIRED_FROM, |d| {
-            CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)
-        });
-
-        match passport_scope(
+        shown_to_owe_no_passport(
             battery.battery_type.wire_str(),
             battery.rated_capacity_kwh,
-            placed,
-        ) {
-            PassportScope::NotCovered
-            | PassportScope::BelowThreshold
-            | PassportScope::NotYetBinding => true,
-            // `Required`, `CapacityUnknown`, and anything added later.
-            _ => false,
-        }
+            placed.map(|d| CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)),
+        )
     }
 
     /// Refuse a first publish that omits content the battery's category makes

@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 /// LMT batteries but *"if applicable"* for industrial ones, and marks round
 /// trip efficiency and its fade *"where applicable"* for all three. Which
 /// fields a given battery owes is a category-conditional rule, not a schema
-/// constraint.
+/// constraint, and [`dpp_rules::batteries::passport_content`] holds it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

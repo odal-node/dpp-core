@@ -24,6 +24,7 @@ use dpp_plugin_sdk::rules::batteries::passport_content::{
     MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
     undetermined_fields,
 };
+use dpp_plugin_sdk::rules::batteries::passport_scope::shown_to_owe_no_passport;
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
@@ -211,8 +212,8 @@ impl DppProductGroupPlugin for BatteryPlugin {
 /// that is stored, signed and served. The publish refusal names them
 /// individually, which is where per-field precision is worth its size.
 ///
-/// Portable and SLI batteries produce nothing here: the guidance does not cover
-/// them, and `dpp-rules` answers `Unknown` rather than guessing.
+/// A battery that owes no passport produces nothing here, and [`shown_to_owe_no_passport`] says
+/// which those are. The host publishes it without asking for this content.
 ///
 /// A field whose obligation turns on a fact the payload does not state (today,
 /// `dueDiligenceUrl`, on the placing date and the Art. 47 declaration) gets one
@@ -228,6 +229,13 @@ fn annex_xiii_content_findings(
 ) -> Vec<PluginFinding> {
     let mut out = Vec::new();
     let facts = content_facts(input, context);
+    if shown_to_owe_no_passport(
+        battery_type,
+        num(input, "ratedCapacityKwh"),
+        facts.placed_on_market,
+    ) {
+        return out;
+    }
 
     // A dotted name is a member of an object, absent when the object or the
     // member is. Text that is only whitespace states nothing, so it is absent too,
@@ -273,9 +281,10 @@ fn annex_xiii_content_findings(
     let present: Vec<&str> = input
         .as_object()
         .map(|o| {
-            // A key holding `null` states nothing, as at publish, so it is not carried.
+            // A key holding `null` or a blank text states nothing, as at publish, so it is
+            // not carried.
             o.iter()
-                .filter(|(_, v)| !v.is_null())
+                .filter(|(_, v)| !v.is_null() && !blank(v))
                 .map(|(k, _)| k.as_str())
                 .collect()
         })
