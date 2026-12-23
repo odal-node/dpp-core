@@ -1518,6 +1518,10 @@ impl Passport {
     /// refused only while its scheduled rule says it is not to be filled, and
     /// is accepted from the date it is owed. Remove the field from the draft.
     ///
+    /// This too is asked only where a passport is owed. The guidance describes the passports
+    /// Art. 77(1) asks for, and no later list will ask a battery outside the article for the
+    /// field in another form, so a voluntary passport may state it.
+    ///
     /// [`transition_to`]: Passport::transition_to
     /// [`DppError`]: crate::error::dpp::DppError
     ///

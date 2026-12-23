@@ -212,9 +212,8 @@ impl DppProductGroupPlugin for BatteryPlugin {
 /// that is stored, signed and served. The publish refusal names them
 /// individually, which is where per-field precision is worth its size.
 ///
-/// A battery that owes no passport produces nothing here: a portable or a starter battery, an
-/// industrial one of at most 2 kWh, and any placed on the market before 18 February 2027. The
-/// host publishes it without asking for this content.
+/// A battery that owes no passport produces nothing here, and [`shown_to_owe_no_passport`] says
+/// which those are. The host publishes it without asking for this content.
 ///
 /// A field whose obligation turns on a fact the payload does not state (today,
 /// `dueDiligenceUrl`, on the placing date and the Art. 47 declaration) gets one
