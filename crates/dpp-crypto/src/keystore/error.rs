@@ -1,7 +1,7 @@
 //! Errors of the keystore module.
 //!
 // LAYOUT-DEVIATION: rule 1 counts three public types as a file that is no longer about
-// one thing, but it is a rule about types that have gravity. None of these seven has an
+// one thing, but it is a rule about types that have gravity. None of these eight has an
 // `impl` block or a serde derive, and each runs 15 to 30 lines with its docs. Each is one
 // way the key store refuses, and rule 14 asks for a module's failure modes to be read in
 // one file without reading the module.
@@ -81,6 +81,34 @@ pub struct KeyStoreMissing {
     /// The store file, as the lock resolved it: absolute, with any symlinked directory
     /// followed.
     pub path: std::path::PathBuf,
+}
+
+/// A key store file has a later format than this build writes.
+///
+/// A later release wrote it, and this one does not know what changed: it could drop a part
+/// of the file at the next save, or take the file for one that was tampered with. So
+/// [`KeyStore::open`](super::KeyStore::open) and
+/// [`KeyStore::open_and_migrate`](super::KeyStore::open_and_migrate) refuse it before they
+/// read anything else, and leave the file as it is. Open it with the release that wrote it,
+/// or with a later one. It is returned inside an `anyhow::Error`: recover it with
+/// `error.downcast_ref::<KeyStoreTooNew>()`.
+///
+/// The integrity tag does not cover the number, so it is what the file says and no proof of
+/// who wrote it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "the key store at {} has format {found}, and this build knows formats up to {supported}: \
+     open it with the release that wrote it, or a later one",
+    .path.display()
+)]
+#[non_exhaustive]
+pub struct KeyStoreTooNew {
+    /// The store file, as the lock resolved it.
+    pub path: std::path::PathBuf,
+    /// The format the file states.
+    pub found: u64,
+    /// The latest format this build knows, which is the one it writes.
+    pub supported: u32,
 }
 
 /// A revoked key was asked to sign.

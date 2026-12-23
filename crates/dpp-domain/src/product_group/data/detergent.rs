@@ -18,8 +18,8 @@ pub struct SurfactantEntry {
     /// 2026/405, Annex I Part A. Art. 4(1) requires it from 23 September 2029, but not of
     /// an active substance used as a disinfectant (Art. 4(2)), so `false` can be right.
     pub biodegradable: bool,
-    /// Concentration band per EU detergent labelling convention (Annex VII of 2026/405):
-    /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"` weight/weight.
+    /// Weight percentage range of Regulation (EU) 2026/405, Annex V Part A, point 1(h)(i):
+    /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"`.
     pub concentration_band: String,
     /// CAS Registry Number if applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -51,7 +51,8 @@ pub struct DetergentData {
     /// Recommended dosage in millilitres (or grams for powder).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recommended_dosage_ml: Option<f64>,
-    /// Whether all surfactants are readily biodegradable (convenience summary flag).
+    /// Whether all surfactants meet the biodegradability requirements that
+    /// [`SurfactantEntry::biodegradable`] names (convenience summary flag).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub biodegradable: Option<bool>,
 }

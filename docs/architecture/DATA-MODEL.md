@@ -630,7 +630,7 @@ Every product group has a typed variant and at least one schema. Only `battery` 
 |---|---|---|---|
 | `aluminium` | `AluminiumData` | v1.2.0 | Carbon intensity, CBAM-aligned. Intermediate product |
 | `construction` | `ConstructionData` | v1.2.0 | CPR (EU) 2024/3110. **Wrong axis:** the CPR defines product *family*, *category* and *type*, and never uses "product group". Re-homing needs CPR Annex VII read first |
-| `detergent` | `DetergentData` | v1.2.0 | Reg. (EU) 2026/405. Surfactant bands per its Annex VII |
+| `detergent` | `DetergentData` | v1.2.0 | Reg. (EU) 2026/405. Surfactant bands per its Annex V |
 | `electronics` | `ElectronicsData` | v1.6.0 | Narrowed to the four device types Reg. (EU) 2023/1670 Art. 1(1) lists. **No passport obligation:** its instruments are displaced to EPREL |
 | `furniture` | `FurnitureData` | v1.3.0 | v1.2.0 drops `mattress` from `productType`; v1.1.0 is kept for stored documents |
 | `mattress` | `MattressData` | v1.1.0 | Split out of furniture: the working plan makes mattresses a **separate** product group. Fields are furniture's minus `productType`, with **nothing added**: no delegated act exists, so any mattress-specific field would be invented. No Wasm plugin |

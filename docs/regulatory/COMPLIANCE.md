@@ -58,7 +58,7 @@ so stored passports remain valid against the version they declare.
 | `mattress` | v1.1.0 | ESPR | provisional | Split from furniture by the ESPR working plan |
 | `tyre` | v1.1.0 | ESPR | provisional | |
 | `construction` | v1.2.0 | Regulation (EU) 2024/3110 (CPR) | provisional | |
-| `detergent` | v1.2.0 | Regulation (EU) 2026/405 | provisional | Surfactant bands per its Annex VII |
+| `detergent` | v1.2.0 | Regulation (EU) 2026/405 | provisional | Surfactant bands per its Annex V |
 | `toy` | v1.2.0 | Regulation (EU) 2025/2509 | provisional | |
 
 The unsold-goods disclosure (ESPR Arts. 24 and 25) is not a product group. It is a yearly disclosure, not a passport, that binds an operator over every product group; its schema (v2.1.0, and v2.0.0 before it) is held apart from the product groups' in `dpp_domain::unsold_goods`, beside the `discard-record` schema (v1.0.0) of the records it is computed from and the `delivery-figure` schema (v1.0.0) of the figure a delivery or reception document states.

@@ -3,7 +3,7 @@
   "$id": "https://schema.odal-node.io/dpp/detergent-v1.1.0.json",
   "$comment": "DRAFT — NOT IN FORCE. No act binding this product group is in force: every act the instrument catalog records as reaching it is provisional or anticipated, so this schema is our best reading of an instrument that has not been ratified and its field set may change without a migration path. Structural validation against it is not evidence of compliance, and a passport issued against it may not be representable once the act lands. The go sign is a single edit: set that binding's \"status\" to \"in_force\" in crates/dpp-domain/instruments/<id>.json. CI then requires this marker to be removed.",
   "title": "Odal Node — Detergent Product Group Data (v1.1.0)",
-  "description": "Detergent and surfactant fields per EU Regulation 2026/405. Applicability dates and regulatory status are held in the product group manifest, not here. Surfactant concentrations use the EU-standard disclosure bands from Annex VII (same bands as Regulation 648/2004 labelling tradition). v1.1.0 renames countryOfManufacture to countryOfOrigin for cross-sector naming consistency.",
+  "description": "Detergent and surfactant fields per EU Regulation 2026/405. Applicability dates and regulatory status are held in the product group manifest, not here. Surfactant concentrations use the weight percentage ranges of Annex V Part A, point 1(h)(i). v1.1.0 renames countryOfManufacture to countryOfOrigin for cross-sector naming consistency.",
   "type": "object",
   "required": [
     "gtin",
@@ -50,7 +50,7 @@
       "items": {
         "$ref": "#/definitions/surfactantEntry"
       },
-      "description": "List of surfactants in the product formulation. All must be readily biodegradable per EU 2026/405 (no derogations).",
+      "description": "List of surfactants in the product formulation. Regulation (EU) 2026/405 Art. 4(1) requires each to be biodegradable from 23 September 2029, except the active substances used as disinfectants that Art. 4(2) exempts.",
       "x-disclosure": "public"
     },
     "countryOfOrigin": {
@@ -90,7 +90,7 @@
         "boolean",
         "null"
       ],
-      "description": "Summary flag: whether all surfactants are readily biodegradable.",
+      "description": "Summary flag: whether all surfactants meet the biodegradability criteria of Regulation (EU) 2026/405, Annex I Part A.",
       "x-disclosure": "public"
     }
   },
@@ -112,7 +112,7 @@
         "biodegradable": {
           "type": "boolean",
           "x-disclosure": "public",
-          "description": "Whether the surfactant is readily biodegradable per EU 2026/405 (ultimate biodegradability). All surfactants must be true; false triggers NON_COMPLIANT."
+          "description": "Whether the surfactant meets the biodegradability criteria of Regulation (EU) 2026/405, Annex I Part A (ultimate aerobic biodegradation). false can be right: Art. 4(1) applies from 23 September 2029, and Art. 4(2) exempts active substances used as disinfectants."
         },
         "concentrationBand": {
           "type": "string",
@@ -123,7 +123,7 @@
             "15-30%",
             ">=30%"
           ],
-          "description": "Concentration band per EU detergent labelling convention (Annex VII). Use the band that contains the actual w/w percentage."
+          "description": "Weight percentage range of Regulation (EU) 2026/405, Annex V Part A, point 1(h)(i). Use the band that contains the actual w/w percentage."
         },
         "casNumber": {
           "type": [

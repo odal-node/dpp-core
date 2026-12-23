@@ -12,7 +12,8 @@
 //! - `entry`: [`KeyEntry`], the key handed back to callers, which signs.
 //! - `error`: [`PrivateJwkError`], why a JWK was refused as a private key,
 //!   [`KeyStoreLocked`], why a store was refused because it is open elsewhere,
-//!   [`KeyStoreMissing`], why an open found no store,
+//!   [`KeyStoreMissing`], why an open found no store, [`KeyStoreTooNew`], why a store
+//!   written by a later release was refused,
 //!   [`KeyRemoved`], why an entry refused to sign because its key was replaced, and
 //!   [`KeyStoreClosed`], why one refused because its store was dropped.
 //! - `revocation`: the cells through which a revocation, a replacement and the drop of a file
@@ -39,6 +40,10 @@
 //! [`KeyStore::open_and_migrate`] opens it anyway, upgrades it in place, and
 //! then re-opens strictly. Production callers want the second; it is a no-op for
 //! a store already in the current format.
+//!
+//! Neither door opens a file of a later format than this build writes. It is refused with
+//! [`KeyStoreTooNew`] and left as it is, so a host that goes back to an earlier release
+//! learns that, and loses nothing.
 //!
 //! ## One handle per file
 //!
@@ -69,8 +74,8 @@ pub use entry::KeyEntry;
 #[cfg(test)]
 pub(crate) use entry::SigningMaterial;
 pub use error::{
-    KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, KeyStoreMissing, PrivateJwkError,
-    SignError,
+    KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, KeyStoreMissing, KeyStoreTooNew,
+    PrivateJwkError, SignError,
 };
 #[cfg(any(test, feature = "test-utils"))]
 pub use memory::MemoryKeyStore;

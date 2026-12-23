@@ -186,20 +186,6 @@ pub(super) struct CitedNotModelled {
 /// out to have been repealed.
 pub(super) const CITED_NOT_MODELLED: &[CitedNotModelled] = &[
     CitedNotModelled {
-        celex: "32004R0648",
-        reason: "The old Detergents Regulation. Cited only as the act Regulation \
-                 (EU) 2026/405 repeals: its Art. 35 reads 'Regulation (EC) No \
-                 648/2004 is repealed with effect from 23 September 2029', and \
-                 directs that references be read against the correlation table in \
-                 Annex VIII. The *next* article, Art. 36, carries the transition: \
-                 product placed before 23 September 2029 may be made available \
-                 indefinitely, and product placed in the following year until 23 \
-                 September 2030 — so 'repealed' on its own overstates how cleanly \
-                 it ends, which is what a reader needs. This entry said Art. 36 \
-                 for both, while marked as read against the Official Journal.",
-        basis: CitationBasis::Sourced,
-    },
-    CitedNotModelled {
         celex: "32006R1907",
         reason: "REACH. Cited for two provisions. Art. 33(1) makes the supplier of \
                  an article containing a substance meeting the Art. 57 criteria \

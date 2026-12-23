@@ -559,6 +559,13 @@ run-plugins: build-plugins
     cd plugin-conformance && cargo fmt --check
     cd plugin-conformance && cargo clippy --locked --all-targets -- -D warnings
     cd plugin-conformance && cargo test --locked
+    cd plugin-conformance && cargo run --locked --quiet --example every_product_group > /dev/null
+
+# Take one passport of every product group the whole way and show it: assessed by its
+# compiled plugin, labelled, published, signed and exported. Ends in an error at the first
+# step that does not hold.
+demo: build-plugins
+    cd plugin-conformance && cargo run --locked --quiet --example every_product_group
 
 # Build a single product-group plugin and print the artifact path.
 # Usage: just build-plugin product-group-battery   or just build-plugin battery

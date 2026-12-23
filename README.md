@@ -251,6 +251,9 @@ cargo nextest run --workspace    # unit and integration tests
 just check                       # the CI gate: fmt, clippy, tests, doctests, plugins, docs, lockfiles, audit
 ```
 
+`just demo` takes one passport of every product group from its data to a signed public view, through
+the compiled plugins, and shows each step.
+
 `just check` compiles in parallel and can exhaust memory on a 16 GB machine; set
 `CARGO_BUILD_JOBS=3` if it does. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup,
 conventions and the pull request flow.

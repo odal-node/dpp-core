@@ -580,6 +580,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`just demo` shows one passport of every product group going the whole way**: assessed by its
+  compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
+  and exported. It ends in an error at the first step that does not hold, and CI runs it. (#902)
+
+- **A key store file of a later format is refused, with an error of its own.** `KeyStore::open` and
+  `open_and_migrate` opened one, dropped what they did not know at the next save, or called it tampered
+  with. They now return the new `KeyStoreTooNew`, which names both formats, and leave the file as it is.
+  No release has written such a file yet: this is for a host that will go back to this one. (#902)
+
 - **`Validator::refuse` records a failure of a plugin's own beside the others**, so that one answer
   names them all, as the interface promises. The detergent and textile plugins gave two answers. (#887)
 
@@ -925,6 +934,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
+
+- **The detergent schemas state the biodegradability rule as the act has it.** They said that no
+  surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
+  2026/405 exempts active substances used as disinfectants (Art. 4(2)), and the rule applies from 23
+  September 2029. The weight ranges of surfactants are those of Annex V of that act, not Annex VII.
+  Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
 
 - **The AAS export states everything an audience may see.** Textile left out twelve fields, electronics
   four, the manufacturer eight and every group its facility; a battery its expected lifetime and its

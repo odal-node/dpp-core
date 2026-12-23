@@ -2,7 +2,11 @@
 
 use alloc::{format, string::String};
 
-/// EU-standard surfactant concentration bands (Annex VII of EU 2026/405).
+/// The weight percentage ranges a detergent's label states its surfactants in: less than
+/// 5 %, 5 % or over but less than 15 %, 15 % or over but less than 30 %, and 30 % and more.
+///
+/// ✅ COMPLIANCE-PIN: EU 2026/405, Annex V Part A, point 1(h)(i) (OJ L, 2026/405,
+/// 2.3.2026), read on 2026-12-23.
 pub const SURFACTANT_BANDS: &[&str] = &["<5%", "5-15%", "15-30%", ">=30%"];
 
 /// A surfactant entry for validation.
