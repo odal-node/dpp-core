@@ -116,7 +116,8 @@ impl ProofOfRegistration {
     /// to notice it is asking a different question.
     #[must_use]
     pub fn is_available_at(&self, now: DateTime<Utc>) -> bool {
-        now < self.available_until()
+        // Not `now < available_until()`, which stops at the end of the calendar.
+        now.signed_duration_since(self.generated_at) < Duration::days(AVAILABILITY_DAYS)
     }
 
     /// Validate that what arrived carries the Art. 9(2) minimum.

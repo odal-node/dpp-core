@@ -34,13 +34,34 @@ impl ResolutionRequest {
     }
 }
 
+/// The parts of `text` between the separators that stand outside quotes. A parameter's value
+/// may be a quoted string (RFC 9110 §5.6.4), in which a backslash escapes the next character.
+fn split_unquoted(text: &str, separator: char) -> Vec<&str> {
+    let (mut parts, mut start) = (Vec::new(), 0);
+    let (mut quoted, mut escaped) = (false, false);
+    for (at, c) in text.char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            _ if c == separator && !quoted => {
+                parts.push(&text[start..at]);
+                start = at + c.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
 /// Parse an RFC 9110 `Accept` header and return the highest-priority
 /// non-wildcard media type, or `None` for `*/*`-only requests.
 fn parse_best_media_type(accept: &str) -> Option<DppMediaType> {
-    let mut entries: Vec<(String, f32)> = accept
-        .split(',')
+    let mut entries: Vec<(String, f32)> = split_unquoted(accept, ',')
+        .into_iter()
         .filter_map(|entry| {
-            let mut parts = entry.split(';');
+            let mut parts = split_unquoted(entry, ';').into_iter();
             let media = parts.next()?.trim().to_owned();
             if media.is_empty() {
                 return None;
