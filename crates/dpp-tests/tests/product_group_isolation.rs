@@ -159,12 +159,16 @@ fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
-/// The words in `text`, an identifier taken apart at its capitals and underscores.
+/// The words in `text`, an identifier taken apart at its capitals and underscores. A run of
+/// capitals ends before the one that begins a word: `NotABattery` is `not a battery`.
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {
     let mut previous = ' ';
     let mut spaced = String::with_capacity(text.len() + 16);
-    for c in text.chars() {
-        if c.is_uppercase() && previous.is_lowercase() {
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let begins_a_word =
+            previous.is_uppercase() && chars.peek().is_some_and(|n| n.is_lowercase());
+        if c.is_uppercase() && (previous.is_lowercase() || begins_a_word) {
             spaced.push(' ');
         }
         spaced.push(if c.is_alphanumeric() { c } else { ' ' });
@@ -193,6 +197,25 @@ fn code(src: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+/// `statement` without the attributes in front of it.
+fn after_attributes(mut statement: &str) -> &str {
+    loop {
+        statement = statement.trim_start();
+        let inside = statement
+            .strip_prefix("#![")
+            .or(statement.strip_prefix("#["));
+        let Some(inside) = inside else {
+            return statement;
+        };
+        let mut open = 1;
+        let end = inside.find(|c| {
+            open += i32::from(c == '[') - i32::from(c == ']');
+            open == 0
+        });
+        statement = end.map_or("", |end| &inside[end + 1..]);
+    }
+}
+
 /// What a file says of its own. A `mod.rs` or a `lib.rs` says what there is, and its `mod`
 /// and `use` statements name a group as a table of contents does.
 fn own_code(path: &str, src: &str) -> String {
@@ -201,8 +224,8 @@ fn own_code(path: &str, src: &str) -> String {
         return code;
     }
     let statements = code.split(';').filter(|statement| {
-        let mut words = statement.split_whitespace();
-        let kind = words.find(|word| !word.starts_with("pub") && !word.starts_with('#'));
+        let mut words = after_attributes(statement).split_whitespace();
+        let kind = words.find(|word| !word.starts_with("pub"));
         !matches!(kind, Some("mod" | "use"))
     });
     statements.collect::<Vec<_>>().join(";")
@@ -310,6 +333,7 @@ fn every_exception_is_still_needed() {
 fn a_group_is_seen_in_an_identifier_and_in_a_text() {
     for (text, expected) in [
         ("BatteryData", vec!["battery"]),
+        ("NotABattery, EUToyAct", vec!["battery", "toy"]),
         ("dpp_rules::batteries::category", vec!["battery"]),
         ("the_toy_and_the_tyre", vec!["toy", "tyre"]),
         ("\"a textile passport\"", vec!["textile"]),
@@ -326,7 +350,9 @@ fn a_group_is_seen_in_an_identifier_and_in_a_text() {
         "let a = 1;"
     );
 
-    let index = "pub mod battery;\npub(crate) use toy::{A, B};\npub const KEY: &str = \"steel\";";
+    let index = "#![allow(dead_code)]\npub mod battery;\npub(crate) use toy::{A, B};\n\
+                 #[cfg(feature = \"bundle\")]\n#[rustfmt::skip]\nmod tyre;\n\
+                 #[doc = \"[a]\"]\npub const KEY: &str = \"steel\";";
     let own = own_code("a/mod.rs", index);
     assert_eq!(named(&own).into_iter().collect::<Vec<_>>(), ["steel"]);
 }

@@ -60,7 +60,9 @@
 //!    `impl Ruleset` and fill `regulatory_basis()` with the EU citation.
 //! 3. Add a `resolve_{methodology}()` function to `ruleset_registry/resolve.rs`
 //!    and a `&NewRuleset` row to `all_rulesets()`.
-//!    List it for its product group in `ruleset_registry/status/{group}.rs`.
+//!    List it for its product group in `ruleset_registry/status/{group}.rs`. A group that
+//!    has no such file yet gets one, declared in `status/mod.rs`, and its `ENTRIES` join
+//!    the others in `status/map.rs`.
 //! 4. Write golden vectors, including the `all_concrete_rulesets_have_non_empty_regulatory_basis` pattern.
 //! 5. Register the module in `lib.rs`.
 //!
@@ -70,7 +72,7 @@
 //!    Fill `regulatory_basis` from the product-specific delegated act.
 //! 2. Add a row to the resolver table in `ruleset_registry/resolve.rs` and to
 //!    `all_rulesets()` (one-liner each). List it for its product group in
-//!    `ruleset_registry/status/{group}.rs`.
+//!    `ruleset_registry/status/{group}.rs`, as step 3 above says.
 //! 3. Add golden vectors. Run `cargo test -p dpp-calc`.
 //!
 //! # Effective dates
