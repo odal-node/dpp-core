@@ -77,8 +77,8 @@ pub enum PassportScope {
     /// is a different thing to tell an operator than "industrial batteries are
     /// outside Art. 77".
     BelowThreshold,
-    /// An industrial battery whose capacity was not stated, so the threshold
-    /// cannot be applied.
+    /// An industrial battery placed since the obligation began whose capacity was not
+    /// stated, so the threshold cannot be applied.
     ///
     /// **Not an exemption.** The obligation turns on a number this record does
     /// not carry, and answering `NotCovered` would exempt a battery on the
@@ -86,7 +86,8 @@ pub enum PassportScope {
     /// capacity", never as "no passport needed" — the same fail-closed direction
     /// that makes an unmarked retention figure `Assumed`.
     CapacityUnknown,
-    /// In scope, but placed on the market before 18 February 2027.
+    /// In scope, but placed on the market before 18 February 2027. Also the answer for an
+    /// industrial battery of that time whose capacity was not stated, as no capacity changes it.
     NotYetBinding,
     /// A passport is owed.
     Required,
@@ -139,7 +140,7 @@ impl PassportScope {
 /// `capacity_kwh` is consulted **only** for industrial batteries; it is ignored
 /// for every other category, because Art. 77(1) attaches the threshold to that
 /// word alone. `None` for an industrial battery yields
-/// [`PassportScope::CapacityUnknown`].
+/// [`PassportScope::CapacityUnknown`], from the day the obligation begins.
 ///
 /// An unrecognised `battery_type` answers [`PassportScope::NotCovered`] — Art.
 /// 77(1) is a closed list of three, so anything that is not one of them is
@@ -165,6 +166,9 @@ pub fn passport_scope(
             Some(kwh) if kwh <= INDUSTRIAL_PASSPORT_THRESHOLD_KWH => {
                 return PassportScope::BelowThreshold;
             }
+            // Before the obligation began no capacity makes a passport owed, so the missing
+            // number leaves nothing open.
+            _ if placed_on_market < PASSPORT_REQUIRED_FROM => return PassportScope::NotYetBinding,
             _ => return PassportScope::CapacityUnknown,
         }
     } else {
@@ -179,4 +183,31 @@ pub fn passport_scope(
         return PassportScope::NotYetBinding;
     }
     PassportScope::Required
+}
+
+/// Whether what is stated about a battery shows that it owes no passport, so that nothing is
+/// refused for content its passport lacks.
+///
+/// "Shown", because a gap shows nothing, and each of these could otherwise switch the
+/// obligation off in silence:
+///
+/// - **An unstated capacity.** [`PassportScope::CapacityUnknown`] is a missing number and not
+///   a battery below the threshold.
+/// - **An unstated placing date.** The battery is then judged as one placed on the first day
+///   of the obligation, [`PASSPORT_REQUIRED_FROM`], which leaves only the two answers no date
+///   changes. Reading the gap as "before" would excuse every draft of a battery that is not on
+///   the market yet.
+/// - **A variant added to [`PassportScope`] later.** One that excuses a battery is added here
+///   on purpose.
+#[must_use]
+pub fn shown_to_owe_no_passport(
+    battery_type: &str,
+    capacity_kwh: Option<f64>,
+    placed_on_market: Option<CalendarDate>,
+) -> bool {
+    let placed = placed_on_market.unwrap_or(PASSPORT_REQUIRED_FROM);
+    matches!(
+        passport_scope(battery_type, capacity_kwh, placed),
+        PassportScope::NotCovered | PassportScope::BelowThreshold | PassportScope::NotYetBinding
+    )
 }

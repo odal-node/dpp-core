@@ -469,6 +469,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   about 100 %, a share outside 0 to 100 and an entry without a share are validation errors, by
   the rule of `validate_fibre_composition`. They came back as a non-compliant product. (#883)
 
+- **An electric-vehicle and a light-transport battery owe each measured figure, and not only the
+  block they stand in.** Data points 51 to 56, 59 and 60 of the Commission's guidance are eight
+  mandatory figures of Annex XIII point 4(a), and the content table had one row for all of
+  `dynamicPerformance`. A block with one figure, or an empty one, passed a first publish. Each figure
+  has its own row now, and `annex_xiii_requirement("dynamicPerformance", ..)` answers `Unknown`.
+  Round trip efficiency and its fade stay conditional, and so does every figure of an industrial
+  battery. **Migration:** state `ratedCapacityAh`, `capacityFadePct`, `powerW`, `powerFadePct`,
+  `internalResistanceMohm`, `internalResistanceIncreasePct`, `expectedLifetimeCycles` and
+  `expectedLifetimeYears` before a first publish. (#884)
+
 ### Added
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
@@ -937,6 +947,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **The steel plugin reports its carbon figure in kilograms.** The schema states tonnes of CO₂e per
   tonne of steel, and the metric `co2e_score` is in kilograms, so 1.8 t was reported as 1.8 kg. (#883)
+
+- **A battery that owes no passport is not told that its publishing will be refused.** The battery
+  plugin listed the content of Annex XIII as missing, and said so of batteries a first publish does
+  not ask for it: an industrial one of at most 2 kWh, and any placed on the market before 18 February
+  2027. The plugin and `Passport::check_mandatory_content` now ask one function,
+  `passport_scope::shown_to_owe_no_passport`. An industrial battery placed before that day is no longer
+  asked for its capacity either, because no capacity makes it owe a passport: `passport_scope` answers
+  `NotYetBinding` for it, where it answered `CapacityUnknown`. (#884)
 
 - **A compiled plugin does not name the folders of the machine that built it.** `just build-plugins` and
   `just build-plugin` replace them. (#883)

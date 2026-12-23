@@ -300,6 +300,7 @@ contract between the two includes:
 | Audience gatekeeping | `crates/dpp-tests/tests/access_gatekeeping.rs` | All three audiences, edge cases, custom policies |
 | Schema conformity | `crates/dpp-tests/tests/schema_conformity.rs` | Schema validity and textile field-set regression; not a conformity check |
 | Compiled plugins | `plugin-conformance/tests/compiled_plugins.rs` | Each compiled plugin in a runtime with nothing granted: contract, declared schema versions, repeatable answers, input that makes no sense |
+| Battery publishing | `plugin-conformance/tests/battery_publishing.rs` | The compiled battery plugin announces what a first publish refuses, and nothing else, for each battery type, capacity, date and field |
 | Unit tests | The `tests/` directory of each module, `src/<module>/tests/` | Every crate |
 
 ## CI gate
