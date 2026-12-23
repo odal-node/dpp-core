@@ -79,9 +79,12 @@ pub fn negotiate<'a>(
 
     let candidates = &by_link_type;
 
-    // If media type is specified, prefer it
-    if let Some(ref mt) = request.media_type
-        && let Some(exact) = candidates.iter().find(|d| d.media_type == *mt)
+    // If media type is specified, prefer it. By name and in either case: a descriptor holds
+    // a `Custom` type as its author wrote it.
+    if let Some(wanted) = request.media_type.as_ref().map(DppMediaType::as_mime)
+        && let Some(exact) = candidates
+            .iter()
+            .find(|d| d.media_type.as_mime().eq_ignore_ascii_case(wanted))
     {
         return Some(exact);
     }

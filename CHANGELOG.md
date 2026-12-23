@@ -907,15 +907,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   state of health. The unsold-goods export did not say that a figure is an estimate, that the weight
   includes packaging, how the goods were treated, why in detail, or for which undertakings. A typed
   mapper now adds each field it does not write by hand, and a test compares every group with what its
-  audience is shown. A blank serial or batch is no element. (#886)
+  audience is shown. A blank serial or batch is no element, and members whose name cannot be an
+  `idShort`, as in an identifier of an unknown scheme, are kept as text in `otherMembers`. (#886)
 
 - **Plugins refuse what their schema refuses.** Construction, detergent, furniture, steel and toy took
   any text where the schema lists values, and textile a fibre without a name. A homepage left out of
   `Cargo.toml` is none and not an empty one. (#887)
 
 - **Content negotiation reads `Accept` as RFC 9110 has it**: `q` in either case and at any place, media
-  types in either case. A resolver address with a query, a fragment or no host is refused before a QR
-  code is printed with it. (#886)
+  types in either case, and a quoted parameter value as one text. A resolver address with a query, a
+  fragment or no host is refused before a QR code is printed with it. (#886)
 
 - **Recycled content is checked for the metals a cell has.** NiMH and NiCd contain cobalt, and
   `solid-state` names no chemistry. An unknown key in `RecycledContentInputs` is refused, so that a

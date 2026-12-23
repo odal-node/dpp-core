@@ -32,6 +32,9 @@ fn the_vendored_files_are_the_bytes_recorded_here() {
         .collect();
     vendored.sort();
     assert_eq!(files, vendored, "the notice names every vendored file");
+    // `zip` stops at the shortest, so a cell left out would leave a file unchecked.
+    assert_eq!(sizes.len(), files.len(), "a size for every file");
+    assert_eq!(hashes.len(), files.len(), "a hash for every file");
 
     for ((file, size), hash) in files.iter().zip(sizes).zip(hashes) {
         let bytes = fs::read(dir.join(file)).unwrap();
