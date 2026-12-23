@@ -1,7 +1,6 @@
 //! Tests of the `product-group-steel` module: validation.
 
 use super::super::*;
-use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::{Value, json};
 
 fn valid() -> Value {
@@ -15,27 +14,34 @@ fn valid() -> Value {
     })
 }
 
+/// No act sets a limit, so neither a low nor a high intensity decides anything.
 #[test]
-fn electric_arc_low_co2e_is_compliant() {
+fn no_carbon_intensity_decides_compliance() {
+    for route in ["blast-furnace", "electric-arc", "direct-reduction"] {
+        for tonnes in [0.0, 0.35, 2.9] {
+            let mut d = valid();
+            d["productionRoute"] = json!(route);
+            d["co2ePerTonneSteel"] = json!(tonnes);
+            let r = SteelPlugin
+                .calculate_metrics(&d, &PluginContext::default())
+                .unwrap();
+            assert_eq!(
+                r.compliance_status,
+                PluginComplianceStatus::NotAssessed,
+                "{route}, {tonnes}"
+            );
+        }
+    }
+}
+
+/// The schema counts tonnes of CO₂e and the metric kilograms.
+#[test]
+fn the_carbon_figure_is_reported_in_kilograms() {
     let r = SteelPlugin
         .calculate_metrics(&valid(), &PluginContext::default())
         .unwrap();
-    assert_eq!(r.compliance_status, PluginComplianceStatus::Compliant);
-    assert_eq!(r.co2e_score(), Some(0.35));
-}
-
-#[test]
-fn blast_furnace_over_threshold_non_compliant() {
-    let mut d = valid();
-    d["productionRoute"] = json!("blast-furnace");
-    d["co2ePerTonneSteel"] = json!(2.9);
-    assert_eq!(
-        SteelPlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+    assert_eq!(r.co2e_score(), Some(350.0));
+    assert_eq!(r.recycled_content_pct(), Some(90.0));
 }
 
 #[test]
@@ -51,8 +57,6 @@ fn missing_country_fails_validation() {
 
 #[test]
 fn unrecognized_production_route_fails_validation() {
-    // A wrong-case or unlisted route must be rejected, not scored against
-    // the most-permissive wildcard threshold.
     for route in ["Electric-Arc", "electric_arc", "unknown"] {
         let mut d = valid();
         d["productionRoute"] = json!(route);

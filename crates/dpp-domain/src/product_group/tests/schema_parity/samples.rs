@@ -53,7 +53,7 @@ fn critical_raw_material() -> CriticalRawMaterial {
 pub(super) fn battery() -> ProductGroupData {
     ProductGroupData::Battery(Box::new(BatteryData {
         product_identifier: gs1_identifier(),
-        battery_chemistry: BatteryChemistry::Lfp,
+        battery_chemistry: BatteryChemistry::Nmc,
         nominal_voltage_v: 3.2,
         nominal_capacity_ah: 100.0,
         expected_lifetime_cycles: Some(3000),
@@ -68,9 +68,9 @@ pub(super) fn battery() -> ProductGroupData {
         carbon_footprint_class_ruleset_version: Some("0.0.0-test".into()),
         due_diligence_url: Some("https://example.com/due-diligence".into()),
         cathode_material: Some(vec![MaterialComposition {
-            name: "lithium iron phosphate".into(),
+            name: "lithium nickel manganese cobalt oxide".into(),
             weight_pct: 35.0,
-            cas_number: Some("15365-14-7".into()),
+            cas_number: Some("346417-97-8".into()),
         }]),
         anode_material: Some(vec![MaterialComposition {
             name: "graphite".into(),

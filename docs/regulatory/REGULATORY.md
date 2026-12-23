@@ -47,7 +47,7 @@ that JSON Schema cannot express across two fields.
 
 ---
 
-### `batteries/recycled_content/`: constants implemented, determination pending
+### `batteries/recycled_content/`: implemented, first binding in 2031
 
 The Art. 8(2) and 8(3) recycled content targets are **settled law**: they are in the
 regulation text itself, not in a delegated act. Neither phase is in force yet. Art. 8(2) and
@@ -71,9 +71,9 @@ wrong by seven and a half months.
 
 The module exposes `art8_shortfalls_2031` and `art8_shortfalls_2036` (renamed from
 `annex_x_shortfalls_*` on 2026-07-25, when the citation was corrected). The battery plugin
-returns `NOT_ASSESSED` because neither phase is in force. When 2031 arrives, the plugin
-switches from `NOT_ASSESSED` to a real determination by calling these functions; **no change
-to `dpp-rules` is needed then**.
+calls the one whose phase governs the battery, by the day it was placed on the market. A share
+below a minimum that binds the battery makes it `NON_COMPLIANT`. A battery placed earlier gets a
+warning and stays `NOT_ASSESSED`, so nothing has to change when 2031 arrives.
 
 **Art. 8(1), the declaration duty, is modelled.** Separate from the minimums above, it
 requires documentation of the *actual* shares, with no minimum, from 18 August 2028
@@ -260,14 +260,15 @@ reason.
 
 CBAM (EU 2023/956) covers embedded-carbon reporting for aluminium imports, but sets no
 production-level CO₂e threshold that creates a passport obligation. The thresholds above are
-industry and CBAM reference values used by the `product-group-aluminium` plugin.
+industry and CBAM reference values.
 
 No delegated act requires an aluminium passport yet. The ESPR Working Plan 2025–2030
 (COM(2025) 187) gives aluminium an indicative adoption year of 2027.
 
-`co2e_within_route_threshold` exists so the plugin has one source for the values instead of
-hard-coding them. The plugin returns `NOT_ASSESSED`. When a mandate is adopted, update the
-constants here and make the plugin return a real determination; the call site stays the same.
+`co2e_within_route_threshold` compares a figure with them. The `product-group-aluminium` plugin
+does not call it: exceeding a benchmark breaks no law, so the plugin records the figures and
+returns `NOT_ASSESSED`. When a mandate is adopted, update the constants here and make the plugin
+call the function.
 
 **When to update:** when an ESPR delegated act sets mandatory CO₂e thresholds for the
 aluminium passport.
@@ -324,9 +325,25 @@ sub-modules.
 | EU Toy Safety Regulation 2025/2509 | In force | From 1 August 2030 |
 
 The CE marking check, the one hard rule available today, lives in the `product-group-toy`
-plugin rather than in `dpp-rules`, because it is a single-field boolean check JSON Schema can
-enforce directly. There are no cross-field rules to implement in `dpp-rules` until the
-passport's data requirements are specified.
+plugin rather than in `dpp-rules`, because it reads a single field. Art. 17 requires the marking
+on every toy, and the Regulation applies from 1 August 2030 (Art. 59), so a toy without it is
+`NON_COMPLIANT` when it was placed on the market from that day on, and gets a warning otherwise.
+There are no cross-field rules to implement in `dpp-rules` until the passport's data
+requirements are specified.
+
+---
+
+### Detergents: no module
+
+| Regulation | Status | Passport mandate |
+|---|---|---|
+| EU Detergents Regulation 2026/405 | Applies from 23 September 2029 | From the same date (Art. 21(1)) |
+
+Art. 4(1) requires surfactants to be biodegradable. The `product-group-detergent` plugin warns
+about each one declared not to be, and gives no verdict: Art. 4(2) exempts active substances used
+as disinfectants, and the data does not say whether a surfactant is one.
+
+**When to update:** when the schema states whether a surfactant is such a substance.
 
 **When to update:** when the data requirements for the toy passport under Regulation (EU)
 2025/2509 are published.
@@ -338,7 +355,7 @@ passport's data requirements are specified.
 | Module | Status | Unblocked by |
 |---|---|---|
 | `batteries/chemistry/` | Implemented | |
-| `batteries/recycled_content/` | Constants and functions ready | The determination switches in 2031, with no code change |
+| `batteries/recycled_content/` | Implemented, by placing date | |
 | `batteries/degradation/` | Pending | Art. 10(5) delegated acts (due 18 Feb 2026 and 18 Feb 2027) |
 | Battery CO₂e class | Pending (belongs in `dpp-calc`) | Art. 7(2) delegated act |
 | `textiles/fibre/` | Implemented | |

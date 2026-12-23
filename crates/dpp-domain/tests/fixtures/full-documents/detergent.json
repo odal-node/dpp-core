@@ -1,0 +1,22 @@
+{
+  "biodegradable": true,
+  "co2ePerUnitKg": 0.4,
+  "countryOfOrigin": "DE",
+  "format": "liquid",
+  "packagingRecyclable": true,
+  "productGroup": "detergent",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "productType": "laundry",
+  "recommendedDosageMl": 60.0,
+  "surfactants": [
+    {
+      "biodegradable": true,
+      "casNumber": "3088-31-1",
+      "concentrationBand": "5-15%",
+      "name": "Sodium Laureth Sulfate"
+    }
+  ]
+}

@@ -141,8 +141,8 @@ ComplianceRegistry
 ```
 
 `PassthroughRegistry` computes nothing: it accepts manufacturer-supplied values verbatim
-and returns `PassthroughNoValidation` for every product group. Real validation (CBAM
-thresholds, the ESPR Arts. 24 and 25 unsold-goods rules, Battery Regulation checks)
+and returns `PassthroughNoValidation` for every product group. A real determination (the
+recycled shares of the Battery Regulation, the CE marking of a toy)
 comes from the Wasm product group plugins, through a plugin-backed registry in a host. A
 computed determination passes through
 `gate_determination(catalog.is_in_force(product_group), …)`, so a provisional product

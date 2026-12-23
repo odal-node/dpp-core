@@ -24,17 +24,31 @@ fn ce_marked_toy_is_not_assessed() {
     );
 }
 
+/// The Regulation applies from 1 August 2030. Before that, or on a day nobody knows, it
+/// governs no toy.
 #[test]
-fn missing_ce_marking_is_non_compliant() {
-    let mut d = valid();
-    d["ceMarking"] = json!(false);
-    assert_eq!(
-        ToyPlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+fn a_missing_ce_marking_breaks_the_law_from_the_day_it_applies() {
+    let assess = |placed: Option<&str>| {
+        let mut d = valid();
+        d["ceMarking"] = json!(false);
+        let context = PluginContext {
+            law_in_force_on: placed.map(str::to_owned),
+            ..PluginContext::default()
+        };
+        ToyPlugin.calculate_metrics(&d, &context).unwrap()
+    };
+    for placed in ["2030-08-01", "2031-01-01"] {
+        let r = assess(Some(placed));
+        assert_eq!(r.compliance_status, PluginComplianceStatus::NonCompliant);
+        assert_eq!(r.violations[0].code, "toy.ce_marking.missing", "{placed}");
+        assert!(r.warnings.is_empty());
+    }
+    for placed in [None, Some("2030-07-31")] {
+        let r = assess(placed);
+        assert_eq!(r.compliance_status, PluginComplianceStatus::NotAssessed);
+        assert_eq!(r.warnings[0].code, "toy.ce_marking.missing", "{placed:?}");
+        assert!(r.violations.is_empty());
+    }
 }
 
 #[test]

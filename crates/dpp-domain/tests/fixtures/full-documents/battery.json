@@ -1,0 +1,374 @@
+{
+  "anodeMaterial": [
+    {
+      "casNumber": "7782-42-5",
+      "name": "graphite",
+      "weightPct": 20.0
+    }
+  ],
+  "batteryChemistry": "NMC",
+  "batteryModelId": "EX-4680-LFP",
+  "batteryOtherIdentificationElement": "Series 4680, cell format B",
+  "batteryPassportNumber": "00000000-0000-4000-8000-000000000001",
+  "batteryProductNumber": "PN-4680-LFP",
+  "batteryStatus": "original",
+  "batteryType": "ev",
+  "batteryWeightKg": 15.5,
+  "capacityThresholdForExhaustionPct": 80.0,
+  "carbonFootprintClass": "B",
+  "carbonFootprintClassRulesetId": "test-ruleset",
+  "carbonFootprintClassRulesetVersion": "0.0.0-test",
+  "carbonFootprintDeclaration": {
+    "backgroundDatabase": "Example EF-compliant background database",
+    "carbonFootprintKgCo2ePerKwh": 52.4,
+    "euDeclarationOfConformityNumber": "EU-DOC-2026-0042",
+    "lifeCycleStagesKgCo2ePerKwh": {
+      "distribution": 2.3,
+      "endOfLifeAndRecycling": 5.0,
+      "mainProductProduction": 15.0,
+      "rawMaterialAcquisitionAndPreProcessing": 30.1
+    },
+    "manufacturingPlantIdentifier": {
+      "ai": "414",
+      "gln": "4012345000009",
+      "scheme": "gs1"
+    },
+    "performanceClass": "B",
+    "performanceClassRulesetId": "example-classes",
+    "performanceClassRulesetVersion": "0.0.0-test",
+    "publicStudyDocument": {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document carbon-footprint-study",
+      "url": "https://example.invalid/docs/carbon-footprint-study.pdf"
+    },
+    "review": {
+      "reportDocument": {
+        "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+        "language": "en-IE",
+        "mediaType": "application/pdf",
+        "title": "Document carbon-footprint-review",
+        "url": "https://example.invalid/docs/carbon-footprint-review.pdf"
+      },
+      "reviewDate": "2026-11-30",
+      "reviewType": "accreditedThirdPartyReview",
+      "verifierName": "Example Notified Body"
+    }
+  },
+  "cathodeMaterial": [
+    {
+      "casNumber": "346417-97-8",
+      "name": "lithium nickel manganese cobalt oxide",
+      "weightPct": 35.0
+    }
+  ],
+  "certifiedUsableEnergyKwh": 0.31,
+  "chemicalSymbols": [
+    "cadmium",
+    "lead"
+  ],
+  "co2ePerUnitKg": 85.4,
+  "commercialWarrantyPeriodMonths": 96,
+  "componentPartNumbers": [
+    "CELL-42"
+  ],
+  "criticalRawMaterials": [
+    {
+      "casNumber": "7440-48-4",
+      "countryOfOrigin": "CD",
+      "name": "cobalt",
+      "weightGrams": 12.5
+    }
+  ],
+  "cycleLifeDischargeCRate": 0.5,
+  "cycleLifeReferenceTest": {
+    "en-IE": "IEC 62660-1:2018"
+  },
+  "cycleLifeTestCRate": 1.0,
+  "detailedComposition": {
+    "en-IE": "Cathode LiFePO4, anode graphite, electrolyte LiPF6"
+  },
+  "disassemblyInstructionsUrl": "https://example.com/disassembly",
+  "dismantlingInformationDocument": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document dismantling",
+      "url": "https://example.invalid/docs/dismantling.pdf"
+    }
+  ],
+  "dueDiligenceAssurances": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document assurance-a",
+      "url": "https://example.invalid/docs/assurance-a.pdf"
+    },
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document assurance-b",
+      "url": "https://example.invalid/docs/assurance-b.pdf"
+    }
+  ],
+  "dueDiligenceOperatorScope": "belowTurnoverThreshold",
+  "dueDiligenceUrl": "https://example.com/due-diligence",
+  "dynamicPerformance": {
+    "capacityFadePct": 5.0,
+    "expectedLifetimeCycles": 3000,
+    "expectedLifetimeYears": 10.0,
+    "internalResistanceIncreasePct": 10.0,
+    "internalResistanceMohm": 1.1,
+    "powerFadePct": 4.0,
+    "powerW": 3200.0,
+    "ratedCapacityAh": 100.0,
+    "remainingUsableEnergyKwh": 61.5,
+    "roundTripEfficiencyFadePct": 1.0,
+    "roundTripEfficiencyPct": 95.0
+  },
+  "electrolyteMaterial": [
+    {
+      "casNumber": "21324-40-3",
+      "name": "lithium hexafluorophosphate",
+      "weightPct": 8.0
+    }
+  ],
+  "euDeclarationOfConformity": "https://example.com/declaration",
+  "euDeclarationOfConformityDocument": {
+    "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+    "language": "en-IE",
+    "mediaType": "application/pdf",
+    "title": "Document declaration-of-conformity",
+    "url": "https://example.invalid/docs/declaration-of-conformity.pdf"
+  },
+  "expectedLifetime": {
+    "capacityThroughputAh": 9000.0,
+    "energyThroughputKwh": 1250.0,
+    "fullEquivalentCycles": 850.0,
+    "harmfulEvents": {
+      "deepDischargeEvents": 1,
+      "hoursAboveTemperatureRange": 8.0,
+      "hoursBelowTemperatureRange": 4.0,
+      "hoursChargingAboveTemperatureRange": 1.5,
+      "hoursChargingBelowTemperatureRange": 0.5,
+      "hoursChargingInExtremeTemperature": 2.0,
+      "hoursInExtremeTemperature": 12.0,
+      "overchargeEvents": 2
+    },
+    "putIntoServiceDate": "2026-06-01"
+  },
+  "expectedLifetimeCycles": 3000,
+  "expectedLifetimeReferenceTest": "IEC 62660-1:2018",
+  "extinguishingAgent": {
+    "en-IE": "Dry powder"
+  },
+  "hazardSymbol": "lead",
+  "hazardousSubstances": [
+    {
+      "casNumber": "7439-92-1",
+      "concentrationPct": 0.1,
+      "name": "lead"
+    }
+  ],
+  "initialRoundTripEfficiencyPct": 96.0,
+  "initialSelfDischargeRate": {
+    "unit": "percentPerMonth",
+    "value": 1.2
+  },
+  "internalCellResistanceMohm": 0.8,
+  "internalPackResistanceMohm": 2.4,
+  "internalResistanceMohm": 1.2,
+  "manufacturingDate": "2026-06-01T12:00:00Z",
+  "manufacturingPlace": "DE:Munich",
+  "markingInformation": "Li-ion, see the label",
+  "maximumVoltageTemperatureRange": {
+    "maxC": 45.0,
+    "minC": 10.0
+  },
+  "maximumVoltageV": 3.65,
+  "minimalVoltageTemperatureRange": {
+    "maxC": 40.0,
+    "minC": -10.0
+  },
+  "minimalVoltageV": 2.5,
+  "nominalCapacityAh": 100.0,
+  "nominalVoltageTemperatureRange": {
+    "maxC": 35.0,
+    "minC": 0.0
+  },
+  "nominalVoltageV": 3.2,
+  "notInUseTemperatureRange": {
+    "maxC": 35.0,
+    "minC": -10.0
+  },
+  "notInUseTemperatureRangeTest": {
+    "en-IE": "IEC 62620"
+  },
+  "notInUseTemperatureReferenceTest": "IEC 62620",
+  "operatingTempMaxC": 60.0,
+  "operatingTempMinC": -20.0,
+  "originalPowerCapabilityW": 4000.0,
+  "placedOnMarketDate": "2026-06-01",
+  "powerLimitMaxW": 2000.0,
+  "powerLimitMinW": 0.0,
+  "powerTemperatureRange": {
+    "maxC": 60.0,
+    "minC": -20.0
+  },
+  "powerToEnergyRatioWPerWh": 2.5,
+  "productGroup": "battery",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "ratedCapacityKwh": 0.32,
+  "ratedEnergyWh": 320.0,
+  "recycledContentCobaltPct": 12.0,
+  "recycledContentLeadPct": 0.0,
+  "recycledContentLithiumPct": 6.0,
+  "recycledContentNickelPct": 9.0,
+  "recycledContentReportingYear": 2026,
+  "renewableContentPct": 10.0,
+  "roundTripEfficiencyAtHalfCycleLifePct": 94.5,
+  "roundTripEfficiencyPct": 95.0,
+  "safetyMeasures": "Fuse and thermal cut-off",
+  "safetyMeasuresDocument": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document safety-measures",
+      "url": "https://example.invalid/docs/safety-measures.pdf"
+    }
+  ],
+  "separateCollectionSymbolApplied": true,
+  "sohMethodology": "IEC 62660-1:2018",
+  "sparePartsContacts": "spares@example.com",
+  "sparePartsDocument": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document spare-parts",
+      "url": "https://example.invalid/docs/spare-parts.pdf"
+    }
+  ],
+  "stateOfHealth": {
+    "parameterSet": "electricVehicle",
+    "socePct": 98.0
+  },
+  "stateOfHealthPct": 100.0,
+  "testReportDocument": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document test-report",
+      "url": "https://example.invalid/docs/test-report.pdf"
+    }
+  ],
+  "testReportResults": "pass",
+  "usableExtinguishingAgent": "dry powder",
+  "usageHistory": {
+    "chargeDischargeCycles": 120,
+    "chargingCycles": 125,
+    "dischargingCycles": 118,
+    "negativeEvents": [
+      "overcurrent"
+    ],
+    "negativeEventsDescription": {
+      "en-IE": "Overcurrent on 2026-05-03"
+    },
+    "operatingConditions": [
+      {
+        "note": "parked",
+        "recordedAt": "2026-06-01T12:00:00Z",
+        "temperatureC": 22.0
+      }
+    ],
+    "stateOfCharge": [
+      {
+        "recordedAt": "2026-06-01T12:00:00Z",
+        "stateOfChargePct": 80.0
+      }
+    ],
+    "stateOfChargeHistogram": {
+      "bins": [
+        {
+          "lowerBound": 0.0,
+          "upperBound": 50.0,
+          "value": 35.0
+        },
+        {
+          "lowerBound": 50.0,
+          "upperBound": 100.0,
+          "value": 65.0
+        }
+      ],
+      "rangeUnit": "percent",
+      "valueUnit": "percent"
+    },
+    "temperatureHistogram": {
+      "bins": [
+        {
+          "lowerBound": -20.0,
+          "upperBound": 0.0,
+          "value": 12.5
+        },
+        {
+          "lowerBound": 0.0,
+          "upperBound": 25.0,
+          "value": 4100.0
+        },
+        {
+          "lowerBound": 25.0,
+          "upperBound": 60.0,
+          "value": 310.25
+        }
+      ],
+      "rangeUnit": "celsius",
+      "valueUnit": "hours"
+    }
+  },
+  "voltageTemperatureRange": {
+    "maxC": 45.0,
+    "minC": -10.0
+  },
+  "wasteBatteryInformation": "Return to a collection point",
+  "wasteBatteryManagement": {
+    "batteryLabelSymbolMeaning": {
+      "en-IE": "Text of label meaning"
+    },
+    "batterySubstancesImpact": {
+      "en-IE": "Text of substances impact"
+    },
+    "endUserRoleInSeparateCollection": {
+      "en-IE": "Text of separate collection"
+    },
+    "endUserRoleInWastePrevention": {
+      "en-IE": "Text of waste prevention"
+    },
+    "preparationForRepurposingFacilities": {
+      "en-IE": "Text of repurposing facilities"
+    },
+    "preparationForReuseFacilities": {
+      "en-IE": "Text of re-use facilities"
+    },
+    "separateCollectionPoints": {
+      "en-IE": "Text of separate collection points"
+    },
+    "takeBackCollectionPoints": {
+      "en-IE": "Text of take-back points"
+    },
+    "wasteBatterySafetyInstructions": {
+      "en-IE": "Text of safety instructions"
+    },
+    "wasteBatteryTreatmentFacilities": {
+      "en-IE": "Text of treatment facilities"
+    }
+  }
+}

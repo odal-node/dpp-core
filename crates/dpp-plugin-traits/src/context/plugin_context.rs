@@ -16,6 +16,4 @@ pub struct PluginContext {
     pub law_in_force_on: Option<String>,
     /// The version of the product group's schema the data is written in.
     pub schema_version: Option<String>,
-    /// Whether a binding passport obligation is in force for the product group.
-    pub obligation_in_force: bool,
 }

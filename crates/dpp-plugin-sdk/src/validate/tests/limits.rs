@@ -1,7 +1,7 @@
 //! Each check at its limits: the last value it accepts and the first it refuses.
 
 use super::super::*;
-use dpp_plugin_traits::{PluginComplianceStatus, PluginError};
+use dpp_plugin_traits::PluginError;
 use serde_json::{Value, json};
 
 type Check = for<'a, 'b> fn(&'a mut Validator<'b>) -> &'a mut Validator<'b>;
@@ -123,12 +123,36 @@ fn a_list_or_an_object_has_to_hold_something() {
     );
 }
 
-/// A value on the threshold complies, and one nobody measured does not.
+/// A failure inside the object names the member, and one of the object names the object.
 #[test]
-fn a_measured_value_complies_up_to_the_threshold() {
-    use PluginComplianceStatus::{Compliant, NonCompliant};
-    assert_eq!(threshold_status(Some(9.9), 10.0), Compliant);
-    assert_eq!(threshold_status(Some(10.0), 10.0), Compliant);
-    assert_eq!(threshold_status(Some(10.1), 10.0), NonCompliant);
-    assert_eq!(threshold_status(None, 10.0), NonCompliant);
+fn a_number_inside_an_object_is_held_to_its_limits() {
+    let refusal = |value: Value| {
+        let input = json!({ "f": value });
+        match Validator::new(&input)
+            .optional_object_range("f", "n", 0.0, 10.0)
+            .finish()
+        {
+            Ok(()) => None,
+            Err(PluginError::ValidationErrors(mut errors)) => {
+                assert_eq!(errors.len(), 1, "{input}: {errors:?}");
+                let error = errors.remove(0);
+                Some((error.field, error.code))
+            }
+            Err(other) => panic!("{input}: {other:?}"),
+        }
+    };
+    for accepted in [Value::Null, json!({ "n": 0 }), json!({ "n": 10, "m": "x" })] {
+        assert_eq!(refusal(accepted.clone()), None, "{accepted}");
+    }
+    for (value, field, code) in [
+        (json!(7.5), "/f", "type"),
+        (json!({}), "/f/n", "missing"),
+        (json!({ "n": null }), "/f/n", "missing"),
+        (json!({ "n": "7" }), "/f/n", "type"),
+        (json!({ "n": -0.001 }), "/f/n", "out_of_range"),
+        (json!({ "n": 10.001 }), "/f/n", "out_of_range"),
+    ] {
+        let expected = Some((field.to_owned(), code.to_owned()));
+        assert_eq!(refusal(value.clone()), expected, "{value}");
+    }
 }

@@ -50,7 +50,7 @@ fn a_date_on_the_passport_alone_is_enough() {
         "battery.annex_xiii.placedOnMarketDate_missing"
     ));
     let shortfall = result
-        .warnings
+        .violations
         .iter()
         .find(|w| w.code == "battery.recycled_content.cobalt_below_2031_target")
         .expect("12 % cobalt is below the 2031 minimum");

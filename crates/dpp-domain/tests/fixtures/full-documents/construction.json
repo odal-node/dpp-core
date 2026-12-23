@@ -1,0 +1,14 @@
+{
+  "ceMarking": true,
+  "co2ePerFunctionalUnitKg": 0.8,
+  "countryOfOrigin": "DE",
+  "epdUrl": "https://example.com/epd",
+  "functionalUnit": "per tonne",
+  "productFamily": "cement",
+  "productGroup": "construction",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "recycledContentPct": 5.0
+}

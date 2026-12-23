@@ -1,0 +1,15 @@
+{
+  "co2ePerTyreKg": 4.5,
+  "externalRollingNoiseDb": 68.0,
+  "fuelEfficiencyClass": "B",
+  "noisePerformanceClass": "B",
+  "productGroup": "tyre",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "recycledRubberPct": 12.0,
+  "rollingResistanceNPerKn": 7.2,
+  "tyreClass": "C1",
+  "wetGripClass": "A"
+}

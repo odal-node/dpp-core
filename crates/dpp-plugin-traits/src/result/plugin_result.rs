@@ -74,6 +74,9 @@ impl PluginFinding {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginResult {
     /// Typed compliance determination.
+    ///
+    /// `NonCompliant` when there is a violation, and only then:
+    /// [`Self::status_matches_violations`].
     pub compliance_status: PluginComplianceStatus,
     /// ProductGroup-extensible metrics, by name.
     ///
@@ -148,6 +151,18 @@ impl PluginResult {
             .iter()
             .find(|(_, value)| !value.is_finite())
             .map(|(name, _)| name.as_str())
+    }
+
+    /// Whether the status and the violations say the same: a product is non-compliant
+    /// when a violation is named, and only then.
+    ///
+    /// A verdict without one cannot be acted on or contested, and a host that gates on
+    /// violations would let it through. Asked on both sides, as
+    /// [`Self::non_finite_metric`] is.
+    #[must_use]
+    pub fn status_matches_violations(&self) -> bool {
+        let non_compliant = self.compliance_status == PluginComplianceStatus::NonCompliant;
+        non_compliant != self.violations.is_empty()
     }
 
     // ── Convenience accessors for the three well-known metrics ──────────────

@@ -82,16 +82,17 @@ it to the passport with `Passport::attach_compliance_result` (`compliance_result
 the signed payload), which binds it to the `productGroupData` it was computed over, and
 gates publish on it.
 
-`product-group-battery` is the reference. It scopes the Regulation (EU) 2023/1542 Art. 8(2)
-recycled-content checks to the declared chemistry and emits them as **advisory** warnings
-(the Art. 8(2) minimums are not binding until 18 August 2031). Data-integrity
+`product-group-battery` is the reference. It scopes the recycled-content minimums of Art. 8 of
+Regulation (EU) 2023/1542 to the declared chemistry, and the day the battery was placed on the
+market decides what a shortfall is: a **violation** when the minimum binds that battery (from
+18 August 2031, or 2036), and a **warning** when it does not. Data-integrity
 contradictions, such as cobalt declared on an LFP cell or an inverted operating
 temperature range, are hard **validation** errors raised in the core `cross_field_errors`.
 
 **Recipe for adding a determination to a product group:** in that group's plugin
 `calculate_metrics`, call the relevant `dpp_plugin_sdk::rules::<product group>` checks, push
 `PluginFinding`s onto `warnings` (not yet in force, or advisory) or `violations` (binding
-and in force), and rebuild the `.wasm`. No host change is needed: the host routes by
+and in force), state `NonCompliant` when there is a violation, and rebuild the `.wasm`. No host change is needed: the host routes by
 product group, then stores and gates the result.
 
 ---
@@ -113,10 +114,13 @@ Product data is JSON text, because the product group's JSON schema is what defin
 shape. Everything else is typed, so a host reads fields and not text.
 
 **The context** is what the host knows and the data does not state: the date whose law
-governs the product, the schema version the data is written in, and whether a passport
-obligation is in force. It comes beside the data and never inside it, so the data a
-plugin is given is the data a passport holds. A host that does not know the date says so. It
-never puts today's date in its place.
+governs the product, and the schema version the data is written in. It comes beside the data and
+never inside it, so the data a plugin is given is the data a passport holds. A host that does
+not know the date says so. It never puts today's date in its place.
+
+Whether a passport is owed is not in the context. A plugin says what the law makes of a product,
+and that does not turn on the passport. Whether a violation stops a publication is the host's to
+decide.
 
 Product data may state the date as well. A plugin that reads both refuses data where they
 differ, because the date decides which law applies.
@@ -138,10 +142,19 @@ answer is a `PluginRefusal` that says why.
    `VersionedSchemaRegistry` enforceable at the plugin boundary. A plugin built with the SDK
    also refuses such data itself, with `unsupported-schema-version`.
 
-On the way back, a host refuses a result with a metric that is not a finite number
-(`PluginResult::non_finite_metric`), or with one name twice, which has to be seen before the
-list becomes a map. The SDK sends neither, but the interface could carry both, and a host
-also runs plugins it did not build.
+On the way back, a host refuses a result
+
+- with a metric that is not a finite number (`PluginResult::non_finite_metric`);
+- with one metric name twice, which has to be seen before the list becomes a map;
+- whose status and violations disagree (`PluginResult::status_matches_violations`). A product is
+  non-compliant when a violation is named, and only then.
+
+The SDK sends none of these, but the interface could carry them, and a host also runs plugins it
+did not build.
+
+A host records which plugin made an assessment, and its version, for example as
+`product-group-battery@0.26.0` in `ComplianceResult::ruleset_version`. A verdict is kept with the
+passport for years, and a later version of the plugin may come to another one.
 
 ### Versions of the contract
 
@@ -200,11 +213,15 @@ linker that turns it into a component is `wasm-component-ld`. It comes with Rust
 `plugins/.cargo/config.toml` selects it.
 
 The plugins share one workspace, `plugins/Cargo.toml`, separate from the library
-workspace. To build one plugin, run from `plugins/`:
+workspace. To build one plugin:
 
 ```bash
-cargo build -p product-group-battery --target wasm32-unknown-unknown --release
+just build-plugin battery
 ```
+
+Both recipes run `scripts/build-plugin.sh`, which keeps the folders of your machine out of the
+result. A plain `cargo build` works too, and writes them into it, because a panic message names
+its source file by its full path.
 
 Output: `plugins/target/wasm32-unknown-unknown/release/product_group_battery.wasm`. The release
 profile strips symbols and optimises for size; aim for under 2 MB per plugin.
@@ -228,9 +245,9 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
 5. Add unit tests for the trait implementation. They run on your own machine with
    `cargo test`.
 6. Run `just run-plugins`. It loads each compiled plugin in a runtime with nothing granted
-   and gives it the frozen documents of every schema version, so a plugin that asks for
-   something, serves another product group than its name says, or declares versions it does
-   not accept fails there.
+   and gives it the frozen documents of every schema version, and one that states every field.
+   A plugin that asks for something, serves another product group than its name says, declares
+   versions it does not accept, or misreads an optional field fails there.
 
 The plugin receives the product group data parsed from JSON, validates the regulatory
 fields, runs the compliance calculations, and returns a `PluginResult`. It is deterministic:

@@ -103,8 +103,9 @@ impl From<traits::PluginError> for wire::PluginError {
     }
 }
 
-/// Refuses a metric that is not finite: the contract carries any `f64`, and a
-/// reader takes a number for one that was computed.
+/// Refuses a metric that is not finite, because the contract carries any `f64` and a
+/// reader takes a number for one that was computed, and a status that its violations
+/// do not bear out.
 impl TryFrom<traits::PluginResult> for wire::Assessment {
     type Error = traits::PluginError;
 
@@ -112,6 +113,14 @@ impl TryFrom<traits::PluginResult> for wire::Assessment {
         if let Some(name) = result.non_finite_metric() {
             return Err(traits::PluginError::Internal(format!(
                 "metric '{name}' is not a finite number"
+            )));
+        }
+        if !result.status_matches_violations() {
+            return Err(traits::PluginError::Internal(format!(
+                "the status is {:?} and {} violations are named; a product is NonCompliant when \
+                 there is a violation, and only then",
+                result.compliance_status,
+                result.violations.len()
             )));
         }
         let traits::PluginResult {
@@ -139,12 +148,10 @@ impl From<wire::Context> for traits::PluginContext {
         let wire::Context {
             law_in_force_on,
             schema_version,
-            obligation_in_force,
         } = context;
         Self {
             law_in_force_on,
             schema_version,
-            obligation_in_force,
         }
     }
 }

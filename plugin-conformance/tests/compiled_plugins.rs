@@ -3,15 +3,15 @@
 //! The plugins' own tests call the Rust code. These call what is shipped: the
 //! component, through the interface, with nothing granted. The documents are the
 //! frozen ones of every schema version, so a plugin's declared range is compared
-//! with what the plugin does.
+//! with what the plugin does, and one per product group that states every field.
 
 use std::path::PathBuf;
 
 use dpp_plugin_traits::PluginRefusal;
 use plugin_conformance::bindings::exports::odal::plugin::product_group::{
-    Assessment, Context, Metric, PluginError,
+    Assessment, ComplianceStatus, Context, Finding, Metric, PluginError,
 };
-use plugin_conformance::{FUEL, Plugin, compiled, product_groups, refused_metric, repository};
+use plugin_conformance::{FUEL, Plugin, compiled, product_groups, refusal, repository};
 
 fn load(product_group: &str) -> Plugin {
     Plugin::load(&compiled(product_group), product_group)
@@ -34,18 +34,33 @@ fn documents(product_group: &str) -> Vec<(String, String)> {
                 .unwrap_or_else(|| panic!("{} names no version", path.display()))
                 .to_owned();
             let text = std::fs::read_to_string(&path).expect("a frozen document is text");
-            (version, text)
+            let mut data: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+            // The textile documents state a single fibre of 0 %. Every schema allows that,
+            // and the rule that shares add up to 100 % does not.
+            if let Some(share) = data.pointer_mut("/fibreComposition/0/pct") {
+                *share = 100.into();
+            }
+            (version, data.to_string())
         })
         .collect();
     assert!(!documents.is_empty(), "no documents in {}", dir.display());
     documents
 }
 
+/// The document of a product group that states every field, in the newest schema version.
+fn full_document(product_group: &str) -> serde_json::Value {
+    let file = repository()
+        .join("crates/dpp-domain/tests/fixtures/full-documents")
+        .join(format!("{product_group}.json"));
+    let text = std::fs::read_to_string(&file)
+        .unwrap_or_else(|e| panic!("reading {}: {e}", file.display()));
+    serde_json::from_str(&text).expect("a full document is JSON")
+}
+
 fn context(schema_version: Option<&str>) -> Context {
     Context {
         law_in_force_on: Some("2032-01-31".to_owned()),
         schema_version: schema_version.map(str::to_owned),
-        obligation_in_force: true,
     }
 }
 
@@ -60,6 +75,19 @@ fn assess(plugin: &Plugin, data: &str) -> (Result<Assessment, PluginError>, u64)
     plugin
         .assess(data, &context(None))
         .expect("calculate-metrics gives an answer this host takes")
+}
+
+/// What a plugin makes of valid data whose governing date the host states, or does not know.
+fn assess_on(plugin: &Plugin, data: &serde_json::Value, placed: Option<&str>) -> Assessment {
+    let context = Context {
+        law_in_force_on: placed.map(str::to_owned),
+        ..context(None)
+    };
+    plugin
+        .assess(&data.to_string(), &context)
+        .expect("calculate-metrics gives an answer this host takes")
+        .0
+        .expect("the data is valid")
 }
 
 #[test]
@@ -133,55 +161,243 @@ fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
     battery["batteryChemistry"] = "NMC".into();
     battery["recycledContentCobaltPct"] = 1.into();
     battery["placedOnMarketDate"] = serde_json::Value::Null;
-    let data = battery.to_string();
-
-    let warnings = |law_in_force_on: Option<&str>| -> Vec<(String, String)> {
-        let context = Context {
-            law_in_force_on: law_in_force_on.map(str::to_owned),
-            ..context(None)
-        };
-        let (assessment, _) = plugin
-            .assess(&data, &context)
-            .expect("calculate-metrics gives an answer this host takes");
-        let warnings = assessment.expect("a valid battery").warnings;
-        warnings.into_iter().map(|w| (w.code, w.message)).collect()
-    };
-    let cobalt = |warnings: &[(String, String)], standing: &str| {
-        warnings.iter().any(|(code, message)| {
-            code == "battery.recycled_content.cobalt_below_2031_target"
-                && message.contains(standing)
-        })
-    };
+    let assessed = |law_in_force_on| assess_on(&plugin, &battery, law_in_force_on);
+    let names = |findings: &[Finding], code: &str| findings.iter().any(|f| f.code == code);
     let undated = "battery.recycled_content.market_date_missing";
+    let cobalt = "battery.recycled_content.cobalt_below_2031_target";
 
-    assert!(warnings(None).iter().any(|(code, _)| code == undated));
-    assert!(cobalt(
-        &warnings(Some("2032-01-31")),
-        "(binding for this battery)"
-    ));
-    assert!(cobalt(
-        &warnings(Some("2030-06-01")),
-        "(not binding for this battery"
-    ));
+    let unknown = assessed(None);
+    assert_eq!(unknown.status, ComplianceStatus::NotAssessed);
+    assert!(names(&unknown.warnings, undated));
+
+    let bound = assessed(Some("2032-01-31"));
+    assert_eq!(bound.status, ComplianceStatus::NonCompliant);
+    assert!(names(&bound.violations, cobalt));
+
+    let earlier = assessed(Some("2030-06-01"));
+    assert_eq!(earlier.status, ComplianceStatus::NotAssessed);
+    assert!(names(&earlier.warnings, cobalt));
 }
 
-/// The SDK sends neither, so no plugin built here shows that the host looks.
+/// The frozen documents leave most optional fields out, so a plugin that misreads one
+/// passes on all of them. Each figure is looked up in the document it has to come from.
 #[test]
-fn a_repeated_metric_and_one_that_is_no_number_are_refused() {
-    let metrics = |stated: &[(&str, f64)]| -> Vec<Metric> {
-        let metric = |&(name, value): &(&str, f64)| Metric {
-            name: name.to_owned(),
-            value,
-        };
-        stated.iter().map(metric).collect()
+fn a_plugin_takes_a_document_with_every_field_and_reports_its_figures() {
+    // Product group, metric, field, and what one of the field is in the metric's unit.
+    let figures = [
+        ("aluminium", "co2e_score", "/co2ePerTonneKg", 1.0),
+        (
+            "aluminium",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        ("battery", "co2e_score", "/co2ePerUnitKg", 1.0),
+        (
+            "construction",
+            "co2e_score",
+            "/co2ePerFunctionalUnitKg",
+            1.0,
+        ),
+        (
+            "construction",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        ("detergent", "co2e_score", "/co2ePerUnitKg", 1.0),
+        ("electronics", "co2e_score", "/co2ePerUnitKg", 1.0),
+        (
+            "electronics",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        (
+            "electronics",
+            "repairability_index",
+            "/repairabilityScore/overall",
+            1.0,
+        ),
+        ("furniture", "co2e_score", "/co2ePerUnitKg", 1.0),
+        (
+            "furniture",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        (
+            "furniture",
+            "repairability_index",
+            "/repairabilityScore",
+            1.0,
+        ),
+        ("mattress", "co2e_score", "/co2ePerUnitKg", 1.0),
+        (
+            "mattress",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        (
+            "mattress",
+            "repairability_index",
+            "/repairabilityScore",
+            1.0,
+        ),
+        // Stated in tonnes, and the metric is in kilograms.
+        ("steel", "co2e_score", "/co2ePerTonneSteel", 1000.0),
+        (
+            "steel",
+            "recycled_content_pct",
+            "/recycledScrapContentPct",
+            1.0,
+        ),
+        ("textile", "co2e_score", "/carbonFootprintKgCo2e", 1.0),
+        (
+            "textile",
+            "recycled_content_pct",
+            "/recycledContentPct",
+            1.0,
+        ),
+        ("textile", "repairability_index", "/repairScore", 1.0),
+        ("tyre", "co2e_score", "/co2ePerTyreKg", 1.0),
+        ("tyre", "recycled_content_pct", "/recycledRubberPct", 1.0),
+    ];
+    for group in product_groups() {
+        let plugin = load(&group);
+        let document = full_document(&group);
+        let mut reported: Vec<(String, f64)> = assess_on(&plugin, &document, None)
+            .metrics
+            .into_iter()
+            .map(|metric| (metric.name, metric.value))
+            .collect();
+        reported.sort_by(|a, b| a.0.cmp(&b.0));
+        let expected: Vec<(String, f64)> = figures
+            .iter()
+            .filter(|(of, ..)| *of == group)
+            .map(|(_, name, field, unit)| {
+                let stated = document.pointer(field).and_then(|value| value.as_f64());
+                let stated = stated.unwrap_or_else(|| panic!("{group} states no {field}"));
+                ((*name).to_owned(), stated * unit)
+            })
+            .collect();
+        assert_eq!(reported, expected, "{group}");
+    }
+}
+
+/// A plugin says that a product breaks the law only where a law says so and governs that
+/// product. Elsewhere bad figures are figures, and what a person should look at is a warning.
+#[test]
+fn only_a_law_that_governs_the_product_makes_it_non_compliant() {
+    use ComplianceStatus::{NonCompliant, NotAssessed};
+    let after_all = Some("2040-01-01");
+    for (group, field, value, placed, status, warnings) in [
+        (
+            "aluminium",
+            "/co2ePerTonneKg",
+            "90000",
+            after_all,
+            NotAssessed,
+            0,
+        ),
+        (
+            "steel",
+            "/co2ePerTonneSteel",
+            "90",
+            after_all,
+            NotAssessed,
+            0,
+        ),
+        (
+            "electronics",
+            "/energyEfficiencyClass",
+            "\"G\"",
+            after_all,
+            NotAssessed,
+            0,
+        ),
+        (
+            "electronics",
+            "/repairabilityScore/overall",
+            "0",
+            after_all,
+            NotAssessed,
+            0,
+        ),
+        ("textile", "/repairScore", "0", after_all, NotAssessed, 0),
+        // Disinfectants are exempt, and the data does not say whether this is one.
+        (
+            "detergent",
+            "/surfactants/0/biodegradable",
+            "false",
+            after_all,
+            NotAssessed,
+            1,
+        ),
+        // Regulation (EU) 2025/2509 applies from 1 August 2030.
+        (
+            "toy",
+            "/ceMarking",
+            "false",
+            Some("2030-08-01"),
+            NonCompliant,
+            0,
+        ),
+        (
+            "toy",
+            "/ceMarking",
+            "false",
+            Some("2030-07-31"),
+            NotAssessed,
+            1,
+        ),
+        ("toy", "/ceMarking", "false", None, NotAssessed, 1),
+    ] {
+        let mut document = full_document(group);
+        *document.pointer_mut(field).expect("a field that is there") =
+            serde_json::from_str(value).expect("JSON text");
+        let assessment = assess_on(&load(group), &document, placed);
+        assert_eq!(assessment.status, status, "{group} {field} {placed:?}");
+        assert_eq!(assessment.warnings.len(), warnings, "{group} {field}");
+    }
+}
+
+/// The SDK sends none of these, so no plugin built here shows that the host looks.
+#[test]
+fn an_assessment_that_contradicts_itself_is_refused() {
+    use ComplianceStatus::{Compliant, NonCompliant, NotAssessed};
+    let assessment = |status, metrics: &[(&str, f64)], violations: usize| Assessment {
+        status,
+        metrics: metrics
+            .iter()
+            .map(|&(name, value)| Metric {
+                name: name.to_owned(),
+                value,
+            })
+            .collect(),
+        violations: vec![
+            Finding {
+                code: "code".to_owned(),
+                field: String::new(),
+                message: "message".to_owned(),
+            };
+            violations
+        ],
+        warnings: Vec::new(),
+        extra: None,
     };
     for (stated, refused) in [
-        (metrics(&[("a", 1.0), ("b", 1.0)]), None),
-        (metrics(&[("a", 1.0), ("b", 1.0), ("a", 2.0)]), Some("a")),
-        (metrics(&[("a", 1.0), ("b", f64::NAN)]), Some("b")),
-        (metrics(&[("a", f64::INFINITY)]), Some("a")),
+        (assessment(NotAssessed, &[("a", 1.0), ("b", 1.0)], 0), false),
+        (assessment(NonCompliant, &[], 2), false),
+        (assessment(NotAssessed, &[("a", 1.0), ("a", 2.0)], 0), true),
+        (assessment(NotAssessed, &[("a", f64::NAN)], 0), true),
+        (assessment(NotAssessed, &[("a", f64::INFINITY)], 0), true),
+        (assessment(NonCompliant, &[], 0), true),
+        (assessment(NotAssessed, &[], 1), true),
+        (assessment(Compliant, &[], 1), true),
     ] {
-        assert_eq!(refused_metric(&stated), refused, "{stated:?}");
+        assert_eq!(refusal(&stated).is_some(), refused, "{stated:?}");
     }
 }
 

@@ -21,8 +21,7 @@ pub struct FibreInput<'a> {
 
 /// Whether fibre percentages sum to ~100% (± [`FIBRE_SUM_TOLERANCE`]).
 ///
-/// Used by plugins for the compliance determination and by
-/// [`validate_fibre_composition`] for the cross-field validation rule.
+/// This is the sum alone. [`validate_fibre_composition`] is the whole rule.
 #[must_use]
 pub fn fibre_sum_ok(pcts: &[f64]) -> bool {
     sums_to(pcts.iter().copied(), 100.0, FIBRE_SUM_TOLERANCE).0

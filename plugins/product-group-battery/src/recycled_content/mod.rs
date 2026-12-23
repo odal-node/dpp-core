@@ -2,7 +2,7 @@
 //!
 //! The rules themselves live in `dpp-rules`: which phase binds a battery, the
 //! minimum share per metal, and which metals a chemistry contains. What is here
-//! is the plugin's half: which fields declare the shares, and the advisory
+//! is the plugin's half: which fields declare the shares, and the
 //! findings it reports about them.
 
 mod findings;

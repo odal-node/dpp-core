@@ -21,7 +21,7 @@ pub mod bindings {
 
 use bindings::ProductGroupPlugin;
 use bindings::exports::odal::plugin::product_group::{
-    Assessment, Context, Descriptor, Guest, Metric, PluginError,
+    Assessment, ComplianceStatus, Context, Descriptor, Guest, PluginError,
 };
 
 /// The fuel one call may use. A plugin needs a small part of it.
@@ -117,7 +117,7 @@ impl Plugin {
 
     /// Assess `data`, as [`Self::call`] makes a call.
     ///
-    /// It fails as well when the assessment holds a metric this host refuses.
+    /// It fails as well when this host refuses the assessment.
     pub fn assess(
         &self,
         data: &str,
@@ -126,27 +126,39 @@ impl Plugin {
         let (answer, used) =
             self.call(|guest, store| guest.call_calculate_metrics(store, data, context))?;
         if let Ok(assessment) = &answer
-            && let Some(name) = refused_metric(&assessment.metrics)
+            && let Some(why) = refusal(assessment)
         {
-            return Err(wasmtime::Error::msg(format!(
-                "the metric '{name}' is repeated or is not a finite number"
-            )));
+            return Err(wasmtime::Error::msg(why));
         }
         Ok((answer, used))
     }
 }
 
-/// The name of a metric this host refuses an assessment for, if there is one: its value
-/// is not finite, or an earlier metric has its name.
+/// Why this host refuses an assessment, if it does: a metric that is not finite or has
+/// the name of an earlier one, or a status its violations do not bear out.
 ///
-/// This takes the list as the plugin sent it. A map would already have dropped one of
-/// the two values.
-pub fn refused_metric(metrics: &[Metric]) -> Option<&str> {
+/// This takes the metrics as the plugin sent them. A map would already have dropped one
+/// of two values.
+pub fn refusal(assessment: &Assessment) -> Option<String> {
     let mut names = BTreeSet::new();
-    metrics
+    let unusable = assessment
+        .metrics
         .iter()
-        .find(|metric| !metric.value.is_finite() || !names.insert(&metric.name))
-        .map(|metric| metric.name.as_str())
+        .find(|metric| !metric.value.is_finite() || !names.insert(&metric.name));
+    if let Some(metric) = unusable {
+        let name = &metric.name;
+        return Some(format!(
+            "the metric '{name}' is repeated or is not a finite number"
+        ));
+    }
+    let non_compliant = assessment.status == ComplianceStatus::NonCompliant;
+    let named = assessment.violations.len();
+    (non_compliant == (named == 0)).then(|| {
+        format!(
+            "the status is {:?} and {named} violations are named",
+            assessment.status
+        )
+    })
 }
 
 fn run<T>(

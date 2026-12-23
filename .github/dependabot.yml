@@ -34,6 +34,11 @@ updates:
     labels:
       - dependencies
       - rust
+    # `plugin-conformance` runs the plugins on the long-term line of the runtime, which is
+    # every twelfth major version. Moving to the next one is a decision and not an update.
+    ignore:
+      - dependency-name: "wasmtime"
+        update-types: ["version-update:semver-major"]
     groups:
       per-crate:
         group-by: dependency-name

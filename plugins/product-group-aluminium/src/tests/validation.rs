@@ -1,7 +1,6 @@
 //! Tests of the `product-group-aluminium` module: validation.
 
 use super::super::*;
-use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::{Value, json};
 
 fn valid() -> Value {
@@ -15,29 +14,25 @@ fn valid() -> Value {
     })
 }
 
+/// No act sets a limit, so neither a low nor a high intensity decides anything.
 #[test]
-fn recycled_route_under_threshold_is_compliant() {
-    assert_eq!(
-        AluminiumPlugin
-            .calculate_metrics(&valid(), &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::Compliant
-    );
-}
-
-#[test]
-fn primary_route_over_threshold_non_compliant() {
-    let mut d = valid();
-    d["productionRoute"] = json!("primary");
-    d["co2ePerTonneKg"] = json!(15_000.0);
-    assert_eq!(
-        AluminiumPlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+fn no_carbon_intensity_decides_compliance() {
+    for route in ["primary", "secondary-recycled", "mixed"] {
+        for kg in [0.0, 600.0, 15_000.0] {
+            let mut d = valid();
+            d["productionRoute"] = json!(route);
+            d["co2ePerTonneKg"] = json!(kg);
+            let r = AluminiumPlugin
+                .calculate_metrics(&d, &PluginContext::default())
+                .unwrap();
+            assert_eq!(
+                r.compliance_status,
+                PluginComplianceStatus::NotAssessed,
+                "{route}, {kg}"
+            );
+            assert_eq!(r.co2e_score(), Some(kg));
+        }
+    }
 }
 
 #[test]
@@ -53,8 +48,6 @@ fn out_of_range_recycled_pct_fails() {
 
 #[test]
 fn unrecognized_production_route_fails_validation() {
-    // Wrong case / unlisted route must be rejected, not fall through to the
-    // most-permissive threshold.
     for route in ["Primary", "electric_arc", "unknown"] {
         let mut d = valid();
         d["productionRoute"] = json!(route);
