@@ -333,6 +333,30 @@ impl ActorIdentifier {
         }
     }
 
+    /// The identifier as one string, its scheme with it.
+    ///
+    /// EN 18219 clause 6 names the schemes and leaves the written form to each:
+    ///
+    /// - **scheme 6**: the ICD, a colon and the value, as in
+    ///   `0199:529900T8BM49AURSDO55`, the form schema.org gives an ISO/IEC 6523
+    ///   identifier in `iso6523Code`;
+    /// - **scheme 7**: the AI in parentheses and then the GLN, as in
+    ///   `(417)9506000134352`. It is how GS1 writes an element string for a person
+    ///   to read, and the bracketed form GS1's Barcode Syntax Engine takes. The
+    ///   parentheses are not data: a barcode does not carry them.
+    ///
+    /// `None` for [`Unrecognised`](Self::Unrecognised) and
+    /// [`Gs1Unverified`](Self::Gs1Unverified), which this build cannot write. It
+    /// does not check the value: call [`validate`](Self::validate) for that.
+    #[must_use]
+    pub fn to_text(&self) -> Option<String> {
+        match self {
+            Self::Icd { icd, value } => Some(format!("{}:{value}", icd.as_str())),
+            Self::Gs1 { ai, gln } => Some(format!("({}){}", ai.digits(), gln.as_str())),
+            Self::Gs1Unverified(_) | Self::Unrecognised(_) => None,
+        }
+    }
+
     /// The identifier's value, without its scheme, or `None` for an
     /// [`Unrecognised`](Self::Unrecognised) one, whose members this build cannot
     /// name, or [`Gs1Unverified`](Self::Gs1Unverified), which is not an admissible

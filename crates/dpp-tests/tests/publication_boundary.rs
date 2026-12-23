@@ -145,6 +145,10 @@ const EXTERNAL_DPP_NAMES: &[&str] = &[
     "dpp-registration-requests",
     // An upstream vocabulary's own key in the vocabulary register.
     "dpp-keystone",
+    // Two public OwnYourData repositories, credited for their reading of the
+    // standards this workspace has not read in full.
+    "dpp-criteria",
+    "dpp-service-public",
 ];
 
 /// Numbered planning terms: the word, then a space or hyphen, then a digit.

@@ -15,6 +15,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **The Commission battery document states `digitalProductPassportId` as `urn:uuid:` and the id.**
+  `project_battery` wrote the bare UUID. It now takes the id, the level and the content
+  specifications from the passport header, and the id is the IRI a passport's credential and JSON-LD
+  form already carry. Nothing else in its output changes. **Migration:** read this member as
+  `urn:uuid:` and the UUID. (#871)
+
 - **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
   v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
   from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
@@ -480,6 +486,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `expectedLifetimeYears` before a first publish. (#884)
 
 ### Added
+
+- **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
+  EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,
+  `granularity`, `dppSchemaVersion`, `dppStatus`, `lastUpdated`, `economicOperatorId`, `facilityId`
+  and `contentSpecificationIds`. A mandatory value the passport does not hold is a
+  `PassportHeaderError` that names the member, and a draft has no header. `dppSchemaVersion` names a
+  reference standard, so the caller states it. The new `ActorIdentifier::to_text` writes an operator
+  or facility identifier as `0199:…` or `(417)…`. `passport_iri` moves to `dpp-domain`, and `dpp-vc`
+  still exports it. The JSON-LD context defines every member. No conformance to EN 18223 is claimed:
+  the clauses that define its JSON have not been read. (#871)
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
   `DeliveryComparison`, `FigureComparison` and `DisclosedTotals` are written and read as camelCase

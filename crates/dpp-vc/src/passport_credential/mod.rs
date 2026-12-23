@@ -1,10 +1,8 @@
 //! Passport verifiable-credential construction.
 //!
-//! `PassportCredential`/`PassportCredentialSubject` are defined in `dpp-domain`
-//! and re-exported here for callers that import from `dpp-crypto`. This module
-//! additionally owns the signing-layer convention for turning a `PassportId`
-//! into a VC subject id: `dpp-domain` stays URN-agnostic, so the `urn:uuid:`
-//! formatting lives on the crypto side, next to the credential it's stamped into.
+//! `PassportCredential`, `PassportCredentialSubject` and [`passport_iri`], which
+//! writes the VC subject id of a passport, are defined in `dpp-domain` and
+//! re-exported here. This module builds the credential from them.
 
 mod build;
 #[cfg(test)]

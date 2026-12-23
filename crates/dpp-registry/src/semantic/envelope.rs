@@ -1,8 +1,6 @@
 //! The core keys and the registrant and manufacturer blocks of the public document.
 
-use dpp_domain::{
-    BatteryData, Granularity, InstrumentCatalog, ManufacturerInfo, Passport, ProductIdentifier,
-};
+use dpp_domain::{BatteryData, ManufacturerInfo, Passport, PassportHeader, ProductIdentifier};
 use serde_json::{Map, Value, json};
 
 use super::draft::Draft;
@@ -19,7 +17,7 @@ pub(super) fn emit(
     draft.emit(
         PUB,
         "digitalProductPassportId",
-        json!(passport.id.to_string()),
+        json!(PassportHeader::passport_id(passport)),
     );
     draft.put(
         PUB,
@@ -55,8 +53,8 @@ pub(super) fn emit(
     Ok(())
 }
 
-/// The passport's recorded content specifications, as the model's
-/// `contentSpecificationIds`, in every document.
+/// The passport header's `contentSpecificationIds`, the passport's recorded content
+/// specifications, as the model's member of the same name, in every document.
 ///
 /// The value is what the passport records, unchanged and in its order. It is never
 /// derived from the subgroup: which specifications a passport follows depends on the
@@ -64,9 +62,9 @@ pub(super) fn emit(
 /// does not compute them. The model's shapes ask for one at every level, the
 /// restricted ones included, so each document carries the list.
 fn content_specifications(draft: &mut Draft, passport: &Passport) {
+    let specifications = PassportHeader::content_specification_ids(passport);
     for level in AccessLevel::ALL {
-        let value = (!passport.content_specifications.is_empty())
-            .then(|| json!(passport.content_specifications));
+        let value = (!specifications.is_empty()).then(|| json!(specifications));
         draft.put(
             level,
             "contentSpecificationIds",
@@ -87,12 +85,25 @@ fn unique_identifier(identifier: &ProductIdentifier) -> Option<String> {
     }
 }
 
-/// The level the document states. See [`settle_granularity`].
+/// The level the document states: the one the passport header states
+/// ([`PassportHeader::level`]), in the model's vocabulary.
+///
+/// **The act wins.** Where the instrument catalog fixes a level (Regulation (EU)
+/// 2023/1542 Art. 77 fixes item level for batteries), that is the level, and a
+/// passport that states another is refused: the registry holds the registration to
+/// the act's level, so the projection must not state a different one. Where the
+/// catalog fixes none, the passport's own level stands. The level is never
+/// defaulted: when neither names one, the element is left out.
 fn granularity(draft: &mut Draft, passport: &Passport) -> Result<(), ProjectionError> {
-    let level = settle_granularity(
-        passport.granularity,
-        InstrumentCatalog::new().granularity_for("battery"),
-    )?;
+    let level = match PassportHeader::level(passport) {
+        Ok(level) => level,
+        Err(conflict) => {
+            return Err(ProjectionError::GranularityContradictsAct {
+                stated: vocabulary::granularity_notation(conflict.stated)?,
+                fixed: vocabulary::granularity_notation(conflict.fixed)?,
+            });
+        }
+    };
     let value = level
         .map(vocabulary::granularity)
         .transpose()?
@@ -104,30 +115,6 @@ fn granularity(draft: &mut Draft, passport: &Passport) -> Result<(), ProjectionE
         "neither the passport nor the instrument catalog fixes a level for batteries",
     );
     Ok(())
-}
-
-/// The level the document states, given the level the passport states and the one
-/// the instrument catalog fixes for batteries.
-///
-/// **The act wins.** Where the catalog fixes a level (Regulation (EU) 2023/1542
-/// Art. 77 fixes item level for batteries), that is the level, and a passport that
-/// states another is refused: the registry holds the registration to the act's
-/// level, so the projection must not state a different one. Where the catalog
-/// fixes none, the passport's own level stands. The level is never defaulted: when
-/// neither names one, the element is left out.
-pub(super) fn settle_granularity(
-    stated: Option<Granularity>,
-    fixed: Option<Granularity>,
-) -> Result<Option<Granularity>, ProjectionError> {
-    match (stated, fixed) {
-        (Some(stated), Some(fixed)) if stated != fixed => {
-            Err(ProjectionError::GranularityContradictsAct {
-                stated: vocabulary::granularity_notation(stated)?,
-                fixed: vocabulary::granularity_notation(fixed)?,
-            })
-        }
-        (stated, fixed) => Ok(fixed.or(stated)),
-    }
 }
 
 fn manufacturer(draft: &mut Draft, passport: &Passport) {
