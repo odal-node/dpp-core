@@ -29,6 +29,10 @@ pub enum PluginRefusal {
         /// The version the host speaks.
         host: ContractVersion,
     },
+    /// The component exports the contract more than once in the host's major version,
+    /// so nothing says which export a runtime would call.
+    #[error("the component exports the contract more than once: {}", .0.join(", "))]
+    AmbiguousContract(Vec<String>),
     /// The plugin serves another product group than the one it was loaded for.
     #[error("the plugin serves `{served}`, not `{wanted}`")]
     ProductGroup {

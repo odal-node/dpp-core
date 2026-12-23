@@ -41,8 +41,8 @@ interface product-group {
 
     /// What the host knows about a product that its data does not state.
     ///
-    /// It comes beside the data and never inside it, so it cannot end up in what a
-    /// plugin returns.
+    /// It comes beside the data and never inside it, so the data a plugin is given is
+    /// the data a passport holds.
     record context {
         /// The date whose law governs the product, `YYYY-MM-DD`: the day it was
         /// placed on the market. Absent when the host does not know it. Never
@@ -84,6 +84,8 @@ interface product-group {
     /// What `calculate-metrics` returns.
     record assessment {
         status: compliance-status,
+        /// Each name appears once. A host refuses a result that repeats one, because
+        /// nothing says which value was meant.
         metrics: list<metric>,
         /// Binding findings.
         violations: list<finding>,

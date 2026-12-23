@@ -115,9 +115,9 @@ shape. Everything else is typed, so a host reads fields and not text.
 
 **The context** is what the host knows and the data does not state: the date whose law
 governs the product, the schema version the data is written in, and whether a passport
-obligation is in force. It comes beside the data and never inside it, so it cannot end up in
-what a plugin returns. A host that does not know the date says so. It never puts today's
-date in its place.
+obligation is in force. It comes beside the data and never inside it, so the data a
+plugin is given is the data a passport holds. A host that does not know the date says so. It
+never puts today's date in its place.
 
 Product data may state the date as well. A plugin that reads both refuses data where they
 differ, because the date decides which law applies.
@@ -128,10 +128,11 @@ A host asks these questions in this order, and a plugin that fails one does not 
 answer is a `PluginRefusal` that says why.
 
 1. **`check_contract(imports, exports)`**, on the names the compiled component states. It
-   refuses a plugin that imports anything, one that does not export the contract, and one
-   built for a version of the contract the host does not speak. The version is part of the
-   exported name (`odal:plugin/product-group@2.0.0`), so this needs no answer from the
-   plugin: none of its code has run yet.
+   refuses a plugin that imports anything, one that does not export the contract, one
+   built for a version of the contract the host does not speak, and one that exports it
+   twice in the host's major version. The version is part of the exported name
+   (`odal:plugin/product-group@2.0.0`), so this needs no answer from the plugin: none of
+   its code has run yet.
 2. **`PluginDescriptor::check_product_group`**, on what `describe` returns. A file under the
    wrong name would otherwise judge one kind of product by the rules of another.
 3. **`PluginDescriptor::check_schema_version`**, for the data at hand. This is what makes
@@ -139,12 +140,13 @@ answer is a `PluginRefusal` that says why.
    also refuses such data itself, with `unsupported-schema-version`.
 
 On the way back, a host refuses a result with a metric that is not a finite number
-(`PluginResult::non_finite_metric`). The SDK never sends one, but the interface could carry
-it, and a host also runs plugins it did not build.
+(`PluginResult::non_finite_metric`), or with one name twice, which has to be seen before the
+list becomes a map. The SDK sends neither, but the interface could carry both, and a host
+also runs plugins it did not build.
 
 ### Versions of the contract
 
-When a plugin is loaded, the runtime compares every type field by field, so any change to
+The runtime compares every type field by field when it connects a plugin, so any change to
 what the interface declares breaks every plugin built before it. That sets the rule: within
 a major version the interface does not change at all, a minor version may add **another**
 interface beside it, and a patch only corrects the text of the file. A host runs plugins of
@@ -253,7 +255,8 @@ input, uses memory and processor time, and returns an answer.
 | The size of an answer | The host sets a limit on what is copied out of the plugin |
 
 This library ships no host, so the three limits in the lower rows are yours to set, and to
-set before you start a plugin, because starting it can already run its code.
+set before you start a plugin. Starting it can already run its code, and `check_contract`
+reads names only: a runtime may find out that a type behind a name is wrong after that.
 
 A limit on the size of a memory is not enough by itself. A component may hold many memories,
 and a runtime holds each to that size separately: with 16 MiB set and no limit on their
@@ -265,8 +268,14 @@ times, and each one is copied. A runtime has a setting of its own for that
 (`Store::set_hostcall_fuel` in Wasmtime, 128 MiB unless you set it), and an assessment needs a
 few kilobytes.
 
+It is the runtime that enforces all of this, so run a version that still gets security
+fixes. Faults that let a plugin past a limit are found and fixed there.
+
 Use a new instance for each call. A plugin then cannot carry anything from one operator's
 data to the next.
+
+Every text a plugin returns is untrusted input, its own name and its messages included.
+Escape it before it goes into a log or onto a page.
 
 A plugin that panics ends its call with a trap and no message. Treat that as a failed
 assessment, never as one that found nothing.

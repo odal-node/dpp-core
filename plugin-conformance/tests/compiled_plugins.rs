@@ -9,9 +9,9 @@ use std::path::PathBuf;
 
 use dpp_plugin_traits::PluginRefusal;
 use plugin_conformance::bindings::exports::odal::plugin::product_group::{
-    Assessment, Context, PluginError,
+    Assessment, Context, Metric, PluginError,
 };
-use plugin_conformance::{FUEL, Plugin, compiled, product_groups, repository};
+use plugin_conformance::{FUEL, Plugin, compiled, product_groups, refused_metric, repository};
 
 fn load(product_group: &str) -> Plugin {
     Plugin::load(&compiled(product_group), product_group)
@@ -58,8 +58,8 @@ fn validate(plugin: &Plugin, data: &str, schema_version: Option<&str>) -> Result
 
 fn assess(plugin: &Plugin, data: &str) -> (Result<Assessment, PluginError>, u64) {
     plugin
-        .call(|guest, store| guest.call_calculate_metrics(store, data, &context(None)))
-        .expect("calculate-metrics answers and does not trap")
+        .assess(data, &context(None))
+        .expect("calculate-metrics gives an answer this host takes")
 }
 
 #[test]
@@ -141,8 +141,8 @@ fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
             ..context(None)
         };
         let (assessment, _) = plugin
-            .call(|guest, store| guest.call_calculate_metrics(store, &data, &context))
-            .expect("calculate-metrics answers");
+            .assess(&data, &context)
+            .expect("calculate-metrics gives an answer this host takes");
         let warnings = assessment.expect("a valid battery").warnings;
         warnings.into_iter().map(|w| (w.code, w.message)).collect()
     };
@@ -165,6 +165,26 @@ fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
     ));
 }
 
+/// The SDK sends neither, so no plugin built here shows that the host looks.
+#[test]
+fn a_repeated_metric_and_one_that_is_no_number_are_refused() {
+    let metrics = |stated: &[(&str, f64)]| -> Vec<Metric> {
+        let metric = |&(name, value): &(&str, f64)| Metric {
+            name: name.to_owned(),
+            value,
+        };
+        stated.iter().map(metric).collect()
+    };
+    for (stated, refused) in [
+        (metrics(&[("a", 1.0), ("b", 1.0)]), None),
+        (metrics(&[("a", 1.0), ("b", 1.0), ("a", 2.0)]), Some("a")),
+        (metrics(&[("a", 1.0), ("b", f64::NAN)]), Some("b")),
+        (metrics(&[("a", f64::INFINITY)]), Some("a")),
+    ] {
+        assert_eq!(refused_metric(&stated), refused, "{stated:?}");
+    }
+}
+
 #[test]
 fn an_assessment_is_the_same_each_time_and_uses_little() {
     for group in product_groups() {
@@ -183,7 +203,6 @@ fn an_assessment_is_the_same_each_time_and_uses_little() {
             );
             assert_eq!(fuel, again, "{group} {version}");
             assert!(fuel < FUEL / 20, "{group} {version} used {fuel}");
-            assert!(assessment.metrics.iter().all(|m| m.value.is_finite()));
         }
     }
 }
