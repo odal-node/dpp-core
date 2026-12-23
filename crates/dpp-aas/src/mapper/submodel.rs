@@ -13,10 +13,7 @@ use crate::property::{boolean_property, double_property, integer_property, strin
 /// `submodel_id` should be a unique URI for this DPP instance.
 pub fn map_dpp_to_aas_submodel(submodel_id: &str, dpp_data: &serde_json::Value) -> AasSubmodel {
     let elements = match dpp_data {
-        serde_json::Value::Object(map) => map
-            .iter()
-            .map(|(key, val)| json_value_to_element(key, val))
-            .collect(),
+        serde_json::Value::Object(map) => elements_of(map.iter()),
         _ => vec![],
     };
     AasSubmodel {
@@ -62,6 +59,40 @@ pub(crate) fn members_not_in<T: serde::Serialize>(
     })
 }
 
+/// The element that holds the members whose name cannot be an `idShort`.
+const OTHER_MEMBERS: &str = "otherMembers";
+
+/// Whether every AAS revision takes `name` as an `idShort`, and it is not [`OTHER_MEMBERS`].
+fn is_id_short(name: &str) -> bool {
+    (2..=128).contains(&name.len())
+        && name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && name != OTHER_MEMBERS
+}
+
+/// One element for each member of a JSON object.
+///
+/// A member's name can be any text where the data came from outside, and an `idShort`
+/// cannot. Those members are kept together as JSON text, in one element.
+fn elements_of<'a>(
+    members: impl Iterator<Item = (&'a String, &'a serde_json::Value)>,
+) -> Vec<AasSubmodelElement> {
+    let (named, others): (Vec<_>, Vec<_>) = members.partition(|(key, _)| is_id_short(key));
+    let mut elements: Vec<AasSubmodelElement> = named
+        .into_iter()
+        .map(|(key, value)| json_value_to_element(key, value))
+        .collect();
+    if !others.is_empty() {
+        let others: serde_json::Map<_, _> = others
+            .into_iter()
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let text = serde_json::Value::Object(others).to_string();
+        elements.push(string_property(OTHER_MEMBERS, &text, None));
+    }
+    elements
+}
+
 pub(crate) fn json_value_to_element(key: &str, value: &serde_json::Value) -> AasSubmodelElement {
     match value {
         serde_json::Value::String(s) => string_property(key, s, None),
@@ -77,11 +108,7 @@ pub(crate) fn json_value_to_element(key: &str, value: &serde_json::Value) -> Aas
         serde_json::Value::Bool(b) => boolean_property(key, *b, None),
         serde_json::Value::Object(map) => {
             // A member that is `null` states nothing, which an empty text does not say.
-            let children: Vec<AasSubmodelElement> = map
-                .iter()
-                .filter(|(_, v)| !v.is_null())
-                .map(|(k, v)| json_value_to_element(k, v))
-                .collect();
+            let children = elements_of(map.iter().filter(|(_, v)| !v.is_null()));
             AasSubmodelElement::SubmodelElementCollection(AasCollection {
                 id_short: key.into(),
                 value: children,

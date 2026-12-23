@@ -64,7 +64,12 @@ fn answer<I: IntoIterator<Item = T>, T: Into<OsString>>(args: I) -> Result<(), S
 /// Removes each file that the raw arguments name after `--output`, before `parse` has
 /// judged them. A missing file is nothing to clear. A `--output` with no value after it
 /// names no file, so there is nothing to clear. A file that is also read is not cleared:
-/// that would delete the caller's key or input.
+/// that would delete the caller's key or input. Every other one still is, and then the run
+/// is refused.
+///
+/// The flags are looked for at every place, because a command line that is out of step is
+/// cleared for too. A file that is itself named `--input` is therefore taken for a flag, and
+/// refused rather than deleted.
 fn clear_outputs(raw: &[OsString]) -> Result<(), String> {
     let after = |flag: &'static str| {
         raw.windows(2)
@@ -74,12 +79,14 @@ fn clear_outputs(raw: &[OsString]) -> Result<(), String> {
     let same = |a: &Path, b: &Path| {
         a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
     };
+    let mut also_read = None;
     for path in after("--output") {
         if after("--input")
             .chain(after("--key"))
             .any(|read| same(read, path))
         {
-            return Err(format!("--output names a file to read: {}", path.display()));
+            also_read = Some(path);
+            continue;
         }
         match fs::remove_file(path) {
             Ok(()) => {}
@@ -87,7 +94,9 @@ fn clear_outputs(raw: &[OsString]) -> Result<(), String> {
             Err(e) => return Err(format!("cannot clear {}: {e}", path.display())),
         }
     }
-    Ok(())
+    also_read.map_or(Ok(()), |path| {
+        Err(format!("--output names a file to read: {}", path.display()))
+    })
 }
 
 fn judge(args: &Args, feature: Feature) -> Result<run::Verdict, String> {

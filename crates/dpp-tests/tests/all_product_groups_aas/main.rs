@@ -1372,6 +1372,51 @@ fn a_sparse_passport_environment_is_schema_valid() {
     no_empty_arrays(&document, "");
 }
 
+/// An identifier under a scheme this build does not know is kept with the members it came
+/// with, and any text can be a member's name. An `idShort` cannot be any text.
+#[test]
+fn an_unknown_identifiers_member_names_do_not_break_the_metamodel() {
+    let mut passport = base(
+        ProductGroup::Electronics,
+        ProductGroupData::Electronics(electronics_data()),
+        "1.0.0",
+    );
+    // A hyphen is in the pattern of 3.1 and 3.2 and not in that of 3.0, and `otherMembers`
+    // is the name the mapper itself uses.
+    let received = serde_json::json!({
+        "scheme": "x", "2nd part": "b", "issuer.code": "c", "issuer-code": "d", "otherMembers": "e",
+    });
+    passport.manufacturer.identifier =
+        Some(serde_json::from_value(received).expect("kept as it came"));
+
+    let environment = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+        .expect("buildable");
+    let document = serde_json::to_value(&environment).expect("serialises");
+    assert_valid_aas(&document, "a passport with an unknown identifier scheme");
+
+    let manufacturer = &document["submodels"][1]["submodelElements"];
+    let identifier = manufacturer
+        .as_array()
+        .and_then(|elements| elements.iter().find(|e| e["idShort"] == "identifier"))
+        .expect("the identifier");
+    let [scheme, others] = identifier["value"].as_array().expect("members").as_slice() else {
+        panic!("the scheme, and the rest together: {identifier}");
+    };
+    assert_eq!(
+        (&scheme["idShort"], &scheme["value"]),
+        (&"scheme".into(), &"x".into())
+    );
+    assert_eq!(others["idShort"], "otherMembers");
+    let others: serde_json::Value =
+        serde_json::from_str(others["value"].as_str().expect("text")).expect("JSON");
+    assert_eq!(
+        others,
+        serde_json::json!({
+            "2nd part": "b", "issuer.code": "c", "issuer-code": "d", "otherMembers": "e",
+        })
+    );
+}
+
 // ─── committed Environments ──────────────────────────────────────────────────
 //
 // One AAS Environment per product group, checked in under

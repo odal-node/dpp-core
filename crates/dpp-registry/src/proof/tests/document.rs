@@ -136,6 +136,8 @@ fn a_proof_from_the_end_of_the_calendar_does_not_panic() {
     let mut p = proof();
     p.generated_at = DateTime::<Utc>::MAX_UTC;
     assert_eq!(p.available_until(), DateTime::<Utc>::MAX_UTC);
+    assert!(p.is_available_at(p.generated_at));
+    assert!(p.is_available_at(DateTime::<Utc>::MIN_UTC));
 }
 
 /// The boundary, and the reason the method is named for availability.
