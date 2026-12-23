@@ -21,6 +21,8 @@ fn a_text_with_no_chapter_in_it_does_not_panic() {
         ("6", "6"),
         ("€", "€"),
         ("6ä", "6ä"),
+        ("6äx", "6ä"),
+        ("€uro", "€u"),
     ] {
         let read: CnCategory = serde_json::from_value(text.into()).unwrap();
         assert_eq!(read.chapter(), chapter);

@@ -37,6 +37,44 @@ fn a_share_below_a_minimum_that_binds_is_a_violation() {
     );
 }
 
+/// Nearly every nickel cell holds cobalt beside the nickel, and one without it owes no
+/// share of it. The name of the chemistry does not say which this is, so a low share of
+/// cobalt is no verdict. A low share of nickel is.
+#[test]
+fn a_metal_the_chemistry_only_may_hold_is_a_warning() {
+    for chemistry in ["NiMH", "NiCd"] {
+        let result = assess(&json!({
+            "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
+            "batteryType": "ev",
+            "batteryChemistry": chemistry,
+            "nominalVoltageV": 48.0,
+            "nominalCapacityAh": 100.0,
+            "expectedLifetimeCycles": 3000,
+            "co2ePerUnitKg": 85.4,
+            "placedOnMarketDate": "2032-01-01",
+            "recycledContentReportingYear": 2032,
+            "recycledContentCobaltPct": 0.0,
+            "recycledContentNickelPct": 0.0
+        }));
+        let violations: Vec<&str> = result.violations.iter().map(|v| &*v.code).collect();
+        assert_eq!(
+            violations,
+            ["battery.recycled_content.nickel_below_2031_target"],
+            "{chemistry}"
+        );
+        let cobalt = result
+            .warnings
+            .iter()
+            .find(|w| w.code == "battery.recycled_content.cobalt_below_2031_target")
+            .expect("a warning");
+        assert!(
+            cobalt.message.contains("if the battery contains the metal"),
+            "{chemistry}: {}",
+            cobalt.message
+        );
+    }
+}
+
 #[test]
 fn lfp_zero_cobalt_does_not_warn() {
     // LFP contains no cobalt; a defaulted 0.0 must not produce a shortfall.

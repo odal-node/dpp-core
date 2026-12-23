@@ -3,8 +3,9 @@
 use super::super::*;
 use crate::clock::AssessmentClock;
 use crate::error::CalcError;
+use crate::parameters::RulesetParameters;
 use crate::repairability_index::parameters::PriorityPartScores;
-use crate::ruleset::Ruleset;
+use crate::ruleset::{Effectivity, RegulatoryBasis, Ruleset, RulesetId, RulesetVersion};
 use chrono::NaiveDate;
 
 fn clock() -> AssessmentClock {
@@ -250,23 +251,89 @@ fn the_class_is_that_of_the_exact_index() {
     let mut inputs = RepairabilityIndexInputs {
         disassembly_depth: flat(1, None),
         fasteners: parts(3, 1, 3, 1),
-        tools: parts(5, 5, 5, 4),
+        tools: parts(5, 5, 3, 4),
         spare_parts: 5,
         software_updates: 3,
         repair_information: 1,
     };
     let below = calculate(&inputs, &Eu2023_1669Ruleset, clock()).unwrap();
-    assert_eq!((below.fasteners, below.tools), (1.8, 4.7));
-    assert_eq!(below.index, 2.575);
-    assert_eq!(below.class, RepairabilityClass::C);
+    assert_eq!((below.fasteners, below.tools), (1.8, 4.5));
+    assert_eq!(below.index, 2.545);
+    assert_eq!(below.class, RepairabilityClass::D);
 
-    // On the boundary itself: 0,25 + 0,24 + 0,66 + 0,75 + 0,45 + 0,15 = 2,50 and D.
+    // On the boundary itself: SDD 1,20, SF 1,60, ST 4,40, and so 0,30 + 0,24 + 0,66 + 0,75 +
+    // 0,45 + 0,15 = 2,55, which is class C.
+    inputs.disassembly_depth = parts(1, 1, 3, 1);
     inputs.fasteners = parts(1, 1, 1, 3);
     inputs.tools = parts(5, 5, 2, 4);
     let on = calculate(&inputs, &Eu2023_1669Ruleset, clock()).unwrap();
-    assert_eq!((on.fasteners, on.tools), (1.6, 4.4));
-    assert_eq!(on.index, 2.5);
-    assert_eq!(on.class, RepairabilityClass::D);
+    assert_eq!(
+        (on.disassembly_depth, on.fasteners, on.tools),
+        (1.2, 1.6, 4.4)
+    );
+    assert_eq!(on.index, 2.55);
+    assert_eq!(on.class, RepairabilityClass::C);
+}
+
+/// The enacted ruleset with weights of somebody else's.
+struct Reweighted(IndexWeights);
+
+impl Ruleset for Reweighted {
+    fn id(&self) -> &RulesetId {
+        Eu2023_1669Ruleset.id()
+    }
+    fn version(&self) -> &RulesetVersion {
+        Eu2023_1669Ruleset.version()
+    }
+    fn effectivity(&self) -> &Effectivity {
+        Eu2023_1669Ruleset.effectivity()
+    }
+    fn regulatory_basis(&self) -> &RegulatoryBasis {
+        Eu2023_1669Ruleset.regulatory_basis()
+    }
+    fn parameters(&self) -> RulesetParameters {
+        Eu2023_1669Ruleset.parameters()
+    }
+}
+
+impl RepairabilityIndexRuleset for Reweighted {
+    fn weights(&self) -> &IndexWeights {
+        &self.0
+    }
+    fn part_weights(&self, foldable: bool) -> &PartWeights {
+        Eu2023_1669Ruleset.part_weights(foldable)
+    }
+    fn class_boundaries(&self) -> &IndexClassBoundaries {
+        Eu2023_1669Ruleset.class_boundaries()
+    }
+}
+
+/// 0,245 and 0,155 would count as 0,25 and 0,16, and the weights as 1,01 together.
+#[test]
+fn a_weight_the_sum_cannot_hold_is_refused_and_not_rounded() {
+    let enacted = Eu2023_1669Ruleset.weights();
+    let finer = Reweighted(IndexWeights {
+        disassembly_depth: 0.245,
+        fasteners: 0.155,
+        ..*enacted
+    });
+    for weights in [
+        finer,
+        Reweighted(IndexWeights {
+            tools: f64::NAN,
+            ..*enacted
+        }),
+    ] {
+        assert!(matches!(
+            calculate(&uniform(1, None), &weights, clock()),
+            Err(CalcError::InvalidInput(_))
+        ));
+    }
+    let same = Reweighted(IndexWeights { ..*enacted });
+    assert_eq!(
+        calculate(&uniform(1, None), &same, clock()).unwrap().index,
+        1.0
+    );
 }
 
 /// Every index the scores can give is at a boundary's exact side. The reference is the
