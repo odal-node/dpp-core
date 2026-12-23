@@ -223,6 +223,9 @@ behind a feature and sits outside every `tests/` directory, and it holds no `#[t
 Helpers that only one module's tests use are not scaffolding: they go in that module's
 `tests/common.rs` (rule 7).
 
+Scaffolding that needs more than one file is the directory `test_support/` (rule 11), with
+each product group's sample in a file of its own (rule 16).
+
 ### Rule 10: integration tests are named for their kind *(guidance)*
 
 In `crates/dpp-tests/tests/`, a **tripwire** (a test that asserts a structural or
@@ -343,6 +346,26 @@ description becomes true again.
 
 **A "reusable" type that only one caller uses is not shared. It is misfiled.**
 
+### Rule 16: a product group is named in its own files
+
+What is specific to one product group is in that group's own file or directory: its data,
+the rules between its fields, the content its act asks for, its lints, its schema lenses,
+its AAS mapper and template, its calculators. That file names no other group. A shared
+file names none, so a change for one group never touches a file the others depend on.
+
+Shared code learns about a group by asking. `ProductGroupPayload` is the list of questions,
+it has no default answers, and each group answers in its own file. A helper that several
+groups use is shared and stays in `common/` (rule 15), and it names none of them.
+
+**One kind of shared file may name groups: one that lists them, or picks one and hands
+over to it.** Something has to say which groups there are. Those files are in the
+`DISPATCH` list of the check, each with what it does, and an entry that is no longer
+needed fails. A file that also decides something for the group it picked does not belong
+on that list.
+
+A word can have another meaning: a phone has a battery, and a toy can be made of textile.
+The check has a list for those too, with the meaning.
+
 ---
 
 ## 3. Deviations are allowed, and counted
@@ -364,9 +387,9 @@ A rule with no escape hatch is deleted the first time it is inconvenient. A rule
 
 ## 4. What enforces what
 
-Every enforced rule except rule 2 lives in `crates/dpp-tests/tests/layout.rs`, one
+Every enforced rule except rules 2 and 16 lives in `crates/dpp-tests/tests/layout.rs`, one
 `#[test]` each (rules 7 and 11 have two), sharing one directory walk. Rule 2 has its own file because it predates
-the rest.
+the rest, and rule 16 because it carries its lists of exceptions.
 
 | Rule | Test | Fails when |
 |---|---|---|
@@ -387,12 +410,13 @@ the rest.
 | 13 | `layout::rule_13_hyphens_outside_module_paths` | a `-` appears under `src/`, or a `_` in a crate or data directory |
 | 14 | `layout::rule_14_errors_live_in_error_rs` | a `pub enum …Error` is declared outside an `error.rs` |
 | 15 | `layout::rule_15_shared_means_shared` | a type in a shared parent has fewer than two consumers among its siblings, or two siblings declare the same public type name |
+| 16 | `product_group_isolation` | the code of a file under `src/` names a product group that is not its own, or an exception on the lists is no longer needed |
 
 The crates and plugins each test scans are **discovered from the directory tree**, not
 listed. A hard-coded roster is how a new crate ends up unchecked, which is the failure
 these tests exist to prevent.
 
-Two of these checks are **proxies**, like rule 1's, and the document says so rather than
+Three of these checks are **proxies**, like rule 1's, and the document says so rather than
 implying the test is the rule:
 
 - **Rule 11, the stem-prefix check.** A test cannot tell whether two files are one concept. It can tell that
@@ -403,10 +427,9 @@ implying the test is the rule:
   does not count a `mod.rs`: re-exporting a type is indexing it, not using it, and
   counting the index would make every bucket look shared one level up.
 
-Rule 15 measures at the level it is given. `ProductionRoute` really is used by two product
-groups, but both sit under `data/`, so from `enums/` they are one sibling and it reports
-one user. That resolves itself when the groups become siblings of `common/`; until then it
-is in the baseline, with the reason here.
+- **Rule 16.** The check sees that a file names a group. It cannot tell handing over from
+  deciding, so whoever adds a file to its `DISPATCH` list says what that file does, and a
+  review reads it.
 
 **Rule 1's check is a proxy, not the rule.** It fires at three public types because a type
 plus its error is idiomatic and should not need a marker. Two unrelated types in one file
@@ -458,7 +481,8 @@ since a `_tests` file is as redundant there as under `src/`; rule 4 does not.
 ### Most layout changes are invisible. The scope rule is not.
 
 A move within a module is internal, and `pub use` in `lib.rs` keeps the public path
-stable. That holds for rules 1 to 14 and is the normal case.
+stable. That holds for rules 1 to 14 and is the normal case. Rule 16 can move a public
+path as well, when a group's item sat in a shared module.
 
 **§1 is the exception, on purpose.** Placing a module in its tier can mean it stops being
 where it was: dissolving a wrapper module renames every path beneath it, and every caller

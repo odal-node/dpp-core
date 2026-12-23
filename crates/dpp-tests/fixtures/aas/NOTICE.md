@@ -136,7 +136,7 @@ member equally.
 
 Re-download from the tag, record the new tag, commit date, retrieval date, size
 and hash above, and state why the revision moved. Update the per-revision
-UTF-16 pattern count in `VENDORED_SCHEMAS` (`tests/all_product_groups_aas.rs`): the
+UTF-16 pattern count in `VENDORED_SCHEMAS` (`tests/all_product_groups_aas/main.rs`): the
 suite asserts each count exactly, so a changed schema fails loudly rather than
 dropping more constraints than intended.
 

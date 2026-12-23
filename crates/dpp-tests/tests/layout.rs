@@ -218,7 +218,6 @@ const ONE_TYPE_PER_FILE_BASELINE: &[&str] = &[
     "crates/dpp-calc/src/recycled_content/thresholds.rs",
     "crates/dpp-calc/src/repairability/calculator/calculation.rs",
     "crates/dpp-calc/src/repairability_index/thresholds.rs",
-    "crates/dpp-calc/src/ruleset_registry/status.rs",
     "crates/dpp-crypto/src/jades/header.rs",
     "crates/dpp-crypto/src/keystore/store.rs",
     "crates/dpp-plugin-traits/src/result/plugin_result.rs",
@@ -655,8 +654,8 @@ fn rule_0_tier_imports_point_up() {
             }
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
             // `tests` is where the module's tests live (rule 7), not a module with a
-            // tier of its own.
-            if name != "tests" && tier_of(name).is_none() {
+            // tier of its own, and `test_support` is scaffolding (rule 9).
+            if !matches!(name, "tests" | "test_support") && tier_of(name).is_none() {
                 unlisted.push(name.to_owned());
             }
         }

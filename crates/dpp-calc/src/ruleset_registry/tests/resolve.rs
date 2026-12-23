@@ -145,10 +145,9 @@ fn washing_machine_not_active_today() {
 
 #[test]
 fn product_group_calculator_map_has_at_least_one_active_entry() {
-    let map = product_group_calculator_map();
+    let mut map = product_group_calculator_map();
     assert!(
-        map.iter()
-            .any(|e| matches!(e.status_on(today()), CalculatorStatus::Active { .. })),
+        map.any(|e| matches!(e.status_on(today()), CalculatorStatus::Active { .. })),
         "expected at least one Active entry in the calculator map"
     );
 }
@@ -157,7 +156,6 @@ fn product_group_calculator_map_has_at_least_one_active_entry() {
 fn both_smartphone_methods_are_active_in_the_map() {
     let map = product_group_calculator_map();
     let entry = map
-        .iter()
         .filter(|e| e.product_category == "smartphone-tablet")
         .map(|e| (e.methodology, e.status_on(today())))
         .collect::<Vec<_>>();
@@ -180,9 +178,8 @@ fn both_smartphone_methods_are_active_in_the_map() {
 
 #[test]
 fn battery_pef_is_active_in_map() {
-    let map = product_group_calculator_map();
+    let mut map = product_group_calculator_map();
     let entry = map
-        .iter()
         .find(|e| e.product_group_key == "battery" && e.methodology == "co2e-pef")
         .expect("battery co2e-pef must appear in the map");
     assert!(matches!(
