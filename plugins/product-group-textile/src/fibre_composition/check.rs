@@ -37,11 +37,10 @@ pub fn check(input: &Value, data: &mut Validator<'_>) {
         if country.is_some_and(|code| !code.is_string()) {
             refuse("countryOfOrigin", country, "the country must be a code");
         }
-        if let (Some(fibre), Some(pct)) =
-            (name.and_then(Value::as_str), pct.and_then(Value::as_f64))
-        {
+        // The rule below reads the shares. What a fibre is called only names it there.
+        if let Some(pct) = pct.and_then(Value::as_f64) {
             inputs.push(FibreInput {
-                fibre,
+                fibre: name.and_then(Value::as_str).unwrap_or_default(),
                 pct,
                 country_of_origin: country.and_then(Value::as_str),
             });
