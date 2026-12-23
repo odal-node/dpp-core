@@ -82,7 +82,7 @@ impl ProductGroupPayload for AluminiumData {
     ///
     /// The catalog declared `primary`, `secondary-recycled` and `mixed` under
     /// `productCategories` until they were removed, and they were never
-    /// categories — they are three of the seven [`AluminiumProductionRoute`] variants,
+    /// categories — they are three of the [`AluminiumProductionRoute`] variants,
     /// copied from this group's `productionRoute` schema enum. How metal was
     /// made is a different axis from what the product is, and answering with
     /// the route would let a credential scoped to a *category* be satisfied by
