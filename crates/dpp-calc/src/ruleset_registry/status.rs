@@ -4,12 +4,8 @@
 //! today vs. which are awaiting a delegated act?", for a compliance-readiness
 //! view or an integration asking what this build can determine.
 //!
-//! **Nothing in either repository calls it yet.** It previously claimed to be
-//! "consumed by the CLI `odal calc status` view", and there is no such command —
-//! a reader deciding whether this map was load-bearing would have concluded it
-//! was. Its only callers are the drift guards in `tests/resolve.rs`, which is worth
-//! having on its own (they are what keep this table and the `resolve_*` row
-//! tables from disagreeing), but it is not yet wired to a surface.
+//! **Nothing in this workspace calls it but the drift guards** in `tests/resolve.rs`,
+//! which keep this table and the `resolve_*` row tables from disagreeing.
 //!
 //! **Status is derived, never declared.** Each entry names the ruleset that
 //! implements it; whether that ruleset is in force comes from the ruleset's own
@@ -135,9 +131,15 @@ pub fn product_group_calculator_map() -> &'static [ProductGroupCalculatorEntry] 
         ProductGroupCalculatorEntry {
             product_group_key: "electronics",
             product_category: "smartphone-tablet",
-            // Non-regulatory: a simplified repairability heuristic is available,
-            // NOT the enacted EU 2023/1669 Annex IV index, which is not
-            // implemented. Output is a heuristic band, not a class.
+            // The enacted EU 2023/1669 Annex IV index, the class on the energy label.
+            methodology: "repairability-index",
+            implementation: CalculatorImpl::Ruleset("eu-2023-1669-repairability-index"),
+        },
+        ProductGroupCalculatorEntry {
+            product_group_key: "electronics",
+            product_category: "smartphone-tablet",
+            // Non-regulatory: a simplified heuristic beside the enacted index above.
+            // Its output is a heuristic band, not a class.
             methodology: "repairability-heuristic",
             implementation: CalculatorImpl::Ruleset("repairability-heuristic-v1"),
         },

@@ -104,7 +104,7 @@ pub(super) fn chemistry(chemistry: &BatteryChemistry) -> Result<String, Projecti
         BatteryChemistry::LeadAcid => "leadAcid",
         other => {
             return Err(ProjectionError::UnmappedChemistry {
-                code: other.wire_str(),
+                code: other.wire_str().to_owned(),
             });
         }
     };

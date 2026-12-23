@@ -55,6 +55,26 @@ fn a_composition_that_cannot_be_true_is_refused() {
             "/fibreComposition/1/pct",
             "type",
         ),
+        (
+            json!([{ "pct": 100.0 }]),
+            "/fibreComposition/0/fibre",
+            "missing",
+        ),
+        (
+            json!([{ "fibre": " ", "pct": 100.0 }]),
+            "/fibreComposition/0/fibre",
+            "missing",
+        ),
+        (
+            json!([{ "fibre": 7, "pct": 100.0 }]),
+            "/fibreComposition/0/fibre",
+            "type",
+        ),
+        (
+            json!([{ "fibre": "wool", "pct": 100.0, "countryOfOrigin": 5 }]),
+            "/fibreComposition/0/countryOfOrigin",
+            "type",
+        ),
     ] {
         let mut d = textile();
         d["fibreComposition"] = composition.clone();
@@ -65,6 +85,21 @@ fn a_composition_that_cannot_be_true_is_refused() {
             }
             other => panic!("{composition}: {other:?}"),
         }
+    }
+}
+
+/// The interface says that `validate` returns every failure at once.
+#[test]
+fn a_mistake_in_the_fibres_is_reported_beside_the_others() {
+    let mut d = textile();
+    d["countryOfOrigin"] = json!("ZZ");
+    d["fibreComposition"][0]["pct"] = json!(10.0);
+    match TextilePlugin.validate_input(&d, &PluginContext::default()) {
+        Err(PluginError::ValidationErrors(errors)) => {
+            let fields: Vec<&str> = errors.iter().map(|e| &*e.field).collect();
+            assert_eq!(fields, ["/countryOfOrigin", "/fibreComposition"]);
+        }
+        other => panic!("expected a refusal, got {other:?}"),
     }
 }
 

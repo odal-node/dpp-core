@@ -27,8 +27,8 @@ use crate::error::dpp::DppError;
 /// counts at any depth and whatever schema version the document names:
 ///
 /// - a key that is not written back;
-/// - a value read as a catch-all. A battery chemistry this build does not know
-///   is read as `Other`, and saving it would replace the declared chemistry.
+/// - a value read as a catch-all. A system boundary this build does not know is
+///   read as `Other`, and saving it would replace the declared boundary.
 ///
 /// What does not count, because nothing is lost:
 ///

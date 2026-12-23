@@ -13,6 +13,17 @@ use dpp_plugin_sdk::traits::{
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 
+/// The values the furniture schema lists.
+const PRODUCT_TYPES: &[&str] = &["chair", "table", "sofa", "shelf", "bed", "other"];
+const PRIMARY_MATERIALS: &[&str] = &[
+    "solid-wood",
+    "engineered-wood",
+    "metal",
+    "upholstered",
+    "mixed",
+    "other",
+];
+
 #[derive(Default)]
 struct FurniturePlugin;
 
@@ -43,8 +54,8 @@ impl DppProductGroupPlugin for FurniturePlugin {
     ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
-            .require_str("productType")
-            .require_str("primaryMaterial")
+            .require_enum("productType", PRODUCT_TYPES)
+            .require_enum("primaryMaterial", PRIMARY_MATERIALS)
             .require_country("countryOfOrigin")
             .optional_pct("recycledContentPct")
             .optional_non_negative("co2ePerUnitKg")

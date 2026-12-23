@@ -12,6 +12,21 @@ fn a_four_digit_heading_parses() {
     assert_eq!(CnCategory::parse("6203").unwrap().as_str(), "6203");
 }
 
+/// A read does not check the text, and `chapter` once cut two bytes off whatever it held.
+#[test]
+fn a_text_with_no_chapter_in_it_does_not_panic() {
+    for (text, chapter) in [
+        ("6203", "62"),
+        ("", ""),
+        ("6", "6"),
+        ("€", "€"),
+        ("6ä", "6ä"),
+    ] {
+        let read: CnCategory = serde_json::from_value(text.into()).unwrap();
+        assert_eq!(read.chapter(), chapter);
+    }
+}
+
 #[test]
 fn a_full_commodity_code_is_not_a_category() {
     assert!(CnCategory::parse("62034231").is_err());

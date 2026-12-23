@@ -57,6 +57,22 @@ fn an_industrial_battery_at_or_below_the_threshold_is_exempt() {
     );
 }
 
+/// A number that can be no capacity excuses nothing either.
+#[test]
+fn an_unusable_capacity_is_undetermined_not_exempt() {
+    for unusable in [f64::NAN, -0.5, -5.0, f64::NEG_INFINITY] {
+        assert_eq!(
+            passport_scope("industrial", Some(unusable), AFTER),
+            PassportScope::CapacityUnknown,
+            "{unusable}"
+        );
+    }
+    assert_eq!(
+        passport_scope("industrial", Some(0.0), AFTER),
+        PassportScope::BelowThreshold
+    );
+}
+
 /// 🚨 A missing capacity must never read as an exemption.
 ///
 /// The obligation turns on a number the record does not carry. Answering

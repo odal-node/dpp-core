@@ -15,6 +15,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **The repairability class is that of the index itself, and not of one rounded to two decimals.**
+  Annex IV point 5 of Regulation (EU) 2023/1669 gives a formula and no rounding, and Annex II Table 4
+  sorts its result, so an index of 3,996 is class B. It was class A: the calculator rounded first, and
+  named a point 5.4 the act does not have. The index is added up in whole numbers, so a value a class
+  begins at is on the right side of it. Fasteners, software updates and repair information accept 1, 3
+  and 5 only, the scores the act gives them. `repairability_index::calculate` takes an
+  `AssessmentClock`, refuses a date before the act applies, and returns a `receipt` as the other
+  calculators do. **Migration:** pass the clock, and round the index where it is shown. (#887)
+
+- **A battery chemistry this build does not know keeps its name.** `BatteryChemistry::Other` holds the
+  declared text, and `wire_str` takes `&self`. Until now the text was lost, and the passport was
+  written back as `Other`. `ProjectionError::UnmappedChemistry` names it in `code`. **Migration:** match
+  on `Other(_)`. (#887)
+
 - **A selective disclosure cannot hide a member under a reserved name.** `sd_jwt::conceal_elements`
   returns a `Result`. It refuses an element that reads as a placeholder, and `conceal` a member named
   `_sd`, `_sd_alg` or `...`. A holder would have received a credential that no verifier reads. An
@@ -25,10 +39,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   is `AuthenticationFailure::UnevaluatedClaim`. **Migration:** state the period in the credential's
   `validFrom` and `validUntil`, as `sign_access_credential` does. (#886)
 
+- **A surfactant declared not to be biodegradable no longer stops a detergent's passport.**
+  Regulation (EU) 2026/405 exempts active substances used as disinfectants (Art. 4(2)), and publishing
+  refused them all, citing an article about authorised representatives. `SurfactantInput` has no
+  `biodegradable` any more. **Migration:** leave it out; the plugin still warns. (#887)
+
 - **An identifier that states one application identifier twice with two values is refused.**
   `DigitalLinkError::ConflictingValues` names both, and a value stated twice alike is read once. An
   optional part of a value is there whole or not at all, and an IPv4 address in front of `::` is no
   address. (#886)
+
+- **The passport's `productGroup` has to be that of its data at the first publish.** A battery could be
+  published as a textile. The refusal names `/productGroup`. (#887)
 
 - **`AssetIdentity::Named` refuses more names and lengths.** `passportId`, `serialId` and `batchId` are
   the shell's own, so `RESERVED_ASSET_ID_NAMES` has six entries, and a name is at most 64 characters
@@ -500,6 +522,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`Validator::refuse` records a failure of a plugin's own beside the others**, so that one answer
+  names them all, as the interface promises. The detergent and textile plugins gave two answers. (#887)
+
 - **`AasSubmodelElement::id_short` and `LegalEntityIdentifier::scheme`** read what every variant has.
   (#886)
 
@@ -850,15 +875,30 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   mapper now adds each field it does not write by hand, and a test compares every group with what its
   audience is shown. A blank serial or batch is no element. (#886)
 
+- **Plugins refuse what their schema refuses.** Construction, detergent, furniture, steel and toy took
+  any text where the schema lists values, and textile a fibre without a name. A homepage left out of
+  `Cargo.toml` is none and not an empty one. (#887)
+
 - **Content negotiation reads `Accept` as RFC 9110 has it**: `q` in either case and at any place, media
   types in either case. A resolver address with a query, a fragment or no host is refused before a QR
   code is printed with it. (#886)
 
+- **Recycled content is checked for the metals a cell has.** NiMH and NiCd contain cobalt, and
+  `solid-state` names no chemistry. An unknown key in `RecycledContentInputs` is refused, so that a
+  misspelled share is not taken for one left out. (#887)
+
 - **A registration proof dated at the end of the calendar no longer panics.** An address with a space,
   a control character or a backslash is not registered. (#886)
 
+- **A combined-nomenclature entry of one character is refused, and no longer panics.** (#887)
+
+- **A back-up copy keeps the rule about fields that were left out**, as every other store does. (#887)
+
 - **`did_for` reads a base address in any case and drops the user part**, and the credential context
   defines `custom`. (#886)
+
+- **Two examples ended in an error for whoever ran them.** `just check` and CI run every example now.
+  The README of `dpp-plugin-sdk` says what makes the build write a `.wasm` file. (#887)
 
 - **`SubmissionOutcome` reads every value of the Commission's task status.** The registry's
   OpenAPI of 18 December 2026 (*DPP Activity Dashboard Service API* 2.0.0) gives a task a

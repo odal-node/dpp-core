@@ -7,8 +7,10 @@
 //!
 //! ## Building
 //!
-//! A plugin compiles for `wasm32-unknown-unknown`, linked with `wasm-component-ld`,
-//! which comes with Rust. In the plugin's `.cargo/config.toml`:
+//! A plugin is a crate with `crate-type = ["cdylib"]` under `[lib]` in its `Cargo.toml`.
+//! Without it the build succeeds and writes no `.wasm` file. Build with
+//! `cargo build --target wasm32-unknown-unknown --release`, linked with
+//! `wasm-component-ld`, which comes with Rust. In the plugin's `.cargo/config.toml`:
 //!
 //! ```toml
 //! [target.wasm32-unknown-unknown]

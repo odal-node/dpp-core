@@ -1075,15 +1075,7 @@ impl Passport {
             });
         }
 
-        // The declared product group must match the product group of the typed data, if present.
-        if let Some(ref data) = self.product_group_data
-            && data.product_group() != self.product_group
-        {
-            errors.push(FieldError {
-                field: "/product_group".to_owned(),
-                message: "product_group must match product_group_data's product_group".to_owned(),
-            });
-        }
+        errors.extend(self.product_group_mismatch());
 
         // Two fields carry the placing-on-market date: this envelope one, which
         // every product group has and which a determination reads, and battery's own,
@@ -1115,6 +1107,18 @@ impl Passport {
                 errors,
             }))
         }
+    }
+
+    /// The error where the envelope names another product group than its data does.
+    ///
+    /// The envelope's group decides which content a passport owes and the data's group which
+    /// schema it is held to, so a passport with two answers would be judged by neither.
+    fn product_group_mismatch(&self) -> Option<crate::field_error::FieldError> {
+        let data = self.product_group_data.as_ref()?;
+        (data.product_group() != self.product_group).then(|| crate::field_error::FieldError {
+            field: "/productGroup".to_owned(),
+            message: "productGroup must match the productGroup of productGroupData".to_owned(),
+        })
     }
 
     /// The content specifications [`Self::validate`] refuses: an entry that is not
@@ -1398,6 +1402,7 @@ impl Passport {
     /// `Retired`, `Superseded` and `Deactivated` are terminal.
     ///
     /// On the first `Draft → Published` transition this method also:
+    /// - Refuses a `productGroup` that is not the one its `productGroupData` states.
     /// - Refuses `productGroupData` that does not conform to the declared `schema_version`
     ///   ([`check_declared_schema`](Self::check_declared_schema); not on `wasm32`).
     /// - Refuses a compliance determination not bound to the current `productGroupData`.
@@ -1439,6 +1444,13 @@ impl Passport {
             if self.published_at.is_some() {
                 return Err(crate::error::dpp::DppError::Validation(
                     "a draft passport must not carry published_at".into(),
+                ));
+            }
+            if let Some(mismatch) = self.product_group_mismatch() {
+                return Err(crate::error::dpp::DppError::Validation(
+                    crate::field_error::ValidationErrors {
+                        errors: vec![mismatch],
+                    },
                 ));
             }
             #[cfg(not(target_arch = "wasm32"))]

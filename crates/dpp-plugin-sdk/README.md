@@ -67,12 +67,31 @@ dpp_plugin_sdk::export_plugin!(BatteryPlugin);
 
 ## Building
 
+A plugin is a `cdylib` crate. Without that crate type the build succeeds and writes no
+`.wasm` file. In the plugin's `Cargo.toml`:
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+dpp-plugin-sdk = "0.25.0"
+serde_json     = "1"
+```
+
 Compile for `wasm32-unknown-unknown` with the linker that writes a component, which comes
 with Rust. In the plugin's `.cargo/config.toml`:
 
 ```toml
 [target.wasm32-unknown-unknown]
 linker = "wasm-component-ld"
+```
+
+Then build:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --target wasm32-unknown-unknown --release
 ```
 
 The result imports nothing, which the contract requires. A WASI target makes a component
@@ -85,8 +104,8 @@ applies the same check to the scheme 1 branch. An unrecognised scheme is refused
 because an unmapped scheme string is where an invented identifier would otherwise pass
 unexamined.
 
-`plugins/product-group-battery` is the reference implementation. Read it before you
-write a new plugin.
+[`plugins/product-group-battery`](https://github.com/odal-node/dpp-core/tree/main/plugins/product-group-battery)
+is the reference implementation. Read it before you write a new plugin.
 
 ## Relationship to other crates
 

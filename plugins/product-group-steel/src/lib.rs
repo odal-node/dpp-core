@@ -55,7 +55,10 @@ impl DppProductGroupPlugin for SteelPlugin {
             .require_product_identifier("productIdentifier")
             .require_non_negative("co2ePerTonneSteel")
             .require_pct("recycledScrapContentPct")
-            .require_str("productCategory")
+            .require_enum(
+                "productCategory",
+                &["flat", "long", "tube", "specialty", "other"],
+            )
             .require_enum(
                 "productionRoute",
                 &["blast-furnace", "electric-arc", "direct-reduction"],

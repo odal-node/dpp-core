@@ -377,6 +377,7 @@ pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
 ///
 /// A battery can only fall short of a minimum for a metal it contains. A chemistry is free
 /// text, so `LiFePO4` is not known although `LFP` is, and what it contains is not either.
+/// `solid-state` names the electrolyte and not the electrodes, whose metals it leaves open.
 #[must_use]
 pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
     let c = chemistry.trim();
@@ -403,8 +404,10 @@ pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
             lead: false,
         }
     } else if eq("NiMH") || eq("NiCd") {
+        // Cobalt is in the electrodes beside the nickel, in the hydrogen storage
+        // alloy of the one and as an additive to the positive electrode of both.
         RegulatedMetals {
-            cobalt: false,
+            cobalt: true,
             lithium: false,
             nickel: true,
             lead: false,
@@ -415,13 +418,6 @@ pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
             lithium: false,
             nickel: false,
             lead: true,
-        }
-    } else if eq("solid-state") {
-        RegulatedMetals {
-            cobalt: false,
-            lithium: true,
-            nickel: false,
-            lead: false,
         }
     } else {
         return None;

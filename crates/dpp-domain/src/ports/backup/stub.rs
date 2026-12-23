@@ -42,6 +42,7 @@ impl BackupCopyPort for InMemoryBackup {
         passport: &Passport,
         retention_years: u32,
     ) -> Result<BackupReceipt, DppError> {
+        passport.check_nothing_left_out()?;
         let now = Utc::now();
         let retention_until = retention_deadline(now, retention_years);
         let hash = Self::hash_passport(passport)?;
@@ -58,6 +59,7 @@ impl BackupCopyPort for InMemoryBackup {
     }
 
     async fn update(&self, passport: &Passport) -> Result<BackupReceipt, DppError> {
+        passport.check_nothing_left_out()?;
         let hash = Self::hash_passport(passport)?;
         let mut store = self.store.lock().unwrap();
         if let Some((stored, receipt)) = store.get_mut(&passport.id) {

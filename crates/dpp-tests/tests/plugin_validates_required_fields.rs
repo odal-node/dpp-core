@@ -25,9 +25,10 @@
 //!
 //! # What this can and cannot see
 //!
-//! It reads `require_*` / `optional_*` field-name literals out of the plugin
-//! source, because `plugins/*` are excluded from the workspace and this crate
-//! cannot call `validate_input`.
+//! It reads the field names of `require_*` calls out of the plugin source, comments and
+//! tests left out, because `plugins/*` are excluded from the workspace and this crate
+//! cannot call `validate_input`. An `optional_*` call accepts a field that is absent, so
+//! it is no check of a required one.
 //!
 //! 🚨 **Top-level only.** The SDK's `present` is `input.get(key)` with no path
 //! traversal, so no `require_*` can reach a field inside a nested object; the
@@ -68,13 +69,15 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// Every field name passed to a `require_*` or `optional_*` call in `src`.
+/// Every field name passed to a `require_*` call in `src`, comments left out.
 fn validated_fields(src: &str) -> BTreeSet<String> {
+    let code: Vec<&str> = src
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    let src = &*code.join("\n");
     let mut out = BTreeSet::new();
-    for (idx, _) in src
-        .match_indices(".require_")
-        .chain(src.match_indices(".optional_"))
-    {
+    for (idx, _) in src.match_indices(".require_") {
         let rest = &src[idx..];
         let Some(open) = rest.find('(') else { continue };
         // `.require_enum("batteryType", &BATTERY_TYPES)` — the field is the
@@ -186,7 +189,9 @@ fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in entries.map(|e| e.expect("reading a plugin source directory entry")) {
         let path = entry.path();
         if path.is_dir() {
-            collect_rs(&path, out);
+            if path.file_name().is_some_and(|name| name != "tests") {
+                collect_rs(&path, out);
+            }
         } else if path.extension().is_some_and(|e| e == "rs") {
             out.push(path);
         }

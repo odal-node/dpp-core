@@ -27,6 +27,27 @@ fn deficient_industrial(capacity_kwh: Option<f64>) -> Passport {
     p
 }
 
+/// The envelope's group decides what content is owed and the data's group which schema is
+/// checked, so a battery passport with textile data met neither, and was published for good.
+#[test]
+fn a_passport_that_names_two_product_groups_is_not_published() {
+    use crate::error::DppError;
+    use crate::product_group::{BatteryType, ProductGroup};
+    let mut battery = publishable_battery(BatteryType::Ev);
+    battery.product_group = ProductGroup::Textile;
+    let refused = battery.transition_to(PassportStatus::Published);
+    let Err(DppError::Validation(errors)) = refused else {
+        panic!("got: {refused:?}");
+    };
+    assert_eq!(errors.errors[0].field, "/productGroup");
+    assert!(!battery.retention_locked && battery.published_at.is_none());
+
+    battery.product_group = ProductGroup::Battery;
+    battery
+        .transition_to(PassportStatus::Published)
+        .expect("one answer");
+}
+
 #[test]
 fn an_industrial_battery_at_or_below_two_kwh_is_not_held_to_industrial_content() {
     // "greater than 2 kWh" is strict, so 2,0 kWh itself owes nothing.

@@ -65,8 +65,12 @@ fn context(schema_version: Option<&str>) -> Context {
 }
 
 fn validate(plugin: &Plugin, data: &str, schema_version: Option<&str>) -> Result<(), PluginError> {
+    validate_in(plugin, data, &context(schema_version))
+}
+
+fn validate_in(plugin: &Plugin, data: &str, context: &Context) -> Result<(), PluginError> {
     plugin
-        .call(|guest, store| guest.call_validate(store, data, &context(schema_version)))
+        .call(|guest, store| guest.call_validate(store, data, context))
         .expect("validate answers and does not trap")
         .0
 }
@@ -283,7 +287,60 @@ fn a_plugin_takes_a_document_with_every_field_and_reports_its_figures() {
             })
             .collect();
         assert_eq!(reported, expected, "{group}");
+
+        // A figure nobody declared is not reported, and never as a zero.
+        for (_, name, field, _) in figures.iter().filter(|(of, ..)| *of == group) {
+            let mut without = document.clone();
+            let member = field.split('/').nth(1).expect("a pointer to a member");
+            without.as_object_mut().expect("an object").remove(member);
+            let undated = Context {
+                law_in_force_on: None,
+                ..context(None)
+            };
+            if validate_in(&plugin, &without.to_string(), &undated).is_err() {
+                continue;
+            }
+            let metrics = assess_on(&plugin, &without, None).metrics;
+            assert!(metrics.iter().all(|m| m.name != *name), "{group} {field}");
+        }
     }
+}
+
+/// A plugin that takes a value its schema refuses is satisfied with data the passport
+/// cannot carry. Each value a schema lists is one the plugin takes, and no other is.
+#[test]
+fn a_plugin_takes_the_values_its_schema_lists_and_no_others() {
+    let mut compared = 0;
+    for group in product_groups() {
+        let plugin = load(&group);
+        let version = plugin.descriptor.schemas[0].max_version.to_string();
+        let file = repository().join(format!("crates/dpp-domain/schemas/{group}/v{version}.json"));
+        let schema: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).expect("the schema"))
+                .expect("a schema is JSON");
+        let required = schema["required"].as_array().expect("required members");
+        // The full documents state their own dates, so this host states none.
+        let undated = Context {
+            law_in_force_on: None,
+            ..context(None)
+        };
+        for name in required.iter().filter_map(|name| name.as_str()) {
+            let Some(listed) = schema["properties"][name]["enum"].as_array() else {
+                continue;
+            };
+            let mut document = full_document(&group);
+            for value in listed {
+                document[name] = value.clone();
+                let taken = validate_in(&plugin, &document.to_string(), &undated);
+                assert!(taken.is_ok(), "{group} {name} {value}: {taken:?}");
+            }
+            document[name] = "banana".into();
+            let taken = validate_in(&plugin, &document.to_string(), &undated);
+            assert!(taken.is_err(), "{group} accepts {name} \"banana\"");
+            compared += 1;
+        }
+    }
+    assert!(compared > 10, "{compared} members have a list of values");
 }
 
 /// A plugin says that a product breaks the law only where a law says so and governs that
@@ -360,6 +417,9 @@ fn only_a_law_that_governs_the_product_makes_it_non_compliant() {
         let assessment = assess_on(&load(group), &document, placed);
         assert_eq!(assessment.status, status, "{group} {field} {placed:?}");
         assert_eq!(assessment.warnings.len(), warnings, "{group} {field}");
+        for finding in assessment.violations.iter().chain(&assessment.warnings) {
+            assert_eq!(finding.field, field, "{group}: {}", finding.code);
+        }
     }
 }
 

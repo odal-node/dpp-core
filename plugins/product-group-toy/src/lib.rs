@@ -19,6 +19,10 @@ use serde_json::Value;
 /// The day Regulation (EU) 2025/2509 starts to apply (Art. 59).
 const APPLIES_FROM: CalendarDate = CalendarDate::new(2030, 8, 1);
 
+/// The values the toy schema lists.
+const AGE_GROUPS: &[&str] = &["0-3", "3-6", "6-12", "12+"];
+const PRIMARY_MATERIALS: &[&str] = &["plastic", "wood", "metal", "textile", "mixed", "other"];
+
 #[derive(Default)]
 struct ToyPlugin;
 
@@ -49,8 +53,8 @@ impl DppProductGroupPlugin for ToyPlugin {
     ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
-            .require_str("ageGroup")
-            .require_str("primaryMaterial")
+            .require_enum("ageGroup", AGE_GROUPS)
+            .require_enum("primaryMaterial", PRIMARY_MATERIALS)
             .require_bool("ceMarking")
             .require_country("countryOfOrigin")
             .finish()

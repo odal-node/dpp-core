@@ -144,8 +144,15 @@ fn validate_weights(id: &RulesetId, w: &RepairabilityWeights) -> Result<(), Calc
 }
 
 /// Bands must be strictly descending, or a score can qualify for two of them
-/// and the first branch taken silently wins.
+/// and the first branch taken silently wins. They must also lie on the 0–10 scale of
+/// the score: below it every product would reach the best grade, above it none.
 fn validate_thresholds(id: &RulesetId, t: &RepairabilityThresholds) -> Result<(), CalcError> {
+    if !(t.d > 0.0 && t.a <= 10.0) {
+        return Err(CalcError::InvalidInput(format!(
+            "ruleset '{}': bundle band thresholds must be above 0 and at most 10, got a={}, d={}",
+            id.0, t.a, t.d
+        )));
+    }
     if !(t.a > t.b && t.b > t.c && t.c > t.d) {
         return Err(CalcError::InvalidInput(format!(
             "ruleset '{}': bundle band thresholds must be strictly descending, got \

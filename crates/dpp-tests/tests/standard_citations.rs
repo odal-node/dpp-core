@@ -133,7 +133,7 @@ fn citations(line: &str) -> Vec<String> {
             continue;
         }
         let rest = &line[at + 3..];
-        let rest = rest.strip_prefix(' ').unwrap_or(rest);
+        let rest = rest.strip_prefix([' ', '\u{a0}', '-']).unwrap_or(rest);
         let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
         let ends_cleanly = !rest[digits..].chars().next().is_some_and(is_word_char);
         // No ceiling: RFC numbers have no fixed width, and a series that

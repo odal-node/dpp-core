@@ -1,7 +1,8 @@
 //! [`CarbonFootprintClass`] — a manufacturer-assigned performance label.
 //!
-//! ESPR Art. 7(2) defines no labels and requires the class count to be reviewed
-//! every three years, so this is a bounded free string, never an enum.
+//! Art. 7(2) of Regulation (EU) 2023/1542 defines no labels and has the number of
+//! classes reviewed at regular intervals, so this is a bounded free string, never an
+//! enum.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,6 +15,9 @@ use super::error::CarbonFootprintClassError;
 /// adopted, and in the same paragraph requires the Commission to "review the
 /// number of performance classes and the thresholds between them, every three
 /// years". A fixed variant set is therefore wrong on a three-year cycle.
+///
+/// ✅ COMPLIANCE-PIN: EU 2023/1542, Art. 7(2), third subparagraph, read in the
+/// consolidated text of 31.7.2025 on 2026-12-23.
 ///
 /// An `#[serde(other)]` catch-all is worse than wrong: an earlier version of
 /// this type mapped every unrecognised label to `Other`, discarding the declared

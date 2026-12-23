@@ -12,6 +12,18 @@ use dpp_plugin_sdk::traits::{
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 
+/// The values the construction schema lists.
+const PRODUCT_FAMILIES: &[&str] = &[
+    "cement",
+    "concrete",
+    "structural-steel",
+    "glass",
+    "insulation",
+    "brick",
+    "timber",
+    "other",
+];
+
 #[derive(Default)]
 struct ConstructionPlugin;
 
@@ -42,7 +54,7 @@ impl DppProductGroupPlugin for ConstructionPlugin {
     ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
-            .require_str("productFamily")
+            .require_enum("productFamily", PRODUCT_FAMILIES)
             .require_country("countryOfOrigin")
             .require_non_negative("co2ePerFunctionalUnitKg")
             .require_str("functionalUnit")

@@ -289,6 +289,25 @@ fn sibling_hits(line: &str) -> Vec<&'static str> {
     }
 }
 
+/// `line` followed by the text of `next`, when prose can run on from one to the other:
+/// between two comments of Rust or of a manifest, and anywhere in Markdown.
+fn run_on(path: &str, line: &str, next: &str) -> Option<String> {
+    let opener = match path.rsplit('.').next() {
+        Some("rs") => "//",
+        Some("toml") => "#",
+        Some("md") => "",
+        _ => return None,
+    };
+    let text = |line: &str| {
+        let text = line.trim().strip_prefix(opener)?;
+        Some(
+            text.trim_start_matches(['/', '!', '#', '>', ' '])
+                .to_owned(),
+        )
+    };
+    Some(format!("{} {}", text(line)?, text(next)?))
+}
+
 /// Every term of `class` that occurs in `line`.
 fn hits(class: Class, line: &str) -> Vec<&'static str> {
     match class {
@@ -368,7 +387,14 @@ fn published_surface() -> Vec<Surface> {
     for dir in read_dir(&root.join("crates")) {
         if dir.join("Cargo.toml").is_file() {
             crates += 1;
-            walk(&dir.join("src"), "rs", &mut files);
+            // What `cargo package` ships beside the source is as public as the source.
+            files.push(dir.join("Cargo.toml"));
+            for (folder, extension) in [("src", "rs"), ("examples", "rs"), ("vocabularies", "json")]
+            {
+                if dir.join(folder).is_dir() {
+                    walk(&dir.join(folder), extension, &mut files);
+                }
+            }
             let readme = dir.join("README.md");
             if readme.is_file() {
                 files.push(readme);
@@ -462,12 +488,21 @@ fn the_published_surface_crosses_no_boundary() {
     let mut violations = Vec::new();
     for surface in published_surface() {
         let exempt = exemptions(&surface).unwrap_or_else(|e| panic!("{e}"));
-        for (number, line) in &surface.lines {
+        for (i, (number, line)) in surface.lines.iter().enumerate() {
             if marker(line).is_some() {
                 continue;
             }
+            let next = surface.lines.get(i + 1).map_or("", |(_, next)| next);
             for class in Class::ALL.into_iter().filter(|c| !exempt.contains(c)) {
-                for term in hits(class, line) {
+                let mut found = hits(class, line);
+                // A line break in the middle of a phrase does not take it apart.
+                if let Some(joined) = run_on(&surface.path, line, next) {
+                    let mut across = hits(class, &joined);
+                    across
+                        .retain(|term| !found.contains(term) && !hits(class, next).contains(term));
+                    found.extend(across);
+                }
+                for term in found {
                     violations.push(format!(
                         "{}:{number}: {} `{term}` — {}",
                         surface.path,
@@ -550,6 +585,21 @@ fn each_class_catches_what_it_is_for() {
     ] {
         assert!(!hits(class, line).is_empty(), "{:?} missed: {line}", class);
     }
+}
+
+/// A phrase that starts at the end of one line and ends on the next is one phrase.
+#[test]
+fn a_phrase_across_a_line_break_is_found() {
+    for (path, line, next) in [
+        ("x.rs", "//! the wire types the", "//! engine persists"),
+        ("x.md", "handled by the", "platform's adapter"),
+        ("x.toml", "# resolved by the", "# platform"),
+    ] {
+        let joined = run_on(path, line, next).expect("two lines of prose");
+        assert!(!hits(Class::Consumer, &joined).is_empty(), "{joined}");
+    }
+    // Code after a comment is not the comment going on.
+    assert_eq!(run_on("x.rs", "// all of the", "platform();"), None);
 }
 
 /// The legitimate uses #352 kept must not trip it.

@@ -8,10 +8,20 @@
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
-    PluginFieldError, PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 use serde_json::Value;
+
+/// The values the detergent schema lists.
+const PRODUCT_TYPES: &[&str] = &[
+    "laundry",
+    "dishwashing",
+    "surface-cleaner",
+    "personal-care",
+    "other",
+];
+const FORMATS: &[&str] = &["liquid", "powder", "tablet", "gel", "concentrate", "other"];
 
 #[derive(Default)]
 struct DetergentPlugin;
@@ -41,20 +51,18 @@ impl DppProductGroupPlugin for DetergentPlugin {
         input: &PluginInput,
         _context: &PluginContext,
     ) -> Result<(), PluginError> {
-        Validator::new(input)
-            .require_product_identifier("productIdentifier")
-            .require_str("productType")
-            .require_str("format")
+        let mut data = Validator::new(input);
+        data.require_product_identifier("productIdentifier")
+            .require_enum("productType", PRODUCT_TYPES)
+            .require_enum("format", FORMATS)
             .require_non_empty_array("surfactants")
             .require_country("countryOfOrigin")
-            .optional_non_negative("co2ePerUnitKg")
-            .finish()?;
+            .optional_non_negative("co2ePerUnitKg");
 
         // Each surfactant must declare biodegradability as a boolean. The one
         // check of this product group is only meaningful if the field is
         // actually present — an omitted, null, or non-boolean value must be
         // rejected, not silently pass without a warning.
-        let mut errors = Vec::new();
         if let Some(arr) = input.get("surfactants").and_then(Value::as_array) {
             for (i, s) in arr.iter().enumerate() {
                 let declared = s.get("biodegradable").filter(|v| !v.is_null());
@@ -64,19 +72,15 @@ impl DppProductGroupPlugin for DetergentPlugin {
                     } else {
                         "missing"
                     };
-                    errors.push(PluginFieldError {
-                        field: format!("/surfactants/{i}/biodegradable"),
-                        code: code.into(),
-                        message: "each surfactant must declare biodegradable as a boolean".into(),
-                    });
+                    data.refuse(
+                        format!("/surfactants/{i}/biodegradable"),
+                        code,
+                        "each surfactant must declare biodegradable as a boolean",
+                    );
                 }
             }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(PluginError::ValidationErrors(errors))
-        }
+        data.finish()
     }
 
     fn calculate_metrics(

@@ -32,6 +32,26 @@ test:
 test-doc:
     cargo test --doc --workspace --all-features
 
+# Run every example of every crate. `lint` compiles them, and one that compiles can
+# still end in an error a reader meets first.
+examples:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ran=0
+    for example in crates/*/examples/*.rs; do
+        [ -f "$example" ] || continue
+        crate="$(basename "$(dirname "$(dirname "$example")")")"
+        name="$(basename "$example" .rs)"
+        echo "Running $crate/$name..."
+        cargo run --quiet --all-features -p "$crate" --example "$name" > /dev/null
+        ran=$((ran + 1))
+    done
+    if [ "$ran" -eq 0 ]; then
+        echo "No example found." >&2
+        exit 1
+    fi
+    echo "Ran $ran examples."
+
 # Run clippy (all warnings are errors). --all-features for the reason above.
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -445,7 +465,7 @@ jades-oracle:
 # The private-material scan is deliberately absent: it was removed pending a
 # redesign, so nothing here checks for a leak into this public repository.
 # `check-tree` runs last so it only records the tree when every other gate passed.
-check: fmt-check lint fmt-check-plugins lint-plugins test test-doc test-plugins plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
+check: fmt-check lint fmt-check-plugins lint-plugins test test-doc examples test-plugins plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
 
 # `check` is a subset of CI: it never cross-compiles, so the two WASM jobs and
 # the orphaned-tests guard can fail in CI on a change that passed locally. That

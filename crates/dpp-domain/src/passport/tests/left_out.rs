@@ -103,8 +103,20 @@ fn a_key_with_a_slash_is_escaped() {
 #[test]
 fn a_value_read_as_the_catch_all_is_left_out() {
     let mut doc = newer_battery();
-    doc["productGroupData"]["batteryChemistry"] = "sodium-ion".into();
-    assert_eq!(left_out(doc), ["/productGroupData/batteryChemistry"]);
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "ISO-99999"});
+    assert_eq!(left_out(doc), ["/co2ePerUnit/systemBoundary"]);
+}
+
+/// A chemistry is free text in the schema, so one this build has no code for is kept as
+/// declared, and the passport can be saved.
+#[test]
+fn a_chemistry_with_no_code_is_not_left_out() {
+    let mut doc = newer_battery();
+    doc["productGroupData"]["batteryChemistry"] = "Na-ion".into();
+    let passport = read(doc);
+    passport.check_nothing_left_out().expect("nothing is lost");
+    let written = serde_json::to_value(&passport).unwrap();
+    assert_eq!(written["productGroupData"]["batteryChemistry"], "Na-ion");
 }
 
 /// The comparison knows a swallowed value by the name of the variant that took
@@ -307,7 +319,7 @@ fn an_unknown_empty_member_is_named_at_any_depth() {
 fn publishing_is_refused_and_names_everything_that_would_be_dropped() {
     let mut doc = newer_battery();
     doc["fieldOfTheFuture"] = 1.into();
-    doc["productGroupData"]["batteryChemistry"] = "sodium-ion".into();
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "ISO-99999"});
 
     let mut suspended = read(doc.clone());
     suspended.status = PassportStatus::Suspended;
@@ -327,14 +339,11 @@ fn publishing_is_refused_and_names_everything_that_would_be_dropped() {
     };
     assert_eq!(
         pointers,
-        &["/fieldOfTheFuture", "/productGroupData/batteryChemistry"]
+        &["/co2ePerUnit/systemBoundary", "/fieldOfTheFuture"]
     );
     let message = error.to_string();
     assert!(message.contains("/fieldOfTheFuture"), "{message}");
-    assert!(
-        message.contains("/productGroupData/batteryChemistry"),
-        "{message}"
-    );
+    assert!(message.contains("/co2ePerUnit/systemBoundary"), "{message}");
     assert_eq!(passport.status, PassportStatus::Draft);
 }
 

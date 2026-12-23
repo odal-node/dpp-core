@@ -26,6 +26,13 @@ use super::error::CnCategoryError;
 /// here: this type refuses what is structurally malformed and makes no claim
 /// about whether the depth is the right one — the same division of labour as
 /// `CommodityCode` and [`Gtin`](crate::Gtin).
+///
+/// # A value read from JSON is not checked
+///
+/// Only [`parse`](Self::parse) refuses. A document is held to its schema, and a list of
+/// descriptions is converted by
+/// [`line_descriptions`](crate::unsold_goods::line_descriptions), which names the entry a
+/// mistyped category is in, as a failed read could not.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CnCategory(String);
@@ -58,10 +65,11 @@ impl CnCategory {
     /// The CN chapter — the first two digits, whichever depth this is.
     ///
     /// A heading always extends a chapter, so this is the part two categories at
-    /// different depths can be compared on.
+    /// different depths can be compared on. The whole text, for a value read from JSON
+    /// that has no two characters to take.
     #[must_use]
     pub fn chapter(&self) -> &str {
-        &self.0[..2]
+        self.0.get(..2).unwrap_or(&self.0)
     }
 
     /// Whether this is a 4-digit heading rather than a 2-digit chapter.

@@ -115,14 +115,16 @@ so there is no date-dependent choice to make.
 
 ```rust
 use chrono::NaiveDate;
+use dpp_calc::clock::AssessmentClock;
 use dpp_calc::repairability_index::{
     Eu2023_1669Ruleset, PriorityPartScores, RepairabilityIndexInputs, calculate,
 };
 use dpp_calc::ruleset_registry;
 
 fn assess() -> Result<(), Box<dyn std::error::Error>> {
-// Each of the three part-level parameters is scored 1–5 for all ten Annex IV
-// priority parts. `folding_mechanism` is None for a non-foldable product.
+// Each of the three part-level parameters is scored for all ten Annex IV priority
+// parts: 1–5, or 1, 3 or 5 for the fasteners. `folding_mechanism` is None for a
+// non-foldable product.
 let parts = |s: u8| PriorityPartScores {
     battery: s,
     display_assembly: s,
@@ -145,15 +147,16 @@ let inputs = RepairabilityIndexInputs {
     repair_information: 3,
 };
 
-let result = calculate(&inputs, &Eu2023_1669Ruleset)?;
+let law_date = NaiveDate::from_ymd_opt(2026, 7, 25).unwrap();
+let clock = AssessmentClock::placed_on(law_date);
+let result = calculate(&inputs, &Eu2023_1669Ruleset, clock)?;
 println!("R = {:.2} → class {:?}", result.index, result.class);
 
 // Or resolve the governing ruleset by product category and law date:
-let law_date = NaiveDate::from_ymd_opt(2026, 7, 25).unwrap();
 if let Some(ruleset) =
     ruleset_registry::resolve_repairability_index("smartphone-tablet", law_date).assessed()
 {
-    let result = calculate(&inputs, ruleset)?;
+    let result = calculate(&inputs, ruleset, clock)?;
     println!("R = {:.2}", result.index);
 }
 Ok(())
@@ -240,6 +243,7 @@ shown here for orientation; the definition is in `kernel::receipt`:
 pub struct CalculationReceipt {
     pub receipt_id:             Uuid,          // UUIDv7, time-sortable
     pub input_hash:             String,        // SHA-256 of canonical JSON inputs
+    pub output_hash:            String,        // SHA-256 of the result's headline figures
     pub ruleset_id:             String,        // e.g. "repairability-heuristic-v1"
     pub ruleset_version:        String,        // e.g. "1.0.0"
     /// SHA-256 of the parameter set actually used: which *numbers*, where
@@ -255,6 +259,7 @@ pub struct CalculationReceipt {
     /// The date whose law the calculation was performed against.
     pub assessed_as_of: NaiveDate,
     pub computed_at:            DateTime<Utc>,
+    pub jws:                    Option<String>, // set by the caller that signs it
 }
 ```
 

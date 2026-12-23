@@ -208,7 +208,7 @@ fn the_committed_schema_change_report_matches_the_schemas() {
     let generated = render();
     let path = report_path();
 
-    if std::env::var(WRITE_VAR).is_ok() {
+    if std::env::var(WRITE_VAR).is_ok_and(|value| value == "1") {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("create docs dir");
         }
