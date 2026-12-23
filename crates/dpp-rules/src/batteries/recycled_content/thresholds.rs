@@ -355,29 +355,46 @@ pub struct RegulatedMetals {
 }
 
 /// Map a battery chemistry code (e.g. `"LFP"`, `"NMC"`, `"lead-acid"`) to the
-/// Art. 8 regulated metals it contains.
+/// Art. 8 regulated metals it may contain.
 ///
 /// Matching is case-insensitive. Unknown chemistries return **all `true`**
 /// (conservative: every declared value is checked, since we cannot rule a metal
 /// out). The caller still skips any metal whose declared percentage is absent.
 ///
+/// `NiMH` and `NiCd` cells usually hold cobalt beside the nickel: in the hydrogen storage
+/// alloy of the one, and as an additive to the positive electrode of both. There are
+/// alloys without it.
+///
 /// That is right for a hint and not for a verdict: see [`known_chemistry_metals`].
 #[must_use]
 pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
-    // Unknown chemistry — cannot exclude any metal; check whatever is declared.
-    known_chemistry_metals(chemistry).unwrap_or(RegulatedMetals {
-        cobalt: true,
-        lithium: true,
-        nickel: true,
-        lead: true,
-    })
+    match known_chemistry_metals(chemistry) {
+        Some(metals) => RegulatedMetals {
+            cobalt: metals.cobalt || is_nickel_based(chemistry),
+            ..metals
+        },
+        // Unknown chemistry — cannot exclude any metal; check whatever is declared.
+        None => RegulatedMetals {
+            cobalt: true,
+            lithium: true,
+            nickel: true,
+            lead: true,
+        },
+    }
 }
 
-/// [`chemistry_regulated_metals`] for a chemistry known here by name, and `None` for any
-/// other.
+fn is_nickel_based(chemistry: &str) -> bool {
+    ["NiMH", "NiCd"]
+        .iter()
+        .any(|name| chemistry.trim().eq_ignore_ascii_case(name))
+}
+
+/// The Art. 8 regulated metals every battery of a chemistry contains, as far as its name
+/// says, and `None` for a chemistry not known here by name.
 ///
-/// A battery can only fall short of a minimum for a metal it contains. A chemistry is free
-/// text, so `LiFePO4` is not known although `LFP` is, and what it contains is not either.
+/// A minimum of Art. 8(2) binds a battery that contains the metal "in active materials", so
+/// a verdict needs this and not what the battery may contain. A chemistry is free text:
+/// `LiFePO4` is not known although `LFP` is, and what it contains is not either.
 /// `solid-state` names the electrolyte and not the electrodes, whose metals it leaves open.
 #[must_use]
 pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
@@ -404,11 +421,10 @@ pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
             nickel: false,
             lead: false,
         }
-    } else if eq("NiMH") || eq("NiCd") {
-        // Cobalt is in the electrodes beside the nickel, in the hydrogen storage
-        // alloy of the one and as an additive to the positive electrode of both.
+    } else if is_nickel_based(chemistry) {
+        // Cobalt is usual and not certain: see `chemistry_regulated_metals`.
         RegulatedMetals {
-            cobalt: true,
+            cobalt: false,
             lithium: false,
             nickel: true,
             lead: false,

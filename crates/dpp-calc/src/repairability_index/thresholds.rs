@@ -61,7 +61,9 @@ pub struct IndexClassBoundaries {
 
 /// Ruleset for the enacted EU repairability index.
 ///
-/// Extends [`Ruleset`]; the index-specific data is in the four methods below.
+/// Extends [`Ruleset`]; the index-specific data is in the methods below. Each weight and
+/// class boundary has at most two decimals, as the act states them:
+/// [`calculate`](super::calculate) refuses any other.
 pub trait RepairabilityIndexRuleset: Ruleset {
     fn weights(&self) -> &IndexWeights;
     fn part_weights(&self, foldable: bool) -> &PartWeights;
