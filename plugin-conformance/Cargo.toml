@@ -1,0 +1,24 @@
+# Runs the compiled product group plugins the way a host does.
+#
+# A workspace of its own: it needs a WebAssembly runtime, which neither the library
+# workspace nor the plugins may depend on. `just run-plugins` builds the plugins
+# and runs this.
+[workspace]
+
+[package]
+name = "plugin-conformance"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
+wasmtime = { version = "51.0.2", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+# The runtime compiles every plugin, which is slow in an unoptimised build.
+[profile.dev.package."*"]
+opt-level = 1

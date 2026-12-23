@@ -160,6 +160,9 @@ repository and assert in a test that it equals `dpp_plugin_traits::WIT`. Give th
 nothing to link: a plugin that needs something then fails to start, even if the check above
 was forgotten.
 
+[`plugin-conformance/`](../../plugin-conformance) is such a host, as small as the contract
+allows.
+
 ---
 
 ## 3. Available plugins
@@ -223,6 +226,10 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
    as [CONTRIBUTING.md §6](../../CONTRIBUTING.md#6-changing-a-schema) describes.
 5. Add unit tests for the trait implementation. They run on your own machine with
    `cargo test`.
+6. Run `just run-plugins`. It loads each compiled plugin in a runtime with nothing granted
+   and gives it the frozen documents of every schema version, so a plugin that asks for
+   something, serves another product group than its name says, or declares versions it does
+   not accept fails there.
 
 The plugin receives the product group data parsed from JSON, validates the regulatory
 fields, runs the compliance calculations, and returns a `PluginResult`. It is deterministic:
@@ -242,14 +249,21 @@ input, uses memory and processor time, and returns an answer.
 |---|---|
 | Files, network, clock, random numbers, environment, threads | Not reachable. `check_contract` refuses a plugin that asks for any of them |
 | Processor time | The host sets a limit, for example by fuel metering |
-| Memory | The host sets a limit per instance |
+| Memory | The host sets a limit on the size of a memory and of a table, and on how many of each there may be |
 | The size of an answer | The host sets a limit on what is copied out of the plugin |
 
 This library ships no host, so the three limits in the lower rows are yours to set, and to
-set before you start a plugin, because starting it can already run its code. The limit on
-memory does not bound an answer: a list can name the same text many times, and each one is
-copied. A runtime has a setting of its own for that (`Store::set_hostcall_fuel` in Wasmtime,
-128 MiB unless you set it), and an assessment needs a few kilobytes.
+set before you start a plugin, because starting it can already run its code.
+
+A limit on the size of a memory is not enough by itself. A component may hold many memories,
+and a runtime holds each to that size separately: with 16 MiB set and no limit on their
+number, a test component of 257 bytes made its host use 650 MiB. A plugin built with the SDK
+has one. In Wasmtime, `StoreLimitsBuilder` sets the sizes and the numbers.
+
+The limit on memory does not bound an answer either: a list can name the same text many
+times, and each one is copied. A runtime has a setting of its own for that
+(`Store::set_hostcall_fuel` in Wasmtime, 128 MiB unless you set it), and an assessment needs a
+few kilobytes.
 
 Use a new instance for each call. A plugin then cannot carry anything from one operator's
 data to the next.

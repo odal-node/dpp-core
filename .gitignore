@@ -30,6 +30,7 @@ secrets/
 # per-member target dirs left over locally.
 plugins/target/
 plugins/*/target/
+plugin-conformance/target/
 **/*.rs.bak
 
 # `Cargo.lock` is deliberately NOT ignored. The old "libraries don't commit a
@@ -47,8 +48,8 @@ plugins/*/target/
 # Testing against the newest dependencies moves to the scheduled advisory run
 # rather than happening implicitly on every build.
 #
-# Three lockfiles are tracked, one per workspace: the root, `plugins/` (the ten
-# product-group crates share a workspace) and `fuzz/`.
+# Four lockfiles are tracked, one per workspace: the root, `plugins/` (the
+# product-group crates share a workspace), `fuzz/` and `plugin-conformance/`.
 #
 # The per-plugin `plugins/*/Cargo.lock` files are **not** among them. They are
 # leftovers from before those crates shared a workspace and no longer govern

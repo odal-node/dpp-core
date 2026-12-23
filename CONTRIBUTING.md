@@ -43,12 +43,13 @@ just check
 |---|---|
 | `just install-hooks` | Install the pre-commit hook that enforces Rule 5: no commit without a green `just check` |
 | `just check` | The local gate: format, clippy, plugin format and clippy, tests, doctests (each crate's README is compiled), plugin tests, plugin gate self-test, docs, lockfile check, `cargo audit` and `cargo deny`, the advisory register, and the repository guards in `scripts/` with their self-tests. It records the tree id so the pre-commit hook can verify it |
-| `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds (`build-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
+| `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds and runs (`run-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
 | `just test` | `cargo nextest run --workspace --all-features` (no doctests) |
 | `just test-doc` | Doctests, including the crate READMEs |
 | `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
 | `just fmt` | `cargo fmt --all` |
 | `just build-plugins` | Build every product group plugin as a WebAssembly component |
+| `just run-plugins` | Build every plugin, then run each compiled component as a host does, with nothing granted |
 | `just wasm-build` | Cross-compile the crates that must stay wasm-safe |
 | `just schema-changes` | Regenerate `docs/architecture/SCHEMA-CHANGES.md` from the schemas |
 
@@ -81,6 +82,7 @@ dpp-core/
     dpp-tests/          cross-crate integration tests and structural checks (not published)
   benches/              Criterion benchmarks
   plugins/              11 product group plugins (Wasm components, outside the workspace)
+  plugin-conformance/   runs the compiled plugins as a host does (outside the workspace)
   docs/                 architecture, regulatory and governance documents
 ```
 

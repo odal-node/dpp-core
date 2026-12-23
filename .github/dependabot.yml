@@ -25,6 +25,7 @@ updates:
       - "/"
       - "/plugins/*"
       - "/fuzz"
+      - "/plugin-conformance"
     schedule:
       interval: weekly
       day: monday

@@ -24,7 +24,8 @@
 //! dispatches to a plugin, so nothing here would notice either.
 //!
 //! The upper bound is held here. The lower bound has to be a version that exists;
-//! whether the plugin accepts that version is a question only running it answers.
+//! whether the plugin accepts that version is a question only running it answers, which
+//! `plugin-conformance/` does.
 //!
 //! # Why the source is read as text
 //!
