@@ -14,7 +14,8 @@ pub enum Gs1LinkType {
     DefaultLink,
     /// `gs1:pip` — Product Information Page (default for consumers).
     ProductInformationPage,
-    /// `gs1:epil` — Electronic Product Information Leaflet.
+    /// `gs1:epil` — Electronic patient information leaflet, the leaflet of a
+    /// medicine. A page about a product is [`Self::ProductInformationPage`].
     ElectronicLeaflet,
     /// `gs1:sustainabilityInfo` — Sustainability and environmental data.
     SustainabilityInfo,

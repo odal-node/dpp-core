@@ -9,14 +9,21 @@ use dpp_crypto::keystore::{KeyBackend, PublicKeyInfo};
 /// `did:web:{hostname}`, pathless, so it resolves to `/.well-known/did.json`. Only
 /// the URL's authority is used: a trailing slash, path, query or fragment would
 /// otherwise land inside the DID, where `/`, `?` and `#` begin a DID URL's own
-/// components rather than belonging to the identifier. A port's colon is
+/// components rather than belonging to the identifier. A user name and password
+/// before the host are left out too: the DID is published. A port's colon is
 /// percent-encoded, because it would otherwise read as a path separator.
 pub fn did_for(base_url: &str) -> String {
-    let rest = base_url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
+    let is_scheme = |s: &str| {
+        s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
+    };
+    let rest = match base_url.split_once("://") {
+        Some((scheme, rest)) if is_scheme(scheme) => rest,
+        _ => base_url,
+    };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    format!("did:web:{}", authority.replace(':', "%3A"))
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    format!("did:web:{}", host.replace(':', "%3A"))
 }
 
 /// Build a `did:web` DID document for an issuer.

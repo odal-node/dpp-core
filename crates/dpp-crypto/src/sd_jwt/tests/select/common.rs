@@ -67,7 +67,8 @@ pub(super) fn fixture() -> Fixture {
     let (list, element_d) = conceal_elements(
         &[json!("a"), json!("b"), json!("c"), json!("d")],
         |position, _| position != 1,
-    );
+    )
+    .unwrap();
     let (root, root_d) = conceal(
         &object(json!({
             "iss": "https://issuer.example",

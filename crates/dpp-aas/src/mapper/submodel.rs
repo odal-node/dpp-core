@@ -31,6 +31,37 @@ pub fn map_dpp_to_aas_submodel(submodel_id: &str, dpp_data: &serde_json::Value) 
     }
 }
 
+/// The members of `data` that `wanted` names and that have a value, as the generic mapper
+/// writes them.
+///
+/// A typed mapper calls this for what it does not write by hand, so that a member added to
+/// the type later is projected and not lost.
+pub(crate) fn members<T: serde::Serialize>(
+    data: &T,
+    wanted: impl Fn(&str) -> bool,
+) -> Vec<AasSubmodelElement> {
+    match serde_json::to_value(data) {
+        Ok(serde_json::Value::Object(map)) => map
+            .iter()
+            .filter(|(key, value)| !value.is_null() && wanted(key))
+            .map(|(key, value)| json_value_to_element(key, value))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// [`members`] for every member of a product group's data that `elements` has no element
+/// for yet. The product identifier is not one of them: every passport states it in its
+/// `ProductIdentification` submodel.
+pub(crate) fn members_not_in<T: serde::Serialize>(
+    elements: &[AasSubmodelElement],
+    data: &T,
+) -> Vec<AasSubmodelElement> {
+    members(data, |key| {
+        key != "productIdentifier" && elements.iter().all(|element| element.id_short() != key)
+    })
+}
+
 pub(crate) fn json_value_to_element(key: &str, value: &serde_json::Value) -> AasSubmodelElement {
     match value {
         serde_json::Value::String(s) => string_property(key, s, None),
@@ -45,8 +76,10 @@ pub(crate) fn json_value_to_element(key: &str, value: &serde_json::Value) -> Aas
         }
         serde_json::Value::Bool(b) => boolean_property(key, *b, None),
         serde_json::Value::Object(map) => {
+            // A member that is `null` states nothing, which an empty text does not say.
             let children: Vec<AasSubmodelElement> = map
                 .iter()
+                .filter(|(_, v)| !v.is_null())
                 .map(|(k, v)| json_value_to_element(k, v))
                 .collect();
             AasSubmodelElement::SubmodelElementCollection(AasCollection {

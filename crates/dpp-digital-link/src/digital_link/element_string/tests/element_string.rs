@@ -85,6 +85,81 @@ fn rejects_an_over_long_variable_value() {
     );
 }
 
+/// Verdicts of GS1's own syntax engine on the same strings.
+#[test]
+fn an_optional_part_is_there_whole_or_not_at_all() {
+    for whole in [
+        "7007260101",
+        "7007260101260131",
+        "800826010112",
+        "80082601011230",
+        "8008260101123059",
+        "423036",
+        "423036056",
+    ] {
+        let read = ElementString::parse(&format!("01{GTIN}{whole}"));
+        assert!(read.is_ok(), "{whole}: {read:?}");
+    }
+    for part in ["7007260101260", "42303605"] {
+        let read = ElementString::parse(&format!("01{GTIN}{part}"));
+        assert!(
+            matches!(read, Err(DigitalLinkError::ValueTooShort { .. })),
+            "{part}: {read:?}"
+        );
+    }
+}
+
+/// Also what GS1's syntax engine answers: the same value again is no contradiction,
+/// and another value is refused, for an AI with a field of its own and for any other.
+#[test]
+fn an_ai_repeated_with_another_value_is_refused() {
+    let read = ElementString::parse(&format!("01{GTIN}21A\u{1D}01{GTIN}21A\u{1D}99X\u{1D}99X"))
+        .expect("nothing contradicts anything");
+    assert_eq!(read.serial.as_deref(), Some("A"));
+    assert_eq!(read.other, [("99".to_owned(), "X".to_owned())]);
+
+    for (data, twice) in [
+        (format!("01{GTIN}21A\u{1D}21B"), "21"),
+        (format!("01{GTIN}0105901234123457"), "01"),
+        (format!("01{GTIN}99A\u{1D}99B"), "99"),
+    ] {
+        let read = ElementString::parse(&data);
+        assert!(
+            matches!(&read, Err(DigitalLinkError::ConflictingValues { ai, .. }) if ai == twice),
+            "{data}: {read:?}"
+        );
+    }
+}
+
+/// What is printed is what can be read, so a base that starts no Web URI is refused.
+#[test]
+fn a_link_is_built_only_on_a_base_it_can_be_read_from() {
+    let data = ElementString::parse(&format!("01{GTIN}")).expect("a GTIN");
+    for base in [
+        "https://id.example.com",
+        "https://id.example.com/",
+        "https://e.com/a/b",
+    ] {
+        let link = data.to_digital_link(base).expect("a base").build();
+        let read = DigitalLink::parse(&link).expect("what was built is read");
+        assert_eq!(read.resolver_base, base.trim_end_matches('/'));
+    }
+    for base in [
+        "",
+        "id.example.com",
+        "ftp://id.example.com",
+        "https://",
+        "https://user@id.example.com",
+        "https://id.example.com?tenant=1",
+        "https://id.example.com/a?b",
+        "https://id.example.com/a#b",
+        "https://id.example.com/a b",
+        "https://id.example.com/01",
+    ] {
+        assert!(data.to_digital_link(base).is_err(), "{base:?}");
+    }
+}
+
 #[test]
 fn rejects_ai_21_without_a_requisite() {
     let err = ElementString::parse("21SN1").expect_err("AI 21 requires an associated AI");

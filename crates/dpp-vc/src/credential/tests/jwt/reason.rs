@@ -89,6 +89,23 @@ fn each_refusal_is_its_own_reason() {
         Err(AuthenticationFailure::MalformedPayload { .. })
     ));
 
+    // Authentic, typed, a credential, and it carries a limit this function would
+    // otherwise drop: it says it has expired, or is for somebody else.
+    for (claim, limit) in [
+        ("exp", json!(1)),
+        ("nbf", json!(1)),
+        ("aud", json!("did:web:another-verifier.example")),
+        ("aud", json!(["did:web:another-verifier.example"])),
+    ] {
+        let mut limited = credential.clone();
+        limited[claim] = limit;
+        let token = signed(&s.store, &limited, &s.kid, Some("vc+jwt"), Some("vc"));
+        assert_eq!(
+            authenticate_access_credential_with_reason(&token, &s.doc),
+            Err(AuthenticationFailure::UnevaluatedClaim { claim })
+        );
+    }
+
     // Authentic, typed, a credential, and it names another issuer than the
     // document it is checked against.
     let impostor_store = temp_store("jwt-reasons-impostor", KEY_ID);

@@ -22,7 +22,9 @@ impl ResolutionRequest {
     ///
     /// Parses q-values per RFC 9110 §12.4 and selects the highest-priority
     /// non-wildcard media type. Wildcards (`*/*`, `application/*`) are
-    /// deprioritised below explicit types at the same q-value.
+    /// deprioritised below explicit types at the same q-value. The `q` may follow
+    /// other parameters and be written in either case. One that is not a number
+    /// from 0 to 1 is read as if it were not there.
     pub fn from_accept_header(accept: &str) -> Self {
         Self {
             link_type: None,
@@ -38,15 +40,17 @@ fn parse_best_media_type(accept: &str) -> Option<DppMediaType> {
     let mut entries: Vec<(String, f32)> = accept
         .split(',')
         .filter_map(|entry| {
-            let mut parts = entry.trim().splitn(2, ';');
+            let mut parts = entry.split(';');
             let media = parts.next()?.trim().to_owned();
             if media.is_empty() {
                 return None;
             }
             let q = parts
-                .next()
-                .and_then(|p| p.trim().strip_prefix("q="))
-                .and_then(|q| q.parse::<f32>().ok())
+                .filter_map(|parameter| parameter.split_once('='))
+                .find(|(name, _)| name.trim().eq_ignore_ascii_case("q"))
+                .and_then(|(_, q)| q.trim().parse::<f32>().ok())
+                // A range holds no NaN, which would leave the entries without an order.
+                .filter(|q| (0.0..=1.0).contains(q))
                 .unwrap_or(1.0);
             Some((media, q))
         })
@@ -54,17 +58,8 @@ fn parse_best_media_type(accept: &str) -> Option<DppMediaType> {
 
     // Sort by q descending; at equal q, explicit types sort before wildcards.
     entries.sort_by(|a, b| {
-        b.1.partial_cmp(&a.1)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| {
-                let a_wild = a.0.contains('*');
-                let b_wild = b.0.contains('*');
-                match (a_wild, b_wild) {
-                    (false, true) => std::cmp::Ordering::Less,
-                    (true, false) => std::cmp::Ordering::Greater,
-                    _ => std::cmp::Ordering::Equal,
-                }
-            })
+        b.1.total_cmp(&a.1)
+            .then_with(|| a.0.contains('*').cmp(&b.0.contains('*')))
     });
 
     entries

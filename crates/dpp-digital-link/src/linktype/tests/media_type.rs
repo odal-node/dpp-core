@@ -240,6 +240,50 @@ fn accept_header_q_value_respected() {
 }
 
 #[test]
+fn accept_header_q_is_read_wherever_it_stands() {
+    for header in [
+        "text/html;level=1;q=0, application/json;q=0.5",
+        "text/html; level=1; q=0.1, application/json;q=0.5",
+        "text/html;Q=0.1, application/json;q=0.5",
+        "text/html; q = 0.1, application/json;q=0.5",
+    ] {
+        let req = ResolutionRequest::from_accept_header(header);
+        assert_eq!(req.media_type, Some(DppMediaType::Json), "{header}");
+    }
+}
+
+/// The header comes from whoever asks. A `NaN` among many entries once left them
+/// without an order, and sorting them panicked.
+#[test]
+fn accept_header_with_a_q_that_is_no_weight_is_read() {
+    for entries in 1..200u32 {
+        let header: Vec<String> = (0..entries)
+            .map(|i| match (i * 7919 + entries) % 3 {
+                0 => format!("a/{i};q=NaN"),
+                _ => format!("a/{i};q=0.{}1", i * 7919 % 1000),
+            })
+            .collect();
+        let req = ResolutionRequest::from_accept_header(&header.join(","));
+        assert!(req.media_type.is_some());
+    }
+    for q in ["NaN", "inf", "-1", "2", "", "x"] {
+        let header = format!("text/html;q={q}, application/json;q=0.9");
+        let req = ResolutionRequest::from_accept_header(&header);
+        assert_eq!(req.media_type, Some(DppMediaType::Html), "q={q} is no q");
+    }
+}
+
+#[test]
+fn a_media_type_is_read_in_either_case() {
+    let req = ResolutionRequest::from_accept_header("Application/JSON");
+    assert_eq!(req.media_type, Some(DppMediaType::Json));
+    assert_eq!(
+        DppMediaType::parse("Image/PNG"),
+        DppMediaType::parse("image/png")
+    );
+}
+
+#[test]
 fn accept_header_wildcard_only_returns_none() {
     let req = ResolutionRequest::from_accept_header("*/*");
     assert_eq!(req.media_type, None);

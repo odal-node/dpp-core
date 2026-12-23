@@ -106,6 +106,7 @@ fn authorities_follow_the_uri_grammar() {
         "[12345::1]",
         "[::1]x",
         "[::256.0.0.1]",
+        "[1.2.3.4::]",
         "bücher.example",
     ] {
         assert!(!is_valid_authority(bad), "{bad} is not a valid authority");

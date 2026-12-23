@@ -200,10 +200,15 @@ pub(super) fn check_product_identifier(url: &str) -> Result<(), RegistryValidati
 
 /// What the registry would refuse about `url` as a unique product identifier.
 ///
-/// Checks the scheme and the authority only. Anything a structural check cannot
-/// see — a disallowed domain, a redirect the registry will not follow — is the
+/// Checks the characters, the scheme and the authority only. Anything a structural check
+/// cannot see — a disallowed domain, a redirect the registry will not follow — is the
 /// registry's to report when it fetches the URL.
 fn upi_url_defect(url: &str) -> Option<&'static str> {
+    // No URL holds these. A parser drops or rewrites them, so what is registered and what
+    // is fetched would be two addresses.
+    if url.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\') {
+        return Some("contains a space, a control character or a backslash");
+    }
     let Some(rest) = url.strip_prefix("https://") else {
         return Some("must start with https://");
     };
@@ -231,8 +236,8 @@ fn upi_url_defect(url: &str) -> Option<&'static str> {
 /// Wrapper envelope for all requests to the EU registry.
 ///
 /// Includes authentication metadata and the payload. The actual authentication
-/// mechanism (OIDC, mTLS, etc.) is specified by the EU and handled by the
-/// platform's HTTP adapter.
+/// mechanism (OIDC, mTLS, etc.) is specified by the EU and handled by the HTTP client
+/// that sends it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EuRegistryEnvelope {

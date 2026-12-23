@@ -190,6 +190,17 @@ fn the_identifier_must_be_an_https_url_on_the_default_port() {
         "names a port other than 443"
     );
 
+    for url in [
+        "https://id.example.com/01/0950 6000134352",
+        "https://id.example.com/01/09506000134352\n",
+        "https://id.example.com\\@other.example/01/09506000134352",
+    ] {
+        assert_eq!(
+            refused(url),
+            "contains a space, a control character or a backslash"
+        );
+    }
+
     for accepted in [
         "https://id.example.com/01/09506000134352",
         "https://id.example.com:443/01/09506000134352",

@@ -32,7 +32,7 @@ const SALT_BYTES: usize = 16;
 /// outright. And where it is absent, step 3.f would strip a revealed one, so the
 /// claim could never reach the caller anyway. Refused at every depth, which is
 /// what the independent implementation in the oracle does.
-const RESERVED: [&str; 3] = ["_sd", "...", "_sd_alg"];
+pub(super) const RESERVED: [&str; 3] = ["_sd", "...", "_sd_alg"];
 
 fn b64() -> base64::engine::general_purpose::GeneralPurpose {
     base64::engine::general_purpose::URL_SAFE_NO_PAD

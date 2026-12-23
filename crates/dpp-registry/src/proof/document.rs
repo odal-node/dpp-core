@@ -100,7 +100,11 @@ impl ProofOfRegistration {
     /// and the field is deliberately not in one.
     #[must_use]
     pub fn available_until(&self) -> DateTime<Utc> {
-        self.generated_at + Duration::days(AVAILABILITY_DAYS)
+        // The date is the registry's own statement. One at the end of the calendar has no
+        // day ninety days later.
+        self.generated_at
+            .checked_add_signed(Duration::days(AVAILABILITY_DAYS))
+            .unwrap_or(DateTime::<Utc>::MAX_UTC)
     }
 
     /// Whether the registry would still serve this proof at `now`.

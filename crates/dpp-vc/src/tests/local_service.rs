@@ -1,5 +1,5 @@
-//! `LocalIdentityService`: signing a passport and verifying it against the
-//! node's own DID document.
+//! `LocalIdentityService`: signing a passport and verifying it against its own DID
+//! document.
 
 use std::sync::Arc;
 

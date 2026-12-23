@@ -34,6 +34,15 @@ pub enum LegalEntityIdentifier {
 }
 
 impl LegalEntityIdentifier {
+    /// The scheme the value belongs to: `EUID`, or the one an [`Other`](Self::Other) names.
+    #[must_use]
+    pub fn scheme(&self) -> &str {
+        match self {
+            Self::Euid { .. } => "EUID",
+            Self::Other { scheme, .. } => scheme,
+        }
+    }
+
     /// The identifier value, whichever scheme it belongs to.
     #[must_use]
     pub fn value(&self) -> &str {

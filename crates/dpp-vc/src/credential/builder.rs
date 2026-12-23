@@ -28,6 +28,9 @@ fn dpp_terms() -> Value {
         "dpp": "https://schema.odal-node.io/dpp#",
         "DppAccessCredential": "dpp:DppAccessCredential",
         "role": "dpp:role",
+        // `CredentialRole::Custom` is an object, `{"custom": "refurbisher"}`. With no
+        // term for its key an expansion keeps the role and drops which one it is.
+        "custom": "dpp:customRole",
         "country": "dpp:country",
         "productGroups": "dpp:productGroups",
         "productCategories": "dpp:productCategories",

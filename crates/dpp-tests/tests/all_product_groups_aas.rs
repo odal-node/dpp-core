@@ -1737,7 +1737,7 @@ fn environment_fixture_path(product_group_key: &str) -> std::path::PathBuf {
 /// Every product group's public Environment matches its committed fixture.
 #[test]
 fn committed_environments_match_what_the_mappers_produce() {
-    let updating = std::env::var_os("UPDATE_AAS_FIXTURES").is_some();
+    let updating = std::env::var("UPDATE_AAS_FIXTURES").is_ok_and(|value| value == "1");
     let mut cases: Vec<(ProductGroup, ProductGroupData, &str)> = all_product_group_cases()
         .into_iter()
         .map(|(s, d, v, _)| (s, d, v))
