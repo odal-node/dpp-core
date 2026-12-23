@@ -8,7 +8,7 @@ use semver::Version;
 use super::validator::ProductGroupValidatorRegistry;
 use crate::catalog::ProductGroupCatalog;
 use crate::error::DppError;
-use crate::field_error::{FieldError, ValidationErrors};
+use crate::field_error::{FieldError, ValidationErrors, refuse_non_finite};
 use crate::passport::Passport;
 use crate::product_group::ProductGroupData;
 use crate::schemas::VersionedSchemaRegistry;
@@ -96,6 +96,9 @@ pub fn validate_product_group_data_with_registry(
             errors.extend(ve.errors);
         }
     } else {
+        errors.extend(refuse_non_finite(|wanted| {
+            product_group_data.numbers(wanted)
+        }));
         schema_errors(product_group_data, &mut errors);
         errors.extend(product_group_data.cross_field_errors());
     }

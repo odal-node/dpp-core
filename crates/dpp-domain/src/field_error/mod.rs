@@ -9,7 +9,9 @@
 //! checked direction and not cycles.
 
 mod error;
+mod finite;
 #[cfg(test)]
 mod tests;
 
 pub use error::{FieldError, ValidationErrors};
+pub(crate) use finite::{numbers, refuse_non_finite};

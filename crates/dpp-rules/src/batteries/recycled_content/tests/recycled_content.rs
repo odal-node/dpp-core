@@ -186,10 +186,15 @@ fn industrial_is_covered_only_above_two_kwh() {
         art8_category_for("industrial", None),
         Art8Category::NotCovered
     );
-    // A non-finite capacity cannot demonstrate the threshold is met.
+    // What is not a number cannot demonstrate the threshold is met.
     assert_eq!(
         art8_category_for("industrial", Some(f64::NAN)),
         Art8Category::NotCovered
+    );
+    // The scope of the passport says the same of an infinite capacity.
+    assert_eq!(
+        art8_category_for("industrial", Some(f64::INFINITY)),
+        Art8Category::IndustrialEvSli
     );
 }
 

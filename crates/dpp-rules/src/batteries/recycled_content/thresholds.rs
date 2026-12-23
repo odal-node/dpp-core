@@ -224,7 +224,8 @@ pub fn art8_category_for(battery_type: &str, capacity_kwh: Option<f64>) -> Art8C
     } else if eq("lmt") {
         Art8Category::Lmt
     } else if eq("industrial") {
-        if capacity_kwh.is_some_and(|k| k.is_finite() && k > 2.0) {
+        // As `passport_scope` has it: NaN is above nothing, and an infinite capacity is.
+        if capacity_kwh.is_some_and(|k| k > 2.0) {
             Art8Category::IndustrialEvSli
         } else {
             Art8Category::NotCovered

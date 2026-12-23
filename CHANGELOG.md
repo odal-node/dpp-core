@@ -66,6 +66,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   written back as `Other`. `ProjectionError::UnmappedChemistry` names it in `code`. **Migration:** match
   on `Other(_)`. (#887)
 
+- **A JAdES signature cannot be assembled from an empty signature value.** A signing service that
+  answered with nothing left `header.payload.` with the type of a signature. `PreparedJades::assemble`
+  returns a `Result`, and takes `&self`, so a refusal costs nothing. It and
+  `assemble_with_unprotected_header` return the new `JadesAssemblyError`. **Migration:** handle the
+  error. (#902)
+
+- **A number that is infinite or not a number is refused.** JSON has no such number, so it was written
+  as `null`, and validation took the field for one left out. `Passport::validate` and
+  `validate_product_group_data` name each. Data that arrives as JSON cannot hold one, so this meets
+  only a program that computes its figures. An infinite capacity is above 2 kWh for Art. 8 of
+  Regulation (EU) 2023/1542 too, as it was for the passport. **Migration:** leave the field out. (#902)
+
+- **A date in the AAS export has the type of a date.** Every one was `xs:string`, which a reader cannot
+  tell from text. A calendar date is `xs:date` and an instant `xs:dateTime`, and the values are
+  unchanged. `AasDataType` gains `Date`. **Migration:** match on the new variant, and expect the types
+  of `manufacturingDate`, `placedOnMarketDate`, `putIntoServiceDate`, `recordedAt`,
+  `firmwareUpdateUntil`, `financialYearStart` and `financialYearEnd`. (#902)
+
 - **A selective disclosure cannot hide a member under a reserved name.** `sd_jwt::conceal_elements`
   returns a `Result`. It refuses an element that reads as a placeholder, and `conceal` a member named
   `_sd`, `_sd_alg` or `...`. A holder would have received a credential that no verifier reads. An

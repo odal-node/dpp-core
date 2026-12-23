@@ -21,11 +21,11 @@
 //!
 //! ```text
 //! CHECK_JOSE_ORACLE_ISSUED=target/jose-oracle/issued.json \
-//!   cargo test -p dpp-vc --lib jose::tests::oracle::reverse
+//!   cargo test -p dpp-vc --lib jose::tests::oracle::reverse -- --include-ignored
 //! ```
 //!
-//! Without the variable the first test does nothing, because there is no file to
-//! read. The second runs regardless: it builds a file of the same shape from this
+//! The first test is ignored otherwise, because there is no file to read, and fails
+//! without the variable. The second runs regardless: it builds a file of the same shape from this
 //! crate's own tokens and their high-S twins, and shows that the check accepts it
 //! and fails on each way a file can be wrong, so a green run of the first means
 //! something.
@@ -216,10 +216,10 @@ fn tally(
 }
 
 #[test]
+#[ignore = "reads what another implementation issued, from the file CHECK_JOSE_ORACLE_ISSUED names"]
 fn what_an_independent_library_signed_reads_back_here() {
-    let Some(given) = std::env::var_os("CHECK_JOSE_ORACLE_ISSUED") else {
-        return;
-    };
+    let given = std::env::var_os("CHECK_JOSE_ORACLE_ISSUED")
+        .expect("CHECK_JOSE_ORACLE_ISSUED names the file");
     // Tests run in the crate directory, so a relative path is read from the
     // workspace root, where `emit` writes and where the command is run from.
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

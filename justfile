@@ -178,6 +178,9 @@ relock:
 # Package every publishable crate and verify each one builds from its packaged
 # form, the way crates.io receives it.
 #
+# The script gives each run a build folder of its own. In one that was used before, cargo
+# checks the crates of the run before.
+#
 # Nothing else runs `cargo package`. A crate that cannot be packaged, such as one
 # whose `include_str!` reaches outside its directory, fails only inside
 # cargo-release, which publishes crates one at a time: the crates before it would
@@ -192,7 +195,7 @@ relock:
 # present at that point are its own. CI checks out a clean tree, so the flag changes
 # nothing there.
 package-check:
-    cargo package --allow-dirty --workspace --exclude dpp-tests --exclude dpp-benches
+    bash scripts/package-check.sh
 
 # Check the public API against the last published release.
 #
@@ -330,6 +333,7 @@ release-checks-self-test:
     bash scripts/release-image-check.test.sh
     bash scripts/release-tag-check.test.sh
     bash scripts/release-crates-check.test.sh
+    bash scripts/package-check.test.sh
 
 # A released schema version changes only in its prose. The reasons are in the
 # script; the self-test proves it refuses every other change.

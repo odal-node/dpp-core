@@ -397,7 +397,7 @@
         {
           "modelType": "Property",
           "idShort": "firmwareUpdateUntil",
-          "valueType": "xs:string",
+          "valueType": "xs:dateTime",
           "value": "2031-06-30T00:00:00+00:00"
         }
       ]

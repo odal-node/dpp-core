@@ -38,7 +38,7 @@ fn assert_jades_curve_signs_and_verifies(fixture: &str, algorithm: &str, signatu
         signature_len,
         "the JOSE algorithm uses its expected signature width"
     );
-    let jades = prepared.clone().assemble(&raw_signature);
+    let jades = prepared.assemble(&raw_signature).expect("assembles");
     let parts: Vec<_> = jades.as_str().split('.').collect();
     assert_eq!(parts.len(), 3, "B-B JAdES is compact JWS");
     assert_eq!(

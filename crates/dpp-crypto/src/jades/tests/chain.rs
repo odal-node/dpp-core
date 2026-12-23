@@ -53,7 +53,7 @@ fn x5c_carries_the_chain_in_order() {
         ..header()
     };
     let prepared = prepare(&h, b"payload").expect("prepares");
-    let decoded = decode_header(prepared.assemble(&[0u8; 64]).as_str());
+    let decoded = decode_header(prepared.assemble(&[0u8; 64]).expect("assembles").as_str());
     assert_eq!(
         decoded["x5c"],
         serde_json::json!(["c3ViamVjdA==", "aXNzdWVy"]),
@@ -84,14 +84,14 @@ fn the_thumbprint_is_the_sha256_of_the_der() {
 fn content_type_is_optional_and_emitted_when_present() {
     let plain = prepare(&header(), b"p").expect("prepares");
     assert!(
-        decode_header(plain.assemble(&[0u8; 64]).as_str())
+        decode_header(plain.assemble(&[0u8; 64]).expect("assembles").as_str())
             .get("cty")
             .is_none()
     );
 
     let typed = prepare(&header().with_content_type("json"), b"p").expect("prepares");
     assert_eq!(
-        decode_header(typed.assemble(&[0u8; 64]).as_str())["cty"],
+        decode_header(typed.assemble(&[0u8; 64]).expect("assembles").as_str())["cty"],
         "json"
     );
 }

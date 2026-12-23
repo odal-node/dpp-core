@@ -134,10 +134,10 @@ jobs:
         run: node .github/oracle/sdjwt/issue.mjs
 
       - name: Read what it issued
-        run: CHECK_SDJWT_ORACLE_ISSUED=target/sdjwt-oracle/issued.json cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse
+        run: CHECK_SDJWT_ORACLE_ISSUED=target/sdjwt-oracle/issued.json cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse -- --include-ignored
 
       - name: Verify the credentials it issued
-        run: CHECK_SDJWT_VC_ORACLE_ISSUED=target/sdjwt-oracle/issued-vc.json cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus what_an_independent
+        run: CHECK_SDJWT_VC_ORACLE_ISSUED=target/sdjwt-oracle/issued-vc.json cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus what_an_independent -- --include-ignored
 
       # Same seeds, same bytes. A difference means the library changed what it
       # issues, which is worth knowing before it is a failure.
@@ -213,11 +213,11 @@ jobs:
 
       - name: Read what it issued
         if: ${{ !cancelled() && steps.kt-issue.outcome == 'success' }}
-        run: CHECK_SDJWT_ORACLE_ISSUED=target/sdjwt-oracle/issued-kotlin.json cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse
+        run: CHECK_SDJWT_ORACLE_ISSUED=target/sdjwt-oracle/issued-kotlin.json cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse -- --include-ignored
 
       - name: Verify the credentials it issued
         if: ${{ !cancelled() && steps.kt-issue.outcome == 'success' }}
-        run: CHECK_SDJWT_VC_ORACLE_ISSUED=target/sdjwt-oracle/issued-kotlin-vc.json cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus what_an_independent
+        run: CHECK_SDJWT_VC_ORACLE_ISSUED=target/sdjwt-oracle/issued-kotlin-vc.json cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus what_an_independent -- --include-ignored
 
       # What failed, in a form that can be read without rerunning anything.
       - name: Keep the corpus

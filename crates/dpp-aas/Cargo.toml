@@ -16,13 +16,11 @@ name = "dpp_aas"
 path = "src/lib.rs"
 
 [dependencies]
+chrono     = { workspace = true }
 dpp-domain = { workspace = true }
 dpp-vocab  = { workspace = true }
 serde      = { workspace = true }
 serde_json = { workspace = true }
-
-[dev-dependencies]
-chrono = { workspace = true }
 
 [lints]
 workspace = true

@@ -79,5 +79,9 @@ pub trait BackupCopyPort: Send + Sync {
     ///
     /// Used as a failover when the originating operator's infrastructure
     /// is unreachable. Returns `None` if the provider has no record.
+    ///
+    /// A copy of an older schema version is written in another way by the types of today
+    /// than it was signed in, so its own JSON does not match its signatures. What proves it
+    /// is the document inside a signature, which is the passport as it was signed.
     async fn retrieve(&self, passport_id: PassportId) -> Result<Option<Passport>, DppError>;
 }

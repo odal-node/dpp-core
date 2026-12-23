@@ -1,11 +1,13 @@
 use dpp_domain::BatteryData;
 
 use crate::builder::AasError;
-use crate::mapper::members;
-use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
+use crate::mapper::{members, set_value_type};
+use crate::model::{
+    AasCollection, AasDataType, AasReference, AasSemId, AasSubmodel, AasSubmodelElement,
+};
 use crate::property::{
-    double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
-    string_property,
+    date_property, date_time_property, double_property, enum_wire_str, integer_property,
+    multi_language_property, opt_enum_wire_str, string_property,
 };
 use crate::semantic_ids;
 use crate::templates::SubmodelTemplate;
@@ -139,9 +141,10 @@ pub(super) fn build_battery_submodel(
     // `expectedLifetime` and `stateOfHealth` are in none of those categories: both are
     // measurements of the battery and belong in a technical snapshot. They project with
     // every member they state.
-    elements.extend(members(b, |key| {
-        matches!(key, "expectedLifetime" | "stateOfHealth")
-    }));
+    let mut measured = members(b, |key| matches!(key, "expectedLifetime" | "stateOfHealth"));
+    set_value_type(&mut measured, "putIntoServiceDate", &AasDataType::Date);
+    set_value_type(&mut measured, "recordedAt", &AasDataType::DateTime);
+    elements.extend(measured);
     push_opt_double!(b.minimal_voltage_v, "minimalVoltageV");
     push_opt_double!(b.maximum_voltage_v, "maximumVoltageV");
     push_opt_double!(b.original_power_capability_w, "originalPowerCapabilityW");
@@ -193,11 +196,7 @@ pub(super) fn build_battery_submodel(
     push_opt_str!(b.battery_passport_number, "batteryPassportNumber");
     push_opt_str!(b.manufacturing_place, "manufacturingPlace");
     if let Some(when) = b.manufacturing_date {
-        elements.push(string_property(
-            "manufacturingDate",
-            &when.to_rfc3339(),
-            None,
-        ));
+        elements.push(date_time_property("manufacturingDate", when));
     }
 
     // Annex VI Part A points 8 and 9, and the Annex XIII point 1 conditions
@@ -268,11 +267,7 @@ pub(super) fn build_battery_submodel(
         ));
     }
     if let Some(date) = b.placed_on_market_date {
-        elements.push(string_property(
-            "placedOnMarketDate",
-            &date.to_string(),
-            None,
-        ));
+        elements.push(date_property("placedOnMarketDate", date));
     }
 
     // Annex XIII point 1(h), (i) and (l) each attach a temperature range to a

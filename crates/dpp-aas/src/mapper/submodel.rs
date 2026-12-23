@@ -1,6 +1,6 @@
 //! Maps passport data onto an AAS submodel.
 
-use crate::model::{AasCollection, AasSemId, AasSubmodel, AasSubmodelElement};
+use crate::model::{AasCollection, AasDataType, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{boolean_property, double_property, integer_property, string_property};
 
 /// Map a raw JSON payload to a single AAS Submodel.
@@ -44,6 +44,28 @@ pub(crate) fn members<T: serde::Serialize>(
             .map(|(key, value)| json_value_to_element(key, value))
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// Gives the properties called `name`, at any depth of `elements`, the type `value_type`.
+///
+/// For what [`members`] wrote: a date is text in JSON, so the generic mapper cannot tell
+/// one from a text that reads like a date. The mapper of the type can.
+pub(crate) fn set_value_type(
+    elements: &mut [AasSubmodelElement],
+    name: &str,
+    value_type: &AasDataType,
+) {
+    for element in elements {
+        match element {
+            AasSubmodelElement::Property(property) if property.id_short == name => {
+                property.value_type = value_type.clone();
+            }
+            AasSubmodelElement::SubmodelElementCollection(collection) => {
+                set_value_type(&mut collection.value, name, value_type);
+            }
+            _ => {}
+        }
     }
 }
 
