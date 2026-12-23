@@ -59,13 +59,6 @@ impl DppProductGroupPlugin for BatteryPlugin {
     ) -> Result<PluginResult, PluginError> {
         todo!("compliance determination")
     }
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<serde_json::Value, PluginError> {
-        todo!("the product group payload")
-    }
 }
 
 // Exactly once, at the crate root:

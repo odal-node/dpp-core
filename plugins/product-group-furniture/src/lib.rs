@@ -12,7 +12,6 @@ use dpp_plugin_sdk::traits::{
     PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num};
-use serde_json::Value;
 
 #[derive(Default)]
 struct FurniturePlugin;
@@ -66,15 +65,6 @@ impl DppProductGroupPlugin for FurniturePlugin {
                 METRIC_RECYCLED_CONTENT_PCT,
                 num(input, "recycledContentPct"),
             ))
-    }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
     }
 }
 

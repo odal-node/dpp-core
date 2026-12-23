@@ -82,16 +82,4 @@ pub trait DppProductGroupPlugin: Send + Sync {
         input: &PluginInput,
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError>;
-
-    /// Generate a passport-ready product group data JSON payload.
-    ///
-    /// Applies any normalisation or enrichment required by the product group schema
-    /// (e.g. rounding, unit conversion). The output is stored verbatim in the DPP.
-    /// Takes `input` by value — a pass-through implementation returns it
-    /// directly instead of cloning.
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<serde_json::Value, PluginError>;
 }

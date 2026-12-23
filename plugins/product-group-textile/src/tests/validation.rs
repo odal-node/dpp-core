@@ -2,7 +2,7 @@
 
 use super::super::*;
 use dpp_plugin_sdk::traits::PluginComplianceStatus;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn textile() -> Value {
     json!({

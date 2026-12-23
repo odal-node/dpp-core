@@ -33,7 +33,6 @@ write no interface code and handle no memory.
 
 ```rust
 use dpp_plugin_sdk::{export_plugin, traits::*};
-use serde_json::Value;
 
 #[derive(Default)]
 struct MyPlugin;
@@ -43,7 +42,6 @@ impl DppProductGroupPlugin for MyPlugin {
     fn schema_version_range(&self) -> SchemaVersionRange { /* supported schema versions */ }
     fn validate_input(&self, input: &PluginInput, context: &PluginContext) -> Result<(), PluginError> { /* field checks */ }
     fn calculate_metrics(&self, input: &PluginInput, context: &PluginContext) -> Result<PluginResult, PluginError> { /* metrics */ }
-    fn generate_passport(&self, input: PluginInput, context: &PluginContext) -> Result<Value, PluginError> { /* normalise */ }
 }
 
 export_plugin!(MyPlugin);

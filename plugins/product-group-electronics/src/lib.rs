@@ -17,7 +17,6 @@ use dpp_plugin_sdk::traits::{
     PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of};
-use serde_json::Value;
 
 #[derive(Default)]
 struct ElectronicsPlugin;
@@ -98,15 +97,6 @@ impl DppProductGroupPlugin for ElectronicsPlugin {
             .maybe_metric(METRIC_CO2E_SCORE, co2e)
             .maybe_metric(METRIC_REPAIRABILITY_INDEX, repair)
             .maybe_metric(METRIC_RECYCLED_CONTENT_PCT, recycled))
-    }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
     }
 }
 

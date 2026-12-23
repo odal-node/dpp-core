@@ -99,15 +99,6 @@ impl DppProductGroupPlugin for DetergentPlugin {
         };
         Ok(PluginResult::new(status).maybe_metric(METRIC_CO2E_SCORE, num(input, "co2ePerUnitKg")))
     }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
-    }
 }
 
 export_plugin!(DetergentPlugin);

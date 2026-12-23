@@ -108,7 +108,6 @@ in [`wit/plugin.wit`](../../crates/dpp-plugin-traits/wit/plugin.wit), and
 | `describe` | nothing | who the plugin is, the product group it serves, the schema versions it accepts |
 | `validate` | product data, context | nothing, or every field that is wrong |
 | `calculate-metrics` | product data, context | an assessment: status, metrics, violations, warnings |
-| `generate-passport` | product data, context | the product data to store |
 
 Product data is JSON text, because the product group's JSON schema is what defines its
 shape. Everything else is typed, so a host reads fields and not text.
@@ -219,7 +218,7 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
    dependencies from the plugin workspace), and add the directory to `members` in
    `plugins/Cargo.toml`.
 2. Define a unit struct, implement `DppProductGroupPlugin` (`plugin_identity`,
-   `schema_version_range`, `validate_input`, `calculate_metrics`, `generate_passport`),
+   `schema_version_range`, `validate_input`, `calculate_metrics`),
    and call `export_plugin!(MyPlugin)` once. The descriptor a host reads is built from the
    first two.
 3. Declare the schema versions `validate_input` accepts in `schema_version_range`. A host

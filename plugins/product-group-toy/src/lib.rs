@@ -63,15 +63,6 @@ impl DppProductGroupPlugin for ToyPlugin {
         };
         Ok(PluginResult::new(status))
     }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
-    }
 }
 
 export_plugin!(ToyPlugin);

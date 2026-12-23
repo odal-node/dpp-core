@@ -1,7 +1,7 @@
 //! Tests of the `product-group-electronics` module: validation.
 
 use super::super::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn base() -> Value {
     json!({

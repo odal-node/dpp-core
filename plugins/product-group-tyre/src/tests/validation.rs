@@ -1,7 +1,7 @@
 //! Tests of the `product-group-tyre` module: validation.
 
 use super::super::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn valid() -> Value {
     json!({

@@ -115,25 +115,6 @@ fn out_of_range_metrics_are_rejected() {
 }
 
 #[test]
-fn generate_passport_returns_the_validated_input_and_refuses_invalid_input() {
-    let d = valid();
-    assert_eq!(
-        MattressPlugin
-            .generate_passport(d.clone(), &PluginContext::default())
-            .unwrap(),
-        d
-    );
-
-    let mut bad = valid();
-    bad["countryOfOrigin"] = json!("xx");
-    assert!(
-        MattressPlugin
-            .generate_passport(bad, &PluginContext::default())
-            .is_err()
-    );
-}
-
-#[test]
 fn the_plugin_names_the_group_it_serves_and_reports_the_artifact_version() {
     let identity = MattressPlugin.plugin_identity();
     assert_eq!(identity.product_group, "mattress");

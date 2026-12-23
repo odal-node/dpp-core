@@ -8,7 +8,6 @@ use dpp_plugin_sdk::traits::{
     SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::Validator;
-use serde_json::Value;
 
 #[derive(Default)]
 struct TextilePlugin;
@@ -63,15 +62,6 @@ impl DppProductGroupPlugin for TextilePlugin {
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
         Ok(fibre_composition::calculate(input))
-    }
-
-    fn generate_passport(
-        &self,
-        input: PluginInput,
-        context: &PluginContext,
-    ) -> Result<Value, PluginError> {
-        self.validate_input(&input, context)?;
-        Ok(input)
     }
 }
 

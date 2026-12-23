@@ -207,32 +207,6 @@ fn an_assessment_is_the_same_each_time_and_uses_little() {
     }
 }
 
-fn store(plugin: &Plugin, data: &str, schema_version: Option<&str>) -> Result<String, PluginError> {
-    plugin
-        .call(|guest, store| guest.call_generate_passport(store, data, &context(schema_version)))
-        .expect("generate-passport answers and does not trap")
-        .0
-}
-
-/// The context comes beside the data, so none of it is in what is stored.
-#[test]
-fn the_data_to_store_is_the_data_that_came_in() {
-    for group in product_groups() {
-        let plugin = load(&group);
-        for (version, data) in documents(&group) {
-            if plugin.descriptor.check_schema_version(&version).is_err() {
-                continue;
-            }
-            let stored = store(&plugin, &data, Some(&version))
-                .unwrap_or_else(|e| panic!("{group} {version}: {e:?}"));
-            let json = |text: &str| -> serde_json::Value {
-                serde_json::from_str(text).expect("JSON text")
-            };
-            assert_eq!(json(&stored), json(&data), "{group} {version}");
-        }
-    }
-}
-
 /// Data a host should never send gets an answer and does not stop the plugin.
 #[test]
 fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
@@ -258,10 +232,6 @@ fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
             );
             let (assessed, _) = assess(&plugin, data);
             assert!(matches!(assessed, Err(PluginError::InvalidInput(_))));
-            assert!(matches!(
-                store(&plugin, data, None),
-                Err(PluginError::InvalidInput(_))
-            ));
         }
         for data in not_product_data {
             assert!(
@@ -272,7 +242,6 @@ fn input_that_makes_no_sense_is_refused_and_does_not_trap() {
                 "{group}: {data}"
             );
             assert!(assess(&plugin, data).0.is_err(), "{group}: {data}");
-            assert!(store(&plugin, data, None).is_err(), "{group}: {data}");
         }
     }
 }
