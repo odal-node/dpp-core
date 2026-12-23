@@ -23,12 +23,15 @@ impl DppProductGroupPlugin for ConstructionPlugin {
             name: "Odal Node Construction Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU CPR 2024/3110 construction product validation",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
-            min_version: "1.0.0".into(),
+            min_version: "1.2.0".into(),
             max_version: "1.2.0".into(),
         }
     }

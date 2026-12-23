@@ -358,7 +358,7 @@ identifiers today, so no IDTA conformance is claimed.
 
 ## dpp-plugin-traits: Wasm plugin ABI
 
-Types for the host and guest contract. Uses `std` types (`String`, `Vec`, `HashMap`), so
+Types for the host and guest contract. Uses `std` types (`String`, `Vec`, `BTreeMap`), so
 it is not `no_std`. Product group plugins compiled to `wasm32-wasip1` implement this ABI,
 which `dpp-plugin-sdk`'s `export_plugin!` macro generates:
 

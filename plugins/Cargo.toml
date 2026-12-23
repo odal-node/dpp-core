@@ -38,6 +38,9 @@ members = [
 version = "0.25.0"
 edition = "2024"
 license = "Apache-2.0"
+# Who these plugins say made them: each passes the three to its identity.
+authors = ["Odal Node <dev@odal-node.io>"]
+homepage = "https://github.com/odal-node/dpp-core"
 # Never published: they are built to Wasm and loaded by a host. Said here so that
 # `cargo deny`, which tells a private crate from a published one by this field,
 # applies its path-dependency rule to them as the private crates they are.

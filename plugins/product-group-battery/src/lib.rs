@@ -45,13 +45,18 @@ impl DppProductGroupPlugin for BatteryPlugin {
             name: "Odal Node Battery Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU Battery Regulation 2023/1542 structural validation and metrics",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 
-    // Battery schema ships as v1.0.0 through v2.12.0 (Annex XIII + Annex VII).
+    // From v2.7.0, the first version that carries `productIdentifier`, which
+    // `validate_input` requires. An older document is brought up to the current
+    // version before it gets here.
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
-            min_version: "1.0.0".into(),
+            min_version: "2.7.0".into(),
             max_version: "2.12.0".into(),
         }
     }

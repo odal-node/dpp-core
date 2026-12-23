@@ -15,12 +15,27 @@ pub struct PluginFieldError {
     pub message: String,
 }
 
+impl std::fmt::Display for PluginFieldError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {} ({})", self.field, self.message, self.code)
+    }
+}
+
+/// Each failure as `field: message (code)`, in the order the plugin reported them.
+fn listed(errors: &[PluginFieldError]) -> String {
+    errors
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 #[derive(Debug, Clone, Error, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum PluginError {
     #[error("invalid input: {0}")]
     InvalidInput(String),
-    #[error("validation errors: {0:?}")]
+    #[error("validation errors: {}", listed(.0))]
     ValidationErrors(Vec<PluginFieldError>),
     #[error("calculation failed: {0}")]
     Calculation(String),

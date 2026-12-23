@@ -6,7 +6,7 @@
 //!
 //! Data crosses the host/guest boundary as JSON strings over a shared-memory
 //! slice, so the low-level ABI itself is just integer pointer/length pairs.
-//! (The crate uses `std` types — `String`, `Vec`, `HashMap` — so it is not
+//! (The crate uses `std` types — `String`, `Vec`, `BTreeMap` — so it is not
 //! `no_std`.)
 //!
 //! ## Versioning

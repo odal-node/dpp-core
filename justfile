@@ -552,7 +552,7 @@ build-plugin PLUGIN:
     # The product-group plugins share one workspace (plugins/Cargo.toml), so cargo
     # writes here — not to plugins/product-group-<name>/target, which older layouts
     # left behind and which a consumer globbing for *.wasm will happily find.
-    ART="${ROOT_DIR}/plugins/target/wasm32-wasip1/release/sector_${PLUGIN_NAME}.wasm"
+    ART="${ROOT_DIR}/plugins/target/wasm32-wasip1/release/product_group_${PLUGIN_NAME}.wasm"
     if [ ! -f "$ART" ]; then
         echo "ERROR: cargo reported success but $ART does not exist."
         exit 3

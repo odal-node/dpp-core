@@ -20,8 +20,7 @@ pub struct PluginMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Plugin author or organisation.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
+    pub author: String,
     /// URL for plugin documentation or source code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub homepage: Option<String>,

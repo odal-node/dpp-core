@@ -24,12 +24,15 @@ impl DppProductGroupPlugin for TyrePlugin {
             name: "Odal Node Tyre Plugin",
             version: env!("CARGO_PKG_VERSION"),
             description: "EU 2020/740 tyre labelling validation",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
         }
     }
 
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
-            min_version: "1.0.0".into(),
+            min_version: "1.1.0".into(),
             max_version: "1.1.0".into(),
         }
     }

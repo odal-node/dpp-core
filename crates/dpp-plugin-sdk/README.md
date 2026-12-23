@@ -30,7 +30,7 @@ struct BatteryPlugin;
 
 impl DppProductGroupPlugin for BatteryPlugin {
     fn plugin_identity(&self) -> PluginIdentity {
-        todo!("product group key, plugin name and semantic version")
+        todo!("product group key, name and version, and whose plugin it is")
     }
     fn schema_version_range(&self) -> SchemaVersionRange {
         todo!("the schema versions this plugin accepts")
@@ -67,7 +67,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
 ```
 
 `require_gtin` is still correct for a bare GS1 field, and `require_product_identifier`
-uses it for the scheme 1 branch. An unrecognised scheme is refused rather than skipped,
+applies the same check to the scheme 1 branch. An unrecognised scheme is refused rather than skipped,
 because an unmapped scheme string is where an invented identifier would otherwise pass
 unexamined.
 

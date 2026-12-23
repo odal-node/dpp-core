@@ -16,17 +16,15 @@
 //! that let them drift, so the correction has the same shelf life as the last
 //! one unless something holds it.
 //!
-//! # Why a wrong value is currently invisible
+//! # Why a wrong value stays invisible
 //!
-//! The range is read by nothing at dispatch: the host calls
-//! `check_compatibility(…, None, …)` and a `None` schema version skips the
-//! check entirely. That is precisely why ten wrong bounds across ten crates
-//! went unnoticed — a value nothing reads cannot fail.
+//! The range is a claim to the host, and only a host that checks it before
+//! dispatch ever finds one wrong. Such a host then refuses passports the plugin
+//! could have assessed, or hands over ones it refuses. Nothing in this workspace
+//! dispatches to a plugin, so nothing here would notice either.
 //!
-//! So this is a trap rather than a live defect, and it is worth closing *while*
-//! it is one. The day dispatch-time schema enforcement is switched on, ten
-//! stale bounds become ten wrong answers, and which way each is wrong decides
-//! whether it refuses a valid passport or accepts one it cannot handle.
+//! The upper bound is held here. The lower bound has to be a version that exists;
+//! whether the plugin accepts that version is a question only running it answers.
 //!
 //! # Why the source is read as text
 //!
@@ -195,10 +193,8 @@ fn every_plugin_declares_the_schema_versions_its_group_ships() {
         problems.is_empty(),
         "\nA plugin's declared schema range disagrees with the schemas its \
          product group ships:\n\n  {}\n\n\
-         Nothing reads this range at dispatch today — the host passes `None` \
-         and the check is skipped — so a wrong value fails nothing until \
-         schema enforcement is switched on, and then fails everything at \
-         once.\n",
+         A host that checks the range before dispatch refuses valid passports \
+         on a bound that is too low.\n",
         problems.join("\n  ")
     );
 
