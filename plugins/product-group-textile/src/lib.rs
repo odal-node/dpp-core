@@ -4,7 +4,7 @@ mod fibre_composition;
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
-    DppProductGroupPlugin, PluginError, PluginIdentity, PluginInput, PluginResult,
+    DppProductGroupPlugin, PluginContext, PluginError, PluginIdentity, PluginInput, PluginResult,
     SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::Validator;
@@ -34,7 +34,11 @@ impl DppProductGroupPlugin for TextilePlugin {
         }
     }
 
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> {
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        _context: &PluginContext,
+    ) -> Result<(), PluginError> {
         Validator::new(input)
             // 🚨 Textile never asked for a bare `gtin`, so when every other
             // plugin's `require_gtin` had to be replaced by this call, this
@@ -52,13 +56,21 @@ impl DppProductGroupPlugin for TextilePlugin {
             .finish()
     }
 
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> {
-        self.validate_input(input)?;
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
+        self.validate_input(input, context)?;
         Ok(fibre_composition::calculate(input))
     }
 
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> {
-        self.validate_input(&input)?;
+    fn generate_passport(
+        &self,
+        input: PluginInput,
+        context: &PluginContext,
+    ) -> Result<Value, PluginError> {
+        self.validate_input(&input, context)?;
         Ok(input)
     }
 }

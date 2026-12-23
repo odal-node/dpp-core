@@ -21,8 +21,7 @@ The domain is pure Rust functions and trait definitions. Every external dependen
 - the domain is tested with in-memory implementations, without containers or network
   calls;
 - any infrastructure component can be replaced without touching regulatory logic;
-- the same domain code compiles to native targets, `wasm32-unknown-unknown` and
-  `wasm32-wasip1`.
+- the same domain code compiles to native targets and `wasm32-unknown-unknown`.
 
 ---
 

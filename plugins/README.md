@@ -16,20 +16,20 @@ key. One product group, one plugin, many product categories. See
 ## Build
 
 ```bash
-rustup target add wasm32-wasip1
+rustup target add wasm32-unknown-unknown
 just build-plugins
 ```
 
 The plugins share one workspace (`plugins/Cargo.toml`), separate from the library
-workspace because they compile to `wasm32-wasip1`. Cargo writes the artifacts to
-`plugins/target/wasm32-wasip1/release/product_group_<name>.wasm`. How a host locates and
+workspace because they compile to WebAssembly components. Cargo writes the artifacts to
+`plugins/target/wasm32-unknown-unknown/release/product_group_<name>.wasm`. How a host locates and
 loads them is up to that host; check its documentation for the file name it expects.
 
 ## Write a plugin
 
 A plugin implements `DppProductGroupPlugin` from `dpp-plugin-traits` and calls
-`export_plugin!` once. The macro generates the whole Wasm ABI, so you never write
-`alloc`, `dealloc` or output structs by hand.
+`export_plugin!` once, which makes the crate a component that exports the contract. You
+write no interface code and handle no memory.
 
 ```rust
 use dpp_plugin_sdk::{export_plugin, traits::*};
@@ -41,15 +41,16 @@ struct MyPlugin;
 impl DppProductGroupPlugin for MyPlugin {
     fn plugin_identity(&self) -> PluginIdentity { /* product group key, name, version, licence, author */ }
     fn schema_version_range(&self) -> SchemaVersionRange { /* supported schema versions */ }
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> { /* field checks */ }
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> { /* metrics */ }
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> { /* normalise */ }
-    // meta()/capabilities() default to PluginIdentity + schema_version_range() above.
-    // Override them only if this plugin needs other values.
+    fn validate_input(&self, input: &PluginInput, context: &PluginContext) -> Result<(), PluginError> { /* field checks */ }
+    fn calculate_metrics(&self, input: &PluginInput, context: &PluginContext) -> Result<PluginResult, PluginError> { /* metrics */ }
+    fn generate_passport(&self, input: PluginInput, context: &PluginContext) -> Result<Value, PluginError> { /* normalise */ }
 }
 
 export_plugin!(MyPlugin);
 ```
+
+`context` is what the host knows and the data does not state: the date whose law governs the
+product, the schema version of the data, and whether a passport obligation is in force.
 
 **Inside this repository:** add `plugins/product-group-<name>/`, copy
 `product-group-battery/Cargo.toml` (it inherits version, edition, licence and
@@ -76,26 +77,29 @@ dpp-plugin-sdk = "0.25.0"
 serde_json     = "1"
 ```
 
+Then select the linker that writes a component. It comes with Rust. In
+`.cargo/config.toml`:
+
+```toml
+[target.wasm32-unknown-unknown]
+linker = "wasm-component-ld"
+```
+
+Build with `cargo build --target wasm32-unknown-unknown --release`. A host loads nothing
+else: without the linker setting the result is a plain module, and a WASI target makes a
+component that asks for files, clocks and a terminal, which a plugin may not.
+
 Plugins must stay free of I/O and async runtimes: no `tokio`, `reqwest`, `sqlx` or
 similar anywhere in the dependency tree, including for tests.
 
-## Generated ABI
+## The contract
 
-| Symbol | Signature | Returns (JSON) |
-|--------|-----------|----------------|
-| `alloc` | `(len: u32) -> u32` | pointer to `len` bytes |
-| `dealloc` | `(ptr: u32, len: u32)` | nothing |
-| `metadata` | `() -> u64` | `PluginMeta` |
-| `describe` | `() -> u64` | `PluginCapabilities` (a host runs `check_compatibility` before dispatch) |
-| `validate` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": null }` or `{ "error": … }`) |
-| `calculate_metrics` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": PluginResult }`) |
-| `generate_passport` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": payload }`) |
-
-Each `-> u64` packs the output as `(out_ptr << 32) | out_len`. Input and output are UTF-8
-JSON in linear memory.
+A plugin exports one typed interface, `odal:plugin/product-group`, and imports nothing. The
+interface is in [`wit/plugin.wit`](../crates/dpp-plugin-traits/wit/plugin.wit), and
+[PLUGIN-HOST.md](../docs/architecture/PLUGIN-HOST.md) says what a host does with it.
 
 ## Plugins in this directory
 
 `product-group-aluminium`, `-battery`, `-construction`, `-detergent`, `-electronics`,
 `-furniture`, `-mattress`, `-steel`, `-textile`, `-toy` and `-tyre`. Every one uses the
-SDK; none uses the older hand-written ABI.
+SDK.

@@ -8,8 +8,8 @@
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
-    DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginError,
-    PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginContext,
+    PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of, threshold_status};
 use serde_json::{Value, json};
@@ -37,7 +37,11 @@ impl DppProductGroupPlugin for SteelPlugin {
         }
     }
 
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> {
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        _context: &PluginContext,
+    ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
             .require_non_negative("co2ePerTonneSteel")
@@ -51,8 +55,12 @@ impl DppProductGroupPlugin for SteelPlugin {
             .finish()
     }
 
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> {
-        self.validate_input(input)?;
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
+        self.validate_input(input, context)?;
         let co2e = num(input, "co2ePerTonneSteel");
         let recycled = num(input, "recycledScrapContentPct");
         let route = str_of(input, "productionRoute").unwrap_or("");
@@ -74,8 +82,12 @@ impl DppProductGroupPlugin for SteelPlugin {
             })))
     }
 
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> {
-        self.validate_input(&input)?;
+    fn generate_passport(
+        &self,
+        input: PluginInput,
+        context: &PluginContext,
+    ) -> Result<Value, PluginError> {
+        self.validate_input(&input, context)?;
         Ok(input)
     }
 }

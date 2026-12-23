@@ -38,8 +38,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "plugin_abi_envelope"
-path = "fuzz_targets/plugin_abi_envelope.rs"
+name = "plugin_contract"
+path = "fuzz_targets/plugin_contract.rs"
 test = false
 doc = false
 bench = false

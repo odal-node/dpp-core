@@ -8,7 +8,7 @@
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginComplianceStatus,
-    PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    PluginContext, PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 use serde_json::Value;
@@ -36,7 +36,11 @@ impl DppProductGroupPlugin for ConstructionPlugin {
         }
     }
 
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> {
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        _context: &PluginContext,
+    ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
             .require_str("productFamily")
@@ -47,8 +51,12 @@ impl DppProductGroupPlugin for ConstructionPlugin {
             .finish()
     }
 
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> {
-        self.validate_input(input)?;
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
+        self.validate_input(input, context)?;
         Ok(PluginResult::new(PluginComplianceStatus::NotAssessed)
             .maybe_metric(METRIC_CO2E_SCORE, num(input, "co2ePerFunctionalUnitKg"))
             .maybe_metric(
@@ -57,8 +65,12 @@ impl DppProductGroupPlugin for ConstructionPlugin {
             ))
     }
 
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> {
-        self.validate_input(&input)?;
+    fn generate_passport(
+        &self,
+        input: PluginInput,
+        context: &PluginContext,
+    ) -> Result<Value, PluginError> {
+        self.validate_input(&input, context)?;
         Ok(input)
     }
 }

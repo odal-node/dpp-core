@@ -1,49 +1,49 @@
-//! Host/guest ABI contract for Odal Node product group plugins.
+//! The contract between a product group plugin and the program that runs it.
 //!
-//! Plugins implement [`DppProductGroupPlugin`] and export the three entry points
-//! as `extern "C"` symbols. The host invokes them through the wasmtime
-//! component model or directly via the low-level ABI defined below.
+//! A plugin is a WebAssembly component. It exports one typed interface, described
+//! in [`WIT`], and imports nothing: it computes, and has no way to do anything
+//! else. Product data crosses the boundary as JSON text, because the product
+//! group's JSON schema is what defines its shape. Everything else is typed.
 //!
-//! Data crosses the host/guest boundary as JSON strings over a shared-memory
-//! slice, so the low-level ABI itself is just integer pointer/length pairs.
-//! (The crate uses `std` types — `String`, `Vec`, `BTreeMap` — so it is not
-//! `no_std`.)
+//! This crate holds the interface file and the same types in plain Rust. A plugin
+//! author implements [`DppProductGroupPlugin`] and lets `dpp-plugin-sdk` build the
+//! component. A host generates its own bindings from [`WIT`] and converts to the
+//! types here.
 //!
-//! ## Versioning
+//! ## Before a host runs a plugin
 //!
-//! Every plugin declares which ABI version and schema versions it supports
-//! via [`PluginCapabilities`]. The host uses this for compatibility checks
-//! before dispatching any calls.
+//! 1. [`check_contract`], on the names of the component's imports and exports. No
+//!    code of the plugin has run at this point.
+//! 2. [`PluginDescriptor::check_product_group`], on what `describe` returns.
+//! 3. [`PluginDescriptor::check_schema_version`], for the data at hand.
+//!
+//! Each failure is a [`PluginRefusal`], and a plugin that is refused does not run.
 //!
 //! ## Module layout
 //!
-//! - `version` — [`AbiVersion`], [`SchemaVersionRange`], [`CompatibilityStatus`],
-//!   and [`check_compatibility`] (ABI/schema/capability negotiation).
-//! - `meta` — [`PluginMeta`], [`PluginCapability`], [`PluginCapabilities`].
-//! - `result` — [`PluginComplianceStatus`], [`PluginFinding`], [`PluginResult`],
-//!   [`AbiResult`] (the call-outcome envelope).
-//! - `error` — [`PluginError`], [`PluginFieldError`].
+//! - `contract` — [`WIT`], [`ContractVersion`] and [`check_contract`].
+//! - `descriptor` — [`PluginDescriptor`], [`SchemaVersionRange`].
+//! - `context` — [`PluginContext`], what the host knows beside the data.
+//! - `result` — [`PluginComplianceStatus`], [`PluginFinding`], [`PluginResult`].
+//! - `error` — [`PluginError`], [`PluginFieldError`], [`PluginRefusal`].
 //! - `plugin` — [`DppProductGroupPlugin`], the trait a plugin author implements,
-//!   and [`PluginIdentity`], the per-plugin fields its default `meta()` uses.
+//!   and [`PluginIdentity`], the fields its descriptor is built from.
 
+mod context;
+mod contract;
+mod descriptor;
 mod error;
-mod meta;
 mod plugin;
 mod result;
-#[cfg(test)]
-mod tests;
-mod version;
 
-pub use error::{PluginError, PluginFieldError};
-pub use meta::{PluginCapabilities, PluginCapability, PluginMeta};
+pub use context::PluginContext;
+pub use contract::{CONTRACT_INTERFACE, ContractVersion, WIT, check_contract};
+pub use descriptor::{PluginDescriptor, SchemaVersionRange};
+pub use error::{PluginError, PluginFieldError, PluginRefusal};
 pub use plugin::{DppProductGroupPlugin, PluginIdentity, PluginInput};
 pub use result::{
-    AbiResult, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, METRIC_REPAIRABILITY_INDEX,
+    METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, METRIC_REPAIRABILITY_INDEX,
     PluginComplianceStatus, PluginFinding, PluginResult,
-};
-pub use version::{
-    ABI_VERSION_MAJOR, ABI_VERSION_MINOR, AbiVersion, CompatibilityStatus, SchemaVersionRange,
-    check_compatibility,
 };
 
 /// Compile-checks this crate's README examples.

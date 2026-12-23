@@ -376,6 +376,39 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   time, and a compiled plugin no longer asks its host for random numbers, which it did only to seed
   the `HashMap`. **Migration:** replace the type where the field is built by hand. (#875)
 
+- **A product group plugin is a WebAssembly component, and it may ask its host for nothing.** The
+  contract is version 2.0. It is a typed interface, `odal:plugin/product-group`, in the interface
+  file `wit/plugin.wit` of `dpp-plugin-traits` (also the constant `WIT`), and it replaces the seven
+  exported functions that passed JSON through shared memory. Product data is still JSON text,
+  everything else is typed. A plugin imports nothing, so it can reach neither files, network,
+  clock nor random numbers. A plugin compiles for `wasm32-unknown-unknown` with the linker
+  `wasm-component-ld`, which comes with Rust, and no longer for `wasm32-wasip1`. A plugin compiled
+  before this does not load. **Migration for a plugin:** set that linker in `.cargo/config.toml`,
+  add the parameter `context: &PluginContext` to `validate_input`, `calculate_metrics` and
+  `generate_passport`, and compile again. **Migration for a host:** generate bindings from the
+  interface file, and grant the component nothing. (#876)
+
+- **A host learns which contract a plugin was built for before the plugin runs.** The version is part
+  of the name a component exports, and `check_contract` reads it from the names alone. It refuses a
+  plugin that imports anything, one without the contract, one for another version and one whose
+  version cannot be read, each with its own `PluginRefusal`. Until now a plugin was asked by running
+  it, and one that described itself in terms this build does not know gave an answer that could not
+  be read. `check_compatibility`, `CompatibilityStatus` and `AbiVersion` are removed.
+  **Migration:** call `check_contract` with the component's import and export names, then
+  `PluginDescriptor::check_product_group` and `check_schema_version`. (#876)
+
+- **What a plugin says about itself is one `PluginDescriptor`.** It replaces `PluginMeta` and
+  `PluginCapabilities`, and `DppProductGroupPlugin::descriptor` replaces `meta` and `capabilities`.
+  The capability list, the minimum host version and the plugin's own fuel and memory limits are
+  gone: every plugin here declared the same three capabilities and no limits, and limits are the
+  host's to set. `AbiResult` and
+  the `PluginError` variants `UnsupportedProductGroup` and `CapabilityNotAvailable` are removed, and
+  the contract types are no longer read or written as JSON. (#876)
+
+- **A plugin refuses data in a schema version it does not declare.** A plugin built with
+  `dpp-plugin-sdk` answers `PluginError::UnsupportedSchemaVersion` when the context names a version
+  outside its range, also when the host did not check. (#876)
+
 ### Added
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
@@ -700,6 +733,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   form the model accepts. A figure that is not a finite number and a cycle lifetime of
   zero, which the model cannot hold, are listed as omitted, and so is each member of the
   manufacturer and battery identification that the passport leaves out. (#803)
+
+- **A plugin is told what its host knows about a product.** `PluginContext` holds the date whose law
+  governs the product, the schema version of the data, and whether a passport obligation is in
+  force. It comes beside the data, so none of it can end up in what a plugin returns. (#876)
 
 ### Changed
 

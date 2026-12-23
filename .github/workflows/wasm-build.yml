@@ -83,11 +83,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust toolchain with wasm32-wasip1 target
+      - name: Install Rust toolchain with wasm32 target
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
-          targets: wasm32-wasip1
+          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -98,14 +98,14 @@ jobs:
       # named `plugins/sector-*` and went stale the moment the directories were
       # renamed — and because this workflow only runs against `main`/`develop`,
       # nothing on a feature branch could notice. Mirrors `just test-plugins`.
-      - name: Build every plugin (wasm32-wasip1)
+      - name: Build every plugin (WebAssembly component)
         run: |
           set -euo pipefail
           built=0
           for plugin in plugins/product-group-*; do
             [ -f "$plugin/Cargo.toml" ] || continue
             echo "::group::$plugin"
-            (cd "$plugin" && cargo build --target wasm32-wasip1 --release)
+            (cd "$plugin" && cargo build --target wasm32-unknown-unknown --release)
             echo "::endgroup::"
             built=$((built + 1))
           done

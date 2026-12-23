@@ -35,7 +35,7 @@ This policy covers every crate published from this repository.
 | `dpp-domain` | Disclosure classes and redaction, schema validation, transfer-chain integrity |
 | `dpp-digital-link` | GS1 Digital Link parsing (untrusted input) |
 | `dpp-aas` | Audience filtering of the AAS projection |
-| `dpp-plugin-traits`, `dpp-plugin-sdk` | The Wasm plugin ABI boundary |
+| `dpp-plugin-traits`, `dpp-plugin-sdk` | The boundary between a product group plugin and its host |
 | `dpp-registry` | EU registry request and response types |
 | `dpp-rules`, `dpp-calc`, `dpp-vocab` | Rule and calculation correctness, vocabulary records |
 

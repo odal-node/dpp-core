@@ -6,8 +6,8 @@
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
-    DppProductGroupPlugin, PluginComplianceStatus, PluginError, PluginIdentity, PluginInput,
-    PluginResult, SchemaVersionRange,
+    DppProductGroupPlugin, PluginComplianceStatus, PluginContext, PluginError, PluginIdentity,
+    PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::Validator;
 use serde_json::Value;
@@ -35,7 +35,11 @@ impl DppProductGroupPlugin for ToyPlugin {
         }
     }
 
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> {
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        _context: &PluginContext,
+    ) -> Result<(), PluginError> {
         Validator::new(input)
             .require_product_identifier("productIdentifier")
             .require_str("ageGroup")
@@ -45,8 +49,12 @@ impl DppProductGroupPlugin for ToyPlugin {
             .finish()
     }
 
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> {
-        self.validate_input(input)?;
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
+        self.validate_input(input, context)?;
         let ce = input.get("ceMarking").and_then(Value::as_bool);
         let status = if ce == Some(false) {
             PluginComplianceStatus::NonCompliant
@@ -56,8 +64,12 @@ impl DppProductGroupPlugin for ToyPlugin {
         Ok(PluginResult::new(status))
     }
 
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> {
-        self.validate_input(&input)?;
+    fn generate_passport(
+        &self,
+        input: PluginInput,
+        context: &PluginContext,
+    ) -> Result<Value, PluginError> {
+        self.validate_input(&input, context)?;
         Ok(input)
     }
 }

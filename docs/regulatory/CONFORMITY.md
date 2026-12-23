@@ -280,11 +280,13 @@ every served view are your application's job, through the port.
 
 ## Wasm plugin architecture
 
-Product-group-specific compliance logic runs as sandboxed Wasm modules (`wasm32-wasip1`)
-loaded by a host. The plugin ABI includes:
+Product-group-specific compliance logic runs as WebAssembly components loaded by a host. The
+contract between the two includes:
 
-- Capability negotiation (plugins declare the operations they support).
-- Semantic versioning with compatibility checks.
+- No imports: a plugin has no way to reach files, network, clock or random numbers, and
+  `check_contract` refuses one that asks.
+- A semantic version in the exported name, checked before a plugin runs, and the schema
+  versions the plugin accepts.
 - A stateless contract: each call carries its whole input, and a plugin is a unit struct
   with no state of its own. Whether a host reuses a Wasm instance between calls is the
   host's decision and is not evidenced here.
@@ -323,8 +325,8 @@ oracle suites in their own workflows.
 3. **Schema hot-reload** is implemented, but the file-watching trigger lives in your
    application.
 4. **Wasm plugins** are outside the Cargo workspace. `just check` still formats, lints and
-   tests them through their own recipes, and the `wasm-build.yml` workflow cross-compiles
-   every plugin to `wasm32-wasip1`.
+   tests them through their own recipes, and the `wasm-build.yml` workflow compiles
+   every plugin to a WebAssembly component.
 
 ## Contact
 

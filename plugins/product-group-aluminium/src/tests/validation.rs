@@ -19,7 +19,7 @@ fn valid() -> Value {
 fn recycled_route_under_threshold_is_compliant() {
     assert_eq!(
         AluminiumPlugin
-            .calculate_metrics(&valid())
+            .calculate_metrics(&valid(), &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::Compliant
@@ -33,7 +33,7 @@ fn primary_route_over_threshold_non_compliant() {
     d["co2ePerTonneKg"] = json!(15_000.0);
     assert_eq!(
         AluminiumPlugin
-            .calculate_metrics(&d)
+            .calculate_metrics(&d, &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::NonCompliant
@@ -44,7 +44,11 @@ fn primary_route_over_threshold_non_compliant() {
 fn out_of_range_recycled_pct_fails() {
     let mut d = valid();
     d["recycledContentPct"] = json!(120.0);
-    assert!(AluminiumPlugin.validate_input(&d).is_err());
+    assert!(
+        AluminiumPlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
@@ -55,7 +59,9 @@ fn unrecognized_production_route_fails_validation() {
         let mut d = valid();
         d["productionRoute"] = json!(route);
         assert!(
-            AluminiumPlugin.validate_input(&d).is_err(),
+            AluminiumPlugin
+                .validate_input(&d, &PluginContext::default())
+                .is_err(),
             "route {route:?} should fail validation"
         );
     }

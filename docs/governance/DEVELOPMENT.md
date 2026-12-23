@@ -12,9 +12,9 @@ The development workflow, CI requirements and code review expectations for `dpp-
 - **cargo-nextest:** the test runner (`cargo install cargo-nextest`).
 - **cargo-audit** and **cargo-deny:** dependency advisories, licences, bans and sources.
   `just check` runs both (`cargo install cargo-audit cargo-deny`).
-- **`wasm32-wasip1` target:** only for plugin builds (`rustup target add wasm32-wasip1`).
-- **`wasm32-unknown-unknown` target:** only for `just wasm-build`, which `just ci` runs on
-  `dpp-domain` and `dpp-registry` (`rustup target add wasm32-unknown-unknown`).
+- **`wasm32-unknown-unknown` target:** only for plugin builds and for `just wasm-build`,
+  which `just ci` runs on `dpp-domain` and `dpp-registry`
+  (`rustup target add wasm32-unknown-unknown`).
 
 Optional:
 
@@ -25,7 +25,7 @@ Optional:
 
 ```bash
 just build          # release build of every workspace crate
-just build-plugins  # build the Wasm product group plugins (wasm32-wasip1)
+just build-plugins  # build the product group plugins as WebAssembly components
 ```
 
 The build must succeed with **nothing running**: no database, no Redis, no environment

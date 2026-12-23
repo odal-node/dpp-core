@@ -1,6 +1,16 @@
 //! A battery record the plugin's tests start from.
 
+use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginContext, PluginResult};
 use serde_json::{Value, json};
+
+use crate::BatteryPlugin;
+
+/// What the plugin makes of a valid battery when the host knows nothing beside it.
+pub(crate) fn assess(data: &Value) -> PluginResult {
+    BatteryPlugin
+        .calculate_metrics(data, &PluginContext::default())
+        .expect("a valid battery is assessed")
+}
 
 /// A structurally valid industrial LFP battery.
 pub(crate) fn valid_battery() -> Value {

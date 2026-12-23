@@ -1,0 +1,34 @@
+#![no_main]
+//! Fuzz what a host asks of a plugin before it runs it: the names a component file
+//! states, and the schema versions its descriptor states. Whoever wrote the plugin
+//! chose both (see `docs/architecture/PLUGIN-HOST.md`).
+//!
+//! The input is lines: names of imports, a line holding only `-`, then names of
+//! exports. Properties: neither check panics, a component that is accepted imports
+//! nothing and exports the contract by name, and the version that is reported is
+//! one this crate supports.
+
+use dpp_plugin_traits::{CONTRACT_INTERFACE, SchemaVersionRange, check_contract};
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|text: &str| {
+    let (imports, exports) = text.split_once("\n-\n").unwrap_or(("", text));
+    let imports: Vec<&str> = imports.lines().collect();
+    let exports: Vec<&str> = exports.lines().collect();
+    if let Ok(version) = check_contract(imports.iter().copied(), exports.iter().copied()) {
+        assert!(imports.is_empty(), "accepted a plugin that imports {imports:?}");
+        assert!(version.is_supported());
+        assert!(exports.iter().any(|name| {
+            name.strip_prefix(CONTRACT_INTERFACE)
+                .is_some_and(|rest| rest.starts_with(&format!("@{}.", version.major)))
+        }));
+    }
+
+    if let [min, max, asked, ..] = exports.as_slice() {
+        let range = SchemaVersionRange {
+            min_version: (*min).to_owned(),
+            max_version: (*max).to_owned(),
+        };
+        let _ = range.contains(asked);
+    }
+});

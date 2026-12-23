@@ -151,6 +151,11 @@ rand         = "0.10.0"
 jsonschema   = { version = "0.66.1", default-features = false, features = ["idna"] }
 semver       = "1.0"
 
+# Bindings to the plugin contract, for the plugin side. `async` is off with the other
+# defaults: every function of the contract is synchronous, and the feature would
+# bring `futures` into every plugin.
+wit-bindgen  = { version = "0.64.1", default-features = false, features = ["macros", "realloc"] }
+
 # Property-based testing (dev-only)
 proptest     = "1.0"
 

@@ -1,6 +1,6 @@
 [package]
 name        = "dpp-plugin-sdk"
-description = "Guest-side SDK and ABI export macro for Odal Node Wasm product group plugins"
+description = "SDK for writing Odal Node product group plugins as WebAssembly components"
 keywords    = ["dpp", "wasm", "plugin", "sdk", "product-group"]
 categories  = ["wasm"]
 version.workspace      = true
@@ -18,8 +18,8 @@ path = "src/lib.rs"
 [dependencies]
 dpp-plugin-traits = { workspace = true }
 dpp-rules         = { workspace = true }
-serde      = { workspace = true }
-serde_json = { workspace = true }
+serde_json  = { workspace = true }
+wit-bindgen = { workspace = true }
 
 [lints]
 workspace = true

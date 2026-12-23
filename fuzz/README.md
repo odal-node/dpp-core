@@ -12,7 +12,7 @@ the property it checks; parser targets must refuse malformed input without panic
 | Target | Fuzzes | Where the bytes come from |
 |---|---|---|
 | `digital_link_parse` | Parse-build-parse fixed point for accepted GS1 Digital Link URIs | A scanned QR code |
-| `plugin_abi_envelope` | `AbiResult`, `PluginCapabilities`, and `PluginMeta` JSON | A Wasm plugin's output |
+| `plugin_contract` | `check_contract` on import and export names, and `SchemaVersionRange::contains` | The compiled file and the descriptor of a plugin |
 | `jws_verify` | `verify_jws` and `extract_kid_from_jws` on compact tokens, against a key nobody can sign for, so a token that verifies is a failure too | A passport fetched from another operator, a proof file |
 | `jws_malleability` | Mutated compact and flattened JWS tokens signed under fixture keys; accepted parts must match the signed seed | A signed token |
 | `jades_restore` | Restore and restore-archived behavior for B-T, B-LT, and B-LTA signatures | A serialized signature |

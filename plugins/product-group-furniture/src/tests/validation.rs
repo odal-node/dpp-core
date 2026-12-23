@@ -16,7 +16,9 @@ fn valid() -> Value {
 
 #[test]
 fn valid_input_surfaces_metrics() {
-    let r = FurniturePlugin.calculate_metrics(&valid()).unwrap();
+    let r = FurniturePlugin
+        .calculate_metrics(&valid(), &PluginContext::default())
+        .unwrap();
     assert_eq!(r.co2e_score(), Some(22.0));
     assert_eq!(r.repairability_index(), Some(8.0));
     assert_eq!(r.compliance_status, PluginComplianceStatus::NotAssessed);
@@ -26,16 +28,28 @@ fn valid_input_surfaces_metrics() {
 fn invalid_country_fails() {
     let mut d = valid();
     d["countryOfOrigin"] = json!("Sweden");
-    assert!(FurniturePlugin.validate_input(&d).is_err());
+    assert!(
+        FurniturePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
 fn negative_metrics_are_rejected() {
     let mut d = valid();
     d["co2ePerUnitKg"] = json!(-999.0);
-    assert!(FurniturePlugin.validate_input(&d).is_err());
+    assert!(
+        FurniturePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 
     let mut d = valid();
     d["repairabilityScore"] = json!(-1.0);
-    assert!(FurniturePlugin.validate_input(&d).is_err());
+    assert!(
+        FurniturePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }

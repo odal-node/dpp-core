@@ -1,10 +1,10 @@
 //! Art. 8 recycled-content findings: which phase binds a battery, which metals
 //! its chemistry makes relevant, and what a shortfall says.
 
-use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginComplianceStatus};
+use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::json;
 
-use crate::BatteryPlugin;
+use crate::test_support::assess;
 
 #[test]
 fn nmc_below_2031_cobalt_emits_advisory_warning_not_violation() {
@@ -21,7 +21,7 @@ fn nmc_below_2031_cobalt_emits_advisory_warning_not_violation() {
         "recycledContentNickelPct": 8.0,    // >= 6 ok
         "recycledContentLithiumPct": 6.0    // >= 6 ok
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert_eq!(
         result.compliance_status,
         PluginComplianceStatus::NotAssessed
@@ -58,7 +58,7 @@ fn lfp_zero_cobalt_does_not_warn() {
         "recycledContentCobaltPct": 0.0,
         "recycledContentLithiumPct": 12.5
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     // 🚨 Narrowed from `warnings.is_empty()`. That held only while this
     // record carried no `batteryType`: an unknown category makes the Annex
     // XIII mandatory-content check answer `Unknown` for every field and
@@ -87,7 +87,7 @@ fn portable_battery_skips_recycled_content_warnings() {
         "co2ePerUnitKg": 5.0,
         "recycledContentCobaltPct": 0.0
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         result.warnings.is_empty(),
         "portable batteries are out of Art. 8(2) Phase-1 scope; got: {:?}",
@@ -109,7 +109,7 @@ fn lmt_battery_below_target_gets_no_phase1_advisory() {
         "placedOnMarketDate": "2032-01-01",
         "recycledContentCobaltPct": 5.0 // < 16, but LMT is out of Phase 1
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !result
             .warnings
@@ -137,7 +137,7 @@ fn battery_placed_before_2031_gets_no_binding_shortfall() {
         "placedOnMarketDate": "2030-06-01",
         "recycledContentCobaltPct": 12.0
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let cobalt = result
         .warnings
         .iter()
@@ -168,7 +168,7 @@ fn missing_market_date_is_reported_rather_than_guessed() {
         "co2ePerUnitKg": 85.4,
         "recycledContentCobaltPct": 12.0
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         result
             .warnings
@@ -198,7 +198,7 @@ fn malformed_market_date_is_treated_as_missing() {
         "placedOnMarketDate": "01/06/2030",
         "recycledContentCobaltPct": 12.0
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         result
             .warnings
@@ -222,7 +222,7 @@ fn lmt_placed_after_2036_is_bound_by_phase_two() {
         "placedOnMarketDate": "2037-01-01",
         "recycledContentCobaltPct": 20.0 // clears 2031's 16 %, short of 2036's 26 %
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     let cobalt = result
         .warnings
         .iter()
@@ -249,7 +249,7 @@ fn small_industrial_below_target_gets_no_phase1_advisory() {
         "co2ePerUnitKg": 20.0,
         "recycledContentCobaltPct": 5.0 // < 16, but ≤ 2 kWh is out of scope
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !result
             .warnings
@@ -274,7 +274,7 @@ fn large_industrial_below_target_gets_phase1_advisory() {
         "placedOnMarketDate": "2032-01-01",
         "recycledContentCobaltPct": 5.0 // < 16
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         result
             .warnings
@@ -300,7 +300,7 @@ fn cobalt_declared_on_lfp_emits_chemistry_conflict_advisory() {
         "recycledContentCobaltPct": 8.0,
         "recycledContentLithiumPct": 12.0
     });
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         result
             .warnings

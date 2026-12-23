@@ -1,9 +1,8 @@
 //! The Art. 8(1) reporting year, and the Art. 8(4) second-life carve-out.
 
-use dpp_plugin_sdk::traits::DppProductGroupPlugin;
 use serde_json::{Value, json};
 
-use crate::BatteryPlugin;
+use crate::test_support::assess;
 
 fn shares_without_year() -> Value {
     json!({
@@ -21,9 +20,7 @@ fn shares_without_year() -> Value {
 
 #[test]
 fn shares_without_a_reporting_year_are_flagged() {
-    let result = BatteryPlugin
-        .calculate_metrics(&shares_without_year())
-        .unwrap();
+    let result = assess(&shares_without_year());
     assert!(
         result
             .warnings
@@ -38,7 +35,7 @@ fn shares_without_a_reporting_year_are_flagged() {
 fn shares_with_a_reporting_year_are_not_flagged() {
     let mut data = shares_without_year();
     data["recycledContentReportingYear"] = json!(2032);
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !result
             .warnings
@@ -75,9 +72,7 @@ fn ev_short_on_cobalt() -> Value {
 
 #[test]
 fn without_a_second_life_status_the_shortfall_is_reported() {
-    let result = BatteryPlugin
-        .calculate_metrics(&ev_short_on_cobalt())
-        .unwrap();
+    let result = assess(&ev_short_on_cobalt());
     assert!(
         result
             .warnings
@@ -93,7 +88,7 @@ fn without_a_second_life_status_the_shortfall_is_reported() {
 fn a_remanufactured_battery_is_excused_and_told_so() {
     let mut data = ev_short_on_cobalt();
     data["batteryStatus"] = json!("remanufactured");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !result
             .warnings
@@ -121,7 +116,7 @@ fn waste_is_not_a_second_life_operation() {
     for status in ["waste", "original"] {
         let mut data = ev_short_on_cobalt();
         data["batteryStatus"] = json!(status);
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             result
                 .warnings
@@ -143,7 +138,7 @@ fn an_unreadable_status_does_not_excuse_the_duty() {
     for status in [json!("REMANUFACTURED"), json!(""), json!(7)] {
         let mut data = ev_short_on_cobalt();
         data["batteryStatus"] = status.clone();
-        let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+        let result = assess(&data);
         assert!(
             result
                 .warnings
@@ -162,7 +157,7 @@ fn no_shares_declared_means_no_reporting_year_finding() {
     data.as_object_mut()
         .unwrap()
         .remove("recycledContentCobaltPct");
-    let result = BatteryPlugin.calculate_metrics(&data).unwrap();
+    let result = assess(&data);
     assert!(
         !result
             .warnings

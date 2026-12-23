@@ -1,8 +1,8 @@
 # Wasm plugin system
 
-Product-group compliance logic runs as Wasm plugins compiled to `wasm32-wasip1`. This
-document covers the plugin ABI (defined in `dpp-plugin-traits`), how to build plugins,
-and how compliance dispatch works.
+Product-group compliance logic runs as WebAssembly components. This document covers the
+contract between a plugin and its host (defined in `dpp-plugin-traits`), how to build
+plugins, and how compliance dispatch works.
 
 ---
 
@@ -10,18 +10,18 @@ and how compliance dispatch works.
 
 The plugin system has three layers:
 
-- **`dpp-plugin-traits`:** the types of the host and guest contract: the
-  `DppProductGroupPlugin` trait, `PluginCapabilities` (ABI and schema-version
-  negotiation), `PluginResult`, `PluginError` and the `AbiResult` envelope.
-- **`dpp-plugin-sdk`:** the guest-side SDK plugin authors depend on. A plugin implements
-  `DppProductGroupPlugin` and calls `export_plugin!(MyPlugin)` once; the macro generates
-  the whole Wasm ABI and wires each export to a trait method.
+- **`dpp-plugin-traits`:** the contract: the interface file, the same types in Rust
+  (`PluginDescriptor`, `PluginContext`, `PluginResult`, `PluginError`), the
+  `DppProductGroupPlugin` trait, and the checks a host makes before it runs a plugin.
+- **`dpp-plugin-sdk`:** the SDK plugin authors depend on. A plugin implements
+  `DppProductGroupPlugin` and calls `export_plugin!(MyPlugin)` once, which makes the crate a
+  component that exports the contract.
 - **`PluginHost`:** the port trait in `dpp_domain::ports` that a runtime host implements to
   load and run plugins. This library ships no implementation; yours lives in your
   application.
 
 In this document, **the host** means whatever program implements `PluginHost` and runs the
-plugins, and **the guest** is the plugin.
+plugins.
 
 > **Dispatch is by product group, never by product category.** The host selects a plugin
 > from the `ProductGroup` of the passport data. A product category (battery `portable`
@@ -33,9 +33,9 @@ ComplianceRegistry::compute(product_group_key, data, law_in_force_on)
     |
     +-- has plugin? --> PluginHost::compute(product_group_key, data)
     |                       |
-    |                       +-- JSON in through linear memory
-    |                       +-- calculate_metrics()
-    |                       +-- JSON out through linear memory
+    |                       +-- product data and context in
+    |                       +-- calculate-metrics
+    |                       +-- assessment out
     |
     +-- no plugin --> PassthroughNoValidation
 ```
@@ -64,10 +64,10 @@ cross-field validation and only gives up a *computed determination*. A determina
 without Wasm is intentionally not offered: it would bring closed per-group logic back into
 the library.
 
-### Emitting findings (ABI 1.1)
+### Emitting findings
 
 Besides metrics and status, a plugin's `calculate_metrics` returns two finding lists on
-`PluginResult` (ABI 1.1, backward-compatible):
+`PluginResult`:
 
 - `violations`: **binding**. The host blocks publish when an in-force act reaches the
   product group (`InstrumentCatalog::determinable_for` returns a pair) and `violations`
@@ -77,7 +77,7 @@ Besides metrics and status, a plugin's `calculate_metrics` returns two finding l
 
 The plugin produces them by calling the shared rules the SDK re-exports as
 `dpp_plugin_sdk::rules` (`dpp-rules`). The host maps each `PluginFinding` to a
-`ComplianceFinding` on the core `ComplianceResult` (`plugin_result_to_compliance`), attaches
+`ComplianceFinding` on the core `ComplianceResult`, attaches
 it to the passport with `Passport::attach_compliance_result` (`compliance_result`, part of
 the signed payload), which binds it to the `productGroupData` it was computed over, and
 gates publish on it.
@@ -96,40 +96,66 @@ product group, then stores and gates the result.
 
 ---
 
-## 2. ABI contract
+## 2. The contract
 
-`export_plugin!` generates these exports over Wasm linear memory. Authors do not write
-them by hand.
+A plugin is a WebAssembly **component**. It exports one typed interface and imports
+nothing. The interface is written in WIT, the interface language of the component model,
+in [`wit/plugin.wit`](../../crates/dpp-plugin-traits/wit/plugin.wit), and
+`dpp_plugin_traits::WIT` holds the same text:
 
-```rust
-extern "C" fn alloc(len: u32) -> u32;          // allocate len bytes, return ptr
-extern "C" fn dealloc(ptr: u32, len: u32);     // free a previously allocated slice
+| Function | Takes | Returns |
+|---|---|---|
+| `describe` | nothing | who the plugin is, the product group it serves, the schema versions it accepts |
+| `validate` | product data, context | nothing, or every field that is wrong |
+| `calculate-metrics` | product data, context | an assessment: status, metrics, violations, warnings |
+| `generate-passport` | product data, context | the product data to store |
 
-extern "C" fn metadata() -> u64;               // -> PluginMeta JSON
-extern "C" fn describe() -> u64;               // -> PluginCapabilities JSON
-extern "C" fn validate(ptr: u32, len: u32) -> u64;            // -> AbiResult
-extern "C" fn calculate_metrics(ptr: u32, len: u32) -> u64;   // -> AbiResult (ok: PluginResult)
-extern "C" fn generate_passport(ptr: u32, len: u32) -> u64;   // -> AbiResult (ok: payload)
-```
+Product data is JSON text, because the product group's JSON schema is what defines its
+shape. Everything else is typed, so a host reads fields and not text.
 
-Every `-> u64` packs the output buffer as `(out_ptr << 32) | out_len`. Input and output are
-UTF-8 JSON in linear memory: the host writes the input JSON at the pointer `alloc`
-returned, calls the entry point, reads the JSON from the returned packed pointer, then
-`dealloc`s both buffers.
+**The context** is what the host knows and the data does not state: the date whose law
+governs the product, the schema version the data is written in, and whether a passport
+obligation is in force. It comes beside the data and never inside it, so it cannot end up in
+what a plugin returns. A host that does not know the date says so. It never puts today's
+date in its place.
 
-**Version negotiation.** Right after loading a plugin, the host calls `describe()` to read
-its `PluginCapabilities` (declared ABI version, supported schema-version ranges, feature
-capabilities) and runs `dpp_plugin_traits::check_compatibility` **before** dispatching any
-work. A plugin whose ABI major version or schema range does not match is refused. This is
-what makes `VersionedSchemaRegistry` enforceable at the Wasm boundary.
+### Before a plugin runs
 
-**Fallible calls.** `validate`, `calculate_metrics` and `generate_passport` return an
-`AbiResult` envelope (`{ "ok": <value> }` on success, `{ "error": <PluginError> }` on
-failure), because a Rust `Result` cannot cross the C ABI. The host deserialises it back
-into the typed contract.
+A host asks these questions in this order, and a plugin that fails one does not run. Each
+answer is a `PluginRefusal` that says why.
 
-WIT interface definitions may replace this low-level ABI as the Wasm Component Model
-matures. That is not planned work yet.
+1. **`check_contract(imports, exports)`**, on the names the compiled component states. It
+   refuses a plugin that imports anything, one that does not export the contract, and one
+   built for a version of the contract the host does not speak. The version is part of the
+   exported name (`odal:plugin/product-group@2.0.0`), so this needs no answer from the
+   plugin: none of its code has run yet.
+2. **`PluginDescriptor::check_product_group`**, on what `describe` returns. A file under the
+   wrong name would otherwise judge one kind of product by the rules of another.
+3. **`PluginDescriptor::check_schema_version`**, for the data at hand. This is what makes
+   `VersionedSchemaRegistry` enforceable at the plugin boundary. A plugin built with the SDK
+   also refuses such data itself, with `unsupported-schema-version`.
+
+On the way back, a host refuses a result with a metric that is not a finite number
+(`PluginResult::non_finite_metric`). The SDK never sends one, but the interface could carry
+it, and a host also runs plugins it did not build.
+
+### Versions of the contract
+
+When a plugin is loaded, the runtime compares every type field by field, so any change to
+what the interface declares breaks every plugin built before it. That sets the rule: within
+a major version the interface does not change at all, a minor version may add **another**
+interface beside it, and a patch only corrects the text of the file. A host runs plugins of
+its own major version whose minor version is no newer than its own.
+
+A plugin built for the contract before 2.0 is a plain Wasm module and not a component, so a
+runtime refuses to load it. Rebuild it with the current SDK.
+
+### Writing a host
+
+Generate the bindings from the WIT file. Most generators read a file, so keep a copy in your
+repository and assert in a test that it equals `dpp_plugin_traits::WIT`. Give the linker
+nothing to link: a plugin that needs something then fails to start, even if the check above
+was forgotten.
 
 ---
 
@@ -146,7 +172,8 @@ All eleven plugins use the SDK (`dpp-plugin-sdk` and `export_plugin!`):
 
 Schema versions are not listed here: several groups are past v1.0.0, and a list went stale
 the first time one moved. A plugin validates against whatever versions its product group
-has registered in `dpp_domain::schemas::embedded`, which is the authority.
+has registered in `dpp_domain::schemas::embedded`, which is the authority, and declares the
+range it accepts.
 
 Eleven product groups, eleven plugins. `mattress` was split out of `furniture` because the ESPR working plan makes mattresses a separate product
 group. Furniture's plugin cannot serve it (it requires a `productType` a mattress payload
@@ -157,18 +184,22 @@ does not carry), so mattress has its own plugin, with furniture's checks minus t
 ## 4. Building plugins
 
 ```bash
-rustup target add wasm32-wasip1
+rustup target add wasm32-unknown-unknown
 just build-plugins
 ```
+
+The target has no operating system behind it, which is why the result imports nothing. The
+linker that turns it into a component is `wasm-component-ld`. It comes with Rust, and
+`plugins/.cargo/config.toml` selects it.
 
 The plugins share one workspace, `plugins/Cargo.toml`, separate from the library
 workspace. To build one plugin, run from `plugins/`:
 
 ```bash
-cargo build -p product-group-battery --target wasm32-wasip1 --release
+cargo build -p product-group-battery --target wasm32-unknown-unknown --release
 ```
 
-Output: `plugins/target/wasm32-wasip1/release/product_group_battery.wasm`. The release
+Output: `plugins/target/wasm32-unknown-unknown/release/product_group_battery.wasm`. The release
 profile strips symbols and optimises for size; aim for under 2 MB per plugin.
 
 ---
@@ -181,38 +212,47 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
    `plugins/Cargo.toml`.
 2. Define a unit struct, implement `DppProductGroupPlugin` (`plugin_identity`,
    `schema_version_range`, `validate_input`, `calculate_metrics`, `generate_passport`),
-   and call `export_plugin!(MyPlugin)` once. Do **not** hand-write `alloc`, `dealloc` or
-   the other exports. `meta()` and `capabilities()` derive from these; override them only
-   if the plugin needs other values.
-3. The default `capabilities()` declares the ABI version (`AbiVersion::current()`) and the
-   `SchemaVersionRange` values from `schema_version_range()`. The host enforces them
-   through `describe()`.
+   and call `export_plugin!(MyPlugin)` once. The descriptor a host reads is built from the
+   first two.
+3. Declare the schema versions `validate_input` accepts in `schema_version_range`. A host
+   does not send data in any other.
 4. For a new product group, add its manifest and first schema under `crates/dpp-domain/`
    as [CONTRIBUTING.md §6](../../CONTRIBUTING.md#6-changing-a-schema) describes.
-5. Add unit tests for the trait implementation. They run on the host target with
+5. Add unit tests for the trait implementation. They run on your own machine with
    `cargo test`.
 
-The plugin receives the product-group data as JSON, validates the regulatory fields, runs
-the compliance calculations, and returns a typed `PluginResult`.
+The plugin receives the product group data parsed from JSON, validates the regulatory
+fields, runs the compliance calculations, and returns a `PluginResult`. It is deterministic:
+the same data and context give the same answer. `SystemTime::now()` and `Instant::now()`
+panic in a plugin, because an assessment depends on the date in the context and never on the
+day it is made.
 
 ---
 
 ## 6. Security model
 
-A host must run plugins in a Wasm sandbox with no access to the system it runs on. This
-library ships no host, so the table states what a host must enforce, not what the library
-guarantees:
+A plugin imports nothing, so there is nothing a host has to deny it. Without an import a
+component can reach neither files, network, clock, random numbers nor a log. It gets its
+input, uses memory and processor time, and returns an answer.
 
-| Capability | Status |
+| What a plugin could use | How it is limited |
 |---|---|
-| Filesystem | Denied |
-| Network | Denied |
-| System random | Denied |
-| Threads | Denied (single-threaded) |
-| CPU | Capped by fuel metering |
-| Memory | Capped per instance |
+| Files, network, clock, random numbers, environment, threads | Not reachable. `check_contract` refuses a plugin that asks for any of them |
+| Processor time | The host sets a limit, for example by fuel metering |
+| Memory | The host sets a limit per instance |
+| The size of an answer | The host sets a limit on what is copied out of the plugin |
 
-The host must set the fuel and memory limits; this library does not choose them.
+This library ships no host, so the three limits in the lower rows are yours to set, and to
+set before you start a plugin, because starting it can already run its code. The limit on
+memory does not bound an answer: a list can name the same text many times, and each one is
+copied. A runtime has a setting of its own for that (`Store::set_hostcall_fuel` in Wasmtime,
+128 MiB unless you set it), and an assessment needs a few kilobytes.
+
+Use a new instance for each call. A plugin then cannot carry anything from one operator's
+data to the next.
+
+A plugin that panics ends its call with a trap and no message. Treat that as a failed
+assessment, never as one that found nothing.
 
 ---
 

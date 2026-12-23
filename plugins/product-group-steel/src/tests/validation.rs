@@ -17,7 +17,9 @@ fn valid() -> Value {
 
 #[test]
 fn electric_arc_low_co2e_is_compliant() {
-    let r = SteelPlugin.calculate_metrics(&valid()).unwrap();
+    let r = SteelPlugin
+        .calculate_metrics(&valid(), &PluginContext::default())
+        .unwrap();
     assert_eq!(r.compliance_status, PluginComplianceStatus::Compliant);
     assert_eq!(r.co2e_score(), Some(0.35));
 }
@@ -28,7 +30,10 @@ fn blast_furnace_over_threshold_non_compliant() {
     d["productionRoute"] = json!("blast-furnace");
     d["co2ePerTonneSteel"] = json!(2.9);
     assert_eq!(
-        SteelPlugin.calculate_metrics(&d).unwrap().compliance_status,
+        SteelPlugin
+            .calculate_metrics(&d, &PluginContext::default())
+            .unwrap()
+            .compliance_status,
         PluginComplianceStatus::NonCompliant
     );
 }
@@ -37,7 +42,11 @@ fn blast_furnace_over_threshold_non_compliant() {
 fn missing_country_fails_validation() {
     let mut d = valid();
     d.as_object_mut().unwrap().remove("countryOfOrigin");
-    assert!(SteelPlugin.validate_input(&d).is_err());
+    assert!(
+        SteelPlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
@@ -48,7 +57,9 @@ fn unrecognized_production_route_fails_validation() {
         let mut d = valid();
         d["productionRoute"] = json!(route);
         assert!(
-            SteelPlugin.validate_input(&d).is_err(),
+            SteelPlugin
+                .validate_input(&d, &PluginContext::default())
+                .is_err(),
             "route {route:?} should fail validation"
         );
     }

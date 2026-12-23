@@ -1,11 +1,9 @@
 //! The errors a plugin reports to its host.
 
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Structured error with field-level detail.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// Why one field was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginFieldError {
     /// JSON pointer to the failing field, e.g. `"/fibreComposition/0/pct"`.
     pub field: String,
@@ -30,21 +28,25 @@ fn listed(errors: &[PluginFieldError]) -> String {
         .join("; ")
 }
 
-#[derive(Debug, Clone, Error, Serialize, Deserialize)]
-#[non_exhaustive]
+/// Why a call to a plugin failed.
+///
+/// Not `#[non_exhaustive]`: the contract fixes this list for as long as its major
+/// version lasts, so a reader can handle every case and know that it has.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum PluginError {
+    /// The input could not be read at all.
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    /// The input was read, and these fields are wrong.
     #[error("validation errors: {}", listed(.0))]
     ValidationErrors(Vec<PluginFieldError>),
+    /// The input is valid and the calculation still failed.
     #[error("calculation failed: {0}")]
     Calculation(String),
-    #[error("product_group not supported by this plugin: {0}")]
-    UnsupportedProductGroup(String),
+    /// The plugin does not accept data in this schema version.
     #[error("schema version not supported: {0}")]
     UnsupportedSchemaVersion(String),
-    #[error("capability not available: {0}")]
-    CapabilityNotAvailable(String),
+    /// A fault of the plugin itself.
     #[error("internal plugin error: {0}")]
     Internal(String),
 }

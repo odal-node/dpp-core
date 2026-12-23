@@ -78,7 +78,7 @@ restricted field in it would be served.
 | `dpp-digital-link` | GS1 Digital Link parsing; depends on this crate |
 | `dpp-aas` | AAS submodel mapping; depends on this crate |
 | `dpp-registry` | EU registry types; depends on this crate |
-| `dpp-plugin-traits` | Wasm plugin ABI; standalone, no dependency on this crate |
+| `dpp-plugin-traits` | Contract between a product group plugin and its host; standalone, no dependency on this crate |
 
 ## Minimum Rust version
 

@@ -23,7 +23,9 @@ fn textile() -> Value {
 
 #[test]
 fn fibre_sum_100_is_compliant() {
-    let r = TextilePlugin.calculate_metrics(&textile()).unwrap();
+    let r = TextilePlugin
+        .calculate_metrics(&textile(), &PluginContext::default())
+        .unwrap();
     assert_eq!(r.compliance_status, PluginComplianceStatus::Compliant);
     assert_eq!(r.recycled_content_pct(), Some(30.0));
 }
@@ -34,7 +36,7 @@ fn fibre_sum_off_is_non_compliant() {
     d["fibreComposition"] = json!([{ "fibre": "cotton", "pct": 50.0 }]);
     assert_eq!(
         TextilePlugin
-            .calculate_metrics(&d)
+            .calculate_metrics(&d, &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::NonCompliant
@@ -47,7 +49,7 @@ fn a_textile_without_an_identifier_is_refused() {
     d.as_object_mut()
         .expect("object")
         .remove("productIdentifier");
-    match TextilePlugin.validate_input(&d) {
+    match TextilePlugin.validate_input(&d, &PluginContext::default()) {
         Err(PluginError::ValidationErrors(errors)) => assert!(
             errors.iter().any(|e| e.field == "/productIdentifier"),
             "the refusal must name the field: {errors:?}"
@@ -60,7 +62,11 @@ fn a_textile_without_an_identifier_is_refused() {
 fn missing_fibre_composition_fails_validation() {
     let mut d = textile();
     d.as_object_mut().unwrap().remove("fibreComposition");
-    assert!(TextilePlugin.validate_input(&d).is_err());
+    assert!(
+        TextilePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
 
 #[test]
@@ -73,7 +79,7 @@ fn out_of_range_fibre_pcts_are_non_compliant() {
     ]);
     assert_eq!(
         TextilePlugin
-            .calculate_metrics(&d)
+            .calculate_metrics(&d, &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::NonCompliant
@@ -90,7 +96,7 @@ fn fibre_entry_missing_pct_is_non_compliant() {
     ]);
     assert_eq!(
         TextilePlugin
-            .calculate_metrics(&d)
+            .calculate_metrics(&d, &PluginContext::default())
             .unwrap()
             .compliance_status,
         PluginComplianceStatus::NonCompliant
@@ -101,5 +107,9 @@ fn fibre_entry_missing_pct_is_non_compliant() {
 fn negative_carbon_footprint_fails_validation() {
     let mut d = textile();
     d["carbonFootprintKgCo2e"] = json!(-10.0);
-    assert!(TextilePlugin.validate_input(&d).is_err());
+    assert!(
+        TextilePlugin
+            .validate_input(&d, &PluginContext::default())
+            .is_err()
+    );
 }
