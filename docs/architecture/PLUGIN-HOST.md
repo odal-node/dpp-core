@@ -31,7 +31,7 @@ plugins.
 ```text
 ComplianceRegistry::compute(product_group_key, data, law_in_force_on)
     |
-    +-- has plugin? --> PluginHost::compute(product_group_key, data)
+    +-- has plugin? --> PluginHost::compute(product_group_key, data, law_in_force_on)
     |                       |
     |                       +-- product data and context in
     |                       +-- calculate-metrics
@@ -118,6 +118,9 @@ governs the product, the schema version the data is written in, and whether a pa
 obligation is in force. It comes beside the data and never inside it, so it cannot end up in
 what a plugin returns. A host that does not know the date says so. It never puts today's
 date in its place.
+
+Product data may state the date as well. A plugin that reads both refuses data where they
+differ, because the date decides which law applies.
 
 ### Before a plugin runs
 

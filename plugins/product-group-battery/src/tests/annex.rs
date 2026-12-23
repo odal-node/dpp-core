@@ -341,9 +341,8 @@ fn a_missing_placing_date_is_named_with_what_waits_on_it() {
     let msg = message(&result, "battery.annex_xiii.placedOnMarketDate_missing")
         .unwrap_or_else(|| panic!("got: {:?}", codes(&result)));
     assert!(msg.contains("dueDiligenceUrl"), "{msg}");
-    // The host also takes the date from the passport itself, which this plugin
-    // never sees, so the finding must not promise a refusal the host will not
-    // make.
+    // No date was given, and the passport may still state one when it is
+    // published, so the finding must not promise a refusal that will not be made.
     assert!(
         msg.contains("unless the passport itself states the date"),
         "{msg}"

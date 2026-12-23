@@ -10,17 +10,18 @@ use dpp_plugin_sdk::rules::batteries::recycled_content::{
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
 use dpp_plugin_sdk::traits::{PluginFinding, PluginInput};
 use dpp_plugin_sdk::validate::num;
-use serde_json::Value;
 
 use super::second_life::art8_second_life;
 use super::shares::share_pointer;
 
 /// Every Art. 8 finding for this battery, in the order they are reported.
+/// `placed_on_market` is the day that decides which phase binds.
 ///
 /// All of them are advisory. The plugin never gates on Art. 8, and the overall
 /// status stays `NotAssessed`.
 pub(crate) fn recycled_content_findings(
     input: &PluginInput,
+    placed_on_market: Option<CalendarDate>,
     battery_type: &str,
     chemistry: &str,
     declared: RecycledContentInput,
@@ -95,11 +96,6 @@ pub(crate) fn recycled_content_findings(
             nickel_pct: if regulated.nickel { nickel } else { None },
             lead_pct: if regulated.lead { lead } else { None },
         };
-        let placed_on_market = input
-            .get("placedOnMarketDate")
-            .and_then(Value::as_str)
-            .and_then(CalendarDate::parse_iso);
-
         match placed_on_market {
             // Declining to guess is the whole point. Defaulting to "today"
             // is what produces retroactively wrong findings once a phase
