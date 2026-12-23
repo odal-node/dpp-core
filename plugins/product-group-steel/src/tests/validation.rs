@@ -44,6 +44,20 @@ fn the_carbon_figure_is_reported_in_kilograms() {
     assert_eq!(r.recycled_content_pct(), Some(90.0));
 }
 
+/// A figure whose kilograms are more than a number can hold is a mistake in the data.
+#[test]
+fn a_carbon_figure_that_overflows_is_refused_at_its_field() {
+    let mut d = valid();
+    d["co2ePerTonneSteel"] = json!(1e308);
+    let refused = SteelPlugin
+        .calculate_metrics(&d, &PluginContext::default())
+        .unwrap_err();
+    let PluginError::ValidationErrors(errors) = refused else {
+        panic!("a refused field, not {refused:?}");
+    };
+    assert_eq!(errors[0].field, "/co2ePerTonneSteel");
+}
+
 #[test]
 fn missing_country_fails_validation() {
     let mut d = valid();

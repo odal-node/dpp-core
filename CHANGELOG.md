@@ -451,7 +451,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   Regulation (EU) 2025/2509 starts to apply, and gets a warning before that or without a date. A
   battery with a recycled share below a minimum of Art. 8 of Regulation (EU) 2023/1542 that binds it
   is now non-compliant, where the plugin said "binding for this battery" in a warning. A minimum that
-  does not bind it stays a warning. (#883)
+  does not bind it stays a warning, and so does one that may not: for a chemistry the check does not
+  know by name, and for an industrial battery, since Art. 8 leaves out those with exclusively external
+  storage and the data does not say which they are. `known_chemistry_metals` tells the chemistries
+  apart. (#883)
 
 - **A status and its violations have to agree.** A result is `NonCompliant` when a violation is named,
   and only then. The SDK refuses any other, and `PluginResult::status_matches_violations` lets a host
@@ -463,8 +466,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   violation. (#883)
 
 - **The textile plugin refuses a fibre composition that cannot be true.** Shares that do not add up to
-  about 100 %, a share outside 0 to 100 and an entry without a share are validation errors, as they
-  are when the library checks the same data. They came back as a non-compliant product. (#883)
+  about 100 %, a share outside 0 to 100 and an entry without a share are validation errors, by
+  the rule of `validate_fibre_composition`. They came back as a non-compliant product. (#883)
 
 ### Added
 

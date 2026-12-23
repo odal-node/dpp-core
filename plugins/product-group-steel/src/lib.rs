@@ -11,10 +11,17 @@
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginComplianceStatus,
-    PluginContext, PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    PluginContext, PluginError, PluginFieldError, PluginIdentity, PluginInput, PluginResult,
+    SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 use serde_json::json;
+
+/// The carbon figure in kilograms, as the metric is. The data states tonnes of CO₂e per
+/// tonne of steel.
+fn co2e_kg(input: &PluginInput) -> Option<f64> {
+    num(input, "co2ePerTonneSteel").map(|tonnes| tonnes * 1000.0)
+}
 
 #[derive(Default)]
 struct SteelPlugin;
@@ -54,7 +61,15 @@ impl DppProductGroupPlugin for SteelPlugin {
                 &["blast-furnace", "electric-arc", "direct-reduction"],
             )
             .require_country("countryOfOrigin")
-            .finish()
+            .finish()?;
+        if co2e_kg(input).is_some_and(f64::is_infinite) {
+            return Err(PluginError::ValidationErrors(vec![PluginFieldError {
+                field: "/co2ePerTonneSteel".to_owned(),
+                code: "out_of_range".to_owned(),
+                message: "co2ePerTonneSteel is too large to state in kilograms".to_owned(),
+            }]));
+        }
+        Ok(())
     }
 
     fn calculate_metrics(
@@ -63,10 +78,8 @@ impl DppProductGroupPlugin for SteelPlugin {
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
-        // The data states tonnes of CO₂e per tonne of steel, and the metric is in kg.
-        let co2e_kg = num(input, "co2ePerTonneSteel").map(|tonnes| tonnes * 1000.0);
         Ok(PluginResult::new(PluginComplianceStatus::NotAssessed)
-            .maybe_metric(METRIC_CO2E_SCORE, co2e_kg)
+            .maybe_metric(METRIC_CO2E_SCORE, co2e_kg(input))
             .maybe_metric(
                 METRIC_RECYCLED_CONTENT_PCT,
                 num(input, "recycledScrapContentPct"),

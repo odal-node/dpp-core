@@ -75,6 +75,11 @@ calls the one whose phase governs the battery, by the day it was placed on the m
 below a minimum that binds the battery makes it `NON_COMPLIANT`. A battery placed earlier gets a
 warning and stays `NOT_ASSESSED`, so nothing has to change when 2031 arrives.
 
+Two batteries get a warning whatever their date, because the data leaves open whether the minimum
+binds them: an industrial battery, which may have exclusively external storage, and one whose
+chemistry `known_chemistry_metals` does not know by name (`LiFePO4`, where it knows `LFP`), since a
+minimum only binds a battery that contains the metal.
+
 **Art. 8(1), the declaration duty, is modelled.** Separate from the minimums above, it
 requires documentation of the *actual* shares, with no minimum, from 18 August 2028
 (industrial over 2 kWh, EV, SLI) and 18 August 2033 (LMT), "or 24 months after the date of
@@ -331,6 +336,9 @@ on every toy, and the Regulation applies from 1 August 2030 (Art. 59), so a toy 
 There are no cross-field rules to implement in `dpp-rules` until the passport's data
 requirements are specified.
 
+**When to update:** when the data requirements for the toy passport under Regulation (EU)
+2025/2509 are published.
+
 ---
 
 ### Detergents: no module
@@ -344,9 +352,6 @@ about each one declared not to be, and gives no verdict: Art. 4(2) exempts activ
 as disinfectants, and the data does not say whether a surfactant is one.
 
 **When to update:** when the schema states whether a surfactant is such a substance.
-
-**When to update:** when the data requirements for the toy passport under Regulation (EU)
-2025/2509 are published.
 
 ---
 

@@ -10,7 +10,7 @@ use crate::test_support::{assess, findings};
 fn a_share_below_a_minimum_that_binds_is_a_violation() {
     let data = json!({
         "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
-        "batteryType": "industrial",
+        "batteryType": "ev",
         "batteryChemistry": "NMC",
         "nominalVoltageV": 48.0,
         "nominalCapacityAh": 100.0,
@@ -249,8 +249,49 @@ fn small_industrial_below_target_gets_no_phase1_advisory() {
     );
 }
 
+/// A cell of lithium iron phosphate has no cobalt, however its chemistry is spelled. The
+/// plugin knows `LFP` and not `LiFePO4`, and does not accuse a battery of what it does not
+/// know.
 #[test]
-fn large_industrial_below_target_breaks_phase_one() {
+fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
+    let data = |chemistry: &str| {
+        json!({
+            "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
+            "batteryType": "ev",
+            "batteryChemistry": chemistry,
+            "nominalVoltageV": 400.0,
+            "nominalCapacityAh": 150.0,
+            "placedOnMarketDate": "2032-01-01",
+            "recycledContentCobaltPct": 0.0
+        })
+    };
+    let code = "battery.recycled_content.cobalt_below_2031_target";
+    let unknown = assess(&data("LiFePO4"));
+    assert_eq!(
+        unknown.compliance_status,
+        PluginComplianceStatus::NotAssessed
+    );
+    assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
+    let warning = unknown
+        .warnings
+        .iter()
+        .find(|w| w.code == code)
+        .expect("said, and left to a person");
+    assert!(warning.message.contains("chemistry"), "{}", warning.message);
+
+    assert!(!findings(&assess(&data("LFP"))).any(|w| w.code == code));
+    assert!(
+        assess(&data("NMC"))
+            .violations
+            .iter()
+            .any(|v| v.code == code)
+    );
+}
+
+/// Art. 8 leaves out industrial batteries with exclusively external storage, and the data
+/// does not say whether a battery is one.
+#[test]
+fn large_industrial_below_target_is_a_warning() {
     // > 2 kWh industrial IS in Phase-1 scope.
     let data = json!({
         "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
@@ -264,13 +305,16 @@ fn large_industrial_below_target_breaks_phase_one() {
         "recycledContentCobaltPct": 5.0 // < 16
     });
     let result = assess(&data);
+    assert!(result.violations.is_empty(), "{:?}", result.violations);
+    let cobalt = result
+        .warnings
+        .iter()
+        .find(|w| w.code.contains("cobalt_below_2031"))
+        .unwrap_or_else(|| panic!("must be flagged; got: {:?}", result.warnings));
     assert!(
-        result
-            .violations
-            .iter()
-            .any(|w| w.code.contains("cobalt_below_2031")),
-        "in-scope industrial shortfall must be flagged; got: {:?}",
-        result.warnings
+        cobalt.message.contains("exclusively external storage"),
+        "{}",
+        cobalt.message
     );
 }
 

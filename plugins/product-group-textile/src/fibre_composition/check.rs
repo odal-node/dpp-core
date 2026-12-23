@@ -8,8 +8,7 @@ use serde_json::Value;
 /// does not exist, or shares that do not add up to about 100 %.
 ///
 /// That is a mistake in the data and not a textile that breaks the law, so it is a
-/// refused field and no verdict. The rule is the one the library applies to the same
-/// data before it is published.
+/// refused field and no verdict. The rule is [`validate_fibre_composition`].
 pub fn check(input: &Value) -> Result<(), PluginError> {
     let refused = |field: String, code: &str, message: String| PluginFieldError {
         field,

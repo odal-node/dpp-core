@@ -4,7 +4,7 @@
 
 use dpp_plugin_sdk::rules::batteries::recycled_content::{
     Art8Category, Art8Phase, RecycledContentInput, art8_category_for, art8_phase_for,
-    art8_shortfalls_2031, art8_shortfalls_2036, chemistry_regulated_metals,
+    art8_shortfalls_2031, art8_shortfalls_2036, chemistry_regulated_metals, known_chemistry_metals,
     recycled_content_chemistry_conflicts,
 };
 use dpp_plugin_sdk::rules::common::date::CalendarDate;
@@ -17,9 +17,9 @@ use super::shares::share_pointer;
 /// The Art. 8 findings for one battery, each list in the order it is reported.
 #[derive(Default)]
 pub(crate) struct RecycledContentFindings {
-    /// Shares below a minimum that binds this battery.
+    /// Shares below a minimum that binds this battery beyond doubt.
     pub violations: Vec<PluginFinding>,
-    /// Everything else, a minimum that does not bind this battery included.
+    /// Everything else: also a minimum that does not bind this battery, or may not.
     pub warnings: Vec<PluginFinding>,
 }
 
@@ -79,6 +79,23 @@ pub(crate) fn recycled_content_findings(
     // minimum that binds this battery is a violation, any other a warning.
     let art8_category = art8_category_for(battery_type, capacity_kwh);
 
+    // What the data leaves open about whether a minimum binds at all. A verdict
+    // would accuse a battery the law may not reach.
+    let open_question = if known_chemistry_metals(chemistry).is_none() {
+        Some(
+            "binding if the battery contains the metal, which its chemistry does not tell \
+             here because it is not one this check knows",
+        )
+    } else if battery_type.trim().eq_ignore_ascii_case("industrial") {
+        Some(
+            "binding unless the battery has exclusively external storage, which the data \
+             does not state",
+        )
+    } else {
+        None
+    };
+    let binding = open_question.unwrap_or("binding for this battery");
+
     // Art. 8(1) requires the shares "for each battery model per year and per
     // manufacturing plant". A percentage without both anchors is not that
     // declaration — it is an unattributed number, and no reader can tell
@@ -119,16 +136,8 @@ pub(crate) fn recycled_content_findings(
             Some(date) => {
                 let phase = art8_phase_for(art8_category, date, art8_second_life(input));
                 let (shortfalls, year, standing) = match phase {
-                    Art8Phase::Phase1 => (
-                        art8_shortfalls_2031(&scoped),
-                        "2031",
-                        "binding for this battery",
-                    ),
-                    Art8Phase::Phase2 => (
-                        art8_shortfalls_2036(&scoped),
-                        "2036",
-                        "binding for this battery",
-                    ),
+                    Art8Phase::Phase1 => (art8_shortfalls_2031(&scoped), "2031", binding),
+                    Art8Phase::Phase2 => (art8_shortfalls_2036(&scoped), "2036", binding),
                     // In scope, but placed on the market before the phase
                     // began. Reported as forward-looking guidance rather
                     // than dropped: useful to know, but not a duty this
@@ -173,7 +182,8 @@ pub(crate) fn recycled_content_findings(
                     // there is no duty whose absence needs explaining.
                     Art8Phase::NotCovered => (Vec::new(), "", ""),
                 };
-                let findings = if matches!(phase, Art8Phase::Phase1 | Art8Phase::Phase2) {
+                let binds = matches!(phase, Art8Phase::Phase1 | Art8Phase::Phase2);
+                let findings = if binds && open_question.is_none() {
                     &mut violations
                 } else {
                     &mut warnings

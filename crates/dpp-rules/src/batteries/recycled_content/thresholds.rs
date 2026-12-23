@@ -359,11 +359,29 @@ pub struct RegulatedMetals {
 /// Matching is case-insensitive. Unknown chemistries return **all `true`**
 /// (conservative: every declared value is checked, since we cannot rule a metal
 /// out). The caller still skips any metal whose declared percentage is absent.
+///
+/// That is right for a hint and not for a verdict: see [`known_chemistry_metals`].
 #[must_use]
 pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
+    // Unknown chemistry — cannot exclude any metal; check whatever is declared.
+    known_chemistry_metals(chemistry).unwrap_or(RegulatedMetals {
+        cobalt: true,
+        lithium: true,
+        nickel: true,
+        lead: true,
+    })
+}
+
+/// [`chemistry_regulated_metals`] for a chemistry known here by name, and `None` for any
+/// other.
+///
+/// A battery can only fall short of a minimum for a metal it contains. A chemistry is free
+/// text, so `LiFePO4` is not known although `LFP` is, and what it contains is not either.
+#[must_use]
+pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
     let c = chemistry.trim();
     let eq = |s: &str| c.eq_ignore_ascii_case(s);
-    if eq("LFP") {
+    let metals = if eq("LFP") {
         RegulatedMetals {
             cobalt: false,
             lithium: true,
@@ -406,14 +424,9 @@ pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
             lead: false,
         }
     } else {
-        // Unknown chemistry — cannot exclude any metal; check whatever is declared.
-        RegulatedMetals {
-            cobalt: true,
-            lithium: true,
-            nickel: true,
-            lead: true,
-        }
-    }
+        return None;
+    };
+    Some(metals)
 }
 
 /// Metals whose recycled content is declared **> 0** but which the chemistry
