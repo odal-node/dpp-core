@@ -2,8 +2,8 @@
 
 use alloc::{format, string::String};
 
-use crate::batteries::schedule::{ChangeKind, ScheduledChange};
 use crate::common::date::CalendarDate;
+use crate::common::schedule::{ChangeKind, ScheduledChange};
 
 // ── Annex I thresholds ────────────────────────────────────────────────────────
 

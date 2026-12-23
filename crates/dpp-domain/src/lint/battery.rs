@@ -1,0 +1,47 @@
+//! The plausibility checks of a battery's data.
+
+use chrono::{DateTime, Utc};
+
+use super::finding::{LintFinding, convert};
+use crate::product_group::BatteryData;
+
+pub(super) fn lint_battery(b: &BatteryData, as_of: DateTime<Utc>) -> Vec<LintFinding> {
+    let cathode: Vec<f64> = b
+        .cathode_material
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .map(|m| m.weight_pct)
+        .collect();
+    let anode: Vec<f64> = b
+        .anode_material
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .map(|m| m.weight_pct)
+        .collect();
+    let electrolyte: Vec<f64> = b
+        .electrolyte_material
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .map(|m| m.weight_pct)
+        .collect();
+    let input = dpp_rules::lint::battery::BatteryLintInput {
+        nominal_voltage_v: b.nominal_voltage_v,
+        nominal_capacity_ah: b.nominal_capacity_ah,
+        rated_energy_wh: b.rated_energy_wh,
+        rated_capacity_kwh: b.rated_capacity_kwh,
+        operating_temp_min_c: b.operating_temp_min_c,
+        operating_temp_max_c: b.operating_temp_max_c,
+        manufacturing_date_unix: b.manufacturing_date.map(|d| d.timestamp()),
+        as_of_unix: as_of.timestamp(),
+        cathode_material_pct: &cathode,
+        anode_material_pct: &anode,
+        electrolyte_material_pct: &electrolyte,
+    };
+    dpp_rules::lint::battery::lint_battery(&input)
+        .into_iter()
+        .map(convert)
+        .collect()
+}

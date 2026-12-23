@@ -3,7 +3,7 @@
 
 use super::super::*;
 use super::common::{cotton_fibre, polyester_fibre};
-use crate::validation::rules::{
+use crate::product_group::{
     validate_fibre_composition, validate_surfactants, validate_svhc_substances,
 };
 

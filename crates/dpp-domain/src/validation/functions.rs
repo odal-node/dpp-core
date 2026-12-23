@@ -1,20 +1,16 @@
-//! ProductGroup-data validation: JSON Schema (via the versioned registry) plus
-//! cross-field regulatory rules that JSON Schema cannot express.
+//! ProductGroup-data validation: JSON Schema (via the versioned registry) plus the rules
+//! between fields that each product group states in its own file.
 
 use std::sync::OnceLock;
 
 use semver::Version;
 
-use super::rules::{
-    battery_recycled_chemistry_conflicts, validate_battery_operating_temp,
-    validate_fibre_composition, validate_surfactants, validate_svhc_substances,
-};
 use super::validator::ProductGroupValidatorRegistry;
 use crate::catalog::ProductGroupCatalog;
 use crate::error::DppError;
 use crate::field_error::{FieldError, ValidationErrors};
 use crate::passport::Passport;
-use crate::product_group::{ProductGroupData, SvhcSubstance};
+use crate::product_group::ProductGroupData;
 use crate::schemas::VersionedSchemaRegistry;
 
 /// The embedded schema registry, built once.
@@ -101,7 +97,7 @@ pub fn validate_product_group_data_with_registry(
         }
     } else {
         schema_errors(product_group_data, &mut errors);
-        cross_field_errors(product_group_data, &mut errors);
+        errors.extend(product_group_data.cross_field_errors());
     }
     if errors.is_empty() {
         Ok(())
@@ -209,90 +205,6 @@ pub(super) fn product_group_data_instance(
         obj.remove("productGroup");
     }
     value
-}
-
-/// Cross-field regulatory rules that JSON Schema cannot express, delegated to
-/// `dpp-rules` through the `dpp-domain` adapters.
-fn cross_field_errors(product_group_data: &ProductGroupData, errors: &mut Vec<FieldError>) {
-    match product_group_data {
-        ProductGroupData::Battery(d) => {
-            // Operating temperature range must be physically coherent (min < max).
-            if let Err(msg) =
-                validate_battery_operating_temp(d.operating_temp_min_c, d.operating_temp_max_c)
-            {
-                errors.push(FieldError {
-                    field: "/operatingTempMinC".to_owned(),
-                    message: msg,
-                });
-            }
-            // Recycled content declared for a metal the chemistry does not contain
-            // is a data-integrity contradiction (e.g. cobalt on LFP).
-            let chemistry = d.battery_chemistry.wire_str();
-            for metal in battery_recycled_chemistry_conflicts(
-                chemistry,
-                d.recycled_content_cobalt_pct,
-                d.recycled_content_lithium_pct,
-                d.recycled_content_nickel_pct,
-                d.recycled_content_lead_pct,
-            ) {
-                let field = match metal {
-                    "cobalt" => "/recycledContentCobaltPct",
-                    "lithium" => "/recycledContentLithiumPct",
-                    "nickel" => "/recycledContentNickelPct",
-                    "lead" => "/recycledContentLeadPct",
-                    _ => "/recycledContent",
-                };
-                errors.push(FieldError {
-                    field: field.to_owned(),
-                    message: format!(
-                        "{metal} recycled content declared for a {chemistry} battery, \
-                         which contains no {metal}"
-                    ),
-                });
-            }
-        }
-        ProductGroupData::Textile(d) => {
-            if let Err(msg) = validate_fibre_composition(&d.fibre_composition) {
-                errors.push(FieldError {
-                    field: "/fibreComposition".to_owned(),
-                    message: msg,
-                });
-            }
-            push_svhc(d.svhc_substances.as_deref(), errors);
-            if let Some(ds) = d.durability_score
-                && !(0.0..=10.0).contains(&ds)
-            {
-                errors.push(FieldError {
-                    field: "/durabilityScore".to_owned(),
-                    message: format!("durability_score {ds} must be 0.0–10.0"),
-                });
-            }
-        }
-        ProductGroupData::Electronics(d) => push_svhc(d.svhc_substances.as_deref(), errors),
-        ProductGroupData::Toy(d) => push_svhc(d.svhc_substances.as_deref(), errors),
-        ProductGroupData::Furniture(d) => push_svhc(d.svhc_substances.as_deref(), errors),
-        ProductGroupData::Mattress(d) => push_svhc(d.svhc_substances.as_deref(), errors),
-        ProductGroupData::Detergent(d) => {
-            if let Err(msg) = validate_surfactants(&d.surfactants) {
-                errors.push(FieldError {
-                    field: "/surfactants".to_owned(),
-                    message: msg,
-                });
-            }
-        }
-        _ => {}
-    }
-}
-
-fn push_svhc(substances: Option<&[SvhcSubstance]>, errors: &mut Vec<FieldError>) {
-    if let Some(s) = substances
-        && let Err(msg) = validate_svhc_substances(s)
-    {
-        errors.push(FieldError {
-            field: "/svhcSubstances".to_owned(),
-            message: msg,
-        });
-    }
 }
 
 /// Validate a passport completely: its own invariants, schema conformance of its

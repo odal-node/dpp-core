@@ -413,6 +413,20 @@ impl ProductGroupData {
             .unwrap_or_default()
     }
 
+    /// Every refusal of this product group's own rules between its fields, which its JSON
+    /// schema cannot state. `Unread` has no typed reading to check, and answers with none.
+    pub fn cross_field_errors(&self) -> Vec<crate::field_error::FieldError> {
+        self.payload()
+            .map(ProductGroupPayload::cross_field_errors)
+            .unwrap_or_default()
+    }
+
+    /// The rules for what this group's act has a passport state before its first publish,
+    /// if it has such rules.
+    pub fn mandatory_content(&self) -> Option<&dyn crate::product_group::MandatoryContent> {
+        self.payload()?.mandatory_content()
+    }
+
     /// Substances of very high concern declared by this product group's typed
     /// data, where its schema carries them.
     ///

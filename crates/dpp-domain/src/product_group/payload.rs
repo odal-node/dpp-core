@@ -100,6 +100,17 @@ pub trait ProductGroupPayload {
     /// missing.
     fn product_category(&self) -> Option<&str>;
 
+    /// Every refusal the JSON schema cannot state: figures that contradict each other, shares
+    /// that do not add up, a country that does not exist. The pointers are relative to the
+    /// product group's data.
+    fn cross_field_errors(&self) -> Vec<crate::field_error::FieldError>;
+
+    /// The rules for what this group's act has a passport state before its first publish.
+    ///
+    /// `None` is a real answer: no act lists that for this group yet, so nothing is
+    /// checked and nobody is told that the passport is complete.
+    fn mandatory_content(&self) -> Option<&dyn super::MandatoryContent>;
+
     /// Every actor identifier this payload carries, each with the JSON Pointer of
     /// its place under `productGroupData`.
     ///

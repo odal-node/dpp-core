@@ -8,6 +8,17 @@ use crate::property::{
     string_property,
 };
 use crate::semantic_ids;
+use crate::templates::SubmodelTemplate;
+
+// The Catena-X Battery Pass aspect model is a candidate here; its correspondence to this
+// submodel's field set is not yet established. See the `catena-x-battery-pass` vocabulary
+// record in `dpp-vocab`.
+/// Odal Node battery technical data template.
+pub(super) const TEMPLATE: SubmodelTemplate = SubmodelTemplate {
+    product_group_key: "battery",
+    semantic_id: "urn:odal-node:aas:submodel-template:battery-technical-data:1.0",
+    version: "1.0",
+};
 
 pub(super) fn build_battery_submodel(
     b: &BatteryData,
@@ -497,7 +508,7 @@ pub(super) fn build_battery_submodel(
         id_short: "BatteryTechnicalData".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
-        semantic_id: Some(AasSemId::external(semantic_ids::BATTERY_TECHNICAL_DATA)),
+        semantic_id: Some(AasSemId::external(TEMPLATE.semantic_id)),
         submodel_elements: elements,
     })
 }

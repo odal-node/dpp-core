@@ -8,10 +8,8 @@
 //! This crate only describes the changes. Asking which of them fall between two
 //! dates is a calendar's job, done where the passport-start dates of the
 //! instrument catalog can be added to them.
-//!
-//! It sits under `batteries` because battery rules are the only ones that
-//! schedule a dated change today. The type names its product group so that it
-//! can move to `common` unchanged when a second group's rules need it.
+
+// LAYOUT-DEVIATION: the obligation calendar in dpp-domain reads these for whichever group has a schedule.
 
 use crate::common::date::CalendarDate;
 

@@ -8,6 +8,5 @@ pub mod due_diligence;
 pub mod passport_content;
 pub mod passport_scope;
 pub mod recycled_content;
-pub mod schedule;
 #[cfg(test)]
 mod tests;

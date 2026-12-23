@@ -20,10 +20,10 @@ use dpp_domain::Audience;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
-    AluminiumData, ConstructionData, DetergentData, DeviceType, ElectronicsData,
-    EnergyEfficiencyClass, FibreEntry, FurnitureData, Gtin, MattressData, ProductGroup,
-    ProductGroupData, ProductionRoute, RepairabilityScore, SteelData, SurfactantEntry,
-    SvhcSubstance, TextileData, ToyData, TyreData,
+    AluminiumData, AluminiumProductionRoute, ConstructionData, DetergentData, DeviceType,
+    ElectronicsData, EnergyEfficiencyClass, FibreEntry, FurnitureData, Gtin, MattressData,
+    ProductGroup, ProductGroupData, RepairabilityScore, SteelData, SteelProductionRoute,
+    SurfactantEntry, SvhcSubstance, TextileData, ToyData, TyreData,
 };
 use dpp_tests::fixtures::base_passport as base;
 
@@ -119,7 +119,7 @@ fn steel_data() -> SteelData {
         recycled_scrap_content_pct: 85.0,
         product_category: "flat".into(),
         country_of_origin: "SE".into(),
-        production_route: ProductionRoute::ElectricArc,
+        production_route: SteelProductionRoute::ElectricArc,
         annual_production_tonnes: Some(120000.0),
     }
 }
@@ -168,7 +168,7 @@ fn aluminium_data() -> AluminiumData {
     AluminiumData {
         product_identifier: ProductIdentifier::gs1(Gtin::parse(VALID_GTIN).unwrap()),
         alloy_grade: "6xxx".into(),
-        production_route: ProductionRoute::SecondaryRecycled,
+        production_route: AluminiumProductionRoute::SecondaryRecycled,
         co2e_per_tonne_kg: 4000.0,
         recycled_content_pct: 75.0,
         country_of_origin: "NO".into(),

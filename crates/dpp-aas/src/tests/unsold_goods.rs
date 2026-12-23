@@ -5,7 +5,7 @@ use super::common::*;
 use dpp_domain::Audience;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::unsold_goods::{DisclosureScope, LegalEntityIdentifier, UnsoldGoodsReport};
-use dpp_domain::{Gtin, ProductGroup, ProductGroupData, ProductionRoute, SteelData};
+use dpp_domain::{Gtin, ProductGroup, ProductGroupData, SteelData, SteelProductionRoute};
 
 /// The export is one shell and one `UnsoldGoods` submodel carrying the Annex I rows.
 #[test]
@@ -152,7 +152,7 @@ fn a_product_group_without_a_typed_mapper_still_carries_its_data() {
         recycled_scrap_content_pct: 62.0,
         product_category: "flat".into(),
         country_of_origin: "DE".into(),
-        production_route: ProductionRoute::ElectricArc,
+        production_route: SteelProductionRoute::ElectricArc,
         annual_production_tonnes: None,
     }));
 

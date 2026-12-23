@@ -9,8 +9,8 @@
 //! 18 August 2028, which is the date the passport answers by.
 
 use super::{DueDiligenceSecondLife, OperatorScope};
-use crate::batteries::schedule::{ChangeKind, ScheduledChange};
 use crate::common::date::CalendarDate;
+use crate::common::schedule::{ChangeKind, ScheduledChange};
 
 /// First day Art. 48(1) applies: 18 August 2027, as replaced by Regulation (EU)
 /// 2025/1561. The day an operator's due diligence obligations begin.

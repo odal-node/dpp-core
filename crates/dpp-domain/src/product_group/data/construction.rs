@@ -2,7 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::common::cross_field::country_error;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
 use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 
 /// Construction products product group data for EU CPR 2024/3110 compliance.
@@ -33,6 +36,17 @@ pub struct ConstructionData {
 }
 
 impl ProductGroupPayload for ConstructionData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect()
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()
