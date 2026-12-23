@@ -72,21 +72,33 @@ fn check_parts(
     Ok(())
 }
 
-/// A weight in hundredths, the unit Annex IV point 5 states each one in.
+/// A weight or a class boundary in hundredths, the unit the act states each one in.
 ///
 /// The index is added up in whole numbers. Its value is often one a class begins at, and a
-/// sum of binary fractions lands a hair below as easily as on it.
-fn hundredths(weight: f64) -> i64 {
-    (weight * 100.0).round() as i64
+/// sum of binary fractions lands a hair below as easily as on it. A number with more
+/// decimals would be another one when rounded, so it is refused.
+fn hundredths(number: f64) -> Result<i64, CalcError> {
+    let whole = (number * 100.0).round();
+    if (number * 100.0 - whole).abs() < 1e-6 {
+        Ok(whole as i64)
+    } else {
+        Err(CalcError::InvalidInput(format!(
+            "a weight or class boundary of a repairability index ruleset has at most two \
+             decimals, got {number}"
+        )))
+    }
 }
 
 /// Weighted aggregation of one part-level parameter, in hundredths.
-fn aggregate(parts: &PriorityPartScores, ruleset: &dyn RepairabilityIndexRuleset) -> i64 {
+fn aggregate(
+    parts: &PriorityPartScores,
+    ruleset: &dyn RepairabilityIndexRuleset,
+) -> Result<i64, CalcError> {
     let w = ruleset.part_weights(parts.is_foldable());
-    let weighted = |score: u8, weight: f64| i64::from(score) * hundredths(weight);
-    let mut total = weighted(parts.battery, w.battery)
-        + weighted(parts.display_assembly, w.display_assembly)
-        + weighted(parts.back_cover, w.back_cover);
+    let weighted = |score: u8, weight: f64| Ok(i64::from(score) * hundredths(weight)?);
+    let mut total = weighted(parts.battery, w.battery)?
+        + weighted(parts.display_assembly, w.display_assembly)?
+        + weighted(parts.back_cover, w.back_cover)?;
 
     // The six minor parts share one weight.
     for s in [
@@ -97,13 +109,13 @@ fn aggregate(parts: &PriorityPartScores, ruleset: &dyn RepairabilityIndexRuleset
         parts.microphone,
         parts.speaker,
     ] {
-        total += weighted(s, w.minor_part);
+        total += weighted(s, w.minor_part)?;
     }
 
     if let (Some(score), Some(weight)) = (parts.folding_mechanism, w.folding_mechanism) {
-        total += weighted(score, weight);
+        total += weighted(score, weight)?;
     }
-    total
+    Ok(total)
 }
 
 /// Calculate the repairability index and class for a smartphone or slate tablet.
@@ -114,7 +126,8 @@ fn aggregate(parts: &PriorityPartScores, ruleset: &dyn RepairabilityIndexRuleset
 ///
 /// # Errors
 /// [`CalcError::InvalidInput`] if any score is one Annex IV point 5 does not give: outside
-/// 1–5, or 2 or 4 for a fastener, the software updates or the repair information.
+/// 1–5, or 2 or 4 for a fastener, the software updates or the repair information. Also if
+/// the ruleset has a weight or a class boundary with more than two decimals.
 /// Whatever [`Effectivity::ensure_active_on`](crate::ruleset::Effectivity::ensure_active_on)
 /// refuses, when the ruleset does not govern `clock.law_in_force_on`.
 /// [`CalcError::CrossFieldViolation`] if the three part-level parameters
@@ -145,28 +158,28 @@ pub fn calculate(
         ));
     }
 
-    let sdd = aggregate(&inputs.disassembly_depth, ruleset);
-    let sf = aggregate(&inputs.fasteners, ruleset);
-    let st = aggregate(&inputs.tools, ruleset);
+    let sdd = aggregate(&inputs.disassembly_depth, ruleset)?;
+    let sf = aggregate(&inputs.fasteners, ruleset)?;
+    let st = aggregate(&inputs.tools, ruleset)?;
 
     // In ten-thousandths: an aggregate in hundredths times a weight in hundredths.
     let w = ruleset.weights();
-    let index = sdd * hundredths(w.disassembly_depth)
-        + sf * hundredths(w.fasteners)
-        + st * hundredths(w.tools)
-        + i64::from(inputs.spare_parts) * 100 * hundredths(w.spare_parts)
-        + i64::from(inputs.software_updates) * 100 * hundredths(w.software_updates)
-        + i64::from(inputs.repair_information) * 100 * hundredths(w.repair_information);
+    let index = sdd * hundredths(w.disassembly_depth)?
+        + sf * hundredths(w.fasteners)?
+        + st * hundredths(w.tools)?
+        + i64::from(inputs.spare_parts) * 100 * hundredths(w.spare_parts)?
+        + i64::from(inputs.software_updates) * 100 * hundredths(w.software_updates)?
+        + i64::from(inputs.repair_information) * 100 * hundredths(w.repair_information)?;
 
     let b = ruleset.class_boundaries();
-    let reaches = |boundary: f64| index >= hundredths(boundary) * 100;
-    let class = if reaches(b.a) {
+    let reaches = |boundary: f64| Ok::<_, CalcError>(index >= hundredths(boundary)? * 100);
+    let class = if reaches(b.a)? {
         RepairabilityClass::A
-    } else if reaches(b.b) {
+    } else if reaches(b.b)? {
         RepairabilityClass::B
-    } else if reaches(b.c) {
+    } else if reaches(b.c)? {
         RepairabilityClass::C
-    } else if reaches(b.d) {
+    } else if reaches(b.d)? {
         RepairabilityClass::D
     } else {
         RepairabilityClass::E

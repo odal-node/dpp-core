@@ -86,6 +86,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   optional part of a value is there whole or not at all, and an IPv4 address in front of `::` is no
   address. (#886)
 
+- **The error for an unknown product group is at `/productGroup`.** `validate_raw_product_group_data`
+  named `/product_group`, a member no document has. **Migration:** match the new pointer. (#887)
+
 - **The passport's `productGroup` has to be that of its data at the first publish.** A battery could be
   published as a textile. The refusal names `/productGroup`. (#887)
 
@@ -921,9 +924,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   types in either case, and a quoted parameter value as one text. A resolver address with a query, a
   fragment or no host is refused before a QR code is printed with it. (#886)
 
-- **Recycled content is checked for the metals a cell has.** NiMH and NiCd contain cobalt, and
-  `solid-state` names no chemistry. An unknown key in `RecycledContentInputs` is refused, so that a
-  misspelled share is not taken for one left out. (#887)
+- **Recycled content is checked for the metals a cell may have.** NiMH and NiCd usually contain cobalt,
+  and `solid-state` does not name the electrodes, so a share declared for these is no contradiction. A
+  share below the minimum is a warning where the chemistry does not say that the battery contains the
+  metal. An unknown key in `RecycledContentInputs` is refused, so that a misspelled share is not taken
+  for one left out. (#887)
 
 - **A registration proof dated at the end of the calendar no longer panics.** An address with a space,
   a control character or a backslash is not registered. (#886)

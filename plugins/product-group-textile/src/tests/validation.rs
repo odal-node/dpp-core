@@ -103,6 +103,25 @@ fn a_mistake_in_the_fibres_is_reported_beside_the_others() {
     }
 }
 
+/// Neither the share nor the sum depends on what a fibre is called.
+#[test]
+fn an_unnamed_fibre_does_not_hide_a_wrong_share() {
+    for fibres in [
+        json!([{ "pct": -1 }]),
+        json!([{ "fibre": 7, "pct": 10 }, { "fibre": "cotton", "pct": 20 }]),
+    ] {
+        let mut d = textile();
+        d["fibreComposition"] = fibres;
+        match TextilePlugin.validate_input(&d, &PluginContext::default()) {
+            Err(PluginError::ValidationErrors(errors)) => {
+                let fields: Vec<&str> = errors.iter().map(|e| &*e.field).collect();
+                assert_eq!(fields, ["/fibreComposition/0/fibre", "/fibreComposition"]);
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_textile_without_an_identifier_is_refused() {
     let mut d = textile();

@@ -77,8 +77,9 @@ warning and stays `NOT_ASSESSED`, so nothing has to change when 2031 arrives.
 
 Two batteries get a warning whatever their date, because the data leaves open whether the minimum
 binds them: an industrial battery, which may have exclusively external storage, and one whose
-chemistry `known_chemistry_metals` does not know by name (`LiFePO4`, where it knows `LFP`), since a
-minimum only binds a battery that contains the metal.
+chemistry does not say by its name that it contains the metal, since a minimum only binds a battery
+that does. That is a chemistry `known_chemistry_metals` does not know (`LiFePO4`, where it knows
+`LFP`), and the cobalt of a `NiMH` or `NiCd` battery, which is usual and not certain.
 
 **Art. 8(1), the declaration duty, is modelled.** Separate from the minimums above, it
 requires documentation of the *actual* shares, with no minimum, from 18 August 2028
