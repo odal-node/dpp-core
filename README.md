@@ -39,9 +39,13 @@ Validate product data against its regulatory schema, sign it, and verify the
 signature. This uses only the published crates.
 
 ```bash
+rustup update stable
 cargo new hello-dpp && cd hello-dpp
 cargo add dpp-domain dpp-crypto serde_json anyhow tempfile
 ```
+
+The first line matters. Each release needs a recent Rust, and with an older one `cargo add` takes an
+earlier release without saying so, which this example does not compile with.
 
 Replace `src/main.rs` with:
 
