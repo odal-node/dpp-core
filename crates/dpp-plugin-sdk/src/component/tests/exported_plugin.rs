@@ -46,6 +46,9 @@ impl DppProductGroupPlugin for SamplePlugin {
     ) -> Result<PluginResult, PluginError> {
         // This author forgot to validate. The SDK does it for them.
         let overflow = input.get("overflow").map(|_| f64::INFINITY);
+        if input.get("unexplained").is_some() {
+            return Ok(PluginResult::new(PluginComplianceStatus::NonCompliant));
+        }
         Ok(PluginResult::new(PluginComplianceStatus::NonCompliant)
             .maybe_metric(METRIC_CO2E_SCORE, num(input, "co2e"))
             .maybe_metric("overflow", overflow)
@@ -64,7 +67,6 @@ fn context() -> Context {
     Context {
         law_in_force_on: Some("2032-01-31".into()),
         schema_version: Some("1.1.0".into()),
-        obligation_in_force: true,
     }
 }
 
@@ -108,7 +110,6 @@ fn the_context_reaches_the_plugin() {
     let expected = PluginContext {
         law_in_force_on: Some("2032-01-31".into()),
         schema_version: Some("1.1.0".into()),
-        obligation_in_force: true,
     };
     let extra: Value = serde_json::from_str(&extra).expect("extra is JSON text");
     assert_eq!(extra["context"], format!("{expected:?}"));
@@ -191,4 +192,13 @@ fn a_metric_that_is_not_finite_fails_the_call_and_is_named() {
         panic!("an infinite metric reached the host");
     };
     assert_eq!(why, "metric 'overflow' is not a finite number");
+}
+
+#[test]
+fn a_verdict_that_names_no_violation_fails_the_call() {
+    let data = json!({ "ok": true, "unexplained": 1 }).to_string();
+    let Err(WireError::Internal(why)) = Sample::calculate_metrics(data, context()) else {
+        panic!("a verdict without a reason reached the host");
+    };
+    assert!(why.contains("NonCompliant and 0 violations"), "{why}");
 }

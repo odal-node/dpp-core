@@ -404,7 +404,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   gone: every plugin here declared the same three capabilities and no limits, and limits are the
   host's to set. `AbiResult` and
   the `PluginError` variants `UnsupportedProductGroup` and `CapabilityNotAvailable` are removed, and
-  the contract types are no longer read or written as JSON. (#876)
+  the contract types are no longer read or written as JSON. `PluginCapability` is removed, and so are
+  the functions of `dpp-plugin-sdk` that carried JSON over shared memory: `abi::host_alloc`,
+  `host_dealloc`, `read_input` and `write_output`, and `validate_bytes`, `describe_bytes`,
+  `metadata_bytes`, `calculate_metrics_bytes` and `generate_passport_bytes` with their `run_`
+  counterparts. `export_plugin!` replaces them all. (#876)
 
 - **A plugin refuses data in a schema version it does not declare.** A plugin built with
   `dpp-plugin-sdk` answers `PluginError::UnsupportedSchemaVersion` when the context names a version
@@ -430,6 +434,40 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   let a plugin change what an operator had declared before that was signed. A plugin assesses product
   data and leaves it as it is. **Migration:** delete the method, and store the data the operator
   declared. (#881)
+
+- **A plugin says that a product breaks the law only where a law says so.** Five plugins gave a
+  verdict that no act supports, and each now answers `NotAssessed` and passes the figures on.
+  Electronics called energy classes E to G and a repairability score below 4 non-compliant, and
+  Regulations (EU) 2023/1669 and 2023/1670 set no lowest class and no lowest score. Steel and
+  aluminium did so for a carbon intensity above a typical value, and called one below it compliant;
+  that value is gone from what they report.
+  Textile called fibres that add up to 100 % compliant. Detergent called a surfactant that is not
+  biodegradable non-compliant, where Regulation (EU) 2026/405 applies from 23 September 2029 and
+  Art. 4(2) exempts some: it is now a warning that names the surfactant. **Migration:** a host that
+  stopped a publication on one of these no longer does. (#883)
+
+- **The toy and battery plugins judge a product by the law of the day it was placed on the market.**
+  A toy without the CE marking is non-compliant when it was placed from 1 August 2030, when
+  Regulation (EU) 2025/2509 starts to apply, and gets a warning before that or without a date. A
+  battery with a recycled share below a minimum of Art. 8 of Regulation (EU) 2023/1542 that binds it
+  is now non-compliant, where the plugin said "binding for this battery" in a warning. A minimum that
+  does not bind it stays a warning, and so does one that may not: for a chemistry the check does not
+  know by name, and for an industrial battery, since Art. 8 leaves out those with exclusively external
+  storage and the data does not say which they are. `known_chemistry_metals` tells the chemistries
+  apart. (#883)
+
+- **A status and its violations have to agree.** A result is `NonCompliant` when a violation is named,
+  and only then. The SDK refuses any other, and `PluginResult::status_matches_violations` lets a host
+  do the same. Until now a verdict came without a word on what was broken, from all six plugins that gave
+  one. **Migration:** name each breach with `with_violation`. (#883)
+
+- **`Validator::threshold_status` is removed.** It turned a number and a limit into a verdict, and no
+  law sets the limits it was called with. **Migration:** compare the number, and name the law in a
+  violation. (#883)
+
+- **The textile plugin refuses a fibre composition that cannot be true.** Shares that do not add up to
+  about 100 %, a share outside 0 to 100 and an entry without a share are validation errors, by
+  the rule of `validate_fibre_composition`. They came back as a non-compliant product. (#883)
 
 ### Added
 
@@ -757,8 +795,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   manufacturer and battery identification that the passport leaves out. (#803)
 
 - **A plugin is told what its host knows about a product.** `PluginContext` holds the date whose law
-  governs the product, the schema version of the data, and whether a passport obligation is in
-  force. It comes beside the data, so the data itself stays what a passport holds. (#876)
+  governs the product, and the schema version of the data. It comes beside the data, so the data
+  itself stays what a passport holds. (#876)
+
+- **`Validator::optional_object_range` checks a number inside an object**, such as `overall` in
+  `repairabilityScore`. (#883)
 
 ### Changed
 
@@ -889,6 +930,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   repeated in the data, it left out the recycled-content check of Art. 8 of Regulation (EU)
   2023/1542 and reported that the date was missing. It now takes the date its host gives, and
   refuses a battery whose data states a different one, as `BatteryData` does. (#878)
+
+- **The electronics plugin accepts a repairability score.** Since schema 1.1.0 the score is an object,
+  and the plugin asked for a number, so it refused every passport that stated one. It now reads
+  `overall`. (#883)
+
+- **The steel plugin reports its carbon figure in kilograms.** The schema states tonnes of CO₂e per
+  tonne of steel, and the metric `co2e_score` is in kilograms, so 1.8 t was reported as 1.8 kg. (#883)
+
+- **A compiled plugin does not name the folders of the machine that built it.** `just build-plugins` and
+  `just build-plugin` replace them. (#883)
 
 ## [0.25.0] - 2026-12-07
 

@@ -48,7 +48,14 @@ export_plugin!(MyPlugin);
 ```
 
 `context` is what the host knows and the data does not state: the date whose law governs the
-product, the schema version of the data, and whether a passport obligation is in force.
+product, and the schema version of the data.
+
+**What a status may say.** `NonCompliant` means that a law which governs this product is broken,
+and the result names each breach as a violation. `Compliant` means that nothing the law asks of
+the product is open, which no plugin here can say today. Everything else is `NotAssessed`: a
+figure no law limits, a law that applies later, or an exemption the data does not settle. What a
+person should look at is then a warning. Data that cannot be true is refused in `validate_input`
+and is no verdict.
 
 **Inside this repository:** add `plugins/product-group-<name>/`, copy
 `product-group-battery/Cargo.toml` (it inherits version, edition, licence and

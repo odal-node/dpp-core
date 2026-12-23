@@ -1,0 +1,92 @@
+{
+  "co2ePerUnitKg": 120.0,
+  "criticalRawMaterials": [
+    {
+      "casNumber": "7440-48-4",
+      "countryOfOrigin": "CD",
+      "name": "cobalt",
+      "weightGrams": 12.5
+    }
+  ],
+  "disassemblyInstructionsUrl": "https://example.com/disassembly",
+  "energyEfficiencyClass": "B",
+  "expectedLifetimeYears": 5,
+  "firmwareUpdateUntil": "2026-06-01T12:00:00Z",
+  "indexScopeExclusion": "rollable-display",
+  "productCategory": "smartphone",
+  "productGroup": "electronics",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "recycledContentPct": 30.0,
+  "repairManualUrl": "https://example.com/repair",
+  "repairabilityIndexInputs": {
+    "disassemblyDepth": {
+      "backCover": 5,
+      "battery": 5,
+      "chargingPort": 5,
+      "displayAssembly": 5,
+      "foldingMechanism": 5,
+      "frontCamera": 5,
+      "mechanicalButton": 5,
+      "microphone": 5,
+      "rearCamera": 5,
+      "speaker": 5
+    },
+    "fasteners": {
+      "backCover": 5,
+      "battery": 5,
+      "chargingPort": 5,
+      "displayAssembly": 5,
+      "foldingMechanism": 5,
+      "frontCamera": 5,
+      "mechanicalButton": 5,
+      "microphone": 5,
+      "rearCamera": 5,
+      "speaker": 5
+    },
+    "repairInformation": 2,
+    "softwareUpdates": 3,
+    "spareParts": 4,
+    "tools": {
+      "backCover": 5,
+      "battery": 5,
+      "chargingPort": 5,
+      "displayAssembly": 5,
+      "foldingMechanism": 5,
+      "frontCamera": 5,
+      "mechanicalButton": 5,
+      "microphone": 5,
+      "rearCamera": 5,
+      "speaker": 5
+    }
+  },
+  "repairabilityScore": {
+    "criteria": [
+      {
+        "name": "spare-parts-availability",
+        "score": 8.0,
+        "weight": 0.5
+      },
+      {
+        "name": "disassembly",
+        "score": 7.0,
+        "weight": 0.5
+      }
+    ],
+    "overall": 7.5
+  },
+  "rohsCompliant": true,
+  "sparePartsAvailable": true,
+  "standbyPowerW": 0.5,
+  "svhcSubstances": [
+    {
+      "casNumber": "117-81-7",
+      "concentrationPct": 0.1,
+      "locationInProduct": "trim",
+      "scipNotificationId": "00000000-0000-4000-8000-000000000002",
+      "substanceName": "DEHP"
+    }
+  ]
+}

@@ -51,8 +51,6 @@ interface product-group {
         law-in-force-on: option<string>,
         /// The version of the product group's schema the data is written in.
         schema-version: option<string>,
-        /// Whether a binding passport obligation is in force for the product group.
-        obligation-in-force: bool,
     }
 
     /// The outcome of an assessment.
@@ -83,13 +81,15 @@ interface product-group {
 
     /// What `calculate-metrics` returns.
     record assessment {
+        /// `non-compliant` when there is a violation, and only then. A host refuses a
+        /// result where the two disagree, because nobody can say what was broken.
         status: compliance-status,
         /// Each name appears once. A host refuses a result that repeats one, because
         /// nothing says which value was meant.
         metrics: list<metric>,
-        /// Binding findings.
+        /// What breaks a law that governs the product, one finding each.
         violations: list<finding>,
-        /// Advisory findings.
+        /// What a person should know and no governing law forbids.
         warnings: list<finding>,
         /// Anything else the plugin reports, as JSON text.
         extra: option<string>,

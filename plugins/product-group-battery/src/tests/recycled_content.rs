@@ -4,13 +4,13 @@
 use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::json;
 
-use crate::test_support::assess;
+use crate::test_support::{assess, findings};
 
 #[test]
-fn nmc_below_2031_cobalt_emits_advisory_warning_not_violation() {
+fn a_share_below_a_minimum_that_binds_is_a_violation() {
     let data = json!({
         "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
-        "batteryType": "industrial",
+        "batteryType": "ev",
         "batteryChemistry": "NMC",
         "nominalVoltageV": 48.0,
         "nominalCapacityAh": 100.0,
@@ -24,22 +24,17 @@ fn nmc_below_2031_cobalt_emits_advisory_warning_not_violation() {
     let result = assess(&data);
     assert_eq!(
         result.compliance_status,
-        PluginComplianceStatus::NotAssessed
+        PluginComplianceStatus::NonCompliant
     );
-    // Advisory only, never blocking — the plugin does not gate on Art. 8.
-    assert!(result.violations.is_empty());
-    let cobalt = result
-        .warnings
-        .iter()
-        .find(|w| w.code.contains("cobalt"))
-        .unwrap_or_else(|| panic!("expected cobalt advisory, got: {:?}", result.warnings));
+    // The two shares that meet their minimum are not named.
+    assert_eq!(result.violations.len(), 1, "{:?}", result.violations);
+    let cobalt = &result.violations[0];
+    assert!(cobalt.code.contains("cobalt"), "got: {}", cobalt.code);
     assert!(
         cobalt.message.contains("binding for this battery"),
         "a battery placed on the market in 2032 is bound by Art. 8(2); got: {}",
         cobalt.message
     );
-    assert!(!result.warnings.iter().any(|w| w.code.contains("nickel")));
-    assert!(!result.warnings.iter().any(|w| w.code.contains("lithium")));
 }
 
 #[test]
@@ -111,10 +106,7 @@ fn lmt_battery_below_target_gets_no_phase1_advisory() {
     });
     let result = assess(&data);
     assert!(
-        !result
-            .warnings
-            .iter()
-            .any(|w| w.code.contains("below_2031")),
+        !findings(&result).any(|w| w.code.contains("below_2031")),
         "LMT must not get a Phase-1 shortfall advisory; got: {:?}",
         result.warnings
     );
@@ -179,7 +171,7 @@ fn missing_market_date_is_reported_rather_than_guessed() {
     );
     // No phase can be determined, so no shortfall may be asserted either way.
     assert!(
-        !result.warnings.iter().any(|w| w.code.contains("below_")),
+        !findings(&result).any(|w| w.code.contains("below_")),
         "no shortfall without a date; got: {:?}",
         result.warnings
     );
@@ -224,10 +216,10 @@ fn lmt_placed_after_2036_is_bound_by_phase_two() {
     });
     let result = assess(&data);
     let cobalt = result
-        .warnings
+        .violations
         .iter()
         .find(|w| w.code.contains("cobalt"))
-        .unwrap_or_else(|| panic!("expected a Phase-2 advisory, got: {:?}", result.warnings));
+        .unwrap_or_else(|| panic!("expected a Phase-2 violation, got: {:?}", result.violations));
     assert!(cobalt.code.contains("below_2036"), "got: {}", cobalt.code);
     assert!(
         cobalt.message.contains("binding for this battery"),
@@ -251,17 +243,55 @@ fn small_industrial_below_target_gets_no_phase1_advisory() {
     });
     let result = assess(&data);
     assert!(
-        !result
-            .warnings
-            .iter()
-            .any(|w| w.code.contains("below_2031")),
+        !findings(&result).any(|w| w.code.contains("below_2031")),
         "≤2 kWh industrial must not get a Phase-1 shortfall advisory; got: {:?}",
         result.warnings
     );
 }
 
+/// A cell of lithium iron phosphate has no cobalt, however its chemistry is spelled. The
+/// plugin knows `LFP` and not `LiFePO4`, and does not accuse a battery of what it does not
+/// know.
 #[test]
-fn large_industrial_below_target_gets_phase1_advisory() {
+fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
+    let data = |chemistry: &str| {
+        json!({
+            "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
+            "batteryType": "ev",
+            "batteryChemistry": chemistry,
+            "nominalVoltageV": 400.0,
+            "nominalCapacityAh": 150.0,
+            "placedOnMarketDate": "2032-01-01",
+            "recycledContentCobaltPct": 0.0
+        })
+    };
+    let code = "battery.recycled_content.cobalt_below_2031_target";
+    let unknown = assess(&data("LiFePO4"));
+    assert_eq!(
+        unknown.compliance_status,
+        PluginComplianceStatus::NotAssessed
+    );
+    assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
+    let warning = unknown
+        .warnings
+        .iter()
+        .find(|w| w.code == code)
+        .expect("said, and left to a person");
+    assert!(warning.message.contains("chemistry"), "{}", warning.message);
+
+    assert!(!findings(&assess(&data("LFP"))).any(|w| w.code == code));
+    assert!(
+        assess(&data("NMC"))
+            .violations
+            .iter()
+            .any(|v| v.code == code)
+    );
+}
+
+/// Art. 8 leaves out industrial batteries with exclusively external storage, and the data
+/// does not say whether a battery is one.
+#[test]
+fn large_industrial_below_target_is_a_warning() {
     // > 2 kWh industrial IS in Phase-1 scope.
     let data = json!({
         "productIdentifier": {"scheme": "gs1", "gtin": "12345678901231"},
@@ -275,13 +305,16 @@ fn large_industrial_below_target_gets_phase1_advisory() {
         "recycledContentCobaltPct": 5.0 // < 16
     });
     let result = assess(&data);
+    assert!(result.violations.is_empty(), "{:?}", result.violations);
+    let cobalt = result
+        .warnings
+        .iter()
+        .find(|w| w.code.contains("cobalt_below_2031"))
+        .unwrap_or_else(|| panic!("must be flagged; got: {:?}", result.warnings));
     assert!(
-        result
-            .warnings
-            .iter()
-            .any(|w| w.code.contains("cobalt_below_2031")),
-        "in-scope industrial shortfall must be flagged; got: {:?}",
-        result.warnings
+        cobalt.message.contains("exclusively external storage"),
+        "{}",
+        cobalt.message
     );
 }
 

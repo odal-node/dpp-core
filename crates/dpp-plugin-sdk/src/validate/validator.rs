@@ -1,6 +1,6 @@
 //! The validator a plugin builds its checks from.
 
-use dpp_plugin_traits::{PluginComplianceStatus, PluginError, PluginFieldError, PluginInput};
+use dpp_plugin_traits::{PluginError, PluginFieldError, PluginInput};
 use dpp_rules::common::identifier::{
     DidRejection, Gs1KeyRejection, WebUrlRejection, check_did, check_gs1_key, check_web_url,
 };
@@ -53,18 +53,6 @@ pub fn num(input: &PluginInput, key: &str) -> Option<f64> {
 #[must_use]
 pub fn str_of<'a>(input: &'a PluginInput, key: &str) -> Option<&'a str> {
     input.get(key).and_then(Value::as_str)
-}
-
-/// Classify a measured value against a compliance threshold: `Compliant` if
-/// present and at or under `threshold`, `NonCompliant` otherwise (including
-/// when `value` is absent — a missing measurement is not assumed compliant).
-#[must_use]
-pub fn threshold_status(value: Option<f64>, threshold: f64) -> PluginComplianceStatus {
-    if value.is_some_and(|v| v <= threshold) {
-        PluginComplianceStatus::Compliant
-    } else {
-        PluginComplianceStatus::NonCompliant
-    }
 }
 
 /// Fluent per-field validator. See module docs.
@@ -431,8 +419,7 @@ impl<'a> Validator<'a> {
     /// If present (and non-null), the value must be a finite number in `[min, max]`.
     ///
     /// For a field that is optional (its absence is meaningful) but must be
-    /// bounded when supplied — e.g. a 0–10 repairability score that gates a
-    /// verdict only when present.
+    /// bounded when supplied — e.g. a 0–10 repairability score.
     pub fn optional_range(&mut self, key: &str, min: f64, max: f64) -> &mut Self {
         let err = match present(self.input, key) {
             None => None,
@@ -443,6 +430,41 @@ impl<'a> Validator<'a> {
             },
         };
         self.push_opt(key, err);
+        self
+    }
+
+    /// If present (and non-null), the value must be an object whose `member` is a finite
+    /// number in `[min, max]`.
+    ///
+    /// For a figure that is stated together with how it was found.
+    pub fn optional_object_range(
+        &mut self,
+        key: &str,
+        member: &str,
+        min: f64,
+        max: f64,
+    ) -> &mut Self {
+        let Some(object) = present(self.input, key) else {
+            return self;
+        };
+        if !object.is_object() {
+            self.push_opt(key, Some(unreadable(Some(object), key, "an object")));
+            return self;
+        }
+        let name = format!("{key}.{member}");
+        let stated = present(object, member);
+        let err = match num(object, member) {
+            Some(n) if (min..=max).contains(&n) => None,
+            Some(_) => Some(("out_of_range", format!("{name} must be in {min}..={max}"))),
+            None => Some(unreadable(
+                stated,
+                &name,
+                &format!("a number in {min}..={max}"),
+            )),
+        };
+        if let Some((code, message)) = err {
+            self.push_at(format!("/{key}/{member}"), code, message);
+        }
         self
     }
 

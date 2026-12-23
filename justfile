@@ -519,16 +519,14 @@ build-plugins prefix=PLUGIN_PREFIX:
     for plugin in plugins/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Building $plugin..."
-        # The directory is named, because that is where `run-plugins` and a caller look.
-        # With another one set in the environment, they would find an older build here.
-        (cd "$plugin" && cargo build --target wasm32-unknown-unknown --release --target-dir "{{justfile_directory()}}/plugins/target")
+        bash scripts/build-plugin.sh "$plugin"
         built=$((built + 1))
     done
     [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
     echo "All $built plugins built."
 
 # Run every compiled plugin the way a host does: in a WebAssembly runtime, with nothing
-# granted, on the frozen documents of every schema version.
+# granted, on the frozen documents of every schema version and on one with every field.
 #
 # `test-plugins` calls the Rust code on this machine. Nothing else runs what is shipped,
 # the component. Not part of `check`, because a cold build of the runtime takes minutes;
@@ -562,7 +560,7 @@ build-plugin PLUGIN:
         exit 2
     fi
     echo "Building $PLUGIN_DIR"
-    (cd "$PLUGIN_DIR" && cargo build --target wasm32-unknown-unknown --release --target-dir "$ROOT_DIR/plugins/target")
+    bash "$ROOT_DIR/scripts/build-plugin.sh" "$PLUGIN_DIR"
     # The product-group plugins share one workspace (plugins/Cargo.toml), so cargo
     # writes here — not to plugins/product-group-<name>/target, which older layouts
     # left behind and which a consumer globbing for *.wasm will happily find.

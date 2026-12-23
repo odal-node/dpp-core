@@ -132,13 +132,14 @@ impl DppProductGroupPlugin for BatteryPlugin {
 
         warnings.extend(annex_xiii_content_findings(input, context, battery_type));
         warnings.extend(annex_vii_state_of_health_finding(input, battery_type));
-        warnings.extend(recycled_content::recycled_content_findings(
+        let recycled = recycled_content::recycled_content_findings(
             input,
             placed_on_market(input, context),
             battery_type,
             chemistry,
             declared,
-        ));
+        );
+        warnings.extend(recycled.warnings);
 
         // Plausibility: rated energy (kWh) vs nominal V×Ah. A gross mismatch
         // (outside [0.5×, 2×]) is almost always a unit-entry error (e.g. Wh
@@ -164,10 +165,16 @@ impl DppProductGroupPlugin for BatteryPlugin {
             }
         }
 
-        // CO2e compliance thresholds are set by pending delegated acts under
-        // Art. 7(2); a binding pass/fail determination is not yet possible, so
-        // the status stays NotAssessed and co2e is passed through as a metric.
-        let result = PluginResult::new(PluginComplianceStatus::NotAssessed)
+        // A minimum that binds this battery and is not met settles it. Without one
+        // the status is NotAssessed and never Compliant: the CO2e thresholds, for
+        // one, wait for delegated acts under Art. 7(2), so co2e is passed through
+        // as a metric.
+        let status = if recycled.violations.is_empty() {
+            PluginComplianceStatus::NotAssessed
+        } else {
+            PluginComplianceStatus::NonCompliant
+        };
+        let result = PluginResult::new(status)
             .maybe_metric(METRIC_CO2E_SCORE, co2e)
             .with_extra(json!({
                 "recycledContentByMetal": {
@@ -179,6 +186,10 @@ impl DppProductGroupPlugin for BatteryPlugin {
                 "carbonFootprintClass": input.get("carbonFootprintClass"),
                 "batteryType": input.get("batteryType"),
             }));
+        let result = recycled
+            .violations
+            .into_iter()
+            .fold(result, PluginResult::with_violation);
         Ok(warnings
             .into_iter()
             .fold(result, PluginResult::with_warning))

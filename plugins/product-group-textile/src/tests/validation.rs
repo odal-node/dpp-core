@@ -1,7 +1,6 @@
 //! Tests of the `product-group-textile` module: validation.
 
 use super::super::*;
-use dpp_plugin_sdk::traits::PluginComplianceStatus;
 use serde_json::{Value, json};
 
 fn textile() -> Value {
@@ -21,26 +20,52 @@ fn textile() -> Value {
     })
 }
 
+/// Fibres that add up are plausible data, and no act makes that compliance.
 #[test]
-fn fibre_sum_100_is_compliant() {
+fn a_plausible_composition_is_not_a_verdict() {
     let r = TextilePlugin
         .calculate_metrics(&textile(), &PluginContext::default())
         .unwrap();
-    assert_eq!(r.compliance_status, PluginComplianceStatus::Compliant);
+    assert_eq!(r.compliance_status, PluginComplianceStatus::NotAssessed);
     assert_eq!(r.recycled_content_pct(), Some(30.0));
 }
 
 #[test]
-fn fibre_sum_off_is_non_compliant() {
-    let mut d = textile();
-    d["fibreComposition"] = json!([{ "fibre": "cotton", "pct": 50.0 }]);
-    assert_eq!(
-        TextilePlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+fn a_composition_that_cannot_be_true_is_refused() {
+    for (composition, field, code) in [
+        (
+            json!([{ "fibre": "cotton", "pct": 50.0 }]),
+            "/fibreComposition",
+            "invalid",
+        ),
+        // Adds up to 100, and neither share is one.
+        (
+            json!([{ "fibre": "cotton", "pct": 150.0 }, { "fibre": "wool", "pct": -50.0 }]),
+            "/fibreComposition",
+            "invalid",
+        ),
+        // An incomplete declaration, not one of pure wool.
+        (
+            json!([{ "fibre": "cotton" }, { "fibre": "wool", "pct": 100.0 }]),
+            "/fibreComposition/0/pct",
+            "missing",
+        ),
+        (
+            json!([{ "fibre": "cotton", "pct": 60.0 }, { "fibre": "wool", "pct": "40" }]),
+            "/fibreComposition/1/pct",
+            "type",
+        ),
+    ] {
+        let mut d = textile();
+        d["fibreComposition"] = composition.clone();
+        match TextilePlugin.validate_input(&d, &PluginContext::default()) {
+            Err(PluginError::ValidationErrors(errors)) => {
+                assert_eq!(errors.len(), 1, "{composition}: {errors:?}");
+                assert_eq!((&*errors[0].field, &*errors[0].code), (field, code));
+            }
+            other => panic!("{composition}: {other:?}"),
+        }
+    }
 }
 
 #[test]
@@ -66,40 +91,6 @@ fn missing_fibre_composition_fails_validation() {
         TextilePlugin
             .validate_input(&d, &PluginContext::default())
             .is_err()
-    );
-}
-
-#[test]
-fn out_of_range_fibre_pcts_are_non_compliant() {
-    // Sums to 100 but neither percentage is physically valid.
-    let mut d = textile();
-    d["fibreComposition"] = json!([
-        { "fibre": "cotton", "pct": 150.0 },
-        { "fibre": "wool", "pct": -50.0 }
-    ]);
-    assert_eq!(
-        TextilePlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
-}
-
-#[test]
-fn fibre_entry_missing_pct_is_non_compliant() {
-    // One entry has no pct — an incomplete declaration, not a 100% cotton.
-    let mut d = textile();
-    d["fibreComposition"] = json!([
-        { "fibre": "cotton" },
-        { "fibre": "wool", "pct": 100.0 }
-    ]);
-    assert_eq!(
-        TextilePlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
     );
 }
 

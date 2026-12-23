@@ -14,7 +14,9 @@ publish = false
 
 [dependencies]
 dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
-wasmtime = { version = "51.0.2", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
+# The long-term line, which gets security fixes for two years. Any other gets them for two
+# months. Every twelfth version is one: 48 until August 2028, and 60 from August 2027.
+wasmtime = { version = "48.0.12", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
 
 [dev-dependencies]
 serde_json = "1.0.157"

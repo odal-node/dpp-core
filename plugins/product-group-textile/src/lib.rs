@@ -1,13 +1,19 @@
-//! Textile DPP compliance plugin.
+//! Textile product group plugin.
+//!
+//! It checks the data, the fibre composition included, and passes the declared figures
+//! on. The delegated act for textiles is not adopted, so the status is always
+//! `NOT_ASSESSED`. Fibres that add up to 100 % are data that can be true, and not a
+//! textile that complies.
 
 mod fibre_composition;
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
-    DppProductGroupPlugin, PluginContext, PluginError, PluginIdentity, PluginInput, PluginResult,
-    SchemaVersionRange,
+    DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT,
+    METRIC_REPAIRABILITY_INDEX, PluginComplianceStatus, PluginContext, PluginError, PluginIdentity,
+    PluginInput, PluginResult, SchemaVersionRange,
 };
-use dpp_plugin_sdk::validate::Validator;
+use dpp_plugin_sdk::validate::{Validator, num};
 
 #[derive(Default)]
 struct TextilePlugin;
@@ -52,7 +58,8 @@ impl DppProductGroupPlugin for TextilePlugin {
             .optional_pct("recycledContentPct")
             .optional_non_negative("carbonFootprintKgCo2e")
             .optional_range("repairScore", 0.0, 10.0)
-            .finish()
+            .finish()?;
+        fibre_composition::check(input)
     }
 
     fn calculate_metrics(
@@ -61,7 +68,13 @@ impl DppProductGroupPlugin for TextilePlugin {
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
-        Ok(fibre_composition::calculate(input))
+        Ok(PluginResult::new(PluginComplianceStatus::NotAssessed)
+            .maybe_metric(METRIC_CO2E_SCORE, num(input, "carbonFootprintKgCo2e"))
+            .maybe_metric(METRIC_REPAIRABILITY_INDEX, num(input, "repairScore"))
+            .maybe_metric(
+                METRIC_RECYCLED_CONTENT_PCT,
+                num(input, "recycledContentPct"),
+            ))
     }
 }
 

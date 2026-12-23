@@ -1,18 +1,27 @@
 //! Iron & Steel product group plugin — EU ESPR carbon intensity and recycled content.
 //!
-//! CO₂e thresholds (tonne CO₂e per tonne of steel) are production-route
-//! dependent: blast-furnace ≤ 2.1 (EU CBAM benchmark), electric-arc ≤ 0.4,
-//! direct-reduction ≤ 1.0. "steel" is the **product group**; the steel form
-//! (`flat`/`long`/`tube`, carried as `productCategory`) is a product category
-//! the plugin records but does not dispatch on.
+//! It checks the data and passes the declared figures on. No act sets a limit on the
+//! carbon intensity of steel, by production route or otherwise, so the status is always
+//! `NOT_ASSESSED`. The intensities per route in `dpp-rules` are typical values and not
+//! limits.
+//!
+//! "steel" is the **product group**; the steel form (`flat`/`long`/`tube`, carried as
+//! `productCategory`) is a product category the plugin records but does not dispatch on.
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
-    DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginContext,
-    PluginError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    DppProductGroupPlugin, METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, PluginComplianceStatus,
+    PluginContext, PluginError, PluginFieldError, PluginIdentity, PluginInput, PluginResult,
+    SchemaVersionRange,
 };
-use dpp_plugin_sdk::validate::{Validator, num, str_of, threshold_status};
+use dpp_plugin_sdk::validate::{Validator, num};
 use serde_json::json;
+
+/// The carbon figure in kilograms, as the metric is. The data states tonnes of CO₂e per
+/// tonne of steel.
+fn co2e_kg(input: &PluginInput) -> Option<f64> {
+    num(input, "co2ePerTonneSteel").map(|tonnes| tonnes * 1000.0)
+}
 
 #[derive(Default)]
 struct SteelPlugin;
@@ -52,7 +61,15 @@ impl DppProductGroupPlugin for SteelPlugin {
                 &["blast-furnace", "electric-arc", "direct-reduction"],
             )
             .require_country("countryOfOrigin")
-            .finish()
+            .finish()?;
+        if co2e_kg(input).is_some_and(f64::is_infinite) {
+            return Err(PluginError::ValidationErrors(vec![PluginFieldError {
+                field: "/co2ePerTonneSteel".to_owned(),
+                code: "out_of_range".to_owned(),
+                message: "co2ePerTonneSteel is too large to state in kilograms".to_owned(),
+            }]));
+        }
+        Ok(())
     }
 
     fn calculate_metrics(
@@ -61,25 +78,13 @@ impl DppProductGroupPlugin for SteelPlugin {
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
-        let co2e = num(input, "co2ePerTonneSteel");
-        let recycled = num(input, "recycledScrapContentPct");
-        let route = str_of(input, "productionRoute").unwrap_or("");
-        let threshold = match route {
-            "blast-furnace" => 2.1,
-            "electric-arc" => 0.4,
-            "direct-reduction" => 1.0,
-            // Unreachable after validate_input rejects unknown routes; fail
-            // closed on the strictest threshold rather than the most permissive.
-            _ => 0.4,
-        };
-        let status = threshold_status(co2e, threshold);
-        Ok(PluginResult::new(status)
-            .maybe_metric(METRIC_CO2E_SCORE, co2e)
-            .maybe_metric(METRIC_RECYCLED_CONTENT_PCT, recycled)
-            .with_extra(json!({
-                "productionRoute": route,
-                "thresholdTco2ePerTonne": threshold,
-            })))
+        Ok(PluginResult::new(PluginComplianceStatus::NotAssessed)
+            .maybe_metric(METRIC_CO2E_SCORE, co2e_kg(input))
+            .maybe_metric(
+                METRIC_RECYCLED_CONTENT_PCT,
+                num(input, "recycledScrapContentPct"),
+            )
+            .with_extra(json!({ "productionRoute": input.get("productionRoute") })))
     }
 }
 

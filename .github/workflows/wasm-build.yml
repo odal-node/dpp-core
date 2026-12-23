@@ -10,7 +10,8 @@ on:
     # `cargo tree` lists them for each target), the workspace manifest the
     # crates take their dependencies from, the lockfile, which a dependency bump
     # changes alone (the plugins and the program that runs them have their own), the cargo
-    # config that sets the wasm32 flags, the toolchain, and this file.
+    # config that sets the wasm32 flags, the toolchain, the script that builds a plugin, and
+    # this file.
     paths:
       - "crates/dpp-registry/**"
       - "crates/dpp-domain/**"
@@ -26,6 +27,7 @@ on:
       - "Cargo.lock"
       - ".cargo/**"
       - "rust-toolchain.toml"
+      - "scripts/build-plugin.sh"
       - ".github/workflows/wasm-build.yml"
   workflow_dispatch:
 
@@ -109,7 +111,7 @@ jobs:
           for plugin in plugins/product-group-*; do
             [ -f "$plugin/Cargo.toml" ] || continue
             echo "::group::$plugin"
-            (cd "$plugin" && cargo build --target wasm32-unknown-unknown --release)
+            bash scripts/build-plugin.sh "$plugin"
             echo "::endgroup::"
             built=$((built + 1))
           done

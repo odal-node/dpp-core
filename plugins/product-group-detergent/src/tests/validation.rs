@@ -16,28 +16,27 @@ fn valid() -> Value {
     })
 }
 
+/// The data does not say whether the exemption for disinfectants applies, so this is
+/// never a verdict.
 #[test]
-fn all_biodegradable_is_not_assessed() {
-    assert_eq!(
-        DetergentPlugin
-            .calculate_metrics(&valid(), &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NotAssessed
-    );
-}
-
-#[test]
-fn non_biodegradable_surfactant_is_non_compliant() {
+fn a_surfactant_that_is_not_biodegradable_gets_a_warning_that_names_it() {
     let mut d = valid();
-    d["surfactants"][0]["biodegradable"] = json!(false);
-    assert_eq!(
-        DetergentPlugin
+    let good = d["surfactants"][0].clone();
+    let mut bad = good.clone();
+    bad["biodegradable"] = json!(false);
+    for (surfactants, named) in [
+        (json!([good]), vec![]),
+        (json!([good, bad]), vec!["/surfactants/1/biodegradable"]),
+    ] {
+        d["surfactants"] = surfactants;
+        let r = DetergentPlugin
             .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+            .unwrap();
+        assert_eq!(r.compliance_status, PluginComplianceStatus::NotAssessed);
+        assert!(r.violations.is_empty());
+        let fields: Vec<_> = r.warnings.iter().map(|w| w.field.as_str()).collect();
+        assert_eq!(fields, named);
+    }
 }
 
 #[test]

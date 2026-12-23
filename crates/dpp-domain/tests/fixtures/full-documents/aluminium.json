@@ -1,0 +1,13 @@
+{
+  "alloyGrade": "6xxx",
+  "annualProductionTonnes": 12000.0,
+  "co2ePerTonneKg": 1200.0,
+  "countryOfOrigin": "DE",
+  "productGroup": "aluminium",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "productionRoute": "secondary-recycled",
+  "recycledContentPct": 60.0
+}

@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::test_support::assess;
+use crate::test_support::{assess, findings};
 
 fn shares_without_year() -> Value {
     json!({
@@ -75,7 +75,7 @@ fn without_a_second_life_status_the_shortfall_is_reported() {
     let result = assess(&ev_short_on_cobalt());
     assert!(
         result
-            .warnings
+            .violations
             .iter()
             .any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
         "the control case must report a shortfall, or the exemption tests \
@@ -90,10 +90,7 @@ fn a_remanufactured_battery_is_excused_and_told_so() {
     data["batteryStatus"] = json!("remanufactured");
     let result = assess(&data);
     assert!(
-        !result
-            .warnings
-            .iter()
-            .any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
+        !findings(&result).any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
         "Art. 8(4) removes the duty, so no shortfall may be reported; got: {:?}",
         result.warnings
     );
@@ -119,7 +116,7 @@ fn waste_is_not_a_second_life_operation() {
         let result = assess(&data);
         assert!(
             result
-                .warnings
+                .violations
                 .iter()
                 .any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
             "'{status}' is not an Art. 8(4) operation; got: {:?}",
@@ -141,7 +138,7 @@ fn an_unreadable_status_does_not_excuse_the_duty() {
         let result = assess(&data);
         assert!(
             result
-                .warnings
+                .violations
                 .iter()
                 .any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
             "batteryStatus {status:?} must not read as exempt; got: {:?}",

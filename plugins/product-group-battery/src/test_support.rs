@@ -1,6 +1,6 @@
 //! A battery record the plugin's tests start from.
 
-use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginContext, PluginResult};
+use dpp_plugin_sdk::traits::{DppProductGroupPlugin, PluginContext, PluginFinding, PluginResult};
 use serde_json::{Value, json};
 
 use crate::BatteryPlugin;
@@ -10,6 +10,11 @@ pub(crate) fn assess(data: &Value) -> PluginResult {
     BatteryPlugin
         .calculate_metrics(data, &PluginContext::default())
         .expect("a valid battery is assessed")
+}
+
+/// Every finding, binding or not. A test that something is absent has to look in both.
+pub(crate) fn findings(result: &PluginResult) -> impl Iterator<Item = &PluginFinding> {
+    result.violations.iter().chain(&result.warnings)
 }
 
 /// A structurally valid industrial LFP battery.

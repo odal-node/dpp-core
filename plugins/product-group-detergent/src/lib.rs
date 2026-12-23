@@ -1,13 +1,14 @@
 //! Detergent & surfactant product group plugin — EU Regulation 2026/405.
 //!
-//! Hard check available today: all surfactants must be readily biodegradable.
-//! Any surfactant declaring `biodegradable: false` makes the product
-//! `NON_COMPLIANT`. Full DPP thresholds (mandate 2029) are pending.
+//! Art. 4(1) requires surfactants to be biodegradable, from 23 September 2029. A
+//! surfactant declared not to be gets a warning and no verdict: Art. 4(2) exempts active
+//! substances used as disinfectants, and the data does not say whether one is. The
+//! status is therefore always `NOT_ASSESSED`.
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::traits::{
     DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
-    PluginFieldError, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+    PluginFieldError, PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
 };
 use dpp_plugin_sdk::validate::{Validator, num};
 use serde_json::Value;
@@ -49,11 +50,10 @@ impl DppProductGroupPlugin for DetergentPlugin {
             .optional_non_negative("co2ePerUnitKg")
             .finish()?;
 
-        // Each surfactant must declare biodegradability as a boolean. The
-        // product group's one hard check ("all surfactants readily biodegradable") is
-        // only meaningful if the field is actually present — an omitted, null,
-        // or non-boolean value must be rejected, not silently pass as
-        // NotAssessed.
+        // Each surfactant must declare biodegradability as a boolean. The one
+        // check of this product group is only meaningful if the field is
+        // actually present — an omitted, null, or non-boolean value must be
+        // rejected, not silently pass without a warning.
         let mut errors = Vec::new();
         if let Some(arr) = input.get("surfactants").and_then(Value::as_array) {
             for (i, s) in arr.iter().enumerate() {
@@ -85,19 +85,24 @@ impl DppProductGroupPlugin for DetergentPlugin {
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
-        let has_non_biodegradable = input
+        let result = PluginResult::new(PluginComplianceStatus::NotAssessed)
+            .maybe_metric(METRIC_CO2E_SCORE, num(input, "co2ePerUnitKg"));
+        Ok(input
             .get("surfactants")
             .and_then(Value::as_array)
-            .is_some_and(|arr| {
-                arr.iter()
-                    .any(|s| s.get("biodegradable").and_then(Value::as_bool) == Some(false))
-            });
-        let status = if has_non_biodegradable {
-            PluginComplianceStatus::NonCompliant
-        } else {
-            PluginComplianceStatus::NotAssessed
-        };
-        Ok(PluginResult::new(status).maybe_metric(METRIC_CO2E_SCORE, num(input, "co2ePerUnitKg")))
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter(|(_, s)| s.get("biodegradable").and_then(Value::as_bool) == Some(false))
+            .fold(result, |result, (i, _)| {
+                result.with_warning(PluginFinding::new(
+                    "detergent.surfactants.not_biodegradable",
+                    format!("/surfactants/{i}/biodegradable"),
+                    "The surfactant is declared not biodegradable. Regulation (EU) 2026/405 \
+                     Art. 4(1) requires surfactants to be, from 23 September 2029, unless they \
+                     are active substances used as disinfectants (Art. 4(2)).",
+                ))
+            }))
     }
 }
 

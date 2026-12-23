@@ -7,8 +7,7 @@
 //! the first — better for surfacing form errors to a manufacturer.
 //!
 //! The free functions [`num`] and [`str_of`] are convenience readers for
-//! `calculate_metrics` bodies, and [`threshold_status`] is the shared
-//! "measured value at or under threshold" classification they compare against.
+//! `calculate_metrics` bodies.
 
 #[cfg(test)]
 mod tests;

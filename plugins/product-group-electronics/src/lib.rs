@@ -1,10 +1,14 @@
 //! Electronics product group plugin — EU Reg. 2023/1670 + 2023/1669.
 //!
-//! Compliance rules:
-//! - Energy class E/F/G → NON_COMPLIANT (fails minimum ecodesign requirement).
-//! - Repairability score < 4.0 → NON_COMPLIANT (below EU minimum).
-//! - Repairability ≥ 6.0 AND energy class A/B/C → COMPLIANT.
-//! - Otherwise (borderline) → NOT_ASSESSED.
+//! It checks the data and passes the declared figures on. The status is always
+//! `NOT_ASSESSED`, because nothing in the data settles compliance by itself:
+//!
+//! - The energy efficiency class is a class on a label (Regulation (EU) 2023/1669,
+//!   Annex II). No class is too low to be sold, and Regulation (EU) 2023/1670, which
+//!   sets the ecodesign requirements, names none.
+//! - `repairabilityScore` is a heuristic from 0 to 10. It is not the repairability
+//!   index of Regulation (EU) 2023/1669, which runs from 1 to 5 and sets a class and
+//!   no minimum.
 //!
 //! "electronics" is the **product group**; `productCategory` (one of the four
 //! device types Regulation (EU) 2023/1670 Art. 1(1) enumerates) is a product
@@ -16,7 +20,7 @@ use dpp_plugin_sdk::traits::{
     METRIC_REPAIRABILITY_INDEX, PluginComplianceStatus, PluginContext, PluginError, PluginIdentity,
     PluginInput, PluginResult, SchemaVersionRange,
 };
-use dpp_plugin_sdk::validate::{Validator, num, str_of};
+use dpp_plugin_sdk::validate::{Validator, num};
 
 #[derive(Default)]
 struct ElectronicsPlugin;
@@ -63,9 +67,8 @@ impl DppProductGroupPlugin for ElectronicsPlugin {
             )
             .require_non_negative("co2ePerUnitKg")
             .optional_pct("recycledContentPct")
-            // Optional, but when present it gates the verdict (pass ≥ 6.0), so it
-            // must be a real 0–10 score, not an unbounded value.
-            .optional_range("repairabilityScore", 0.0, 10.0)
+            // An object since schema v1.1.0: the score, and the criteria behind it.
+            .optional_object_range("repairabilityScore", "overall", 0.0, 10.0)
             .finish()
     }
 
@@ -75,28 +78,16 @@ impl DppProductGroupPlugin for ElectronicsPlugin {
         context: &PluginContext,
     ) -> Result<PluginResult, PluginError> {
         self.validate_input(input, context)?;
-        let co2e = num(input, "co2ePerUnitKg");
-        let repair = num(input, "repairabilityScore");
-        let recycled = num(input, "recycledContentPct");
-        let energy_class = str_of(input, "energyEfficiencyClass");
-
-        let energy_fail = matches!(energy_class, Some("E") | Some("F") | Some("G"));
-        let energy_pass = matches!(energy_class, Some("A") | Some("B") | Some("C"));
-        let repair_fail = repair.is_some_and(|s| s < 4.0);
-        let repair_pass = repair.is_some_and(|s| s >= 6.0);
-
-        let status = if energy_fail || repair_fail {
-            PluginComplianceStatus::NonCompliant
-        } else if energy_pass && repair_pass {
-            PluginComplianceStatus::Compliant
-        } else {
-            PluginComplianceStatus::NotAssessed
-        };
-
-        Ok(PluginResult::new(status)
-            .maybe_metric(METRIC_CO2E_SCORE, co2e)
-            .maybe_metric(METRIC_REPAIRABILITY_INDEX, repair)
-            .maybe_metric(METRIC_RECYCLED_CONTENT_PCT, recycled))
+        let repairability = input
+            .get("repairabilityScore")
+            .and_then(|score| num(score, "overall"));
+        Ok(PluginResult::new(PluginComplianceStatus::NotAssessed)
+            .maybe_metric(METRIC_CO2E_SCORE, num(input, "co2ePerUnitKg"))
+            .maybe_metric(METRIC_REPAIRABILITY_INDEX, repairability)
+            .maybe_metric(
+                METRIC_RECYCLED_CONTENT_PCT,
+                num(input, "recycledContentPct"),
+            ))
     }
 }
 

@@ -1,0 +1,24 @@
+{
+  "co2ePerUnitKg": 9.5,
+  "countryOfOrigin": "DE",
+  "disassemblyInstructionsUrl": "https://example.com/disassembly",
+  "endOfLifeInstructions": "Take back to a collection point",
+  "primaryMaterial": "solid-wood",
+  "productGroup": "furniture",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "productType": "chair",
+  "recycledContentPct": 20.0,
+  "repairabilityScore": 7.0,
+  "svhcSubstances": [
+    {
+      "casNumber": "117-81-7",
+      "concentrationPct": 0.1,
+      "locationInProduct": "trim",
+      "scipNotificationId": "00000000-0000-4000-8000-000000000002",
+      "substanceName": "DEHP"
+    }
+  ]
+}

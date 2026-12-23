@@ -27,3 +27,21 @@ fn a_metric_that_is_not_finite_is_named() {
         assert_eq!(maybe.non_finite_metric(), Some("water_use_litres"));
     }
 }
+
+#[test]
+fn a_product_is_non_compliant_when_a_violation_is_named_and_only_then() {
+    use PluginComplianceStatus::*;
+    for status in [
+        Compliant,
+        NonCompliant,
+        NotAssessed,
+        PassthroughNoValidation,
+        NotImplemented,
+    ] {
+        let finding = || PluginFinding::new("sample.v", "/a", "found");
+        let silent = PluginResult::new(status).with_warning(finding());
+        let named = silent.clone().with_violation(finding());
+        assert_eq!(silent.status_matches_violations(), status != NonCompliant);
+        assert_eq!(named.status_matches_violations(), status == NonCompliant);
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "annualProductionTonnes": 250000.0,
+  "co2ePerTonneSteel": 1.8,
+  "countryOfOrigin": "DE",
+  "productCategory": "flat",
+  "productGroup": "steel",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "productionRoute": "electric-arc",
+  "recycledScrapContentPct": 35.0
+}

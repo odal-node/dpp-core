@@ -12,41 +12,39 @@ fn base() -> Value {
     })
 }
 
-#[test]
-fn good_energy_and_repair_is_compliant() {
-    let mut d = base();
-    d["repairabilityScore"] = json!(7.5);
-    assert_eq!(
-        ElectronicsPlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::Compliant
-    );
+fn assess(d: &Value) -> PluginResult {
+    ElectronicsPlugin
+        .calculate_metrics(d, &PluginContext::default())
+        .expect("valid data")
 }
 
+/// The score is an object in every schema version this plugin declares.
 #[test]
-fn bad_energy_class_is_non_compliant() {
+fn a_repairability_score_is_read_from_its_object() {
     let mut d = base();
-    d["energyEfficiencyClass"] = json!("F");
-    assert_eq!(
-        ElectronicsPlugin
-            .calculate_metrics(&d, &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NonCompliant
-    );
+    d["repairabilityScore"] = json!({ "overall": 7.5, "criteria": [] });
+    assert_eq!(assess(&d).repairability_index(), Some(7.5));
+    assert_eq!(assess(&base()).repairability_index(), None);
 }
 
+/// A class on a label and a heuristic settle nothing: neither Regulation sets a
+/// lowest class or a lowest score.
 #[test]
-fn missing_repair_is_not_assessed() {
-    assert_eq!(
-        ElectronicsPlugin
-            .calculate_metrics(&base(), &PluginContext::default())
-            .unwrap()
-            .compliance_status,
-        PluginComplianceStatus::NotAssessed
-    );
+fn no_energy_class_and_no_score_decides_compliance() {
+    for class in ["A", "B", "C", "D", "E", "F", "G"] {
+        for score in [0.0, 3.9, 10.0] {
+            let mut d = base();
+            d["energyEfficiencyClass"] = json!(class);
+            d["repairabilityScore"] = json!({ "overall": score });
+            let result = assess(&d);
+            assert_eq!(
+                result.compliance_status,
+                PluginComplianceStatus::NotAssessed,
+                "class {class}, score {score}"
+            );
+            assert!(result.violations.is_empty() && result.warnings.is_empty());
+        }
+    }
 }
 
 #[test]
@@ -73,13 +71,20 @@ fn out_of_scope_product_category_fails_validation() {
 }
 
 #[test]
-fn out_of_range_repairability_fails_validation() {
-    // An unbounded score must not sail through and force a Compliant verdict.
-    let mut d = base();
-    d["repairabilityScore"] = json!(999999.0);
-    assert!(
-        ElectronicsPlugin
-            .validate_input(&d, &PluginContext::default())
-            .is_err()
-    );
+fn a_repairability_score_that_is_none_fails_validation() {
+    for score in [
+        json!(7.5),
+        json!({}),
+        json!({ "overall": 10.1 }),
+        json!({ "overall": "high" }),
+    ] {
+        let mut d = base();
+        d["repairabilityScore"] = score.clone();
+        assert!(
+            ElectronicsPlugin
+                .validate_input(&d, &PluginContext::default())
+                .is_err(),
+            "{score}"
+        );
+    }
 }
