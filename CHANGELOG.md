@@ -15,6 +15,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A registration carries the category a battery is registered under.** The registry takes a battery
+  only with its sub-group, and nothing on `RegistrationRequest` said which one it was, so no adapter
+  could register a battery. The request gains `category_in_group`, the wire value of the group's own
+  category (`ev`, `lmt`, `industrial`), and `dpp_registry::registry_product_sub_group` gives the
+  registry's code for it. `IND` is assumed: the published examples show the other two. A portable or a
+  starting battery has no code. A request stored before this reads with `None`. **Migration:** a struct
+  literal adds `category_in_group: None`. (#904)
+
+- **`StatusResponse` is `RegistrationDetails`, the registry's own record.** What `GET /dpp/records/{uri}`
+  answers has neither a `registryId` nor an `updatedAt`, both of which the type required, so it could
+  read no published record. The new one is `DPPRegistrationDetails` of the *DPP Registry Service API*
+  2.0.0. **Migration:** `registry_id` is `unique_registration_identifier`, `updated_at` is
+  `last_updated`, and there is no `message`. (#904)
+
+- **A battery's chemistry and a textile's fibre need a name that is not blank.** A single space met the
+  schema's minimum length, so the data read as valid and the group's plugin then refused it. Both are
+  now refused when the data is validated. A stored or fetched passport still reads as it did.
+  **Migration:** name the chemistry and each fibre before validating. (#904)
+
 - **What belongs to one product group is in that group's own file.** Shared modules held rules of the
   battery, the textile and others side by side, so a change for one group touched a file that all of
   them depend on. Each group now answers for itself through `ProductGroupPayload`, and shared code only

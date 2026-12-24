@@ -39,8 +39,11 @@ pub fn check(input: &Value, data: &mut Validator<'_>) {
         }
         // The rule below reads the shares. What a fibre is called only names it there.
         if let Some(pct) = pct.and_then(Value::as_f64) {
+            let named = name
+                .and_then(Value::as_str)
+                .filter(|n| !n.trim().is_empty());
             inputs.push(FibreInput {
-                fibre: name.and_then(Value::as_str).unwrap_or_default(),
+                fibre: named.unwrap_or("unnamed"),
                 pct,
                 country_of_origin: country.and_then(Value::as_str),
             });

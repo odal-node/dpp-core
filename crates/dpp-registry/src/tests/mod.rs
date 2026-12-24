@@ -9,6 +9,7 @@ mod observed_limits;
 mod optional_fields;
 mod payload;
 mod provider;
+mod registration_details;
 mod registration_identifier;
 mod scheme_conversion;
 mod serde;

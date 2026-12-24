@@ -21,8 +21,8 @@
 //! [`SubmissionRequest`]; [`RegistrationPayload`] models the registration data,
 //! which holds more. An accepted submission is answered with
 //! [`AcceptedOperation`], and its task is read as [`RegistryTask`] and
-//! [`RegistryTaskItem`]. The replies of the registration record and product group
-//! routes are not modelled.
+//! [`RegistryTaskItem`]. The registration record is read as
+//! [`RegistrationDetails`]. The replies of the product group routes are not modelled.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
@@ -70,7 +70,7 @@
 //! - [`submission`] — [`RegistrationSubmission`]: the passports that travel and
 //!   fail together, the caps, operation, task type and outcome of one act of
 //!   submitting, and the task read back.
-//! - [`response`] — [`EuRegistryResponse`], [`StatusResponse`],
+//! - [`response`] — [`EuRegistryResponse`], [`RegistrationDetails`],
 //!   [`RegistryStatusCode`].
 //! - [`transfer`] — [`TransferNotification`].
 //! - [`error`] — [`RegistryValidationError`], [`EuRegistryError`],
@@ -121,9 +121,11 @@ pub use identifiers::{
     ServiceProviderReference, UniqueRegistrationIdentifier,
 };
 pub use payload::{EuRegistryEnvelope, RegistrationPayload, SubmissionItem, SubmissionRequest};
-pub use product_groups::{PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_product_group};
+pub use product_groups::{
+    PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_product_group, registry_product_sub_group,
+};
 pub use proof::{AVAILABILITY_DAYS, ProofOfRegistration};
-pub use response::{EuRegistryResponse, RegistryStatusCode, StatusResponse};
+pub use response::{EuRegistryResponse, RegistrationDetails, RegistryStatusCode};
 pub use submission::{
     AcceptedOperation, ItemOutcome, MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS,
     MAX_ITEM_IDENTIFIER_CHARS, MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS,

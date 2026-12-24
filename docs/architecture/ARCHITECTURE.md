@@ -265,8 +265,9 @@ Data types for the EU Digital Product Passport registry (ESPR Article 13).
 `wasm32`-safe: no I/O, no HTTP, no async runtime. It contains:
 
 - what the Commission's published API documents define: the routes and headers (`endpoint`),
-  the body of a registration or a correction (`SubmissionRequest`), and the replies
-  (`AcceptedOperation`, then `RegistryTask` and `RegistryTaskItem`);
+  the body of a registration or a correction (`SubmissionRequest`), the replies
+  (`AcceptedOperation`, then `RegistryTask` and `RegistryTaskItem`), and the registration
+  record (`RegistrationDetails`);
 - the registration data of one passport (`RegistrationPayload`), which holds more than that
   body, with the check that it agrees with the passport (`check_coherence`);
 - the identifier structs (`ProductIdentifier`, `OperatorIdentifier`, `FacilityIdentifier`,

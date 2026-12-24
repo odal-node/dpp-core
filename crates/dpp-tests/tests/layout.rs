@@ -223,7 +223,6 @@ const ONE_TYPE_PER_FILE_BASELINE: &[&str] = &[
     "crates/dpp-plugin-traits/src/result/plugin_result.rs",
     "crates/dpp-registry/src/error/registry_error.rs",
     "crates/dpp-registry/src/identifiers/registry_identifier.rs",
-    "crates/dpp-registry/src/response/eu_registry_response.rs",
     "crates/dpp-rules/src/batteries/recycled_content/thresholds.rs",
     "crates/dpp-rules/src/bundle/types.rs",
     "crates/dpp-rules/src/chemicals/svhc/candidate_list.rs",
