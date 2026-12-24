@@ -140,7 +140,7 @@ pub fn validate_raw_product_group_data(
         }
         None if !has_schema => {
             errors.push(FieldError {
-                field: "/product_group".to_owned(),
+                field: "/productGroup".to_owned(),
                 message: format!(
                     "unknown product_group \"{product_group_key}\": no JSON schema or cross-field validator registered"
                 ),

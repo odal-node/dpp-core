@@ -85,7 +85,6 @@ pub fn validate_surfactants(surfactants: &[SurfactantEntry]) -> Result<(), Strin
         .map(|s| dpp_rules::SurfactantInput {
             name: &s.name,
             concentration_band: &s.concentration_band,
-            biodegradable: s.biodegradable,
             cas_number: s.cas_number.as_deref(),
         })
         .collect();

@@ -80,17 +80,22 @@ impl<'a> Validator<'a> {
         }
     }
 
-    /// Record a failure against an already-built field path.
+    /// Record a failure of the plugin's own at `field`, a JSON pointer such as
+    /// `/surfactants/0/biodegradable`.
     ///
-    /// [`push_opt`](Self::push_opt) derives `/{key}` from a single field name,
-    /// which cannot name a field *inside* an object. A nested identifier
-    /// reports `/productIdentifier/gtin`, so the caller builds the path.
-    fn push_at(&mut self, field: String, code: &str, message: String) {
+    /// It joins the failures the other methods found, so that one answer names them all.
+    pub fn refuse(
+        &mut self,
+        field: impl Into<String>,
+        code: &str,
+        message: impl Into<String>,
+    ) -> &mut Self {
         self.errors.push(PluginFieldError {
-            field,
+            field: field.into(),
             code: code.to_owned(),
-            message,
+            message: message.into(),
         });
+        self
     }
 
     /// Require a present, non-empty string.
@@ -149,11 +154,7 @@ impl<'a> Validator<'a> {
     /// ```
     ///
     /// A plugin still asking for `gtin` therefore reports *"gtin is required"*
-    /// against data that identifies itself perfectly well. That is not a
-    /// hypothetical: it is what every non-textile plugin did once the schemas
-    /// moved, and because both host call sites discard a plugin error, the
-    /// compliance determination silently stopped being made rather than failing
-    /// loudly.
+    /// against data that identifies itself perfectly well.
     ///
     /// # Why the scheme decides which field is checked
     ///
@@ -174,7 +175,7 @@ impl<'a> Validator<'a> {
         let declared = present(object, "scheme");
         let Some(scheme) = declared.and_then(Value::as_str) else {
             let (code, message) = unreadable(declared, &format!("{key}.scheme"), "a string");
-            self.push_at(format!("/{key}/scheme"), code, message);
+            self.refuse(format!("/{key}/scheme"), code, message);
             return self;
         };
         let unreadable_branch = |field: &str| match present(object, field) {
@@ -260,7 +261,7 @@ impl<'a> Validator<'a> {
                 },
             ),
             other => {
-                self.push_at(
+                self.refuse(
                     format!("/{key}/scheme"),
                     "unknown",
                     format!("{key}.scheme '{other}' is not an EN 18219 clause 5 scheme"),
@@ -269,7 +270,7 @@ impl<'a> Validator<'a> {
             }
         };
         if let Some((code, message)) = err {
-            self.push_at(format!("/{key}/{field}"), code, message);
+            self.refuse(format!("/{key}/{field}"), code, message);
         }
         self
     }
@@ -463,7 +464,7 @@ impl<'a> Validator<'a> {
             )),
         };
         if let Some((code, message)) = err {
-            self.push_at(format!("/{key}/{member}"), code, message);
+            self.refuse(format!("/{key}/{member}"), code, message);
         }
         self
     }

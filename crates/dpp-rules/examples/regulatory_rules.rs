@@ -77,14 +77,14 @@ fn main() {
     println!("\n=== Battery: Art. 8(2) recycled-content targets (from 2031) ===\n");
 
     let recycled = RecycledContentInput {
-        cobalt_pct: Some(10.0), // below the 16% Phase-1 target
+        cobalt_pct: Some(10.0), // below the 16 % target
         lithium_pct: Some(6.0),
         nickel_pct: Some(6.0),
         lead_pct: Some(85.0),
     };
     let shortfalls = art8_shortfalls_2031(&recycled);
     if shortfalls.is_empty() {
-        println!("  all declared metals meet Phase-1 targets");
+        println!("  all declared metals meet the 2031 targets");
     } else {
         for s in shortfalls {
             println!(

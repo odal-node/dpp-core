@@ -44,6 +44,15 @@ pub(crate) fn recycled_content_findings(
     } = RecycledContentFindings::default();
 
     let regulated = chemistry_regulated_metals(chemistry);
+    let contains = |metal: &str| {
+        known_chemistry_metals(chemistry).is_some_and(|contained| match metal {
+            "cobalt" => contained.cobalt,
+            "lithium" => contained.lithium,
+            "nickel" => contained.nickel,
+            "lead" => contained.lead,
+            _ => false,
+        })
+    };
     // Energy capacity for the Phase-1 ">2 kWh" scoping threshold: the rated
     // value if given, else nominal V × Ah (both required, so always known).
     let capacity_kwh = num(input, "ratedCapacityKwh").or_else(|| {
@@ -75,26 +84,27 @@ pub(crate) fn recycled_content_findings(
     // never by today's date: Art. 8 attaches its duties at placing on the
     // market, so a battery lawfully placed in 2030 never acquires the 2031
     // minima. Shortfalls are scoped to the metals the declared chemistry
-    // actually contains (an LFP cell has no cobalt or nickel). One against a
+    // may contain (an LFP cell has no cobalt or nickel). One against a
     // minimum that binds this battery is a violation, any other a warning.
     let art8_category = art8_category_for(battery_type, capacity_kwh);
 
-    // What the data leaves open about whether a minimum binds at all. A verdict
-    // would accuse a battery the law may not reach.
-    let open_question = if known_chemistry_metals(chemistry).is_none() {
-        Some(
-            "binding if the battery contains the metal, which its chemistry does not tell \
-             here because it is not one this check knows",
-        )
-    } else if battery_type.trim().eq_ignore_ascii_case("industrial") {
-        Some(
-            "binding unless the battery has exclusively external storage, which the data \
-             does not state",
-        )
-    } else {
-        None
+    // What the data leaves open about whether the minimum for a metal binds at all. A
+    // verdict would accuse a battery the law may not reach.
+    let open_question = |metal: &str| {
+        if !contains(metal) {
+            Some(
+                "binding if the battery contains the metal, which the name of its chemistry \
+                 does not settle",
+            )
+        } else if battery_type.trim().eq_ignore_ascii_case("industrial") {
+            Some(
+                "binding unless the battery has exclusively external storage, which the data \
+                 does not state",
+            )
+        } else {
+            None
+        }
     };
-    let binding = open_question.unwrap_or("binding for this battery");
 
     // Art. 8(1) requires the shares "for each battery model per year and per
     // manufacturing plant". A percentage without both anchors is not that
@@ -135,9 +145,9 @@ pub(crate) fn recycled_content_findings(
             )),
             Some(date) => {
                 let phase = art8_phase_for(art8_category, date, art8_second_life(input));
-                let (shortfalls, year, standing) = match phase {
-                    Art8Phase::Phase1 => (art8_shortfalls_2031(&scoped), "2031", binding),
-                    Art8Phase::Phase2 => (art8_shortfalls_2036(&scoped), "2036", binding),
+                let (shortfalls, year, not_binding) = match phase {
+                    Art8Phase::Phase1 => (art8_shortfalls_2031(&scoped), "2031", None),
+                    Art8Phase::Phase2 => (art8_shortfalls_2036(&scoped), "2036", None),
                     // In scope, but placed on the market before the phase
                     // began. Reported as forward-looking guidance rather
                     // than dropped: useful to know, but not a duty this
@@ -146,14 +156,18 @@ pub(crate) fn recycled_content_findings(
                         Art8Category::Lmt => (
                             art8_shortfalls_2036(&scoped),
                             "2036",
-                            "not binding for this battery — Art. 8(3) applies to LMT \
-                             batteries placed on the market from 18 Aug 2036",
+                            Some(
+                                "not binding for this battery — Art. 8(3) applies to LMT \
+                                 batteries placed on the market from 18 Aug 2036",
+                            ),
                         ),
                         _ => (
                             art8_shortfalls_2031(&scoped),
                             "2031",
-                            "not binding for this battery — Art. 8(2) applies to \
-                             batteries placed on the market from 18 Aug 2031",
+                            Some(
+                                "not binding for this battery — Art. 8(2) applies to \
+                                 batteries placed on the market from 18 Aug 2031",
+                            ),
                         ),
                     },
                     // Art. 8(4): the paragraphs do not apply at all. No
@@ -176,19 +190,17 @@ pub(crate) fn recycled_content_findings(
                              that state was necessarily on the market before it. No \
                              minimum share is assessed.",
                         ));
-                        (Vec::new(), "", "")
+                        (Vec::new(), "", None)
                     }
                     // Nothing to say: the category was never in scope, so
                     // there is no duty whose absence needs explaining.
-                    Art8Phase::NotCovered => (Vec::new(), "", ""),
-                };
-                let binds = matches!(phase, Art8Phase::Phase1 | Art8Phase::Phase2);
-                let findings = if binds && open_question.is_none() {
-                    &mut violations
-                } else {
-                    &mut warnings
+                    Art8Phase::NotCovered => (Vec::new(), "", None),
                 };
                 for sf in shortfalls {
+                    let (findings, standing) = match not_binding.or(open_question(sf.material)) {
+                        Some(why) => (&mut warnings, why),
+                        None => (&mut violations, "binding for this battery"),
+                    };
                     findings.push(PluginFinding::new(
                         format!(
                             "battery.recycled_content.{}_below_{year}_target",

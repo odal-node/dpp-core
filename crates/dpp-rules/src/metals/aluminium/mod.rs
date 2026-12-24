@@ -6,18 +6,18 @@
 //! CBAM (EU 2023/956) covers
 //! embedded-carbon reporting for aluminium imports but does **not** set
 //! production-level CO₂e thresholds that would make a product non-compliant for
-//! DPP purposes. The thresholds below are **industry/CBAM benchmark values**
-//! used by the `product_group-aluminium` plugin; they are not finalized EU DPP mandates.
+//! DPP purposes. The thresholds below are **industry/CBAM benchmark values**, not
+//! finalized EU DPP mandates, and no plugin judges a product by them.
 //!
 //! ## Production routes and CO₂e reference thresholds (kg CO₂e / tonne Al)
-//! | Route                | Threshold used by plugin |
-//! |----------------------|--------------------------|
-//! | `primary`            | ≤ 10 000                 |
-//! | `secondary-recycled` | ≤ 1 000                  |
-//! | `mixed`              | ≤ 5 000                  |
+//! | Route                | Reference threshold |
+//! |----------------------|---------------------|
+//! | `primary`            | ≤ 10 000            |
+//! | `secondary-recycled` | ≤ 1 000             |
+//! | `mixed`              | ≤ 5 000             |
 //!
-//! Source: CBAM benchmark values / `product_group-aluminium` plugin. These are
-//! informational reference points until a finalized EU DPP threshold is adopted.
+//! Source: CBAM benchmark values. These are informational reference points until a
+//! finalized EU DPP threshold is adopted.
 //!
 //! ## Schema fields (aluminium v1.1.0)
 //! - `alloyGrade`         — free-form string (e.g. `"1xxx"`, `"6061"`)

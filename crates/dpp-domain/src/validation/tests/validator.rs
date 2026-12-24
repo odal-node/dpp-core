@@ -190,8 +190,8 @@ fn other_product_group_data_fails_without_registry() {
     let data = ProductGroupData::other(serde_json::json!({"field": "value"})).expect("untyped");
     let err = validate_product_group_data(&data).unwrap_err();
     assert!(
-        err.errors.iter().any(|e| e.field == "/product_group"),
-        "expected /product_group error for Other without registry"
+        err.errors.iter().any(|e| e.field == "/productGroup"),
+        "expected /productGroup error for Other without registry"
     );
 }
 

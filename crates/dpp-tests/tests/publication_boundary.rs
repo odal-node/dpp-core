@@ -13,7 +13,8 @@
 //! # What it reads
 //!
 //! The published artifact as the repository's rules define it: every crate's
-//! `src` and README, the root policy documents, everything under `docs/`, and
+//! `src`, examples, vocabulary records, manifest and README, the root policy
+//! documents, everything under `docs/`, and
 //! the CHANGELOG's **unreleased** section. Released CHANGELOG entries are the
 //! record of what shipped under each version; rewriting one publishes nothing
 //! and unpublishes nothing, so they are left as history. `CLAUDE.md` is not
@@ -37,8 +38,10 @@
 //! # Exceptions
 //!
 //! A legitimate use is exempted by a marker in the file itself —
-//! `BOUNDARY-EXCEPTION(<class>): <reason>`, in a `//` comment or an HTML
-//! comment — which exempts that file from one class and has to say why. The
+//! `BOUNDARY-EXCEPTION(<class>): <reason>`, in a `//`, `#` or HTML
+//! comment — which exempts that file from one class and has to say why. JSON has
+//! no comments, so a vocabulary record can have no exception: its prose is written
+//! here, and is reworded. The
 //! reason is the point: it is greppable, and it cannot be written without
 //! deciding that the use is legitimate. A marker that no longer exempts
 //! anything fails, so an exception cannot outlive its use.
@@ -289,6 +292,25 @@ fn sibling_hits(line: &str) -> Vec<&'static str> {
     }
 }
 
+/// `line` followed by the text of `next`, when prose can run on from one to the other:
+/// between two comments of Rust or of a manifest, and anywhere in Markdown.
+fn run_on(path: &str, line: &str, next: &str) -> Option<String> {
+    let opener = match path.rsplit('.').next() {
+        Some("rs") => "//",
+        Some("toml") => "#",
+        Some("md") => "",
+        _ => return None,
+    };
+    let text = |line: &str| {
+        let text = line.trim().strip_prefix(opener)?;
+        Some(
+            text.trim_start_matches(['/', '!', '#', '>', ' '])
+                .to_owned(),
+        )
+    };
+    Some(format!("{} {}", text(line)?, text(next)?))
+}
+
 /// Every term of `class` that occurs in `line`.
 fn hits(class: Class, line: &str) -> Vec<&'static str> {
     match class {
@@ -368,7 +390,14 @@ fn published_surface() -> Vec<Surface> {
     for dir in read_dir(&root.join("crates")) {
         if dir.join("Cargo.toml").is_file() {
             crates += 1;
-            walk(&dir.join("src"), "rs", &mut files);
+            // What `cargo package` ships beside the source is as public as the source.
+            files.push(dir.join("Cargo.toml"));
+            for (folder, extension) in [("src", "rs"), ("examples", "rs"), ("vocabularies", "json")]
+            {
+                if dir.join(folder).is_dir() {
+                    walk(&dir.join(folder), extension, &mut files);
+                }
+            }
             let readme = dir.join("README.md");
             if readme.is_file() {
                 files.push(readme);
@@ -417,12 +446,12 @@ fn unreleased_changelog(root: &Path) -> Surface {
 
 /// What follows the marker, when `line` is one.
 ///
-/// A marker has to **open** a `//` or HTML comment. Prose that mentions the
+/// A marker has to **open** a `//`, `#` or HTML comment. Prose that mentions the
 /// syntax mid-sentence — a CHANGELOG entry or a doc explaining it — is not
 /// one, and must not be read as an exemption or refused as a malformed one.
 fn marker(line: &str) -> Option<&str> {
     let line = line.trim_start();
-    ["// ", "<!-- "]
+    ["// ", "# ", "<!-- "]
         .into_iter()
         .find_map(|opener| line.strip_prefix(opener)?.strip_prefix(MARKER))
 }
@@ -457,24 +486,39 @@ fn exemptions(surface: &Surface) -> Result<Vec<Class>, String> {
 
 // ─── The gates ───────────────────────────────────────────────────────────────
 
+/// Every use of a term of `class` in a file: the number of its line, the line, the term.
+fn uses(surface: &Surface, class: Class) -> Vec<(usize, &str, &'static str)> {
+    let mut uses = Vec::new();
+    for (i, (number, line)) in surface.lines.iter().enumerate() {
+        if marker(line).is_some() {
+            continue;
+        }
+        let next = surface.lines.get(i + 1).map_or("", |(_, next)| next);
+        let mut found = hits(class, line);
+        // A line break in the middle of a phrase does not take it apart.
+        if let Some(joined) = run_on(&surface.path, line, next) {
+            let mut across = hits(class, &joined);
+            across.retain(|term| !found.contains(term) && !hits(class, next).contains(term));
+            found.extend(across);
+        }
+        uses.extend(found.into_iter().map(|term| (*number, line.as_str(), term)));
+    }
+    uses
+}
+
 #[test]
 fn the_published_surface_crosses_no_boundary() {
     let mut violations = Vec::new();
     for surface in published_surface() {
         let exempt = exemptions(&surface).unwrap_or_else(|e| panic!("{e}"));
-        for (number, line) in &surface.lines {
-            if marker(line).is_some() {
-                continue;
-            }
-            for class in Class::ALL.into_iter().filter(|c| !exempt.contains(c)) {
-                for term in hits(class, line) {
-                    violations.push(format!(
-                        "{}:{number}: {} `{term}` — {}",
-                        surface.path,
-                        class.key(),
-                        line.trim()
-                    ));
-                }
+        for class in Class::ALL.into_iter().filter(|c| !exempt.contains(c)) {
+            for (number, line, term) in uses(&surface, class) {
+                violations.push(format!(
+                    "{}:{number}: {} `{term}` — {}",
+                    surface.path,
+                    class.key(),
+                    line.trim()
+                ));
             }
         }
     }
@@ -494,12 +538,7 @@ fn every_exception_is_still_needed() {
     for surface in published_surface() {
         let exempt = exemptions(&surface).unwrap_or_else(|e| panic!("{e}"));
         for class in exempt {
-            let used = surface
-                .lines
-                .iter()
-                .filter(|(_, l)| marker(l).is_none())
-                .any(|(_, l)| !hits(class, l).is_empty());
-            if !used {
+            if uses(&surface, class).is_empty() {
                 stale.push(format!("{} — `{}`", surface.path, class.key()));
             }
         }
@@ -552,6 +591,41 @@ fn each_class_catches_what_it_is_for() {
     }
 }
 
+/// A phrase that starts at the end of one line and ends on the next is one phrase.
+#[test]
+fn a_phrase_across_a_line_break_is_found() {
+    for (path, line, next) in [
+        ("x.rs", "//! the wire types the", "//! engine persists"),
+        ("x.md", "handled by the", "platform's adapter"),
+        ("x.toml", "# resolved by the", "# platform"),
+    ] {
+        let joined = run_on(path, line, next).expect("two lines of prose");
+        assert!(!hits(Class::Consumer, &joined).is_empty(), "{joined}");
+    }
+    // Code after a comment is not the comment going on.
+    assert_eq!(run_on("x.rs", "// all of the", "platform();"), None);
+}
+
+/// An exception for a phrase that runs over a line break is needed as much as any other.
+#[test]
+fn a_use_across_a_line_break_is_a_use() {
+    let surface = Surface {
+        path: "x.rs".into(),
+        lines: vec![
+            (
+                1,
+                "// BOUNDARY-EXCEPTION(taxonomy): Art. 8 has phases".into(),
+            ),
+            (2, "/// The minimums of Phase".into()),
+            (3, "/// 1 of the article.".into()),
+        ],
+        text: String::new(),
+    };
+    let found = uses(&surface, Class::Taxonomy);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, 2);
+}
+
 /// The legitimate uses #352 kept must not trip it.
 #[test]
 fn the_uses_worth_keeping_pass() {
@@ -597,6 +671,13 @@ fn a_marker_must_name_a_class_and_a_reason() {
             "<!-- BOUNDARY-EXCEPTION(taxonomy): the Regulation's own phases -->"
         )),
         Ok(vec![Class::Taxonomy])
+    );
+    assert_eq!(
+        exemptions(&surface(
+            "# BOUNDARY-EXCEPTION(taxonomy): the Regulation's own phases"
+        )),
+        Ok(vec![Class::Taxonomy]),
+        "a manifest's comment"
     );
     assert!(exemptions(&surface("// BOUNDARY-EXCEPTION(taxonomy):")).is_err());
     assert!(exemptions(&surface("<!-- BOUNDARY-EXCEPTION(taxonomy): -->")).is_err());

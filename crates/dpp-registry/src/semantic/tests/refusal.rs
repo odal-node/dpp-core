@@ -62,14 +62,16 @@ fn a_chemistry_with_no_concept_in_the_code_list_is_refused() {
     let other = passport_with(with_field("ev", "batteryChemistry", json!("Other")));
     assert_eq!(
         refused(&other),
-        ProjectionError::UnmappedChemistry { code: "Other" }
+        ProjectionError::UnmappedChemistry {
+            code: "Other".to_owned()
+        }
     );
 
     let solid_state = passport_with(with_field("ev", "batteryChemistry", json!("solid-state")));
     assert_eq!(
         refused(&solid_state),
         ProjectionError::UnmappedChemistry {
-            code: "solid-state"
+            code: "solid-state".to_owned()
         }
     );
 }

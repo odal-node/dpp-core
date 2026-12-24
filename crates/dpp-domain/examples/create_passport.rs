@@ -4,6 +4,8 @@
 
 // An example shows its result, so it prints.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
+// `json!` expands once for each member, and a battery states many.
+#![recursion_limit = "256"]
 
 use chrono::{NaiveDate, Utc};
 use dpp_domain::schemas::VersionedSchemaRegistry;
@@ -20,6 +22,30 @@ fn main() {
     //    schema needs it above zero; remove a field only the category owes and
     //    step 4 names it. Removing a field `BatteryData` requires, such as
     //    `batteryType`, stops this step instead.
+    //
+    //    `document` writes a link to a PDF. The integrity value is the one of an
+    //    empty file; a real passport carries the SHA-256 of the document itself.
+    let document = |name: &str| {
+        serde_json::json!({
+            "url": format!("https://batteries.example.com/docs/{name}.pdf"),
+            "mediaType": "application/pdf",
+            "language": "en-IE",
+            "title": format!("LFP-48 {name}"),
+            "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+        })
+    };
+    let waste = serde_json::json!({
+        "endUserRoleInWastePrevention": { "en-IE": "Keep the battery between 20 and 80 % charge to make it last." },
+        "endUserRoleInSeparateCollection": { "en-IE": "Never put it in household waste." },
+        "separateCollectionPoints": { "en-IE": "Municipal collection points take it free of charge." },
+        "takeBackCollectionPoints": { "en-IE": "The installer takes it back." },
+        "preparationForReuseFacilities": { "en-IE": "Example Reuse, Berlin" },
+        "preparationForRepurposingFacilities": { "en-IE": "Example Repurposing, Leipzig" },
+        "wasteBatteryTreatmentFacilities": { "en-IE": "Example Recycling, Hamburg" },
+        "wasteBatterySafetyInstructions": { "en-IE": "Do not open, crush or heat it. Keep it dry." },
+        "batteryLabelSymbolMeaning": { "en-IE": "The crossed-out bin means separate collection." },
+        "batterySubstancesImpact": { "en-IE": "The electrolyte harms water organisms if it leaks." }
+    });
     let battery_data: BatteryData = serde_json::from_value(serde_json::json!({
         "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "batteryType": "industrial",
@@ -72,6 +98,14 @@ fn main() {
         "markingInformation": "Separate-collection symbol (crossed-out wheeled bin) per Art. 13(4); capacity 100 Ah / 4.8 kWh",
         "euDeclarationOfConformity": "EU declaration of conformity EX-2027-IND-0001, per Regulation (EU) 2023/1542 Art. 18",
         "wasteBatteryInformation": "Return to an authorised collection point or installer. Do not shred. Contains lithium; fire risk if damaged.",
+        "separateCollectionSymbolApplied": true,
+        "euDeclarationOfConformityDocument": document("declaration-of-conformity"),
+        "sparePartsDocument": [document("spare-parts")],
+        "dismantlingInformationDocument": [document("dismantling")],
+        "safetyMeasuresDocument": [document("safety-measures")],
+        "testReportDocument": [document("test-report")],
+        "detailedComposition": { "en-IE": "Cathode LiFePO4, anode graphite, electrolyte LiPF6 in carbonates" },
+        "wasteBatteryManagement": waste,
         "batteryStatus": "original"
     }))
     .expect("the data matches BatteryData");

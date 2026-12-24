@@ -44,22 +44,17 @@ impl DppProductGroupPlugin for TextilePlugin {
         input: &PluginInput,
         _context: &PluginContext,
     ) -> Result<(), PluginError> {
-        Validator::new(input)
-            // 🚨 Textile never asked for a bare `gtin`, so when every other
-            // plugin's `require_gtin` had to be replaced by this call, this
-            // one had nothing to replace. It came through the identifier
-            // migration clean by accident — and the same accident left it
-            // the only plugin checking no identifier at all.
-            .require_product_identifier("productIdentifier")
+        let mut data = Validator::new(input);
+        data.require_product_identifier("productIdentifier")
             .require_non_empty_array("fibreComposition")
             .require_country("countryOfOrigin")
             .require_str("careInstructions")
             .require_str("chemicalComplianceStandard")
             .optional_pct("recycledContentPct")
             .optional_non_negative("carbonFootprintKgCo2e")
-            .optional_range("repairScore", 0.0, 10.0)
-            .finish()?;
-        fibre_composition::check(input)
+            .optional_range("repairScore", 0.0, 10.0);
+        fibre_composition::check(input, &mut data);
+        data.finish()
     }
 
     fn calculate_metrics(

@@ -220,8 +220,8 @@ just build-plugin battery
 ```
 
 Both recipes run `scripts/build-plugin.sh`, which keeps the folders of your machine out of the
-result. A plain `cargo build` works too, and writes them into it, because a panic message names
-its source file by its full path.
+result. `cargo build --target wasm32-unknown-unknown --release` in the plugin's folder works too,
+and writes them into it, because a panic message names its source file by its full path.
 
 Output: `plugins/target/wasm32-unknown-unknown/release/product_group_battery.wasm`. The release
 profile strips symbols and optimises for size; aim for under 2 MB per plugin.

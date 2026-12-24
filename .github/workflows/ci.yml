@@ -167,6 +167,19 @@ jobs:
       # `ReadmeDoctests` item, so this compiles those too.
       - name: cargo test --doc
         run: cargo test --doc --workspace --all-features
+      # Clippy compiles the examples and nothing ran them, so two ended in an error for
+      # whoever tried them first. Mirrors `just examples`.
+      - name: Run every example
+        run: |
+          set -euo pipefail
+          ran=0
+          for example in crates/*/examples/*.rs; do
+            crate="$(basename "$(dirname "$(dirname "$example")")")"
+            cargo run --quiet --all-features -p "$crate" \
+              --example "$(basename "$example" .rs)" > /dev/null
+            ran=$((ran + 1))
+          done
+          test "$ran" -gt 0
 
   package:
     name: Crates package and verify

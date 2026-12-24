@@ -2,10 +2,37 @@
 
 use super::super::stub::InMemoryBackup;
 use super::super::*;
+use crate::error::DppError;
 use crate::passport::*;
 use crate::product_group::{CarbonFootprint, RepairabilityScore};
 use crate::status::PassportStatus;
 use chrono::Utc;
+
+/// The port says a copy of a passport that was not read in full is an incomplete copy. A
+/// host that tests against this one learns it here and not from its provider.
+#[tokio::test]
+async fn a_passport_that_was_not_read_in_full_is_not_copied() {
+    let mut doc = serde_json::to_value(make_test_passport()).expect("a passport is JSON");
+    let passport: Passport = serde_json::from_value(doc.clone()).expect("reads");
+    doc["fieldOfTheFuture"] = 1.into();
+    let read_in_part = Passport::from_stored(
+        doc,
+        &crate::schemas::lens::LensRegistry::new(),
+        &crate::catalog::ProductGroupCatalog::new(),
+    )
+    .expect("reads");
+
+    let backup = InMemoryBackup::new();
+    let refused = backup.store(&read_in_part, 10).await;
+    assert!(matches!(refused, Err(DppError::LeftOut { .. })));
+    assert!(backup.retrieve(passport.id).await.unwrap().is_none());
+
+    let receipt = backup.store(&passport, 10).await.expect("a whole passport");
+    let refused = backup.update(&read_in_part).await;
+    assert!(matches!(refused, Err(DppError::LeftOut { .. })));
+    let kept = backup.verify(passport.id, &receipt.content_hash).await;
+    assert!(kept.expect("the first copy").integrity_ok);
+}
 
 fn make_test_passport() -> Passport {
     Passport {

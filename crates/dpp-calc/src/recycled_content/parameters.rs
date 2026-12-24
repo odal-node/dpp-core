@@ -22,8 +22,11 @@ use dpp_rules::batteries::recycled_content::RecycledContentInput;
 /// four fields are therefore not four samples of one quantity and must never be
 /// averaged into one — see the note on `ComplianceResult::recycled_content_pct`
 /// in the domain crate for what that produces.
+///
+/// An unknown key is refused: read past, a misspelled share would be one that was not
+/// declared, and no shortfall would be found for it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecycledContentInputs {
     /// Share of recycled cobalt in the active materials, percent.
     pub cobalt_pct: Option<f64>,

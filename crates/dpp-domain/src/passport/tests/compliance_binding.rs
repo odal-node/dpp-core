@@ -85,12 +85,14 @@ fn a_determination_for_another_product_group_is_refused() {
         .attach_compliance_result(ComplianceResult::default())
         .unwrap();
 
+    // The data still states the first group, so the passport is refused for naming two
+    // before its determination is looked at.
     passport.product_group = ProductGroup::Electronics;
 
     let err = passport
         .transition_to(PassportStatus::Published)
         .unwrap_err();
-    assert!(refused_on_compliance_result(&err));
+    assert!(err.to_string().contains("/productGroup:"), "{err}");
     assert_eq!(passport.status, PassportStatus::Draft);
 }
 

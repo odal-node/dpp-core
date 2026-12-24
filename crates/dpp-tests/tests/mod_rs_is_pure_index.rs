@@ -63,23 +63,48 @@ fn find_mod_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A line defines a public item if, once comments and doctest examples are
-/// stripped, it starts with `pub struct` / `pub enum` / `pub trait` / `pub fn`
-/// / `pub async fn`. `pub use` and `pub mod` are the allowed index content.
+/// A line defines an item others can use if, once comments and doctest examples are
+/// stripped, it starts with `pub` in any scope and then says what it defines. `pub use`
+/// and `pub mod` are the allowed index content, and a constant is let through: a
+/// version or a table of names is read best where the module is described.
 fn declares_public_item(line: &str) -> bool {
-    let trimmed = line.trim();
-    for prefix in [
-        "pub struct ",
-        "pub enum ",
-        "pub trait ",
-        "pub fn ",
-        "pub async fn ",
+    let Some(rest) = line.trim().strip_prefix("pub") else {
+        return false;
+    };
+    let rest = match rest.strip_prefix('(') {
+        Some(scope) => scope.split_once(')').map_or("", |(_, rest)| rest),
+        None => rest,
+    };
+    let mut words = rest.split_whitespace();
+    let kind = words.find(|word| !matches!(*word, "async" | "const" | "unsafe" | "extern"));
+    rest.starts_with(' ')
+        && matches!(
+            kind,
+            Some("struct" | "enum" | "union" | "trait" | "fn" | "type")
+        )
+}
+
+#[test]
+fn an_item_is_seen_whatever_its_scope() {
+    for item in [
+        "pub struct A;",
+        "    pub(super) fn a() {",
+        "pub(crate) const fn a() -> u8 {",
+        "pub unsafe fn a() {",
+        "pub type A = u8;",
+        "pub(in crate::a) union A {",
     ] {
-        if trimmed.starts_with(prefix) {
-            return true;
-        }
+        assert!(declares_public_item(item), "{item}");
     }
-    false
+    for index in [
+        "pub use a::B;",
+        "pub(crate) mod a;",
+        "mod a;",
+        "publish();",
+        "pub const A: &str = \"1.2.0\";",
+    ] {
+        assert!(!declares_public_item(index), "{index}");
+    }
 }
 
 #[test]

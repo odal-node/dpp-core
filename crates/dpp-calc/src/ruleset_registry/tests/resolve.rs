@@ -154,21 +154,27 @@ fn product_group_calculator_map_has_at_least_one_active_entry() {
 }
 
 #[test]
-fn smartphone_tablet_is_active_in_map() {
+fn both_smartphone_methods_are_active_in_the_map() {
     let map = product_group_calculator_map();
     let entry = map
         .iter()
-        .find(|e| e.product_category == "smartphone-tablet")
-        .expect("smartphone-tablet must appear in the map");
-    assert!(
-        matches!(
-            entry.status_on(today()),
-            CalculatorStatus::Active {
-                ruleset_id: "repairability-heuristic-v1"
-            }
-        ),
-        "expected Active, got {:?}",
-        entry.status_on(today())
+        .filter(|e| e.product_category == "smartphone-tablet")
+        .map(|e| (e.methodology, e.status_on(today())))
+        .collect::<Vec<_>>();
+    let active = |ruleset_id| CalculatorStatus::Active { ruleset_id };
+    assert_eq!(
+        entry,
+        [
+            (
+                "repairability-index",
+                active("eu-2023-1669-repairability-index")
+            ),
+            (
+                "repairability-heuristic",
+                active("repairability-heuristic-v1")
+            ),
+        ],
+        "the enacted index, and the heuristic beside it"
     );
 }
 

@@ -13,6 +13,9 @@ pub type PluginInput = serde_json::Value;
 /// Every field is the author's own statement and none has a default. A default
 /// licence, author or homepage would be a claim made in the name of whoever did
 /// not write it.
+///
+/// Cargo sets `CARGO_PKG_LICENSE`, `CARGO_PKG_AUTHORS` and `CARGO_PKG_HOMEPAGE` to an empty
+/// text when `Cargo.toml` does not state them, so state them there first.
 pub struct PluginIdentity {
     /// ProductGroup key this plugin handles, e.g. `"textile"`, `"steel"`, `"battery"`.
     pub product_group: &'static str,
@@ -27,7 +30,7 @@ pub struct PluginIdentity {
     pub license: &'static str,
     /// Plugin author or organisation, typically `env!("CARGO_PKG_AUTHORS")`.
     pub author: &'static str,
-    /// URL for plugin documentation or source code, if there is one.
+    /// URL for plugin documentation or source code, if there is one. An empty text is none.
     pub homepage: Option<&'static str>,
 }
 
@@ -54,7 +57,7 @@ pub trait DppProductGroupPlugin: Send + Sync {
             description: id.description.to_owned(),
             license: id.license.to_owned(),
             author: id.author.to_owned(),
-            homepage: id.homepage.map(str::to_owned),
+            homepage: id.homepage.filter(|url| !url.is_empty()).map(str::to_owned),
             schemas: vec![self.schema_version_range()],
         }
     }

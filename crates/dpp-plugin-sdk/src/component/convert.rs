@@ -1,7 +1,8 @@
 //! From the types an author writes with to the ones the contract declares.
 //!
-//! Every `match` and every struct pattern names all there is, so a field or a
-//! variant added on one side and not on the other does not compile.
+//! Every `match` and every struct pattern names all there is, so a field added on one
+//! side alone, or a variant added in Rust alone, does not compile. A variant added in the
+//! interface alone does: nothing here would ever send it.
 
 use dpp_plugin_traits as traits;
 

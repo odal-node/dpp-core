@@ -159,11 +159,11 @@ pub fn passport_scope(
         true
     } else if eq("industrial") {
         match capacity_kwh {
-            // NaN compares false against every bound, so it falls through to
-            // `CapacityUnknown` rather than silently reading as "not above the
-            // threshold" — an unusable number is not a statement of capacity.
+            // NaN compares false against every bound and no capacity is below zero,
+            // so both fall through to `CapacityUnknown` rather than reading as "not
+            // above the threshold": an unusable number is not a statement of capacity.
             Some(kwh) if kwh > INDUSTRIAL_PASSPORT_THRESHOLD_KWH => true,
-            Some(kwh) if kwh <= INDUSTRIAL_PASSPORT_THRESHOLD_KWH => {
+            Some(kwh) if (0.0..=INDUSTRIAL_PASSPORT_THRESHOLD_KWH).contains(&kwh) => {
                 return PassportScope::BelowThreshold;
             }
             // Before the obligation began no capacity makes a passport owed, so the missing

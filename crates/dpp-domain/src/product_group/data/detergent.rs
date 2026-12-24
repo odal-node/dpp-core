@@ -11,8 +11,9 @@ use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 pub struct SurfactantEntry {
     /// INCI or IUPAC name of the surfactant.
     pub name: String,
-    /// Whether the surfactant is readily biodegradable per EU Regulation 2026/405.
-    /// All surfactants must be readily biodegradable; no derogations apply.
+    /// Whether the surfactant meets the biodegradability requirements of Regulation (EU)
+    /// 2026/405, Annex I Part A. Art. 4(1) requires it from 23 September 2029, but not of
+    /// an active substance used as a disinfectant (Art. 4(2)), so `false` can be right.
     pub biodegradable: bool,
     /// Concentration band per EU detergent labelling convention (Annex VII of 2026/405):
     /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"` weight/weight.

@@ -62,6 +62,21 @@ fn undeclared_biodegradable_fails_validation() {
     );
 }
 
+/// The interface says that `validate` returns every failure at once.
+#[test]
+fn a_mistake_in_a_surfactant_is_reported_beside_the_others() {
+    let mut d = valid();
+    d["countryOfOrigin"] = json!("ZZ");
+    d["surfactants"][0]["biodegradable"] = json!("yes");
+    match DetergentPlugin.validate_input(&d, &PluginContext::default()) {
+        Err(PluginError::ValidationErrors(errors)) => {
+            let fields: Vec<&str> = errors.iter().map(|e| &*e.field).collect();
+            assert_eq!(fields, ["/countryOfOrigin", "/surfactants/0/biodegradable"]);
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
 #[test]
 fn an_undeclared_biodegradable_and_one_of_the_wrong_type_have_different_codes() {
     let code = |surfactant: Value| {

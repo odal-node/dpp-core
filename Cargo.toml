@@ -157,7 +157,7 @@ semver       = "1.0"
 wit-bindgen  = { version = "0.64.1", default-features = false, features = ["macros", "realloc"] }
 
 # Property-based testing (dev-only)
-proptest     = "1.0"
+proptest     = "1.7"
 
 # Telemetry
 tracing      = "0.1.40"
