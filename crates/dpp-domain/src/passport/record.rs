@@ -16,7 +16,7 @@ use crate::instrument::InstrumentRef;
 use crate::personal_data::PersonalDataStatement;
 use crate::seal::SealedEnvelope;
 use crate::{
-    lint::LintResult,
+    plausibility::LintResult,
     product_group::{CarbonFootprint, ProductGroup, ProductGroupData, RepairabilityScore},
     status::PassportStatus,
 };

@@ -10,7 +10,7 @@
 //! Scale factor: ×5 to reach 0–10.
 
 use super::super::{
-    DisplaysRuleset, RepairabilityClass, SimplifiedRepairabilityHeuristic, WashingMachineRuleset,
+    DisplaysRuleset, RepairabilityBand, SimplifiedRepairabilityHeuristic, WashingMachineRuleset,
     calculate, parameters::RepairabilityInputs, thresholds::LaptopRuleset,
 };
 use crate::clock::AssessmentClock;
@@ -41,7 +41,7 @@ const EPS: f64 = 1e-9;
 fn all_2_is_grade_a_with_score_10() {
     // (2×0.25 + 2×0.15 + 2×0.15 + 2×0.15 + 2×0.15 + 2×0.15)×5 = 2.0×1.0×5 = 10.0
     let r = run(2, 2, 2, 2, 2, 2);
-    assert_eq!(r.class, RepairabilityClass::A);
+    assert_eq!(r.class, RepairabilityBand::A);
     assert!(
         (r.numeric_score - 10.0).abs() < EPS,
         "score={}",
@@ -52,7 +52,7 @@ fn all_2_is_grade_a_with_score_10() {
 #[test]
 fn all_0_is_grade_e_with_score_0() {
     let r = run(0, 0, 0, 0, 0, 0);
-    assert_eq!(r.class, RepairabilityClass::E);
+    assert_eq!(r.class, RepairabilityBand::E);
     assert!(
         (r.numeric_score - 0.0).abs() < EPS,
         "score={}",
@@ -65,7 +65,7 @@ fn high_primary_criteria_is_grade_b() {
     // (2×0.25 + 2×0.15 + 2×0.15 + 1×0.15 + 1×0.15 + 1×0.15)×5
     //   = (0.50+0.30+0.30+0.15+0.15+0.15)×5 = 1.55×5 = 7.75 → B (7.0 ≤ 7.75 < 8.5)
     let r = run(2, 2, 2, 1, 1, 1);
-    assert_eq!(r.class, RepairabilityClass::B);
+    assert_eq!(r.class, RepairabilityBand::B);
     assert!(
         (r.numeric_score - 7.75).abs() < EPS,
         "score={}",
@@ -78,7 +78,7 @@ fn moderate_profile_is_grade_c_at_threshold() {
     // (2×0.25 + 1×0.15 + 1×0.15 + 1×0.15 + 1×0.15 + 0×0.15)×5
     //   = (0.50+0.15+0.15+0.15+0.15)×5 = 1.10×5 = 5.5 → C (at threshold)
     let r = run(2, 1, 1, 1, 1, 0);
-    assert_eq!(r.class, RepairabilityClass::C);
+    assert_eq!(r.class, RepairabilityBand::C);
     assert!(
         (r.numeric_score - 5.5).abs() < EPS,
         "score={}",
@@ -91,7 +91,7 @@ fn weak_profile_is_grade_d() {
     // (2×0.25 + 1×0.15 + 1×0.15 + 0×0.15 + 0×0.15 + 1×0.15)×5
     //   = (0.50+0.15+0.15+0+0+0.15)×5 = 0.95×5 = 4.75 → D
     let r = run(2, 1, 1, 0, 0, 1);
-    assert_eq!(r.class, RepairabilityClass::D);
+    assert_eq!(r.class, RepairabilityBand::D);
     assert!(
         (r.numeric_score - 4.75).abs() < EPS,
         "score={}",
@@ -103,7 +103,7 @@ fn weak_profile_is_grade_d() {
 fn low_spare_parts_only_is_grade_e() {
     // (1×0.25 + 1×0.15 + 1×0.15 + 0 + 0 + 0)×5 = 0.55×5 = 2.75 → E (< 4.0)
     let r = run(1, 1, 1, 0, 0, 0);
-    assert_eq!(r.class, RepairabilityClass::E);
+    assert_eq!(r.class, RepairabilityBand::E);
     assert!(
         (r.numeric_score - 2.75).abs() < EPS,
         "score={}",

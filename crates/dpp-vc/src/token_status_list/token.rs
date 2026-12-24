@@ -10,11 +10,14 @@ use dpp_crypto::jws::{HeaderRefusal, PublicKey};
 
 use crate::common::jwt::jwt_part;
 
-use super::TYP;
 use super::error::TokenStatusListError;
 use super::list::TokenStatusList;
 use super::reference::StatusReference;
 use super::status::Status;
+
+/// The `typ` of a Status List Token, draft-21 section 5.1: *"The JWT type MUST be
+/// `statuslist+jwt`."* Its media type is `application/statuslist+jwt`.
+pub const TYP: &str = "statuslist+jwt";
 
 /// A Status List Token whose signature, type and claims have been checked.
 ///

@@ -1,6 +1,7 @@
 //! The check of declared substances of very high concern, whatever the product.
 
-use super::finding::{LintFinding, convert};
+use super::convert::convert;
+use crate::plausibility::LintFinding;
 use crate::product_group::ProductGroupData;
 
 /// Substance-of-very-high-concern lints, for any product group whose schema

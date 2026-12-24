@@ -39,6 +39,7 @@ pub mod operator;
 pub mod passport;
 pub mod passthrough;
 pub mod personal_data;
+pub mod plausibility;
 pub mod ports;
 pub mod product;
 pub mod product_group;
@@ -76,7 +77,7 @@ pub use crate::{
         CommodityCode, CommodityCodeError, DeclaredCommodityCode, Gln, GlnAi, GlnError, Gtin,
         GtinError, Icd, ProductIdentifier, ProductIdentifierError, gs1_check_digit,
     },
-    lint::{LintFinding, LintResult, LintSeverity, lint_product_group_data},
+    lint::{lint_product_group_data, run_lint_pack},
     localized_text::{LocalizedText, LocalizedTextError},
     operator::{
         OperatorRole, ResponsibilityBasis, ResponsibleOperator, ResponsibleOperatorSnapshot,
@@ -87,6 +88,7 @@ pub use crate::{
         RETENTION_MUTABLE_FIELDS,
     },
     personal_data::{HeldOutside, LawfulBasis, PersonalDataRecordId, PersonalDataStatement},
+    plausibility::{LintFinding, LintResult, LintSeverity},
     product::ProductIdentity,
     product_group::{
         AluminiumData, AluminiumProductionRoute, BatteryChemistry, BatteryData, BatteryStatus,

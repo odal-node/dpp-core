@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 
 use crate::test_support::sample_discard_record;
-use crate::unsold_goods::{DiscardRecord, Disclosure, EnterpriseSize, KeepUntil, keep_until};
+use crate::unsold_goods::{DiscardRecord, DisclosureState, EnterpriseSize, KeepUntil, keep_until};
 
 /// A calendar date, for readability.
 fn date(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -18,13 +18,13 @@ fn keep_until_is_the_later_of_destruction_and_disclosure_plus_five_years() {
     let discarded = date(2027, 3, 14);
 
     assert_eq!(
-        keep_until(discarded, Disclosure::MadeOn(date(2028, 9, 1))),
+        keep_until(discarded, DisclosureState::MadeOn(date(2028, 9, 1))),
         KeepUntil::On(date(2033, 9, 1))
     );
     // A disclosure dated before the discard is a mistake in the data; the answer
     // must still never be earlier than the destruction's five years.
     assert_eq!(
-        keep_until(date(2030, 1, 1), Disclosure::MadeOn(date(2028, 1, 1))),
+        keep_until(date(2030, 1, 1), DisclosureState::MadeOn(date(2028, 1, 1))),
         KeepUntil::On(date(2035, 1, 1))
     );
 }
@@ -33,7 +33,7 @@ fn keep_until_is_the_later_of_destruction_and_disclosure_plus_five_years() {
 #[test]
 fn keep_until_is_open_before_the_disclosure_exists() {
     assert_eq!(
-        keep_until(date(2027, 3, 14), Disclosure::Pending),
+        keep_until(date(2027, 3, 14), DisclosureState::Pending),
         KeepUntil::Open {
             not_before: date(2032, 3, 14)
         }
@@ -44,7 +44,7 @@ fn keep_until_is_open_before_the_disclosure_exists() {
 /// it has, the five years after the disclosure have not begun.
 #[test]
 fn an_open_answer_never_permits_deletion() {
-    let open = keep_until(date(2027, 3, 14), Disclosure::Pending);
+    let open = keep_until(date(2027, 3, 14), DisclosureState::Pending);
     assert!(!open.permits_deletion_on(date(2100, 1, 1)));
 }
 
@@ -62,7 +62,10 @@ fn a_fixed_answer_permits_deletion_only_after_its_last_day() {
 #[test]
 fn five_years_after_29_february_lands_on_the_last_day_of_february() {
     assert_eq!(
-        keep_until(date(2028, 2, 29), Disclosure::MadeOn(date(2028, 2, 29))),
+        keep_until(
+            date(2028, 2, 29),
+            DisclosureState::MadeOn(date(2028, 2, 29))
+        ),
         KeepUntil::On(date(2033, 2, 28))
     );
 }
@@ -72,7 +75,7 @@ fn five_years_after_29_february_lands_on_the_last_day_of_february() {
 #[test]
 fn a_date_too_far_out_to_add_five_years_to_is_kept_to_the_end_of_the_calendar() {
     assert_eq!(
-        keep_until(NaiveDate::MAX, Disclosure::MadeOn(NaiveDate::MAX)),
+        keep_until(NaiveDate::MAX, DisclosureState::MadeOn(NaiveDate::MAX)),
         KeepUntil::On(NaiveDate::MAX)
     );
 }
@@ -83,7 +86,7 @@ fn a_date_too_far_out_to_add_five_years_to_is_kept_to_the_end_of_the_calendar() 
 #[test]
 fn a_discard_no_disclosure_covers_is_kept_five_years_from_the_discard() {
     let discarded = date(2027, 3, 14);
-    let answer = keep_until(discarded, Disclosure::NotOwed);
+    let answer = keep_until(discarded, DisclosureState::NotOwed);
 
     assert_eq!(answer, KeepUntil::On(date(2032, 3, 14)));
     assert!(answer.permits_deletion_on(date(2032, 3, 15)));
@@ -98,29 +101,29 @@ fn the_disclosure_state_follows_from_the_operators_size() {
     let made = Some(date(2028, 9, 1));
 
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Micro, discarded, made),
-        Disclosure::NotOwed
+        DisclosureState::of(EnterpriseSize::Micro, discarded, made),
+        DisclosureState::NotOwed
     );
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Small, discarded, None),
-        Disclosure::NotOwed
+        DisclosureState::of(EnterpriseSize::Small, discarded, None),
+        DisclosureState::NotOwed
     );
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Medium, discarded, made),
-        Disclosure::NotOwed,
+        DisclosureState::of(EnterpriseSize::Medium, discarded, made),
+        DisclosureState::NotOwed,
         "a medium-sized operator is outside the duty until 19 July 2030"
     );
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Medium, date(2030, 7, 19), None),
-        Disclosure::Pending
+        DisclosureState::of(EnterpriseSize::Medium, date(2030, 7, 19), None),
+        DisclosureState::Pending
     );
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Large, discarded, None),
-        Disclosure::Pending
+        DisclosureState::of(EnterpriseSize::Large, discarded, None),
+        DisclosureState::Pending
     );
     assert_eq!(
-        Disclosure::of(EnterpriseSize::Large, discarded, made),
-        Disclosure::MadeOn(date(2028, 9, 1))
+        DisclosureState::of(EnterpriseSize::Large, discarded, made),
+        DisclosureState::MadeOn(date(2028, 9, 1))
     );
 }
 

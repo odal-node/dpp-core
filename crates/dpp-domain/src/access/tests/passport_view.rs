@@ -170,7 +170,7 @@ fn public_view_omits_every_non_public_passport_field() {
     passport.serial_number = Some("SN-2026-00042".into());
     passport.jws_signature = Some("eyJhbGci.test.signature".into());
     passport.retention_locked = true;
-    passport.lint_result = Some(crate::lint::LintResult {
+    passport.lint_result = Some(crate::plausibility::LintResult {
         pack_version: "test".into(),
         findings: Vec::new(),
         assessed_at: chrono::Utc::now(),

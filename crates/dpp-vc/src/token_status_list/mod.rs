@@ -52,8 +52,4 @@ pub use list::{MAX_DECODED_BYTES, TokenStatusList};
 pub use reference::StatusReference;
 pub use sign::{StatusListIssuance, sign_status_list_token};
 pub use status::Status;
-pub use token::StatusListToken;
-
-/// The `typ` of a Status List Token, draft-21 section 5.1: *"The JWT type MUST be
-/// `statuslist+jwt`."* Its media type is `application/statuslist+jwt`.
-pub const TYP: &str = "statuslist+jwt";
+pub use token::{StatusListToken, TYP};

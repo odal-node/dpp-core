@@ -105,6 +105,7 @@ import graph, not a judgement about what each module does.
 | `material` | 2 | `MaterialEntry`: one declared constituent material |
 | `operator` | 2 | `ResponsibleOperator` and the `ResponsibilityBasis` that makes it answerable (Annex III(k)). Shared by `passport` and `transfer`, so owned by neither |
 | `personal_data` | 2 | The operator's statement about personal data for a field its schema marks as able to hold it, and the GDPR Art. 6(1) basis a record held outside the passport rests on. Tier 2 because `Passport` carries the statement |
+| `plausibility` | 2 | What a plausibility lint reports: `LintResult`, its findings and their severity. The checks are `lint`, in tier 6 |
 | `passport` | 4 | The aggregate root, its id, reference and audience-filtered view |
 | `product` | 5 | `ProductIdentity`: what identifies a product, independent of its passport |
 | `product_group` | 4 | The typed per-group payloads and the `ProductGroupData` union |
@@ -153,6 +154,7 @@ operator
 passport
 passthrough
 personal_data
+plausibility
 ports
 product
 product_group

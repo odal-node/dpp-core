@@ -1,9 +1,9 @@
-//! Drift tripwire: no `mod.rs` in the workspace may declare a public item.
+//! Drift tripwire: no `mod.rs` in the workspace may define an item.
 //!
 //! A `mod.rs` is a pure index — module docs, `pub use` re-exports, and
-//! submodule declarations only. Zero `pub struct` / `pub enum` / `pub trait` /
-//! `pub fn` definitions. This keeps every `mod.rs` skimmable and forces new
-//! types into their own named file as the crate grows.
+//! submodule declarations only. No type, trait, function, `impl`, constant or
+//! macro, public or private. This keeps every `mod.rs` skimmable and forces new
+//! items into their own named file as the crate grows.
 //!
 //! Rule 2 of `docs/architecture/CODE-LAYOUT.md`, and for a long time the only
 //! rule there with a test behind it — which is why it is also the only one that
@@ -63,25 +63,37 @@ fn find_mod_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A line defines an item others can use if, once comments and doctest examples are
-/// stripped, it starts with `pub` in any scope and then says what it defines. `pub use`
-/// and `pub mod` are the allowed index content, and a constant is let through: a
-/// version or a table of names is read best where the module is described.
-fn declares_public_item(line: &str) -> bool {
-    let Some(rest) = line.trim().strip_prefix("pub") else {
-        return false;
+/// Whether a line of code starts the definition of an item, whatever its scope. `use` and
+/// `mod` are what an index holds.
+///
+/// Only public items were seen at first, and constants were let through. A private helper
+/// makes an index just as long to read, and a constant is read best beside the code that
+/// uses it.
+fn defines_an_item(line: &str) -> bool {
+    let line = line.trim();
+    let unscoped = match line.strip_prefix("pub") {
+        Some(rest) if rest.starts_with('(') => rest.split_once(')').map_or("", |(_, rest)| rest),
+        Some(rest) if rest.starts_with(' ') => rest,
+        _ => line,
     };
-    let rest = match rest.strip_prefix('(') {
-        Some(scope) => scope.split_once(')').map_or("", |(_, rest)| rest),
-        None => rest,
-    };
-    let mut words = rest.split_whitespace();
-    let kind = words.find(|word| !matches!(*word, "async" | "const" | "unsafe" | "extern"));
-    rest.starts_with(' ')
-        && matches!(
+    let mut words = unscoped.split_whitespace();
+    let kind = words
+        .find(|word| !matches!(*word, "async" | "unsafe" | "extern") && !word.starts_with('"'));
+    kind.is_some_and(|kind| {
+        matches!(
             kind,
-            Some("struct" | "enum" | "union" | "trait" | "fn" | "type")
-        )
+            "struct"
+                | "enum"
+                | "union"
+                | "trait"
+                | "fn"
+                | "type"
+                | "impl"
+                | "const"
+                | "static"
+                | "macro_rules!"
+        ) || kind.starts_with("impl<")
+    })
 }
 
 #[test]
@@ -91,19 +103,31 @@ fn an_item_is_seen_whatever_its_scope() {
         "    pub(super) fn a() {",
         "pub(crate) const fn a() -> u8 {",
         "pub unsafe fn a() {",
+        "pub extern fn a() {",
+        "pub unsafe extern \"C\" fn a() {",
         "pub type A = u8;",
         "pub(in crate::a) union A {",
+        "pub const A: &str = \"1.2.0\";",
+        "static A: u8 = 1;",
+        "fn a() {",
+        "impl A {",
+        "impl<T> A<T> {",
+        "unsafe impl Send for A {}",
+        "macro_rules! a {",
     ] {
-        assert!(declares_public_item(item), "{item}");
+        assert!(defines_an_item(item), "{item}");
     }
     for index in [
         "pub use a::B;",
         "pub(crate) mod a;",
         "mod a;",
+        "extern crate alloc;",
         "publish();",
-        "pub const A: &str = \"1.2.0\";",
+        "implement();",
+        "    constants::A,",
+        "#[cfg(test)]",
     ] {
-        assert!(!declares_public_item(index), "{index}");
+        assert!(!defines_an_item(index), "{index}");
     }
 }
 
@@ -128,7 +152,7 @@ fn mod_rs_files_are_pure_indexes() {
                 if trimmed.starts_with("//") {
                     continue;
                 }
-                if declares_public_item(trimmed) {
+                if defines_an_item(trimmed) {
                     violations.push(format!("{}:{}: {trimmed}", path.display(), i + 1));
                 }
             }

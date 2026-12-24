@@ -17,7 +17,7 @@
 //! Kept dependency-free and `no_std`, with the other syntax checks in `common`, so a host and
 //! a Wasm guest read one rule.
 //
-// LAYOUT-DEVIATION: rule 15 counts users among a bucket's siblings inside one crate; this check's user is `dpp-domain`, and the sharing is across crates, like `identifier`'s.
+// LAYOUT-DEVIATION(rule 15): the rule counts users inside one crate, and this check's user is `dpp-domain`, as with `identifier`.
 
 /// Why a candidate integrity value is not a single Subresource Integrity hash.
 ///

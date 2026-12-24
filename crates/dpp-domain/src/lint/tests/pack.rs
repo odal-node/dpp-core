@@ -1,6 +1,7 @@
 //! What the plausibility lints report, and what they stay silent about.
 
 use super::super::*;
+use crate::plausibility::{LintResult, LintSeverity};
 use crate::product_group::BatteryData;
 use crate::product_group::ProductGroupData;
 use crate::unsold_goods::{CnCategory, DiscardReason};
@@ -115,9 +116,9 @@ fn unread_product_group_reports_that_lints_were_not_evaluated() {
 }
 
 #[test]
-fn lint_result_compute_stamps_pack_version_and_timestamp() {
+fn running_the_pack_stamps_pack_version_and_timestamp() {
     let data = ProductGroupData::Battery(Box::new(battery()));
-    let result = LintResult::compute(&data);
+    let result = run_lint_pack(&data);
     assert_eq!(result.pack_version, dpp_rules::lint::LINT_PACK_VERSION);
     assert!(result.findings.is_empty());
 }
@@ -125,7 +126,7 @@ fn lint_result_compute_stamps_pack_version_and_timestamp() {
 #[test]
 fn lint_result_serde_round_trip() {
     let data = ProductGroupData::Battery(Box::new(battery()));
-    let result = LintResult::compute(&data);
+    let result = run_lint_pack(&data);
     let json = serde_json::to_value(&result).unwrap();
     let back: LintResult = serde_json::from_value(json).unwrap();
     assert_eq!(back, result);
