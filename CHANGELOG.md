@@ -586,7 +586,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`just demo` shows one passport of every product group going the whole way**: assessed by its
   compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
-  and exported. It ends in an error at the first step that does not hold, and CI runs it. (#902)
+  and exported. It ends in an error at the first step that does not hold, and CI runs it.
+  `just demo battery` does it for one group. (#902)
 
 - **A key store file of a later format is refused, with an error of its own.** `KeyStore::open` and
   `open_and_migrate` opened one, dropped what they did not know at the next save, or called it tampered

@@ -1,7 +1,8 @@
 //! Example: one passport of every product group, from its data to a signed public view.
 //!
-//! Run with: `just demo`, which builds the plugins first. It ends in an error at the first
-//! step that does not hold, so a run that finishes is also a check.
+//! Run with: `just demo`, which builds the plugins first, or `just demo battery` for one
+//! group. It ends in an error at the first step that does not hold, so a run that finishes
+//! is also a check.
 //!
 //! The products are the documents that state every field their group has, in
 //! `crates/dpp-domain/tests/fixtures/full-documents`. Nothing here is written for one group:
@@ -42,12 +43,21 @@ fn main() -> Outcome {
     let keys = MemoryKeyStore::new();
     keys.generate_key(KEY)?;
     let catalog = ProductGroupCatalog::new();
-    let groups = product_groups();
+    let mut groups = product_groups();
+    if let Some(wanted) = std::env::args().nth(1).filter(|name| !name.is_empty()) {
+        if !groups.contains(&wanted) {
+            return Err(format!("no group `{wanted}`. There is: {}", groups.join(", ")).into());
+        }
+        groups = vec![wanted];
+    }
     for group in &groups {
         let descriptor = catalog.get(group).ok_or("a plugin for an unknown group")?;
         follow(descriptor, &keys).map_err(|e| format!("{group}: {e}"))?;
     }
-    println!("{} product groups went the whole way.", groups.len());
+    match groups.as_slice() {
+        [group] => println!("The {group} passport went the whole way."),
+        _ => println!("{} product groups went the whole way.", groups.len()),
+    }
     Ok(())
 }
 

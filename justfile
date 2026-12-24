@@ -564,8 +564,20 @@ run-plugins: build-plugins
 # Take one passport of every product group the whole way and show it: assessed by its
 # compiled plugin, labelled, published, signed and exported. Ends in an error at the first
 # step that does not hold.
-demo: build-plugins
-    cd plugin-conformance && cargo run --locked --quiet --example every_product_group
+# Usage: just demo   or just demo battery for that group alone, which builds one plugin
+demo GROUP="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    group={{quote(GROUP)}}
+    group="${group#product-group-}"
+    if [ -z "$group" ]; then
+        just build-plugins
+    elif [ -d "plugins/product-group-$group" ]; then
+        just build-plugin "$group"
+    fi
+    # A name there is no plugin for is refused here, with the names there are.
+    cd plugin-conformance
+    cargo run --locked --quiet --example every_product_group -- "$group"
 
 # Build a single product-group plugin and print the artifact path.
 # Usage: just build-plugin product-group-battery   or just build-plugin battery
