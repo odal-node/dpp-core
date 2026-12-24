@@ -183,18 +183,24 @@ The fetch contract above holds for a `did:webvh` log too, with these differences
   withdrawn, and so can an address that was restored from a backup, or that the maker no
   longer holds. Rule 5 bounds the age of the response and not of the log in it. So the verifier
   states the date of the last entry, and keeps, for each code, the `versionId` of the newest
-  entry it has accepted. A log without that entry is an older one, and a failed fetch.
+  entry it has accepted. A log without that entry is an older one, and a failed fetch. A
+  verifier that has never seen the newer entry cannot tell, and nothing in the log tells it.
+- **A deactivated DID is an answer, and not a failed fetch.** The verifier keeps the entry that
+  says so as the newest one, like any other, and reports the passport as not verified.
 - **Rule 2 has one exception: a DID that has moved.** The rule is there because another host can
   write any `id`. It cannot write this history, whose code is the hash of its first entry and
   whose changes are signed, and the specification prefers a redirect from the old address to the
   new one. A verifier may follow one redirect, with rules 1 and 3 applied to the new URL, and use the
   log it finds only if `read` accepts it for the DID that was asked for, and the URL is the one
-  `did_webvh_log_url` gives for the DID of its current version. An older log, served from
-  somewhere else, fails the second check.
+  `did_webvh_log_url` gives for the DID of its last entry, `history.versions().last()`. An older
+  log, served from somewhere else, fails the second check. `current()` is not for this: it is
+  `None` once the DID is deactivated.
 - **When the old address is gone, only a copy says where the maker is now.** A passport names the
   address it was signed under. The last entry of a copy names a later one, and the verifier
-  fetches there. A maker who moves therefore keeps the old address for as long as possible,
-  with the whole log or a redirect, and lets the log travel with the passport.
+  fetches there. Without the old address and without a copy, a passport signed before the move
+  can no longer be verified. A maker who moves therefore lets the log travel with the passport,
+  and keeps the old address, with the whole log or a redirect, for the passports that went out
+  without it.
 
 `DidWebvhHistory::resolve_verification_key` looks a key up in the newest version, as rule 6
 asks. A DID that moved keeps its code, so a passport signed under the old address finds its
