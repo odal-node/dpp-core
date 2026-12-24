@@ -28,8 +28,8 @@
 //! *The did:webvh DID Method v1.0* of the Decentralized Identity Foundation
 //! (<https://identity.foundation/didwebvh/v1.0/>, read on 2026-12-24), for reading. A log that
 //! uses witnesses is refused, because their proofs are in a second file that is not read
-//! here, and so is an address with characters outside ASCII that are not already in their
-//! `xn--` form. Both are refused rather than skipped.
+//! here, and so is a host with an escape or with characters outside ASCII: a name in another
+//! script is read in its `xn--` form. Both are refused rather than skipped.
 
 mod entry;
 mod error;

@@ -178,10 +178,23 @@ The fetch contract above holds for a `did:webvh` log too, with these differences
 - `DidWebvhHistory::read` takes the place of the `id` check in rule 4. It checks every entry:
   its hash and its place, its time, that a key signed it that was allowed to, and that its
   document belongs to the same code.
-- **A copy is an answer as of its last entry.** A log whose newest entries are cut off is
-  still valid, so whoever supplies a copy can supply one from before a key was withdrawn.
-  Rule 5 is the bound for a fetched log. For a copy that came some other way there is none,
-  and the verifier states the date.
+- **A log is an answer as of its last entry, fetched or copied.** A log whose newest entries
+  are cut off is still valid. Whoever supplies a copy can supply one from before a key was
+  withdrawn, and so can an address that was restored from a backup, or that the maker no
+  longer holds. Rule 5 bounds the age of the response and not of the log in it. So the verifier
+  states the date of the last entry, and keeps, for each code, the `versionId` of the newest
+  entry it has accepted. A log without that entry is an older one, and a failed fetch.
+- **Rule 2 has one exception: a DID that has moved.** The rule is there because another host can
+  write any `id`. It cannot write this history, whose code is the hash of its first entry and
+  whose changes are signed, and the specification prefers a redirect from the old address to the
+  new one. A verifier may follow one redirect, with rules 1 and 3 applied to the new URL, and use the
+  log it finds only if `read` accepts it for the DID that was asked for, and the URL is the one
+  `did_webvh_log_url` gives for the DID of its current version. An older log, served from
+  somewhere else, fails the second check.
+- **When the old address is gone, only a copy says where the maker is now.** A passport names the
+  address it was signed under. The last entry of a copy names a later one, and the verifier
+  fetches there. A maker who moves therefore keeps the old address for as long as possible,
+  with the whole log or a redirect, and lets the log travel with the passport.
 
 `DidWebvhHistory::resolve_verification_key` looks a key up in the newest version, as rule 6
 asks. A DID that moved keeps its code, so a passport signed under the old address finds its

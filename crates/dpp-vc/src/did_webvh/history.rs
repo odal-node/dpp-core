@@ -94,7 +94,7 @@ impl DidWebvhHistory {
     /// token signed before the DID moved names the key under the old address, and the current
     /// document lists it under the new one. The code in both is the same, so they are one
     /// DID, and the key is looked up under the name the token uses. Only an address this
-    /// history has had counts.
+    /// history has had counts, and only a key the current document lists under its own address.
     ///
     /// **Do not show a reader the address in the token.** An earlier address is only what
     /// the history claims, and anybody can start one with somebody else's address. The
@@ -111,24 +111,31 @@ impl DidWebvhHistory {
         if !self.versions.iter().any(|version| version.did() == named) {
             return None;
         }
-        let document = renamed(&current.document, current.did(), named);
+        let document = exchanged(&current.document, current.did(), named);
         resolve_verification_key(&document, jws)
     }
 }
 
-/// `value` with the DID `from` written as `to`, alone or before a `#`.
-fn renamed(value: &Value, from: &str, to: &str) -> Value {
+/// `value` with the DIDs `a` and `b` in each other's place, alone or before a `#`.
+///
+/// Both ways, so that what was different stays different. A document can still have a key
+/// under the old address, for another use, and writing only the new address as the old one
+/// would make the two one key.
+fn exchanged(value: &Value, a: &str, b: &str) -> Value {
+    let is_end = |rest: &&str| rest.is_empty() || rest.starts_with('#');
     match value {
-        Value::String(text) => match text.strip_prefix(from) {
-            Some(rest) if rest.is_empty() || rest.starts_with('#') => {
-                Value::String(format!("{to}{rest}"))
+        Value::String(text) => {
+            let after = |did| text.strip_prefix(did).filter(is_end);
+            match (after(a), after(b)) {
+                (Some(rest), _) => Value::String(format!("{b}{rest}")),
+                (_, Some(rest)) => Value::String(format!("{a}{rest}")),
+                _ => value.clone(),
             }
-            _ => value.clone(),
-        },
-        Value::Array(items) => items.iter().map(|v| renamed(v, from, to)).collect(),
+        }
+        Value::Array(items) => items.iter().map(|v| exchanged(v, a, b)).collect(),
         Value::Object(members) => members
             .iter()
-            .map(|(name, v)| (name.clone(), renamed(v, from, to)))
+            .map(|(name, v)| (name.clone(), exchanged(v, a, b)))
             .collect(),
         _ => value.clone(),
     }

@@ -10,9 +10,13 @@ pub enum DidWebvhError {
     #[error("not a did:webvh DID: it must be `did:webvh:`, a 46-character code and an address")]
     NotDidWebvh,
     /// The address after the code is not one the method allows. The rules are those of a
-    /// `did:web` DID, and the host needs at least two labels.
+    /// `did:web` DID, but for an escape in the path, and the host needs at least two labels.
     #[error("the address in the DID is refused: {0}")]
     Address(#[from] DidWebUrlError),
+    /// A part of the path has a `%` that is no escape, or its escapes stand for something that
+    /// is not UTF-8 text, for a `/`, a `\` or a zero byte, or for a space at either end.
+    #[error("a part of the address's path has an escape it may not have")]
+    PathEscape,
     /// The log has no entry.
     #[error("the log is empty")]
     EmptyLog,

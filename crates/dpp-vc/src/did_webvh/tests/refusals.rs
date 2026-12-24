@@ -302,6 +302,21 @@ fn a_document_of_another_did_or_a_move_that_is_not_allowed() {
     let given_up = Log::start().then(|draft| draft.parameters = json!({"portable": false}));
     let log = given_up.moved_to("volta.example");
     refused(&log, 3, LogEntryError::Move, "it may no longer move");
+    // The specification does not say which entry decides here. `didwebvh-ts` 3.2.1 refuses it
+    // too. A maker who wants both makes two entries.
+    let (old, new) = ("acme.example", "volta.example");
+    let both = Log::start().then(|draft| {
+        let did = draft.document["id"].as_str().expect("a DID").to_owned();
+        draft.document = super::common::document(&did.replace(old, new), "first");
+        draft.document["alsoKnownAs"] = json!([did]);
+        draft.parameters = json!({"portable": false});
+    });
+    refused(
+        &both,
+        2,
+        LogEntryError::Move,
+        "it moves and gives up moving at once",
+    );
 }
 
 #[test]

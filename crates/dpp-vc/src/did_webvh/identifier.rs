@@ -17,22 +17,76 @@ const SCID_LEN: usize = 46;
 /// did:webvh:<code>:example.com%3A3000:a:b       https://example.com:3000/a/b/did.jsonl
 /// ```
 ///
-/// The method gives a DID the same URL as the `did:web` DID of that address, but for the
-/// name of the file, so this is [`did_web_document_url`] with the code taken out, and
-/// refuses what that refuses. It does no I/O.
+/// The host and the port are read by the rules of [`did_web_document_url`]. The path is not:
+/// `did:web` does not say what an escape in a path means, and this method does. A segment is
+/// decoded once, checked, and encoded again, so `pro%64ucts` is `products`, and `%2F` and
+/// `%2E%2E` are refused. An escape in the host is refused, as it is only needed for a name
+/// that is not in its `xn--` form. It does no I/O.
 ///
 /// # Errors
 ///
-/// [`DidWebvhError::NotDidWebvh`] or [`DidWebvhError::Address`].
+/// [`DidWebvhError::NotDidWebvh`], [`DidWebvhError::Address`] or [`DidWebvhError::PathEscape`].
 pub fn did_webvh_log_url(did: &str) -> Result<String, DidWebvhError> {
     let (_, address) = parts(did)?;
-    let document_url = did_web_document_url(&format!("did:web:{address}"))?;
-    let host = address.split([':', '%']).next().unwrap_or_default();
+    let (domain, path) = match address.split_once(':') {
+        Some((domain, path)) => (domain, Some(path)),
+        None => (address, None),
+    };
+    let at_the_root = did_web_document_url(&format!("did:web:{domain}"))?;
+    let host = domain.split('%').next().unwrap_or_default();
     if !host.contains('.') {
         return Err(DidWebUrlError::InvalidHost.into());
     }
-    // `did.json` becomes `did.jsonl`.
-    Ok(document_url + "l")
+    let Some(path) = path else {
+        // `did.json` becomes `did.jsonl`.
+        return Ok(at_the_root + "l");
+    };
+    let origin = at_the_root.strip_suffix("/.well-known/did.json");
+    let mut url = origin.unwrap_or_default().to_owned();
+    for segment in path.split(':') {
+        url.push('/');
+        url.push_str(&path_segment(segment)?);
+    }
+    Ok(url + "/did.jsonl")
+}
+
+/// One part of the path as the URL has it: decoded once, checked, and encoded again.
+fn path_segment(segment: &str) -> Result<String, DidWebvhError> {
+    let is_plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_');
+    let other = |c: &char| !(c.is_ascii() && is_plain(*c as u8)) && *c != '%';
+    if let Some(c) = segment.chars().find(other) {
+        return Err(DidWebUrlError::DisallowedCharacter(c).into());
+    }
+    let decoded = decoded(segment).ok_or(DidWebvhError::PathEscape)?;
+    match decoded.as_str() {
+        "" => return Err(DidWebUrlError::EmptyPathSegment.into()),
+        "." | ".." => return Err(DidWebUrlError::DotPathSegment.into()),
+        name if name.contains(['/', '\\', '\0']) || name.trim() != name => {
+            return Err(DidWebvhError::PathEscape);
+        }
+        _ => {}
+    }
+    let mut encoded = String::new();
+    for byte in decoded.bytes() {
+        if is_plain(byte) || byte == b'~' {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    Ok(encoded)
+}
+
+/// `segment` with every escape replaced by the byte it stands for, if that is text.
+fn decoded(segment: &str) -> Option<String> {
+    let mut parts = segment.split('%');
+    let mut bytes = parts.next()?.as_bytes().to_vec();
+    for part in parts {
+        let (digits, rest) = part.split_at_checked(2)?;
+        bytes.extend(hex::decode(digits).ok()?);
+        bytes.extend(rest.as_bytes());
+    }
+    String::from_utf8(bytes).ok()
 }
 
 /// The code in `did`, once the whole DID is known to be well formed.
