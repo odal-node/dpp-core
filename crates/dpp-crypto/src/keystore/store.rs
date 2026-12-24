@@ -834,21 +834,40 @@ impl KeyStore {
     }
 }
 
+/// What a file says of its format, and nothing else of it.
+///
+/// The other members are skipped and not read. One that no value here can hold, such as a
+/// number past `f64`, must not hide the version.
+#[derive(serde::Deserialize)]
+struct StatedFormat {
+    version: Option<StatedVersion>,
+}
+
+/// In the oldest format, a bare map of records, `version` can only be the name of a key,
+/// whose value is no number.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StatedVersion {
+    Number(u64),
+    Other(serde::de::IgnoredAny),
+}
+
 /// Refuse a file that states a later format than [`STORE_VERSION`].
 ///
 /// Asked before the file is read as anything: a later format may have a shape this build
-/// cannot read, and that would be reported as damage. In the oldest format, a bare map of
-/// records, `version` can only be the name of a key, whose value is no number.
+/// cannot read, and that would be reported as damage.
 fn refuse_later_format(path: &Path, bytes: &[u8]) -> Result<(), KeyStoreTooNew> {
-    let stated = serde_json::from_slice::<serde_json::Value>(bytes)
+    let stated = serde_json::from_slice::<StatedFormat>(bytes)
         .ok()
-        .and_then(|file| file.get("version")?.as_u64());
+        .and_then(|file| file.version);
     match stated {
-        Some(found) if found > u64::from(STORE_VERSION) => Err(KeyStoreTooNew {
-            path: path.to_owned(),
-            found,
-            supported: STORE_VERSION,
-        }),
+        Some(StatedVersion::Number(found)) if found > u64::from(STORE_VERSION) => {
+            Err(KeyStoreTooNew {
+                path: path.to_owned(),
+                found,
+                supported: STORE_VERSION,
+            })
+        }
         _ => Ok(()),
     }
 }

@@ -50,7 +50,7 @@
       "items": {
         "$ref": "#/definitions/surfactantEntry"
       },
-      "description": "List of surfactants in the product formulation. Regulation (EU) 2026/405 Art. 4(1) requires each to be biodegradable from 23 September 2029, except the active substances used as disinfectants that Art. 4(2) exempts.",
+      "description": "List of surfactants in the product formulation. Regulation (EU) 2026/405 Art. 4(1) requires each to be biodegradable from 23 September 2029, except active substances used as disinfectants that meet a condition of Art. 4(2).",
       "x-disclosure": "public"
     },
     "countryOfManufacture": {
@@ -112,7 +112,7 @@
         "biodegradable": {
           "type": "boolean",
           "x-disclosure": "public",
-          "description": "Whether the surfactant meets the biodegradability criteria of Regulation (EU) 2026/405, Annex I Part A (ultimate aerobic biodegradation). false can be right: Art. 4(1) applies from 23 September 2029, and Art. 4(2) exempts active substances used as disinfectants."
+          "description": "Whether the surfactant meets the biodegradability criteria of Regulation (EU) 2026/405, Annex I Part A (ultimate aerobic biodegradation). false can be right: Art. 4(1) applies from 23 September 2029, and Art. 4(2) exempts active substances used as disinfectants that meet one of its conditions."
         },
         "concentrationBand": {
           "type": "string",

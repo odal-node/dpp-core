@@ -27,6 +27,11 @@ called = { path = "../called", version = "0.1.0" }'
 printf '[workspace]\nmembers = ["called", "caller"]\nresolver = "3"\n' > "$TMP/workspace/Cargo.toml"
 printf 'pub fn call() {\n    called::kept()\n}\n' > "$TMP/workspace/caller/src/lib.rs"
 
+# What another run unpacked at the same time: the same crates, and newer than any start.
+other="$CARGO_HOME/registry/src/-0123456789abcdef"
+mkdir -p "$other/called-0.1.0" "$other/caller-0.1.0"
+touch -d '1 hour' "$other"
+
 pass=0
 fail=0
 
@@ -39,8 +44,12 @@ run_case() {
     else
         got=reject
     fi
-    left="$(find "$TMP/workspace/target" "$CARGO_HOME/registry/src" -mindepth 1 -maxdepth 1)"
-    if [ "$got" = "$expect" ] && [ -z "$left" ]; then
+    left="$(find "$TMP/workspace/target" "$CARGO_HOME/registry/src" -mindepth 1 -maxdepth 1 \
+        -not -path "$other")"
+    if [ ! -d "$other/called-0.1.0" ]; then
+        echo "FAIL: $name: the sources of another run are gone"
+        fail=$((fail + 1))
+    elif [ "$got" = "$expect" ] && [ -z "$left" ]; then
         echo "ok:   $name ($expect)"
         pass=$((pass + 1))
     else

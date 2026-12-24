@@ -17,10 +17,16 @@ use dpp_crypto::jws::verifier::verify_jws_with_payload;
 use dpp_crypto::keystore::{KeyBackend, MemoryKeyStore};
 use dpp_digital_link::build_qr_url;
 use dpp_domain::access::redact_passport;
-use dpp_domain::compliance::{ComplianceResult, ComplianceStatus};
-use dpp_domain::{Audience, Passport, PassportStatus, ProductGroupCatalog, ProductGroupDescriptor};
+use dpp_domain::compliance::{ComplianceFinding, ComplianceResult, ComplianceStatus};
+use dpp_domain::{
+    Audience, Passport, PassportStatus, ProductGroupCatalog, ProductGroupDescriptor,
+    personal_data_marks, validate_passport,
+};
+use dpp_plugin_traits::{
+    METRIC_CO2E_SCORE, METRIC_RECYCLED_CONTENT_PCT, METRIC_REPAIRABILITY_INDEX,
+};
 use plugin_conformance::bindings::exports::odal::plugin::product_group::{
-    Assessment, ComplianceStatus as Stated, Context, PluginError,
+    Assessment, ComplianceStatus as Stated, Context, Finding, PluginError,
 };
 use plugin_conformance::{Plugin, compiled, product_groups, repository};
 use serde_json::{Value, json};
@@ -49,9 +55,10 @@ fn follow(group: &ProductGroupDescriptor, keys: &dyn KeyBackend) -> Outcome {
     let version = &group.current_schema_version;
     println!("{} ({}, schema {version})", group.title, group.key);
 
-    // The data becomes a draft, held to the schema of its group.
+    // The data becomes a draft, held to the schema of its group and to every other rule for
+    // a passport that is written.
     let mut passport = draft(group)?;
-    passport.validate()?;
+    validate_passport(&passport)?;
 
     // The compiled plugin assesses it, as a host runs it.
     let plugin = Plugin::load(&compiled(&group.key), &group.key).map_err(|e| format!("{e:?}"))?;
@@ -63,10 +70,7 @@ fn follow(group: &ProductGroupDescriptor, keys: &dyn KeyBackend) -> Outcome {
     let (answer, _) = plugin.assess(&data.to_string(), &context)?;
     let assessment = answer.map_err(|e| format!("{e:?}"))?;
     show(&assessment);
-    passport.attach_compliance_result(ComplianceResult {
-        compliance_status: status(assessment.status),
-        ..ComplianceResult::default()
-    })?;
+    passport.attach_compliance_result(result_of(&assessment))?;
 
     // The same data without its identifier is refused, and the refusal names the field.
     let mut damaged = data;
@@ -126,6 +130,13 @@ fn draft(group: &ProductGroupDescriptor) -> Outcome<Passport> {
     data.as_object_mut()
         .ok_or("the data is an object")?
         .remove("placedOnMarketDate");
+    // Of each field that could name a person, a passport says what is held about one.
+    let marks = personal_data_marks(&group.key, &group.current_schema_version).unwrap_or_default();
+    let nothing = json!({ "held": "nothing" });
+    let personal_data: serde_json::Map<String, Value> = marks
+        .into_iter()
+        .map(|field| (field, nothing.clone()))
+        .collect();
     Ok(serde_json::from_value(json!({
         "id": "0190a000-0000-7000-8000-000000000001",
         "productName": group.title,
@@ -146,6 +157,7 @@ fn draft(group: &ProductGroupDescriptor) -> Outcome<Passport> {
         "placedOnMarketDate": PLACED,
         "schemaVersion": group.current_schema_version,
         "productGroupData": data,
+        "personalData": personal_data,
     }))?)
 }
 
@@ -169,6 +181,29 @@ fn show(assessment: &Assessment) {
     }
     for finding in &assessment.warnings {
         println!("             warning: {}", finding.message);
+    }
+}
+
+/// What the passport keeps of an assessment.
+fn result_of(assessment: &Assessment) -> ComplianceResult {
+    let metric = |name: &str| {
+        let mut metrics = assessment.metrics.iter();
+        metrics.find(|m| m.name == name).map(|m| m.value)
+    };
+    let kept = |findings: &[Finding]| {
+        let findings = findings.iter();
+        findings
+            .map(|f| ComplianceFinding::new(&f.code, &f.field, &f.message))
+            .collect()
+    };
+    ComplianceResult {
+        co2e_score: metric(METRIC_CO2E_SCORE),
+        repairability_index: metric(METRIC_REPAIRABILITY_INDEX),
+        recycled_content_pct: metric(METRIC_RECYCLED_CONTENT_PCT),
+        compliance_status: status(assessment.status),
+        violations: kept(&assessment.violations),
+        warnings: kept(&assessment.warnings),
+        ..ComplianceResult::default()
     }
 }
 

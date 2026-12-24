@@ -55,9 +55,19 @@ fn a_file_of_a_later_format_is_refused_by_both_doors_and_left_as_it_is() {
             }),
         ),
         (u64::MAX, changed(|file| file["version"] = u64::MAX.into())),
-    ];
-    for (found, file) in cases {
-        let bytes = serde_json::to_vec(&file).expect("JSON");
+    ]
+    .map(|(found, file)| (found, file.to_string()));
+    // Values that are JSON and that a parser may still refuse: a number no `f64` holds, and
+    // lists inside lists.
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let unreadable = ["1e400", &deep].map(|value| {
+        let member = format!("\"version\":5,\"policy\":{value}");
+        let file = current.to_string().replace("\"version\":4", &member);
+        assert!(file.contains(&member));
+        (5, file)
+    });
+    for (found, file) in cases.into_iter().chain(unreadable) {
+        let bytes = file.into_bytes();
         std::fs::write(&path, &bytes).expect("write the file");
         // The passphrase does not matter: the format is asked first.
         for passphrase in ["later-format", "another"] {

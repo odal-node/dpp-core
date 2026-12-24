@@ -15,21 +15,15 @@ set -euo pipefail
 target="${CARGO_TARGET_DIR:-target}"
 mkdir -p "$target"
 folder="$(mktemp -d "$(cd "$target" && pwd)/package-check.XXXXXX")"
-touch "$folder/started"
 
 clean_up() {
-    local unpacked crate packaged
-    # Of a run that fails, the packages are still in the registry in the folder.
-    packaged="$(find "$folder" -name '*.crate' -printf '%f\n')"
-    for unpacked in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/-*/; do
-        # Only what this run unpacked: newer than its start, and nothing in it but crates
-        # that this run packaged.
-        [ "$unpacked" -nt "$folder/started" ] || continue
-        for crate in "$unpacked"*/; do
-            grep -qxF "$(basename "$crate").crate" <<< "$packaged" || continue 2
+    local sources
+    # The lists of what this run compiled name the folder its own sources were unpacked in.
+    # Another run has its own, with the same crates in it.
+    { grep -rhoE '/registry/src/-[0-9a-f]+/' --include='*.d' "$folder" || true; } | sort -u |
+        while read -r sources; do
+            rm -rf "${CARGO_HOME:-$HOME/.cargo}$sources"
         done
-        rm -rf "$unpacked"
-    done
     rm -rf "$folder"
 }
 trap clean_up EXIT

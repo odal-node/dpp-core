@@ -104,7 +104,7 @@ impl DppProductGroupPlugin for DetergentPlugin {
                     format!("/surfactants/{i}/biodegradable"),
                     "The surfactant is declared not biodegradable. Regulation (EU) 2026/405 \
                      Art. 4(1) requires surfactants to be, from 23 September 2029, unless they \
-                     are active substances used as disinfectants (Art. 4(2)).",
+                     are active substances used as disinfectants and meet a condition of Art. 4(2).",
                 ))
             }))
     }

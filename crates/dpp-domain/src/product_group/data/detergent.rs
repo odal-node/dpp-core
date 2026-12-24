@@ -16,7 +16,8 @@ pub struct SurfactantEntry {
     pub name: String,
     /// Whether the surfactant meets the biodegradability requirements of Regulation (EU)
     /// 2026/405, Annex I Part A. Art. 4(1) requires it from 23 September 2029, but not of
-    /// an active substance used as a disinfectant (Art. 4(2)), so `false` can be right.
+    /// an active substance used as a disinfectant that meets a condition of Art. 4(2), so
+    /// `false` can be right.
     pub biodegradable: bool,
     /// Weight percentage range of Regulation (EU) 2026/405, Annex V Part A, point 1(h)(i):
     /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"`.

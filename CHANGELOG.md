@@ -75,10 +75,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   error. (#902)
 
 - **A number that is infinite or not a number is refused.** JSON has no such number, so it was written
-  as `null`, and validation took the field for one left out. `Passport::validate` and
-  `validate_product_group_data` name each. Data that arrives as JSON cannot hold one, so this meets
-  only a program that computes its figures. An infinite capacity is above 2 kWh for Art. 8 of
-  Regulation (EU) 2023/1542 too, as it was for the passport. **Migration:** leave the field out. (#902)
+  as `null`, and validation took the field for one left out. `Passport::validate` names those of the
+  passport's own members, `validate_product_group_data` those of the product data, and
+  `validate_passport` both. Data that arrives as JSON cannot hold one, so this meets only a program that
+  computes its figures. An infinite capacity is above 2 kWh for Art. 8 of Regulation (EU) 2023/1542 too,
+  as it was for the passport. **Migration:** state a finite number, or leave the field out where it is
+  optional. (#902)
 
 - **A date in the AAS export has the type of a date.** Every one was `xs:string`, which a reader cannot
   tell from text. A calendar date is `xs:date` and an instant `xs:dateTime`, and the values are
@@ -939,9 +941,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
-  2026/405 exempts active substances used as disinfectants (Art. 4(2)), and the rule applies from 23
-  September 2029. The weight ranges of surfactants are those of Annex V of that act, not Annex VII.
-  Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
+  2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule
+  applies from 23 September 2029. The weight ranges of surfactants are those of Annex V of that act, not
+  Annex VII. Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
 
 - **The AAS export states everything an audience may see.** Textile left out twelve fields, electronics
   four, the manufacturer eight and every group its facility; a battery its expected lifetime and its

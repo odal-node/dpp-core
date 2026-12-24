@@ -115,8 +115,32 @@ fn properties<'a>(elements: &'a [AasSubmodelElement], out: &mut Vec<(&'a str, &'
     }
 }
 
+/// The type each date a document states has to have in the export, at any depth.
+fn stated_dates(
+    value: &Value,
+    dates: &BTreeSet<(String, String)>,
+    out: &mut Vec<(String, AasDataType)>,
+) {
+    match value {
+        Value::Object(members) => {
+            for (name, member) in members {
+                let is = |format: &str| dates.contains(&(name.clone(), format.to_owned()));
+                if member.is_string() && is("date") {
+                    out.push((name.clone(), AasDataType::Date));
+                } else if member.is_string() && is("date-time") {
+                    out.push((name.clone(), AasDataType::DateTime));
+                }
+                stated_dates(member, dates, out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| stated_dates(item, dates, out)),
+        _ => {}
+    }
+}
+
 /// The schema of a group says which of its members are dates. A reader of the export has
-/// only the type of the element to tell them from text by.
+/// only the type of the element to tell them from text by. Each date that is stated has an
+/// element of its own, so that one that is lost is not hidden by another of its name.
 #[test]
 fn every_date_has_the_type_of_one() {
     let registry = VersionedSchemaRegistry::new();
@@ -134,6 +158,7 @@ fn every_date_has_the_type_of_one() {
         "selfDischargeRatePctPerMonth": 1.5,
         "selfDischargeRateSeries": [
             { "recordedAt": "2027-06-01T08:00:00Z", "value": 1.5, "unit": "percentPerMonth" },
+            { "recordedAt": "2027-07-01T08:00:00Z", "value": 1.6, "unit": "percentPerMonth" },
         ],
     });
     documents.push((group, stationary));
@@ -147,23 +172,29 @@ fn every_date_has_the_type_of_one() {
         let mut dates = BTreeSet::new();
         dates_of(&schema, "", &mut dates);
 
-        let shells = [Audience::LegitimateInterest, Audience::Authority].map(|audience| {
-            let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
-            build_aas_environment(&passport, identity, audience).expect("a shell")
-        });
-        let mut found = Vec::new();
-        for submodel in shells.iter().flat_map(|shell| &shell.submodels) {
-            properties(&submodel.submodel_elements, &mut found);
-        }
-        for (name, format) in dates {
-            let expected = match format.as_str() {
-                "date" => AasDataType::Date,
-                _ => AasDataType::DateTime,
-            };
-            for (_, value_type) in found.iter().filter(|(id_short, _)| *id_short == name) {
-                assert_eq!(**value_type, expected, "{group}: {name}");
-                seen.insert(name.clone());
+        for audience in [Audience::LegitimateInterest, Audience::Authority] {
+            let mut shown = serde_json::to_value(redact_passport(&passport, audience)).unwrap();
+            let data = shown["productGroupData"].as_object_mut().expect("data");
+            if group == "battery" {
+                data.retain(|name, _| !NOT_TECHNICAL_DATA.split(", ").any(|not| not == name));
             }
+            let mut stated = Vec::new();
+            stated_dates(&shown["productGroupData"], &dates, &mut stated);
+
+            let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
+            let shell = build_aas_environment(&passport, identity, audience).expect("a shell");
+            let mut found = Vec::new();
+            let of_the_group = shell.submodels.last().expect("a submodel");
+            properties(&of_the_group.submodel_elements, &mut found);
+            let mut found: Vec<(String, AasDataType)> = found
+                .into_iter()
+                .filter(|(name, _)| dates.iter().any(|(date, _)| date == name))
+                .map(|(name, value_type)| (name.to_owned(), value_type.clone()))
+                .collect();
+            stated.sort_by(|a, b| a.0.cmp(&b.0));
+            found.sort_by(|a, b| a.0.cmp(&b.0));
+            assert_eq!(found, stated, "{group}, {audience:?}");
+            seen.extend(stated.into_iter().map(|(name, _)| name));
         }
     }
     let seen: Vec<&str> = seen.iter().map(String::as_str).collect();
