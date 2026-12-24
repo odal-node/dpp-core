@@ -30,7 +30,7 @@ fn every_mutable_key_is_a_real_passport_field() {
         sealed_at: chrono::Utc::now(),
         placeholder: true,
     });
-    passport.lint_result = Some(crate::lint::LintResult {
+    passport.lint_result = Some(crate::plausibility::LintResult {
         pack_version: "1.0.0".to_owned(),
         findings: Vec::new(),
         assessed_at: chrono::Utc::now(),

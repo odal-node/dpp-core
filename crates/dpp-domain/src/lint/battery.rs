@@ -2,7 +2,8 @@
 
 use chrono::{DateTime, Utc};
 
-use super::finding::{LintFinding, convert};
+use super::convert::convert;
+use crate::plausibility::LintFinding;
 use crate::product_group::BatteryData;
 
 pub(super) fn lint_battery(b: &BatteryData, as_of: DateTime<Utc>) -> Vec<LintFinding> {

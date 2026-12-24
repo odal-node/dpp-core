@@ -15,6 +15,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **What a plausibility lint reports is in `dpp_domain::plausibility`.** `LintResult`, `LintFinding`
+  and `LintSeverity` were in `lint`, the module that reads a passport's data and judges it, so the
+  passport imported that module to hold its own `lint_result`. The values have a module of their own
+  now, below the passport. The JSON is unchanged, and so are the exports at the crate root.
+  **Migration:** import the three from `dpp_domain` or from `dpp_domain::plausibility`, and call
+  `dpp_domain::run_lint_pack(&data)` where you called `LintResult::compute(&data)`. (#905)
+
+- **Two names that each stood for two types stand for one.** `dpp_domain::unsold_goods::Disclosure`,
+  where the disclosure of a discard stands, is `DisclosureState`; `Disclosure` is the class that says
+  who may read a field. `dpp_calc::repairability::RepairabilityClass`, the band of the simplified
+  heuristic, is `RepairabilityBand`; `repairability_index::RepairabilityClass` is the class of
+  Regulation (EU) 2023/1669. The JSON of both is unchanged, and the result's field is still `class`.
+  **Migration:** rename at the import. (#905)
+
 - **A registration carries the category a battery is registered under.** The registry takes a battery
   only with its sub-group, and nothing on `RegistrationRequest` said which one it was, so no adapter
   could register a battery. The request gains `category_in_group`, the wire value of the group's own

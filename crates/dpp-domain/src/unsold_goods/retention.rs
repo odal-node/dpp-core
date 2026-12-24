@@ -15,7 +15,7 @@ use super::exemption::EnterpriseSize;
 /// owes none has five years that will never start. Reading both as "not yet" holds
 /// the second operator's documents for ever.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Disclosure {
+pub enum DisclosureState {
     /// No disclosure covers the discard, so Art. 4's period never starts. Either
     /// the operator is outside ESPR Arts. 24(1) and 25(1) (see
     /// [`EnterpriseSize::is_exempt_on`]), or the discard falls in a year before the
@@ -31,7 +31,7 @@ pub enum Disclosure {
     MadeOn(NaiveDate),
 }
 
-impl Disclosure {
+impl DisclosureState {
     /// The state for an operator of `size` whose disclosure of a discard made on
     /// `discarded_on` was made on `made_on`, if it has been.
     ///
@@ -58,9 +58,9 @@ impl Disclosure {
 ///   information on such products".
 ///
 /// The second cannot be computed until the disclosure covering the discard has been
-/// made: [`Disclosure::Pending`] gives [`Self::Open`]. Treating an open answer as a
+/// made: [`DisclosureState::Pending`] gives [`Self::Open`]. Treating an open answer as a
 /// date is how a late discloser's documents get deleted early. Where none is owed
-/// ([`Disclosure::NotOwed`]) the second period never starts, and the five years
+/// ([`DisclosureState::NotOwed`]) the second period never starts, and the five years
 /// after the discard are all there is. For an operator that is itself exempt there
 /// are no required documents (see `DiscardRecord::required_evidence`), so that
 /// period binds nothing.
@@ -102,14 +102,16 @@ impl KeepUntil {
 /// out that adding five years overflows the calendar is kept to the end of it
 /// rather than dropped: never earlier than the act requires.
 #[must_use]
-pub fn keep_until(discarded_on: NaiveDate, disclosure: Disclosure) -> KeepUntil {
+pub fn keep_until(discarded_on: NaiveDate, disclosure: DisclosureState) -> KeepUntil {
     let after_discard = five_years_after(discarded_on);
     match disclosure {
-        Disclosure::NotOwed => KeepUntil::On(after_discard),
-        Disclosure::Pending => KeepUntil::Open {
+        DisclosureState::NotOwed => KeepUntil::On(after_discard),
+        DisclosureState::Pending => KeepUntil::Open {
             not_before: after_discard,
         },
-        Disclosure::MadeOn(made_on) => KeepUntil::On(after_discard.max(five_years_after(made_on))),
+        DisclosureState::MadeOn(made_on) => {
+            KeepUntil::On(after_discard.max(five_years_after(made_on)))
+        }
     }
 }
 

@@ -24,15 +24,3 @@ pub struct LintFinding {
     pub severity: LintSeverity,
     pub message: String,
 }
-
-pub(super) fn convert(f: dpp_rules::lint::LintFinding) -> LintFinding {
-    LintFinding {
-        code: f.code.to_owned(),
-        field: f.field.to_owned(),
-        severity: match f.severity {
-            dpp_rules::lint::LintSeverity::Warning => LintSeverity::Warning,
-            dpp_rules::lint::LintSeverity::Notice => LintSeverity::Notice,
-        },
-        message: f.message,
-    }
-}

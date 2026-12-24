@@ -1,10 +1,5 @@
 //! [`DocumentReferenceError`] and [`DocumentListError`] — why a document reference or a list of them was refused.
 
-// LAYOUT-DEVIATION: rule 1 counts two public types as a file that is no longer about one
-// thing, and rule 14 has every error of the module live here. The two are the refusals of the
-// two checked values of one module, each a few lines, and splitting one off would break
-// rule 14.
-
 use dpp_rules::common::identifier::WebUrlRejection;
 use dpp_rules::common::integrity::IntegrityRejection;
 use dpp_rules::common::language::LanguageTagRejection;

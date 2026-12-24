@@ -12,8 +12,9 @@
 //! through separately, and a shrinking baseline is the visible measure of that.
 //!
 //! **Never add to a baseline to go green.** That is what
-//! `// LAYOUT-DEVIATION: <reason>` is for — it is greppable and it has to state a
-//! reason, where a baseline entry states nothing.
+//! `// LAYOUT-DEVIATION(rule N): <reason>` is for: it is greppable and it has to
+//! state a reason, where a baseline entry states nothing. It excuses its file from the
+//! rule it names and from no other, and one that excuses nothing fails.
 //!
 //! A stale baseline entry is also a failure: a file that has been fixed must be
 //! removed from the list, or the list slowly stops describing anything.
@@ -22,8 +23,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Marker that exempts a file from an enforced layout rule.
-const DEVIATION_MARKER: &str = "LAYOUT-DEVIATION:";
+/// What a marker line starts with. `(rule N): <reason>` follows.
+const DEVIATION_MARKER: &str = "// LAYOUT-DEVIATION";
+
+/// The files that break a rule, each with a detail to print ("892 lines").
+type Found = BTreeMap<String, String>;
 
 /// Rule 4's target, in lines. The figure to write to.
 const TESTS_FILE_TARGET_LINES: usize = 400;
@@ -104,8 +108,30 @@ fn rel(path: &Path) -> String {
         .replace('\\', "/")
 }
 
-fn has_deviation_marker(src: &str) -> bool {
-    src.contains(DEVIATION_MARKER)
+/// The rule a marker line names, or `None` for a marker that names none or gives no
+/// reason.
+fn rule_named(marker: &str) -> Option<u8> {
+    let (rule, reason) = marker
+        .strip_prefix(DEVIATION_MARKER)?
+        .strip_prefix("(rule ")?
+        .split_once("):")?;
+    if reason.trim().is_empty() {
+        return None;
+    }
+    rule.parse().ok()
+}
+
+/// Every marker line of a source file.
+fn markers(src: &str) -> impl Iterator<Item = &str> {
+    src.lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with(DEVIATION_MARKER))
+}
+
+/// Whether the file at this repo-relative path says it breaks `rule`.
+fn excused(path: &str, rule: u8) -> bool {
+    read_source(&workspace_root().join(path))
+        .is_some_and(|src| markers(&src).any(|marker| rule_named(marker) == Some(rule)))
 }
 
 /// Read a source file with any UTF-8 byte-order mark stripped.
@@ -137,7 +163,8 @@ fn in_tests_dir(path: &Path) -> bool {
     parts.contains(&"tests")
 }
 
-/// Compare found violations against the baseline and report both directions.
+/// Compare found violations against the markers and the baseline, and report both
+/// directions.
 ///
 /// Fails on a new violation *and* on a stale baseline entry, because a list that
 /// is never pruned stops being a record of anything.
@@ -147,9 +174,14 @@ fn in_tests_dir(path: &Path) -> bool {
 /// would make every baselined file fail the moment anyone touched it for an
 /// unrelated reason, and a tripwire that fires on innocent edits is one that
 /// gets deleted.
-fn assert_against_baseline(rule: &str, found: &BTreeMap<String, String>, baseline: &[&str]) {
+fn hold(number: u8, rule: &str, found: &Found, baseline: &[&str]) {
+    let rule = format!("CODE-LAYOUT.md rule {number} — {rule}");
     let baseline: BTreeSet<String> = baseline.iter().map(|s| (*s).to_owned()).collect();
-    let found_paths: BTreeSet<String> = found.keys().cloned().collect();
+    let found_paths: BTreeSet<String> = found
+        .keys()
+        .filter(|path| !excused(path, number))
+        .cloned()
+        .collect();
 
     let new: Vec<&String> = found_paths.difference(&baseline).collect();
     let fixed: Vec<&String> = baseline.difference(&found_paths).collect();
@@ -167,10 +199,10 @@ fn assert_against_baseline(rule: &str, found: &BTreeMap<String, String>, baselin
                 message.push_str(&format!("  {v}  ({detail})\n"));
             }
         }
-        message.push_str(
-            "\nFix the file, or mark it `// LAYOUT-DEVIATION: <reason>`. \
-             Do not add it to the baseline.\n",
-        );
+        message.push_str(&format!(
+            "\nFix the file, or mark it `{DEVIATION_MARKER}(rule {number}): <reason>`. \
+             Do not add it to the baseline.\n"
+        ));
     }
     if !fixed.is_empty() {
         message.push_str(&format!(
@@ -205,6 +237,22 @@ fn code_lines(src: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The name of every public type a source file declares.
+fn public_types(src: &str) -> Vec<String> {
+    code_lines(src)
+        .iter()
+        .filter_map(|line| {
+            let rest = line
+                .strip_prefix("pub struct ")
+                .or_else(|| line.strip_prefix("pub enum "))
+                .or_else(|| line.strip_prefix("pub trait "))?;
+            rest.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // Rule 1 + 5 — one public type per file, when the type has gravity
 // ---------------------------------------------------------------------------
@@ -230,9 +278,8 @@ const ONE_TYPE_PER_FILE_BASELINE: &[&str] = &[
     "crates/dpp-vc/src/credential/types.rs",
 ];
 
-#[test]
-fn rule_1_one_public_type_per_file() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn crowded_files() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -246,25 +293,21 @@ fn rule_1_one_public_type_per_file() {
             let Some(src) = read_source(&path) else {
                 continue;
             };
-            if has_deviation_marker(&src) {
-                continue;
-            }
-            let count = code_lines(&src)
-                .iter()
-                .filter(|l| {
-                    l.starts_with("pub struct ")
-                        || l.starts_with("pub enum ")
-                        || l.starts_with("pub trait ")
-                })
-                .count();
+            let count = public_types(&src).len();
             if count >= MAX_PUBLIC_TYPES {
                 found.insert(rel(&path), format!("{count} public types"));
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 1 — one public type per file, when the type has gravity",
-        &found,
+    found
+}
+
+#[test]
+fn rule_1_one_public_type_per_file() {
+    hold(
+        1,
+        "one public type per file, when the type has gravity",
+        &crowded_files(),
         ONE_TYPE_PER_FILE_BASELINE,
     );
 }
@@ -277,9 +320,8 @@ fn rule_1_one_public_type_per_file() {
 // split along their seams when rule 4 began to govern every file there.
 const TESTS_FILE_SIZE_BASELINE: &[&str] = &[];
 
-#[test]
-fn rule_4_tests_files_are_navigable() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn long_tests_files() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -292,22 +334,25 @@ fn rule_4_tests_files_are_navigable() {
             let Some(src) = read_source(&path) else {
                 continue;
             };
-            if has_deviation_marker(&src) {
-                continue;
-            }
             let lines = src.lines().count();
             if lines > MAX_TESTS_FILE_LINES {
                 found.insert(rel(&path), format!("{lines} lines"));
             }
         }
     }
-    assert_against_baseline(
+    found
+}
+
+#[test]
+fn rule_4_tests_files_are_navigable() {
+    hold(
+        4,
         &format!(
-            "CODE-LAYOUT.md rule 4 — a file in a tests directory splits when it passes \
+            "a file in a tests directory splits when it passes \
              {TESTS_FILE_TARGET_LINES} lines; the build objects past \
              {MAX_TESTS_FILE_LINES}"
         ),
-        &found,
+        &long_tests_files(),
         TESTS_FILE_SIZE_BASELINE,
     );
 }
@@ -319,9 +364,8 @@ fn rule_4_tests_files_are_navigable() {
 // Empty. Every module that sat loose in a crate's `src/` root became a directory.
 const ROOT_FILES_BASELINE: &[&str] = &[];
 
-#[test]
-fn rule_6_only_lib_rs_at_src_root() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn loose_root_files() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
@@ -336,16 +380,18 @@ fn rule_6_only_lib_rs_at_src_root() {
             if matches!(name, "lib.rs" | "main.rs" | "test_support.rs") {
                 continue;
             }
-            let src = read_source(&path).unwrap_or_default();
-            if has_deviation_marker(&src) {
-                continue;
-            }
             found.insert(rel(&path), String::new());
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 6 — only lib.rs at a crate's src root (rule 9 allows test_support.rs)",
-        &found,
+    found
+}
+
+#[test]
+fn rule_6_only_lib_rs_at_src_root() {
+    hold(
+        6,
+        "only lib.rs at a crate's src root (rule 9 allows test_support.rs)",
+        &loose_root_files(),
         ROOT_FILES_BASELINE,
     );
 }
@@ -379,9 +425,8 @@ fn module_declared(line: &str) -> Option<(&str, bool)> {
     rest.strip_suffix(';').map(|name| (name.trim(), false))
 }
 
-#[test]
-fn rule_7_tests_live_in_a_tests_directory() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn misplaced_tests() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -393,9 +438,6 @@ fn rule_7_tests_live_in_a_tests_directory() {
             let Some(src) = read_source(&path) else {
                 continue;
             };
-            if has_deviation_marker(&src) {
-                continue;
-            }
             let mut reasons: BTreeSet<&str> = BTreeSet::new();
             for line in code_lines(&src) {
                 if starts_a_test(line) {
@@ -425,9 +467,15 @@ fn rule_7_tests_live_in_a_tests_directory() {
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 7 — a test lives in a `tests` directory, never beside or inside the source",
-        &found,
+    found
+}
+
+#[test]
+fn rule_7_tests_live_in_a_tests_directory() {
+    hold(
+        7,
+        "a test lives in a `tests` directory, never beside or inside the source",
+        &misplaced_tests(),
         INLINE_TESTS_BASELINE,
     );
 }
@@ -483,9 +531,8 @@ fn tests_dirs() -> Vec<PathBuf> {
 /// says it again is rule 12's fault applied to the test tree. `fixtures/` is the
 /// exception: its files keep the names their upstream gave them, and the
 /// Wycheproof corpora are called `*_test.json`.
-#[test]
-fn rule_7_no_test_word_inside_tests() {
-    fn visit(dir: &Path, found: &mut BTreeMap<String, String>) {
+fn names_that_say_test() -> Found {
+    fn visit(dir: &Path, found: &mut Found) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
         };
@@ -504,23 +551,27 @@ fn rule_7_no_test_word_inside_tests() {
                 visit(&path, found);
             } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
                 let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                if has_test_word(stem)
-                    && !read_source(&path).is_some_and(|src| has_deviation_marker(&src))
-                {
+                if has_test_word(stem) {
                     found.insert(rel(&path), "a file named for what it is".to_owned());
                 }
             }
         }
     }
 
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+    let mut found = Found::new();
     for dir in tests_dirs() {
         visit(&dir, &mut found);
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 7 — no file or directory inside a `tests` directory has \
+    found
+}
+
+#[test]
+fn rule_7_no_test_word_inside_tests() {
+    hold(
+        7,
+        "no file or directory inside a `tests` directory has \
          `test` or `tests` as a word in its name",
-        &found,
+        &names_that_say_test(),
         &[],
     );
 }
@@ -533,7 +584,6 @@ const MODULE_DOCS_BASELINE: &[&str] = &[
     "crates/dpp-aas/src/product_groups/battery.rs",
     "crates/dpp-aas/src/product_groups/electronics.rs",
     "crates/dpp-aas/src/product_groups/textile.rs",
-    "crates/dpp-aas/src/semantic_ids/mod.rs",
     "crates/dpp-crypto/src/keystore/migration.rs",
     "crates/dpp-crypto/src/keystore/rotation.rs",
     "crates/dpp-rules/src/canonical/hash.rs",
@@ -544,9 +594,8 @@ const MODULE_DOCS_BASELINE: &[&str] = &[
     "crates/dpp-vc/src/credential/verify.rs",
 ];
 
-#[test]
-fn rule_8_every_file_has_module_docs() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn files_without_docs() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -554,9 +603,6 @@ fn rule_8_every_file_has_module_docs() {
             let Some(src) = read_source(&path) else {
                 continue;
             };
-            if has_deviation_marker(&src) {
-                continue;
-            }
             let has_doc = src
                 .lines()
                 .take(3)
@@ -566,9 +612,15 @@ fn rule_8_every_file_has_module_docs() {
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 8 — every file opens with a `//!` module doc",
-        &found,
+    found
+}
+
+#[test]
+fn rule_8_every_file_has_module_docs() {
+    hold(
+        8,
+        "every file opens with a `//!` module doc",
+        &files_without_docs(),
         MODULE_DOCS_BASELINE,
     );
 }
@@ -597,6 +649,7 @@ const TIERS: &[(&str, u8)] = &[
     ("material", 2),
     ("operator", 2),
     ("personal_data", 2),
+    ("plausibility", 2),
     ("seal", 2),
     ("status", 2),
     ("trusted_list", 2),
@@ -671,66 +724,34 @@ fn rule_0_tier_imports_point_up() {
             .join("\n")
     );
 
-    let mut files = Vec::new();
-    find_rs_files(&root, &mut files);
-
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
-    for path in files {
-        if is_test_file(&path) {
-            continue;
-        }
-        let Some(src) = read_source(&path) else {
-            continue;
-        };
-        if has_deviation_marker(&src) {
-            continue;
-        }
-        // The file's own module is the first path component under `src/`.
-        let relative = rel(&path);
-        let Some(rest) = relative.strip_prefix("crates/dpp-domain/src/") else {
-            continue;
-        };
-        let Some((own, _)) = rest.split_once('/') else {
-            continue; // lib.rs and friends sit above the ladder
-        };
-        let Some(own_tier) = tier_of(own) else {
-            continue;
-        };
-
-        let mut breaches: BTreeSet<String> = BTreeSet::new();
-        for line in code_lines(&src) {
-            let mut rest = line;
-            while let Some(at) = rest.find("crate::") {
-                rest = &rest[at + "crate::".len()..];
-                let target: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                if target == own {
-                    continue;
-                }
-                if let Some(t) = tier_of(&target)
-                    && t > own_tier
-                {
-                    breaches.insert(format!("{target}(t{t})"));
-                }
-            }
-        }
-        if !breaches.is_empty() {
-            found.insert(
-                relative,
-                format!(
-                    "t{own_tier} imports {}",
-                    breaches.into_iter().collect::<Vec<_>>().join(", ")
-                ),
-            );
-        }
-    }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 0 — imports may only point up the tier ladder",
-        &found,
+    hold(
+        0,
+        "imports may only point up the tier ladder",
+        &upward_imports(),
         TIER_BASELINE,
     );
+}
+
+/// The files that import a module of a higher tier than their own.
+fn upward_imports() -> Found {
+    let mut breaches: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for ((own, target), files) in module_edges() {
+        let (Some(from), Some(to)) = (tier_of(&own), tier_of(&target)) else {
+            continue;
+        };
+        if to > from {
+            for file in files {
+                breaches
+                    .entry(file)
+                    .or_default()
+                    .insert(format!("t{from} imports {target}(t{to})"));
+            }
+        }
+    }
+    breaches
+        .into_iter()
+        .map(|(file, what)| (file, what.into_iter().collect::<Vec<_>>().join(", ")))
+        .collect()
 }
 
 // Empty. The ladder holds with no exceptions. Two things got it there: the
@@ -747,9 +768,8 @@ const TIER_BASELINE: &[&str] = &[];
 /// Proxy, in the same sense rule 1's is. A test cannot tell whether two files
 /// are one concept; it can tell that `gtin.rs` sits beside `gtin_check_digit.rs`,
 /// which is what an outgrown concept looks like from outside.
-#[test]
-fn rule_11_an_outgrown_concept_is_a_directory() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn outgrown_concepts() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut dirs = vec![dir];
         while let Some(d) = dirs.pop() {
@@ -772,20 +792,20 @@ fn rule_11_an_outgrown_concept_is_a_directory() {
                     if other == stem || !other.starts_with(&format!("{stem}_")) {
                         continue;
                     }
-                    let Some(src) = read_source(path) else {
-                        continue;
-                    };
-                    if has_deviation_marker(&src) {
-                        continue;
-                    }
                     found.insert(rel(path), format!("{other}.rs is part of it"));
                 }
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 11 — a concept spanning two files becomes a directory",
-        &found,
+    found
+}
+
+#[test]
+fn rule_11_an_outgrown_concept_is_a_directory() {
+    hold(
+        11,
+        "a concept spanning two files becomes a directory",
+        &outgrown_concepts(),
         OUTGROWN_CONCEPT_BASELINE,
     );
 }
@@ -797,9 +817,8 @@ const OUTGROWN_CONCEPT_BASELINE: &[&str] = &[];
 /// The second clause of rule 11: a module that has a directory keeps all of itself
 /// inside it. A `foo.rs` beside a `foo/` reads as two concepts that share a name.
 /// Not a proxy: the two names are the whole condition.
-#[test]
-fn rule_11_a_module_with_a_directory_is_a_directory() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn modules_beside_their_directory() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut dirs = vec![dir];
         while let Some(d) = dirs.pop() {
@@ -819,19 +838,19 @@ fn rule_11_a_module_with_a_directory_is_a_directory() {
                 if !beside.is_dir() {
                     continue;
                 }
-                let Some(src) = read_source(&path) else {
-                    continue;
-                };
-                if has_deviation_marker(&src) {
-                    continue;
-                }
                 found.insert(rel(&path), "its directory sits beside it".to_owned());
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 11 — a module with a directory is a directory: `foo.rs` never sits beside `foo/`",
-        &found,
+    found
+}
+
+#[test]
+fn rule_11_a_module_with_a_directory_is_a_directory() {
+    hold(
+        11,
+        "a module with a directory is a directory: `foo.rs` never sits beside `foo/`",
+        &modules_beside_their_directory(),
         MODULE_BESIDE_DIRECTORY_BASELINE,
     );
 }
@@ -844,9 +863,8 @@ const MODULE_BESIDE_DIRECTORY_BASELINE: &[&str] = &[];
 // Rule 12 — a file never repeats the name of its directory
 // ---------------------------------------------------------------------------
 
-#[test]
-fn rule_12_no_name_repeats_its_directory() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn names_that_repeat() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -878,18 +896,18 @@ fn rule_12_no_name_repeats_its_directory() {
             if !repeats {
                 continue;
             }
-            let Some(src) = read_source(&path) else {
-                continue;
-            };
-            if has_deviation_marker(&src) {
-                continue;
-            }
             found.insert(rel(&path), format!("inside {parent}/"));
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 12 — a file never repeats the name of its directory",
-        &found,
+    found
+}
+
+#[test]
+fn rule_12_no_name_repeats_its_directory() {
+    hold(
+        12,
+        "a file never repeats the name of its directory",
+        &names_that_repeat(),
         NAME_REPEATS_BASELINE,
     );
 }
@@ -906,10 +924,9 @@ const NAME_REPEATS_BASELINE: &[&str] = &["crates/dpp-vocab/src/register/register
 /// a hyphen — so the split is a language constraint rather than a preference.
 /// Everything that is *not* a module path takes the hyphen: crate directories,
 /// plugin directories, and the data directories beside them.
-#[test]
-fn rule_13_hyphens_outside_module_paths() {
+fn misplaced_hyphens() -> Found {
     let root = workspace_root();
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+    let mut found = Found::new();
 
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
@@ -959,9 +976,15 @@ fn rule_13_hyphens_outside_module_paths() {
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 13 — hyphens outside module paths, underscores inside",
-        &found,
+    found
+}
+
+#[test]
+fn rule_13_hyphens_outside_module_paths() {
+    hold(
+        13,
+        "hyphens outside module paths, underscores inside",
+        &misplaced_hyphens(),
         HYPHEN_BASELINE,
     );
 }
@@ -972,9 +995,8 @@ const HYPHEN_BASELINE: &[&str] = &[];
 // Rule 14 — an error lives in an error.rs
 // ---------------------------------------------------------------------------
 
-#[test]
-fn rule_14_errors_live_in_error_rs() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn misplaced_errors() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut files = Vec::new();
         find_rs_files(&dir, &mut files);
@@ -996,27 +1018,24 @@ fn rule_14_errors_live_in_error_rs() {
             let Some(src) = read_source(&path) else {
                 continue;
             };
-            if has_deviation_marker(&src) {
-                continue;
-            }
-            let errors: Vec<String> = code_lines(&src)
-                .iter()
-                .filter_map(|l| {
-                    let rest = l
-                        .strip_prefix("pub enum ")
-                        .or_else(|| l.strip_prefix("pub struct "))?;
-                    let ident = rest.split(|c: char| !c.is_alphanumeric()).next()?;
-                    ident.ends_with("Error").then(|| ident.to_owned())
-                })
+            let errors: Vec<String> = public_types(&src)
+                .into_iter()
+                .filter(|name| name.ends_with("Error"))
                 .collect();
             if !errors.is_empty() {
                 found.insert(rel(&path), errors.join(", "));
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 14 — an error type lives in an error.rs",
-        &found,
+    found
+}
+
+#[test]
+fn rule_14_errors_live_in_error_rs() {
+    hold(
+        14,
+        "an error type lives in an error.rs",
+        &misplaced_errors(),
         ERROR_PLACEMENT_BASELINE,
     );
 }
@@ -1042,9 +1061,8 @@ const ERROR_PLACEMENT_BASELINE: &[&str] = &[
 /// nine enums, of which one was actually shared.
 const SHARED_BUCKETS: &[&str] = &["common", "shared"];
 
-#[test]
-fn rule_15_shared_means_shared() {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
+fn lonely_shared_types() -> Found {
+    let mut found = Found::new();
     for dir in governed_src_dirs() {
         let mut dirs = vec![dir];
         while let Some(d) = dirs.pop() {
@@ -1107,19 +1125,11 @@ fn rule_15_shared_means_shared() {
                     let Some(src) = read_source(&file) else {
                         continue;
                     };
-                    if has_deviation_marker(&src) {
-                        continue;
-                    }
-                    let lonely: Vec<String> = code_lines(&src)
-                        .iter()
-                        .filter_map(|l| {
-                            let rest = l
-                                .strip_prefix("pub enum ")
-                                .or_else(|| l.strip_prefix("pub struct "))
-                                .or_else(|| l.strip_prefix("pub trait "))?;
-                            let ident = rest.split(|c: char| !c.is_alphanumeric()).next()?;
-                            let uses = sibling_srcs.iter().filter(|s| s.contains(ident)).count();
-                            (uses < 2).then(|| format!("{ident} used by {uses}"))
+                    let lonely: Vec<String> = public_types(&src)
+                        .into_iter()
+                        .filter_map(|name| {
+                            let uses = sibling_srcs.iter().filter(|s| s.contains(&name)).count();
+                            (uses < 2).then(|| format!("{name} used by {uses}"))
                         })
                         .collect();
                     if !lonely.is_empty() {
@@ -1129,28 +1139,241 @@ fn rule_15_shared_means_shared() {
             }
         }
     }
-    assert_against_baseline(
-        "CODE-LAYOUT.md rule 15 — a type in a shared bucket needs at least two users",
-        &found,
+    found
+}
+
+#[test]
+fn rule_15_shared_means_shared() {
+    hold(
+        15,
+        "a type in a shared bucket needs at least two users",
+        &lonely_shared_types(),
         SHARED_BUCKET_BASELINE,
     );
 }
 
 const SHARED_BUCKET_BASELINE: &[&str] = &["crates/dpp-rules/src/common/date/calendar_date.rs"];
 
-/// Every production import edge between two top-level `dpp-domain` modules.
+/// The second half of rule 15: one name means one type in a crate. Two files that
+/// declare the same public name are one concept with two homes, or two concepts a
+/// reader of a call site cannot tell apart.
+fn types_declared_twice() -> Found {
+    let mut found = Found::new();
+    for dir in governed_src_dirs() {
+        let mut files = Vec::new();
+        find_rs_files(&dir, &mut files);
+        let mut homes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for path in files {
+            if is_test_file(&path) {
+                continue;
+            }
+            for name in public_types(&read_source(&path).unwrap_or_default()) {
+                homes.entry(name).or_default().insert(rel(&path));
+            }
+        }
+        for (name, homes) in homes.iter().filter(|(_, homes)| homes.len() > 1) {
+            for home in homes {
+                found.insert(
+                    home.clone(),
+                    format!("`{name}` is declared in another file too"),
+                );
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn rule_15_one_name_is_one_type() {
+    hold(
+        15,
+        "two files of a crate never declare the same public type name",
+        &types_declared_twice(),
+        &[],
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The markers
+// ---------------------------------------------------------------------------
+
+type Finder = fn() -> Found;
+
+/// What finds the files that break each rule a marker can name.
+const FINDERS: &[(u8, Finder)] = &[
+    (0, upward_imports),
+    (1, crowded_files),
+    (4, long_tests_files),
+    (6, loose_root_files),
+    (7, misplaced_tests),
+    (7, names_that_say_test),
+    (8, files_without_docs),
+    (11, outgrown_concepts),
+    (11, modules_beside_their_directory),
+    (12, names_that_repeat),
+    (13, misplaced_hyphens),
+    (14, misplaced_errors),
+    (15, lonely_shared_types),
+    (15, types_declared_twice),
+];
+
+/// A marker excuses one file from one rule, for as long as the file breaks it. One that
+/// names no rule used to excuse its file from all of them, and one nothing needs any more
+/// would let the next violation through.
+#[test]
+fn every_marker_names_a_rule_the_file_breaks() {
+    let mut broken: BTreeMap<u8, BTreeSet<String>> = BTreeMap::new();
+    for (rule, find) in FINDERS {
+        broken.entry(*rule).or_default().extend(find().into_keys());
+    }
+    let mut faults = Vec::new();
+    for dir in governed_src_dirs() {
+        let mut files = Vec::new();
+        find_rs_files(&dir, &mut files);
+        for path in files {
+            let src = read_source(&path).unwrap_or_default();
+            let path = rel(&path);
+            for marker in markers(&src) {
+                match rule_named(marker) {
+                    None => faults.push(format!("{path}: names no rule, or gives no reason")),
+                    Some(rule) if !broken.get(&rule).is_some_and(|files| files.contains(&path)) => {
+                        faults.push(format!("{path}: does not break rule {rule}"));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    assert!(
+        faults.is_empty(),
+        "\nThese markers excuse nothing. Write `{DEVIATION_MARKER}(rule N): <reason>`, one line \
+         for each rule, and take out what is no longer needed:\n{}\n",
+        faults.join("\n")
+    );
+}
+
+#[test]
+fn a_marker_names_its_rule_and_its_reason() {
+    assert_eq!(
+        rule_named("// LAYOUT-DEVIATION(rule 15): used elsewhere"),
+        Some(15)
+    );
+    for unnamed in [
+        "// LAYOUT-DEVIATION: used elsewhere",
+        "// LAYOUT-DEVIATION(rule 15):",
+        "// LAYOUT-DEVIATION(rule): used elsewhere",
+        "// LAYOUT-DEVIATION(rule fifteen): used elsewhere",
+    ] {
+        assert_eq!(rule_named(unnamed), None, "{unnamed}");
+    }
+}
+
+/// Every path in a use tree: `a::{b, c::{self, D}}` is `a::b`, `a::c::self` and `a::c::D`.
+fn paths_in(prefix: &str, tree: &str, out: &mut Vec<String>) {
+    let mut depth = 0;
+    let mut start = 0;
+    for (at, c) in tree.char_indices().chain([(tree.len(), ',')]) {
+        match c {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            ',' if depth == 0 => {
+                let part = tree[start..at].trim();
+                start = at + 1;
+                match part.split_once('{') {
+                    Some((head, inner)) => {
+                        let inner = inner.trim_end().strip_suffix('}').unwrap_or(inner);
+                        paths_in(&format!("{prefix}{}", head.trim()), inner, out);
+                    }
+                    None if part.is_empty() => {}
+                    None => out.push(format!("{prefix}{part}")),
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The text up to the brace that closes the one `text` begins with.
+fn braced(text: &str) -> &str {
+    let mut depth = 0;
+    let end = text.find(|c| {
+        depth += i32::from(c == '{') - i32::from(c == '}');
+        depth == 0
+    });
+    &text[1..end.unwrap_or(text.len())]
+}
+
+/// The names directly below the crate root that a file's code uses, however it writes the
+/// path: `crate::a`, `crate::{a::B, C}`, or as many `super::` as lead to the root.
+/// `depth` is how many modules below the root the file is.
+///
+/// The scan used to read `crate::a` alone, and an import of a higher tier inside a
+/// `use crate::{…}` passed for four months.
+fn names_below_the_root(code: &str, depth: usize) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for root in ["crate::".to_owned(), "super::".repeat(depth)] {
+        for (at, _) in code.match_indices(&root) {
+            // `other_crate::a` is another crate's path, and a longer run of `super::` is
+            // read from its start.
+            if code[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == ':') {
+                continue;
+            }
+            let path = code[at + root.len()..].trim_start();
+            let mut paths = Vec::new();
+            if path.starts_with('{') {
+                paths_in("", braced(path), &mut paths);
+            } else {
+                paths.push(path.to_owned());
+            }
+            names.extend(paths.iter().map(|path| {
+                path.chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect::<String>()
+            }));
+        }
+    }
+    names
+}
+
+/// The module behind each name `lib.rs` re-exports: `crate::Gtin` is `identifier`'s.
+fn re_exports(lib: &str) -> BTreeMap<String, String> {
+    let code = code_lines(lib).join("\n");
+    let mut names = BTreeMap::new();
+    for statement in code.split("pub use ").skip(1) {
+        let mut paths = Vec::new();
+        paths_in("", statement.split(';').next().unwrap_or(""), &mut paths);
+        for path in paths {
+            let path = path.strip_prefix("crate::").unwrap_or(&path);
+            let (Some(module), Some(item)) = (path.split("::").next(), path.split("::").last())
+            else {
+                continue;
+            };
+            let name = item.split_whitespace().last().unwrap_or(item);
+            names.insert(name.to_owned(), module.trim().to_owned());
+        }
+    }
+    names
+}
+
+/// Every production import edge between two top-level `dpp-domain` modules, with the
+/// files that make it.
 ///
 /// Test files are excluded on purpose: a test reaches for whatever it needs to
 /// exercise the thing it covers, and the ladder is a statement about production
 /// dependencies. Including them would report cycles that do not exist at
 /// runtime — measured on 2026-08-26, two of the three apparent cycles in this
 /// crate were `tests.rs` files.
-fn module_edges() -> BTreeSet<(String, String)> {
+///
+/// A name that is neither a module nor a re-export fails: a scan that skips what it
+/// cannot place stops checking the day someone writes a new form.
+fn module_edges() -> BTreeMap<(String, String), BTreeSet<String>> {
     let root = workspace_root().join("crates/dpp-domain/src");
+    let re_exported = re_exports(&read_source(&root.join("lib.rs")).expect("lib.rs"));
     let mut files = Vec::new();
     find_rs_files(&root, &mut files);
 
-    let mut edges = BTreeSet::new();
+    let mut edges: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    let mut unplaced = Vec::new();
     for path in files {
         if is_test_file(&path) {
             continue;
@@ -1162,32 +1385,73 @@ fn module_edges() -> BTreeSet<(String, String)> {
         let Some(rest) = relative.strip_prefix("crates/dpp-domain/src/") else {
             continue;
         };
+        // The file's own module is the first path component under `src/`; `lib.rs` sits
+        // above the ladder, and scaffolding (rule 9) beside it.
         let Some((own, _)) = rest.split_once('/') else {
             continue;
         };
         if tier_of(own).is_none() {
             continue;
         }
-        for line in code_lines(&src) {
-            let mut rest = line;
-            while let Some(at) = rest.find("crate::") {
-                rest = &rest[at + "crate::".len()..];
-                let target: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                if target != own && tier_of(&target).is_some() {
-                    edges.insert((own.to_owned(), target));
-                }
+        let depth = rest.split('/').filter(|part| *part != "mod.rs").count();
+        for name in names_below_the_root(&code_lines(&src).join("\n"), depth) {
+            let target = if tier_of(&name).is_some() {
+                name
+            } else if let Some(module) = re_exported.get(&name) {
+                module.clone()
+            } else {
+                unplaced.push(format!("{relative}: `{name}`"));
+                continue;
+            };
+            if target != own {
+                edges
+                    .entry((own.to_owned(), target))
+                    .or_default()
+                    .insert(relative.clone());
             }
         }
     }
+    assert!(
+        unplaced.is_empty(),
+        "names below the crate root that are neither a module of the tier table nor \
+         re-exported by lib.rs:\n{}",
+        unplaced.join("\n")
+    );
     edges
 }
 
 #[test]
+fn an_import_is_seen_however_it_is_written() {
+    let names = |code, depth| {
+        names_below_the_root(code, depth)
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names("use crate::lint::LintResult;", 2), ["lint"]);
+    assert_eq!(
+        names(
+            "use crate::{\n    lint::LintResult,\n    seal::{self, Mode},\n    Gtin,\n};",
+            2
+        ),
+        ["Gtin", "lint", "seal"]
+    );
+    assert_eq!(names("use super::super::lint::A;", 2), ["lint"]);
+    assert_eq!(names("use super::super::{lint::A, B};", 2), ["B", "lint"]);
+    assert_eq!(names("fn a(b: crate::seal::Mode) {}", 1), ["seal"]);
+    assert!(names("use super::sibling::A;\nuse other_crate::lint::B;", 2).is_empty());
+
+    let exports = re_exports(
+        "pub use crate::{\n    identifier::{Gtin, GtinError},\n    status::PassportStatus as Status,\n};\npub use ports::archive::ArchivedVersion;",
+    );
+    let module_of = |name: &str| exports.get(name).map(String::as_str);
+    assert_eq!(module_of("Gtin"), Some("identifier"));
+    assert_eq!(module_of("Status"), Some("status"));
+    assert_eq!(module_of("ArchivedVersion"), Some("ports"));
+}
+
+#[test]
 fn rule_0_module_graph_is_acyclic() {
-    let edges = module_edges();
+    let edges: BTreeSet<(String, String)> = module_edges().into_keys().collect();
     let mut remaining: BTreeSet<String> = TIERS.iter().map(|(m, _)| (*m).to_owned()).collect();
 
     // Kahn, from the leaves up: drop any module that no longer depends on

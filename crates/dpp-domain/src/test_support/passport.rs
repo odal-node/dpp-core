@@ -109,11 +109,11 @@ pub(crate) fn sample_text(text: &str) -> crate::localized_text::LocalizedText {
 pub(crate) fn fully_populated_passport() -> Passport {
     use crate::compliance::ComplianceResult;
     use crate::identifier::CommodityCode;
-    use crate::lint::LintResult;
     use crate::passport::{
         ComponentRef, DerivationRef, FacilitySnapshot, LifeStatus, PassportRef, Quantity,
         SecondLifeOperation,
     };
+    use crate::plausibility::LintResult;
     use crate::product_group::{CarbonFootprint, RepairabilityScore};
     use crate::seal::{SealConformanceLevel, SealFormat, SealedEnvelope};
 

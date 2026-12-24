@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Utc};
 
-use super::finding::{LintFinding, LintSeverity};
 use super::{battery, svhc, textile};
+use crate::plausibility::{LintFinding, LintSeverity};
 use crate::product_group::ProductGroupData;
 
 /// Every lint that applies to this payload: its product group's own pack, plus

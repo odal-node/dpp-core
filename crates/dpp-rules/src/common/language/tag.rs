@@ -1,6 +1,6 @@
 //! The localised language tag: a language, a hyphen and a country, in canonical case.
 //
-// LAYOUT-DEVIATION: rule 15 counts users among a bucket's siblings inside one crate; this check's user is `dpp-domain`, and the sharing is across crates, like `identifier`'s.
+// LAYOUT-DEVIATION(rule 15): the rule counts users inside one crate, and this check's user is `dpp-domain`, as with `identifier`.
 
 use alloc::string::String;
 

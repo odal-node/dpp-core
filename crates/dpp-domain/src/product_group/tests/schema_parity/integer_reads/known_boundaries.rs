@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use semver::{Version, VersionReq};
 
-use super::{BoundaryDirection, KnownBoundaryMismatch};
+use super::walker::{BoundaryDirection, KnownBoundaryMismatch};
 
 /// Existing schema/read boundary differences; an entry that stops occurring is stale.
 pub(super) const KNOWN_BOUNDARY_MISMATCHES: &[KnownBoundaryMismatch] = &[

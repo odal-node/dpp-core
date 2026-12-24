@@ -144,7 +144,8 @@ crate's `src/` root.
 Tests in `crates/dpp-tests/tests/` enforce most of these rules, so `just check` reports
 a violation before a reviewer does. Each test carries a baseline of files that already
 violate it. **Do not add a file to a baseline to make the check pass.** Fix the file, or
-mark it with a `// LAYOUT-DEVIATION: <reason>` comment that states why.
+mark it with a `// LAYOUT-DEVIATION(rule N): <reason>` comment that states which rule it breaks
+and why.
 
 ### No I/O in library code
 

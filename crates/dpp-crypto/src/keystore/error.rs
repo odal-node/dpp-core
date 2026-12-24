@@ -1,6 +1,6 @@
 //! Errors of the keystore module.
 //!
-// LAYOUT-DEVIATION: rule 1 counts three public types as a file that is no longer about
+// LAYOUT-DEVIATION(rule 1): it counts three public types as a file that is no longer about
 // one thing, but it is a rule about types that have gravity. None of these eight has an
 // `impl` block or a serde derive, and each runs 15 to 30 lines with its docs. Each is one
 // way the key store refuses, and rule 14 asks for a module's failure modes to be read in

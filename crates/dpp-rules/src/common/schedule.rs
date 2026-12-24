@@ -9,7 +9,7 @@
 //! dates is a calendar's job, done where the passport-start dates of the
 //! instrument catalog can be added to them.
 
-// LAYOUT-DEVIATION: the obligation calendar in dpp-domain reads these for whichever group has a schedule.
+// LAYOUT-DEVIATION(rule 15): the obligation calendar in dpp-domain reads these for whichever group has a schedule.
 
 use crate::common::date::CalendarDate;
 

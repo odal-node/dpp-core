@@ -2,7 +2,8 @@
 
 use chrono::{Datelike, NaiveDate};
 
-use super::finding::{LintFinding, convert};
+use super::convert::convert;
+use crate::plausibility::LintFinding;
 use crate::unsold_goods::{
     CnCategory, DiscardReason, DiscardRecord, DisclosureScope, UnsoldGoodsReport,
     WasteTreatmentOperation,

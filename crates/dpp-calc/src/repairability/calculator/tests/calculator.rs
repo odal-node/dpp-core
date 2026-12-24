@@ -16,11 +16,11 @@ fn in_force() -> AssessmentClock {
 #[test]
 fn class_display_and_ordinal_for_all_grades() {
     for (class, letter, ordinal) in [
-        (RepairabilityClass::A, "A", 5),
-        (RepairabilityClass::B, "B", 4),
-        (RepairabilityClass::C, "C", 3),
-        (RepairabilityClass::D, "D", 2),
-        (RepairabilityClass::E, "E", 1),
+        (RepairabilityBand::A, "A", 5),
+        (RepairabilityBand::B, "B", 4),
+        (RepairabilityBand::C, "C", 3),
+        (RepairabilityBand::D, "D", 2),
+        (RepairabilityBand::E, "E", 1),
     ] {
         assert_eq!(class.to_string(), letter);
         assert_eq!(class.as_ordinal(), ordinal);

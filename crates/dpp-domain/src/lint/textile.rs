@@ -1,6 +1,7 @@
 //! The plausibility checks of a textile's data.
 
-use super::finding::{LintFinding, convert};
+use super::convert::convert;
+use crate::plausibility::LintFinding;
 use crate::product_group::TextileData;
 
 pub(super) fn lint_textile(t: &TextileData) -> Vec<LintFinding> {
