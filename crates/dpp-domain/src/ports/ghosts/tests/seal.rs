@@ -110,6 +110,7 @@ async fn ghost_register_acknowledges_under_a_placeholder_handle() {
         facility_identifier: "FAC-001".into(),
         facility: None,
         product_category: "textile".into(),
+        category_in_group: None,
         product_identifier: None,
         data_carrier_uri: "https://id.example.com/01/09506000134352".into(),
         schema_version: "1.0.0".into(),

@@ -372,3 +372,49 @@ fn a_present_but_blank_field_is_as_absent_as_a_missing_one() {
     let fields: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
     assert_eq!(fields, ["/operatorIdentifier", "/facility", "/qrCodeUrl"]);
 }
+
+/// The published registry takes no battery without its sub-group, and an adapter holds
+/// nothing but the request.
+#[test]
+fn the_category_within_the_group_reaches_the_request() {
+    use crate::product_group::{BatteryType, ProductGroupData};
+
+    for (battery_type, category) in [
+        (BatteryType::Ev, "ev"),
+        (BatteryType::Lmt, "lmt"),
+        (BatteryType::Industrial, "industrial"),
+    ] {
+        let mut passport = make_published_passport();
+        passport.product_group_data = Some(ProductGroupData::Battery(Box::new(
+            crate::product_group::BatteryData {
+                battery_type,
+                ..crate::test_support::sample_battery_data()
+            },
+        )));
+        let request = RegistrationRequest::from_published_passport(
+            &passport,
+            acme(),
+            RegistrationGranularity::Item,
+        )
+        .expect("the fixture passport is complete");
+        assert_eq!(request.category_in_group.as_deref(), Some(category));
+    }
+}
+
+/// A request is stored until the registry has taken it, so one written by the release
+/// before has to be read by this one.
+#[test]
+fn a_request_queued_before_the_category_existed_is_still_read() {
+    let request = RegistrationRequest::from_published_passport(
+        &make_published_passport(),
+        acme(),
+        RegistrationGranularity::Item,
+    )
+    .expect("the fixture passport is complete");
+    let mut stored = serde_json::to_value(&request).unwrap();
+    stored.as_object_mut().unwrap().remove("categoryInGroup");
+
+    let read: RegistrationRequest = serde_json::from_value(stored).unwrap();
+    assert_eq!(read.category_in_group, None);
+    assert_eq!(read.request_id, request.request_id);
+}

@@ -263,7 +263,7 @@ validation evidence are supplied by the caller, and the module does not validate
 
 Data types for the EU Digital Product Passport registry (ESPR Article 13).
 `wasm32`-safe: no I/O, no HTTP, no async runtime. It contains wire-format types
-(`RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `StatusResponse`,
+(`RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `RegistrationDetails`,
 `TransferNotification`), the identifier structs (`ProductIdentifier`,
 `OperatorIdentifier`, `FacilityIdentifier`, `ProductItemIdentifier`), error types, and
 `RegistryEndpoint` with sandbox and production presets.

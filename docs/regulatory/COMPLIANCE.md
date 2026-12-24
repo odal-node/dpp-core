@@ -196,7 +196,7 @@ published 17 July 2026, in force on the twentieth day after publication, **Art. 
 The `dpp-registry` crate holds interface types first written before this specification was
 published, and since reconciled against it where the Official Journal text fixes the answer:
 
-- `RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `StatusResponse`,
+- `RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `RegistrationDetails`,
   `TransferNotification`, the four Art. 13 identifier structs (`ProductIdentifier`,
   `ProductItemIdentifier`, `FacilityIdentifier`, `OperatorIdentifier`), error types, and
   `RegistryEndpoint`.
