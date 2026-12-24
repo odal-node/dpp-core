@@ -231,7 +231,9 @@ fn span_defect(root: &Path, sources: &Sources, span: &str) -> Option<String> {
     if TOP_LEVEL.iter().any(|top| span.starts_with(top)) {
         let path = span.split([':', '#']).next().unwrap();
         let placeholder = path.contains(['{', '<', '*', '…', ' ', '$']);
-        return (!placeholder && !NOT_PATHS.contains(&path) && !root.join(path).exists())
+        // What a build writes is there only after one.
+        let built = path.split('/').any(|part| part == "target");
+        return (!placeholder && !built && !NOT_PATHS.contains(&path) && !root.join(path).exists())
             .then(|| format!("the path `{span}` does not exist"));
     }
     let name = span.split(['(', '<', ' ', '{']).next().unwrap();
