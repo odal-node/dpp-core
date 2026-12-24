@@ -1226,21 +1226,24 @@ fn every_marker_names_a_rule_the_file_breaks() {
     for (rule, find) in FINDERS {
         broken.entry(*rule).or_default().extend(find().into_keys());
     }
-    let mut faults = Vec::new();
-    for dir in governed_src_dirs() {
-        let mut files = Vec::new();
+    let mut files = Vec::new();
+    for dir in governed_src_dirs().into_iter().chain(tests_dirs()) {
         find_rs_files(&dir, &mut files);
-        for path in files {
-            let src = read_source(&path).unwrap_or_default();
-            let path = rel(&path);
-            for marker in markers(&src) {
-                match rule_named(marker) {
-                    None => faults.push(format!("{path}: names no rule, or gives no reason")),
-                    Some(rule) if !broken.get(&rule).is_some_and(|files| files.contains(&path)) => {
-                        faults.push(format!("{path}: does not break rule {rule}"));
-                    }
-                    Some(_) => {}
+    }
+    // A `tests` directory under `src/` is reached from both.
+    let files: BTreeSet<PathBuf> = files.into_iter().collect();
+
+    let mut faults = Vec::new();
+    for path in files {
+        let src = read_source(&path).unwrap_or_default();
+        let path = rel(&path);
+        for marker in markers(&src) {
+            match rule_named(marker) {
+                None => faults.push(format!("{path}: names no rule, or gives no reason")),
+                Some(rule) if !broken.get(&rule).is_some_and(|files| files.contains(&path)) => {
+                    faults.push(format!("{path}: does not break rule {rule}"));
                 }
+                Some(_) => {}
             }
         }
     }
@@ -1301,6 +1304,52 @@ fn braced(text: &str) -> &str {
         depth == 0
     });
     &text[1..end.unwrap_or(text.len())]
+}
+
+/// Code without its comments and its string literals: `"crate::a"` is a text, and names no
+/// module.
+fn without_texts(code: &str) -> String {
+    let mut kept = String::with_capacity(code.len());
+    let mut rest = code;
+    while let Some(at) = rest.find(['"', '\'', '/']) {
+        kept.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let quote = ["'\"'", "'\\\"'", "'\\''"]
+            .into_iter()
+            .find(|quote| rest.starts_with(quote));
+        let skipped = if rest.starts_with("//") {
+            rest.find('\n')
+        } else if rest.starts_with("/*") {
+            rest.find("*/").map(|end| end + 2)
+        } else if let Some(quote) = quote {
+            Some(quote.len())
+        } else if rest.starts_with('"') {
+            string_length(&kept, rest)
+        } else {
+            kept.push_str(&rest[..1]);
+            Some(1)
+        };
+        rest = &rest[skipped.unwrap_or(rest.len())..];
+    }
+    kept.push_str(rest);
+    kept
+}
+
+/// How long the string literal at the start of `text` is, given what stands `before` it: a
+/// raw string ends at its own number of `#`, and any other at a quote no `\` escapes.
+fn string_length(before: &str, text: &str) -> Option<usize> {
+    let marks = before.len() - before.trim_end_matches('#').len();
+    if before.trim_end_matches('#').ends_with('r') {
+        let end = format!("\"{}", "#".repeat(marks));
+        return text[1..].find(&end).map(|at| at + 1 + end.len());
+    }
+    let mut escaped = false;
+    let end = text[1..].find(|c| {
+        let closes = c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+        closes
+    });
+    end.map(|at| at + 2)
 }
 
 /// The names directly below the crate root that a file's code uses, however it writes the
@@ -1394,7 +1443,7 @@ fn module_edges() -> BTreeMap<(String, String), BTreeSet<String>> {
             continue;
         }
         let depth = rest.split('/').filter(|part| *part != "mod.rs").count();
-        for name in names_below_the_root(&code_lines(&src).join("\n"), depth) {
+        for name in names_below_the_root(&without_texts(&src), depth) {
             let target = if tier_of(&name).is_some() {
                 name
             } else if let Some(module) = re_exported.get(&name) {
@@ -1439,6 +1488,10 @@ fn an_import_is_seen_however_it_is_written() {
     assert_eq!(names("use super::super::{lint::A, B};", 2), ["B", "lint"]);
     assert_eq!(names("fn a(b: crate::seal::Mode) {}", 1), ["seal"]);
     assert!(names("use super::sibling::A;\nuse other_crate::lint::B;", 2).is_empty());
+
+    let texts = "let a = \"crate::x\"; // crate::x\nlet b = r#\"\"crate::x\"\"#; /* crate::x */\n\
+                 let c = \"\\\"crate::x\"; let d = ('\"', '\\'', 'e); crate::lint::A;";
+    assert_eq!(names(&without_texts(texts), 2), ["lint"]);
 
     let exports = re_exports(
         "pub use crate::{\n    identifier::{Gtin, GtinError},\n    status::PassportStatus as Status,\n};\npub use ports::archive::ArchivedVersion;",

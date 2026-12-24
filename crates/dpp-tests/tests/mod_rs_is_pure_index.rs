@@ -77,7 +77,8 @@ fn defines_an_item(line: &str) -> bool {
         _ => line,
     };
     let mut words = unscoped.split_whitespace();
-    let kind = words.find(|word| !matches!(*word, "async" | "unsafe"));
+    let kind = words
+        .find(|word| !matches!(*word, "async" | "unsafe" | "extern") && !word.starts_with('"'));
     kind.is_some_and(|kind| {
         matches!(
             kind,
@@ -102,6 +103,8 @@ fn an_item_is_seen_whatever_its_scope() {
         "    pub(super) fn a() {",
         "pub(crate) const fn a() -> u8 {",
         "pub unsafe fn a() {",
+        "pub extern fn a() {",
+        "pub unsafe extern \"C\" fn a() {",
         "pub type A = u8;",
         "pub(in crate::a) union A {",
         "pub const A: &str = \"1.2.0\";",
@@ -118,6 +121,7 @@ fn an_item_is_seen_whatever_its_scope() {
         "pub use a::B;",
         "pub(crate) mod a;",
         "mod a;",
+        "extern crate alloc;",
         "publish();",
         "implement();",
         "    constants::A,",
