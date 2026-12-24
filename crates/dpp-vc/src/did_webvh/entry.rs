@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use super::LogEntryError;
 
 /// The text that stands for the code while the code itself is being computed.
-const SCID_PLACEHOLDER: &str = "{SCID}";
+pub(super) const SCID_PLACEHOLDER: &str = "{SCID}";
 
 /// The head of a multihash: SHA-256, 32 bytes.
 const SHA2_256: [u8; 2] = [0x12, 0x20];
@@ -50,19 +50,6 @@ impl Entry {
         }
     }
 
-    /// The `versionId` an entry with this content has as number `number`, after an entry
-    /// whose `versionId` is `before`. For the first entry, `before` is the code.
-    pub(super) fn expected_version_id(
-        &self,
-        number: usize,
-        before: &str,
-    ) -> Result<String, LogEntryError> {
-        let mut entry = self.unsigned.clone();
-        entry.insert("versionId".to_owned(), Value::String(before.to_owned()));
-        let hash = hash_of(&Value::Object(entry)).ok_or(LogEntryError::NotAnEntry)?;
-        Ok(format!("{number}-{hash}"))
-    }
-
     /// The code a DID has whose first entry is this one, given the code it claims.
     pub(super) fn expected_scid(&self, claimed: &str) -> Option<String> {
         let mut entry = self.unsigned.clone();
@@ -75,6 +62,28 @@ impl Entry {
         let text = text.replace(claimed, SCID_PLACEHOLDER);
         hash_of(&serde_json::from_str(&text).ok()?)
     }
+}
+
+/// The `versionId` an entry with the content of `unsigned` has as number `number`, after an
+/// entry whose `versionId` is `before`. For the first entry, `before` is the code.
+pub(super) fn version_id(
+    unsigned: &Map<String, Value>,
+    number: usize,
+    before: &str,
+) -> Result<String, LogEntryError> {
+    let mut entry = unsigned.clone();
+    entry.insert("versionId".to_owned(), Value::String(before.to_owned()));
+    let hash = hash_of(&Value::Object(entry)).ok_or(LogEntryError::NotAnEntry)?;
+    Ok(format!("{number}-{hash}"))
+}
+
+/// The code of a first entry that has [`SCID_PLACEHOLDER`] wherever the code goes, and the
+/// entry with the code in those places.
+pub(super) fn with_scid(entry: &Map<String, Value>) -> Option<(String, Map<String, Value>)> {
+    let entry = Value::Object(entry.clone());
+    let scid = hash_of(&entry)?;
+    let text = entry.to_string().replace(SCID_PLACEHOLDER, &scid);
+    Some((scid, serde_json::from_str(&text).ok()?))
 }
 
 /// The hash of a key as `nextKeyHashes` announces it.

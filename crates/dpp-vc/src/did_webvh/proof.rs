@@ -1,7 +1,8 @@
 //! The signature on a log entry: a W3C Data Integrity proof, `eddsa-jcs-2022`.
 
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey, canonicalize};
-use serde_json::{Map, Value};
+use dpp_crypto::keystore::{KeyEntry, SignError};
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::LogEntryError;
@@ -49,8 +50,7 @@ pub(super) fn check(
         .filter(|text| text.len() <= MAX_PROOF_VALUE_LEN)
         .and_then(|text| bs58::decode(text.strip_prefix('z')?).into_vec().ok())
         .ok_or(LogEntryError::Proof)?;
-    let mut signed = hash(&options)?;
-    signed.extend(hash(unsigned)?);
+    let signed = signed_bytes(&options, unsigned).ok_or(LogEntryError::Proof)?;
     if key.verify(&signed, &signature) {
         Ok(())
     } else {
@@ -58,8 +58,34 @@ pub(super) fn check(
     }
 }
 
-/// The SHA-256 of an object's canonical form.
-fn hash(object: &Map<String, Value>) -> Result<Vec<u8>, LogEntryError> {
-    let bytes = canonicalize(&Value::Object(object.clone())).map_err(|_| LogEntryError::Proof)?;
-    Ok(Sha256::digest(bytes).to_vec())
+/// The proof [`check`] accepts, by `signer`, an Ed25519 key.
+pub(super) fn create(
+    signer: &KeyEntry,
+    unsigned: &Map<String, Value>,
+    created: &str,
+) -> Result<Value, SignError> {
+    let multikey = signer.public_key().multikey();
+    let mut proof = json!({
+        "type": "DataIntegrityProof",
+        "cryptosuite": "eddsa-jcs-2022",
+        "proofPurpose": "assertionMethod",
+        "verificationMethod": format!("did:key:{multikey}#{multikey}"),
+        "created": created,
+    });
+    let signed = proof.as_object().and_then(|o| signed_bytes(o, unsigned));
+    let signed =
+        signed.ok_or_else(|| SignError::Backend("the entry has no canonical form".to_owned()))?;
+    let signature = bs58::encode(signer.sign(&signed)?).into_string();
+    proof["proofValue"] = Value::String(format!("z{signature}"));
+    Ok(proof)
+}
+
+/// What a proof signs: the hash of its own settings and the hash of the entry, each in its
+/// canonical form.
+fn signed_bytes(options: &Map<String, Value>, unsigned: &Map<String, Value>) -> Option<Vec<u8>> {
+    let hash = |object: &Map<String, Value>| {
+        let bytes = canonicalize(&Value::Object(object.clone())).ok()?;
+        Some(Sha256::digest(bytes))
+    };
+    Some([hash(options)?, hash(unsigned)?].concat())
 }

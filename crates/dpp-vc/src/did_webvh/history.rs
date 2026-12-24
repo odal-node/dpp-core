@@ -4,7 +4,7 @@ use chrono::{DateTime, Duration, Utc};
 use dpp_crypto::jws::{PublicKey, extract_kid_from_jws, resolve_verification_key};
 use serde_json::Value;
 
-use super::entry::{Entry, key_hash};
+use super::entry::{Entry, key_hash, version_id};
 use super::identifier::scid;
 use super::parameters::Parameters;
 use super::proof;
@@ -23,6 +23,7 @@ const CLOCK_TOLERANCE: Duration = Duration::minutes(5);
 pub struct DidWebvhHistory {
     versions: Vec<DidWebvhVersion>,
     deactivated: bool,
+    finished: bool,
 }
 
 impl DidWebvhHistory {
@@ -64,9 +65,11 @@ impl DidWebvhHistory {
         if !versions.iter().any(|version| version.did() == did) {
             return Err(DidWebvhError::OtherDid);
         }
+        let settings = settings.unwrap_or_default();
         Ok(Self {
             versions,
-            deactivated: settings.is_some_and(|s| s.deactivated),
+            deactivated: settings.deactivated,
+            finished: settings.update_keys.is_empty() && settings.next_key_hashes.is_empty(),
         })
     }
 
@@ -80,6 +83,15 @@ impl DidWebvhHistory {
     #[must_use]
     pub fn is_deactivated(&self) -> bool {
         self.deactivated
+    }
+
+    /// Whether nothing can follow the last entry, because no key may sign one.
+    ///
+    /// Then a copy of this log cannot be out of date, and what it says of a key is final. A
+    /// log that is not finished may be a copy with its end cut off.
+    #[must_use]
+    pub fn is_finished(&self) -> bool {
+        self.finished || self.deactivated
     }
 
     /// The version that counts: the last one, or `None` when the DID is deactivated.
@@ -160,7 +172,7 @@ fn check(
         }
     }
     let version_before = before.map_or(scid, |(_, version)| &version.version_id);
-    if entry.version_id != entry.expected_version_id(number, version_before)? {
+    if entry.version_id != version_id(&entry.unsigned, number, version_before)? {
         return Err(LogEntryError::VersionId);
     }
     let is_later = before.is_none_or(|(_, version)| entry.version_time > version.version_time);

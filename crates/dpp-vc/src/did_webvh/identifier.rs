@@ -4,7 +4,7 @@ use super::DidWebvhError;
 use crate::did_builder::{DidWebUrlError, did_web_document_url};
 
 /// The prefix of every `did:webvh` DID.
-const PREFIX: &str = "did:webvh:";
+pub(super) const PREFIX: &str = "did:webvh:";
 
 /// The length of the code: the base58btc of a SHA-256 multihash, which is 34 bytes that
 /// always begin with the same two.

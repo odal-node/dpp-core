@@ -58,6 +58,15 @@ pub fn build_did_document(
     base_url: &str,
     key_id: &str,
 ) -> anyhow::Result<Value> {
+    document_of(store, did_for(base_url), key_id)
+}
+
+/// The document [`build_did_document`] describes, for a DID of any method that has one.
+pub(crate) fn document_of(
+    store: &dyn KeyBackend,
+    did: String,
+    key_id: &str,
+) -> anyhow::Result<Value> {
     // Only the public key is needed to build a DID document — read it
     // directly from the store's plaintext `verifying_key_hex` rather than
     // decrypting the private signing key just to derive it back.
@@ -65,7 +74,6 @@ pub fn build_did_document(
         .public_key(key_id)
         .ok_or_else(|| anyhow::anyhow!("no key found for {key_id}"))?;
 
-    let did = did_for(base_url);
     let mut verification_methods = Vec::new();
     let mut authentication = None;
     if !current.revoked {

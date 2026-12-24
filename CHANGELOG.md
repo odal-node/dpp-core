@@ -630,8 +630,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   is a signed history of the keys, so it outlives a new key, a move to another address, and the address
   itself. `dpp_vc::DidWebvhHistory::read` checks a whole history, fetched or copied, and
   `resolve_verification_key` finds the key a token names in it, also for a token signed before a move.
-  `did_webvh_log_url` gives the URL. No I/O. A history that uses witnesses is refused, and none is
-  written. A copy can be old: the answer is as of its last entry. (#906)
+  `did_webvh_log_url` gives the URL. No I/O. A history that uses witnesses is refused.
+  A copy can be old: the answer is as of its last entry. (#906)
+
+- **A `did:webvh` can be started, changed and ended.** `dpp_vc::DidWebvhLog` writes the history that
+  `DidWebvhHistory` reads: `start`, `update_keys` after a rotation or a revocation, `move_to` another address,
+  and `finish`, after which nobody can change it and every passport stays valid. Each change is signed by a
+  key the one before announced, and `DidWebvhChangeKeys` refuses a change key that also signs passports, so
+  a thief on the machine that signs cannot take over the DID. Two keys can be announced, and either is
+  enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished` tells a verifier
+  that a copy cannot be out of date. (#908)
 
 - **A `did:key` can be made and read.** `dpp_vc::did_key_for` writes a public key as a DID, and
   `did_key_document` gives the DID document it stands for, for all four key algorithms. It needs no

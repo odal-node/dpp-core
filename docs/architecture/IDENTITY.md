@@ -183,7 +183,8 @@ The fetch contract above holds for a `did:webvh` log too, with these differences
   withdrawn, and so can an address that was restored from a backup, or that the maker no
   longer holds. Rule 5 bounds the age of the response and not of the log in it. So the verifier
   states the date of the last entry, and keeps, for each code, the `versionId` of the newest
-  entry it has accepted. A log without that entry is an older one, and a failed fetch.
+  entry it has accepted. A log without that entry is an older one, and a failed fetch. Only a
+  finished log cannot have been cut off.
 - **Rule 2 has one exception: a DID that has moved.** The rule is there because another host can
   write any `id`. It cannot write this history, whose code is the hash of its first entry and
   whose changes are signed, and the specification prefers a redirect from the old address to the
@@ -201,7 +202,48 @@ asks. A DID that moved keeps its code, so a passport signed under the old addres
 key in the document of the new one.
 
 A log that uses witnesses is refused: their proofs are in a second file, which this library
-does not read. It writes no `did:webvh` log either.
+does not read.
+
+### Writing a `did:webvh` log
+
+`DidWebvhLog` starts a log and adds the changes a maker needs: a new or a withdrawn passport
+key, a new address, and the end. It returns text, and does no I/O.
+
+```rust
+let keys = DidWebvhChangeKeys { signer: &first, next: &[drawer.public_key(), bank.public_key()] };
+let mut log = DidWebvhLog::start("example.com", &store, "maker", &keys, now)?;
+// Later: a key was stolen. The store has revoked it and made another.
+let keys = DidWebvhChangeKeys { signer: &drawer, next: &[new_drawer.public_key(), bank.public_key()] };
+log.update_keys(&store, "maker", &keys, now)?;
+```
+
+Two kinds of key are kept apart, and `DidWebvhLog` refuses one key in both places:
+
+| | Passport keys | Change keys |
+|---|---|---|
+| Sign | passports | entries of the log |
+| Are | in the `KeyBackend`, on a machine that is connected | somewhere safe, until they are needed |
+| Are used | every day | once each |
+| Of what kind | any the library signs with | Ed25519, which the method requires |
+| If one is stolen | revoke it and publish a new entry | the thief can take over the DID |
+| If all are lost | make new ones and publish a new entry | the DID can never change again; passports keep verifying |
+
+**The keys for the next change are always announced**, by their hash, in the entry before. So a
+thief on the machine that signs passports cannot touch the DID. Any one of the announced keys
+is enough, so announce two and keep them in different places.
+
+**Every entry is read back before it is kept**, by the same check a verifier makes. An entry that
+breaks a rule is an error, and the log stays as it was.
+
+**The application stores the log before it publishes it**, and never loses it: an entry cannot be
+written a second time, because two different entries with one number are two histories. The keys
+for the next change are made and stored before the entry that announces them.
+
+**`finish` ends a log and keeps every passport valid.** After it no key may sign an entry, so a copy
+of the log can no longer be out of date (`DidWebvhHistory::is_finished`). A passport key that is
+stolen after that cannot be withdrawn either, so the maker destroys those keys first. The method's
+`deactivated` takes the document away, and with it every passport the maker ever signed, so it is
+read and not offered.
 
 ---
 

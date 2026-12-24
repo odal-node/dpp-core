@@ -1,5 +1,10 @@
 //! Why a `did:webvh` DID or its log is refused.
 
+// LAYOUT-DEVIATION(rule 1): rule 14 has every error of this module in this file, and
+// reading a log, reading one entry and writing one fail in three different ways.
+
+use dpp_crypto::keystore::SignError;
+
 use crate::did_builder::DidWebUrlError;
 
 /// Why a DID is not a `did:webvh`, or a log is not that DID's.
@@ -79,4 +84,38 @@ pub enum LogEntryError {
     /// The DID was deactivated by an earlier entry.
     #[error("it follows the entry that deactivated the DID")]
     AfterDeactivation,
+}
+
+/// Why a log was not written. The log is as it was before.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DidWebvhWriteError {
+    /// A change key is not an Ed25519 key, the only kind the method signs with. The keys
+    /// that sign passports may be of any kind.
+    #[error("a key that signs or is announced for changes must be an Ed25519 key")]
+    NotEd25519,
+    /// No key is announced for the next change, so there could never be one.
+    #[error("announce at least one key for the next change")]
+    NoNextKey,
+    /// A key announced for the next change signs this one or has signed one before, or a
+    /// change key also signs passports. Whoever steals that key from the machine that signs
+    /// could then take over the DID, which announcing keys is there to prevent.
+    #[error("a key for the next change must be a new one, and none may also sign passports")]
+    KeyInUse,
+    /// The DID is at that address already.
+    #[error("the DID is already at that address")]
+    SameAddress,
+    /// The document has a member this library does not write, and would lose it.
+    #[error("the document has {0:?}, which would be lost")]
+    UnknownMember(String),
+    /// The keys for the document could not be read from the key backend.
+    #[error("the keys for the document: {0}")]
+    DocumentKeys(String),
+    /// The change key could not sign.
+    #[error(transparent)]
+    Sign(#[from] SignError),
+    /// The entry breaks a rule of the method, by the same check that reads a log. Among
+    /// them: a key signs that was not announced, or the last entry is not older than now.
+    #[error("the new entry would be refused: {0}")]
+    Refused(#[from] DidWebvhError),
 }
