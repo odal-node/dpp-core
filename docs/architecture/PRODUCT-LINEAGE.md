@@ -272,8 +272,8 @@ The issue asked whether these fields are set once at creation or attachable over
 answer follows from a rule the code already enforces elsewhere.
 
 **A field in the signed public view that changes after publish makes the served body stop
-verifying against its own signature.** `AccessPolicy::passport_default()` states this
-invariant in code, and it is why `lintResult` was moved off the public tier.
+verifying against its own signature.** `ProductGroupAccessPolicy::passport_default()` states
+this invariant in code, and it is why `lintResult` was moved off the public tier.
 
 Both lineage fields are in the signed public view, so:
 

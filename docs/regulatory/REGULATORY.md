@@ -180,10 +180,9 @@ defers the classes to a **Commission Delegated Regulation under Art. 7(2)** that
 been adopted. The calculation methodology the classes are read against is a separate
 delegated act, under Art. 7(1), fourth subparagraph, point (a). Art. 7(2) also requires the
 Commission to "review the number of
-performance classes and the thresholds between them, every three years". The schema's `A–E`
-enumeration was therefore never sourced from the regulation, and is due for removal. Treat
-the class label as an opaque string carried with the ruleset id and version that produced
-it.
+performance classes and the thresholds between them, every three years". The schema therefore
+lists no labels: the class is an opaque string carried with the ruleset id and version that
+produced it.
 
 **Not in `dpp-rules` scope.** Assigning a class is a calculation, not a cross-field
 validation rule. When the delegated act is published, implement the class boundaries in
@@ -231,22 +230,19 @@ example `[{category: "washing", tempC: 40}, ...]`). Then implement:
 The electronics schema carries `sparePartsAvailable` as a boolean (or null). There is no
 availability *period* field, and period-based rules cannot be checked against a boolean.
 
-Minimum availability periods from earlier ecodesign implementing regulations, for reference:
+One period has been read from its act. Regulation (EU) 2023/1670, Annex II (consolidated text
+of 20 June 2025), requires the listed spare parts to be available to professional repairers
+until **at least 7 years after the date of end of placement on the market**, for
+smartphones, other mobile phones, cordless phones and slate tablets. The period runs from
+the day the last unit is placed on the market, which no field states either.
 
-| Product category | Minimum period | Source |
-|---|---|---|
-| Washing machines and dryers | 10 years | EU 2019/2022 |
-| Dishwashers | 10 years | EU 2019/2022 |
-| Refrigerators and freezers | 7 to 10 years | EU 2019/2019 |
-| Displays and TVs | 7 to 10 years | EU 2019/2021 |
-| Smartphones and laptops | pending | ESPR delegated act not yet set |
-| Servers | pending | ESPR delegated act not yet set |
-| All other categories | pending | ESPR delegated act not yet set |
+**No other period is given here on purpose.** Those for household appliances and displays are
+set in acts of their own, among them Regulations (EU) 2019/2019, 2019/2021 and 2019/2022,
+which have not been read for this project. An earlier version of this page listed figures for
+them that nobody had checked against the acts. Do not use them.
 
-**When to update:** when both conditions hold:
-
-1. The electronics schema gains a `sparePartsAvailabilityYears` field or equivalent.
-2. An ESPR delegated act sets minimum periods per product category.
+**When to update:** when the electronics schema can state the period. Read each act first, and
+record each period against the point it comes from.
 
 Then implement a spare-parts period check here, keyed by the `productCategory` values in
 the schema. It returns a typed error enum, not a `String`, so callers can match on the
@@ -342,17 +338,36 @@ requirements are specified.
 
 ---
 
-### Detergents: no module
+### Detergents: `chemicals/surfactants/`
 
 | Regulation | Status | Passport mandate |
 |---|---|---|
 | EU Detergents Regulation 2026/405 | Applies from 23 September 2029 | From the same date (Art. 21(1)) |
 
+The module checks that each surfactant states one of the four concentration bands. That is a
+check of the data, not of the product.
+
 Art. 4(1) requires surfactants to be biodegradable. The `product-group-detergent` plugin warns
-about each one declared not to be, and gives no verdict: Art. 4(2) exempts active substances used
-as disinfectants, and the data does not say whether a surfactant is one.
+about each one declared not to be, and gives no verdict: Art. 4(2) exempts active substances
+used as disinfectants under the conditions it lists, and the data does not say whether a
+surfactant is one.
 
 **When to update:** when the schema states whether a surfactant is such a substance.
+
+---
+
+## Other modules
+
+| Module | What it answers | Source |
+|---|---|---|
+| `batteries/passport_scope.rs` | Whether a battery owes a passport: LMT, electric-vehicle, and industrial above 2 kWh, from 18 February 2027 | Regulation (EU) 2023/1542 Art. 77(1) |
+| `batteries/passport_content/` | Which data points a battery of a given category must, may or must not state | Annex XIII, by the Commission's guidance on data points by category, version 4 (19 November 2026) |
+| `batteries/due_diligence/` | Whether the passport owes the address of the due diligence report | Art. 47 and 48(1); the passport date by the same guidance |
+| `chemicals/svhc/` | Whether a declared substance of very high concern is stated in full, and whether it is on the Candidate List | REACH Art. 33; the embedded list carries its own date |
+| `chemicals/cas/` | Whether a CAS number is well formed and its check digit right | The CAS number format |
+| `unsold_goods/` | Whether a product falls under the destruction ban, and what a yearly disclosure may state | ESPR Arts. 24 and 25 and Annex VII; Implementing Regulation (EU) 2026/2 |
+| `lineage/` | Whether a link from a passport to its predecessors is backed by evidence | ESPR Art. 11(d); for batteries Art. 77(7) of Regulation (EU) 2023/1542 |
+| `lint/` | Whether a value is implausible. Advice only: it never blocks a publish | No act |
 
 ---
 
@@ -366,7 +381,10 @@ as disinfectants, and the data does not say whether a surfactant is one.
 | Battery CO₂e class | Pending (belongs in `dpp-calc`) | Art. 7(2) delegated act |
 | `textiles/fibre/` | Implemented | |
 | `textiles/care.rs` | Schema change needed | A structured `careSymbols` field in the textile schema |
-| `electronics/spare_parts.rs` | Schema change needed | A period field in the electronics schema and an ESPR delegated act |
+| `batteries/passport_scope.rs`, `passport_content/`, `due_diligence/` | Implemented | |
+| `chemicals/svhc/`, `chemicals/cas/`, `chemicals/surfactants/` | Implemented, as checks of the data | |
+| `unsold_goods/`, `lineage/` | Implemented | |
+| `electronics/spare_parts.rs` | Schema change needed | A period field in the electronics schema, and each act read |
 | `metals/aluminium/` | Benchmarks only | A passport threshold in an ESPR delegated act (indicative adoption 2027) |
 | `metals/steel.rs` | Pending | An ESPR delegated act (timeline unknown) |
 | `construction/mod.rs` | Not mandated yet | A CPR 2024/3110 Art. 75(1) delegated act (none adopted; undated) |

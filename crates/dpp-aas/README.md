@@ -11,9 +11,10 @@ by [Odal Node](https://odal-node.io).
 
 Pure Rust, no I/O, no network calls. Builds for `wasm32-unknown-unknown`.
 
-> **This crate emits AAS-shaped output; it does not claim IDTA conformance.** A
-> valid-looking Environment is not conformance to the specification, and nothing here
-> should be described as IDTA-conformant.
+> **The output has the metamodel's shape and this library's own meaning.** It follows no
+> published IDTA submodel template, so do not describe it as an IDTA-conformant submodel.
+> What is claimed for the shape, in which scope and on what evidence, is in
+> [`STANDARDS.md`](../../docs/architecture/STANDARDS.md).
 
 ## When to use this crate
 
@@ -130,6 +131,7 @@ the vocabulary record moves to `verified`. A status field is never edited on fai
 | Crate | Role |
 |---|---|
 | `dpp-domain` | Provides `Passport`, `ProductGroupData` and the product group catalog; required |
+| `dpp-vocab` | Says which `semanticId` values may be emitted; required |
 | `dpp-digital-link` | Supplies the GTIN that becomes `globalAssetId`; no dependency in either direction |
 
 ## Minimum Rust version

@@ -189,9 +189,10 @@ JSON pointers:
 
 - a key at any depth, in the envelope or in `productGroupData`, whatever schema version the
   document names;
-- a value read as a catch-all. An unknown battery chemistry reads as `Other`, and saving that
-  would replace the declared one. Every `#[serde(other)]` variant is named `Other`, and a test
-  holds that, because the comparison knows it by that name.
+- a value read as a catch-all. An unknown carbon footprint life-cycle stage reads as `Other`,
+  and saving that would replace the declared one. Every `#[serde(other)]` variant is named
+  `Other`, and a test holds that, because the comparison knows it by that name. A battery
+  chemistry is not one of these: an unknown one keeps its name.
 
 A document that went through a lens is compared after it, and a payload kept as `Unread` is
 written back unchanged. The passport can be read and shown. Publishing it, for the first time or

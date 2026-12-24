@@ -388,8 +388,10 @@ pub struct Passport {
     /// liquidation or a cessation of activity" of the responsible operator. The
     /// separate back-up-copy obligation (via a DPP service provider) is **Art.
     /// 10(4)**, not the retention period itself.
-    /// Computed at publish time from `ProductGroupCatalog::retention_years` for the
-    /// product group — the single source of the retention obligation.
+    /// Set by the host before it publishes: nothing in this crate fills it in. The
+    /// years come from
+    /// [`InstrumentCatalog::retention_for`](crate::InstrumentCatalog::retention_for),
+    /// which also says whether the figure was read in an adopted act or assumed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retention_until: Option<DateTime<Utc>>,
     /// Opaque link to an internal product-template record. Not a legal identifier.

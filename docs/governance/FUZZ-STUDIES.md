@@ -4,7 +4,8 @@ This page records what the byte-level fuzz targets and the stable property tests
 what they found, and what each one cannot see. Property tests are here too: they are the
 structure-aware half of the same correctness work, run on every pull request rather than
 nightly. The results describe one revision; they are not a claim of complete standards
-conformance. The benchmark sweeps are recorded separately in
+conformance. Names are those of that revision: `plugin_abi_envelope` is `plugin_contract`
+today, and two targets were added since. The benchmark sweeps are recorded separately in
 [BENCH-STUDIES.md](BENCH-STUDIES.md).
 
 ## Revision and conditions

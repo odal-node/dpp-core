@@ -199,6 +199,7 @@ dpp-plugin-traits — plugin contract: the WIT interface file, DppProductGroupPl
 dpp-plugin-sdk    — SDK for plugin authors: export_plugin! macro (makes the crate a Wasm component) + Validator
 dpp-registry      — EU Central Registry interface types (wasm32-safe)
 dpp-rules         — pure no_std, zero-dep cross-field regulatory rules; shared by dpp-domain and the Wasm plugins (kept separate by design, so neither depends on the other)
+dpp-vocab         — which external vocabularies are in use, and the terms of each somebody has read; a leaf crate, used by dpp-vc and dpp-aas
 dpp-calc          — EU-methodology calculators (CO2e cradle-to-gate, EN 45554 repairability); pure, stateless; licensed LCI data injected via FactorProvider, never bundled
 dpp-tests         — cross-crate integration tests (textile E2E, transfer of responsibility, audience gatekeeping, schema conformity)
 ```

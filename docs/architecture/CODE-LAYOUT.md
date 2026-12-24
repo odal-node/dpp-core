@@ -20,7 +20,7 @@ it does (see below).
 | Tier | Name | Holds | May import |
 |---|---|---|---|
 | 1 | vocabulary | Names things, decides nothing. `identifier` | nothing in this crate |
-| 2 | value | Value objects with no aggregate of their own. `compliance` `credential` `disclosure` `document` `facility` `field_error` `localized_text` `manufacturer` `material` `operator` `seal` `status` | tier 1 |
+| 2 | value | Value objects with no aggregate of their own. `compliance` `credential` `disclosure` `document` `facility` `field_error` `localized_text` `manufacturer` `material` `operator` `personal_data` `seal` `status` `trusted_list` | tier 1 |
 | 3 | reference | The embedded, data-driven registries. `catalog` `instrument` `schemas` | tiers 1 to 2 |
 | 4 | composition | The shapes that bring the tiers below together: the passport aggregate, the product-group union, the crate-wide error that wraps any of them, and the calendar that joins the instrument catalog's passport dates to the rules' scheduled changes. `calendar` `error` `passport` `product_group` | tiers 1 to 3 |
 | 5 | satellite | Records that hang off an aggregate. `eol` `graph` `product` `transfer` `unsold_goods` | tiers 1 to 4 |
@@ -337,12 +337,11 @@ Both halves matter, and the second decays quietly:
   many of us use*; putting one sibling's type there makes that untrue for everything else
   in it, and the next person adds to the bucket because that is what it seems to be for.
 
-The second failure is in this crate, which is where the rule comes from.
-`product_group/enums/` documents itself as holding enums shared by more than one product
-group. Measured on 2026-08-25: **nine enums, one of them shared**. Four are battery-only,
-two electronics-only, and two are used by no product group. Under this rule the four go
-to `battery/`, the two to `electronics/`, the shared one stays, and the bucket's
-description becomes true again.
+The second failure was in this crate, which is where the rule comes from. A directory
+`product_group/enums/` said it held enums shared by more than one product group. Measured
+on 2026-08-25: **nine enums, one of them shared**. Four were battery-only, two
+electronics-only, and two were used by no product group. The directory is gone: each enum
+is with its group, and what several groups use is in `product_group/data/common/`.
 
 **A "reusable" type that only one caller uses is not shared. It is misfiled.**
 

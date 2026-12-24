@@ -3,12 +3,8 @@
 The canonical data structures for every Digital Product Passport: the reference for the
 domain types in `dpp-domain`, the JSON Schema fields, and the signed payload.
 
-> **Last updated:** 2026-12-16 for §4.1, re-read against `BatteryData` v2.12.0, and
-> 2026-10-21 for §4.2 and §4.3, re-read against `TextileData` v1.4.0 and the current
-> catalog. The rest of the document was last
-> aligned on 2026-08-13 (to `BatteryData` v2.6.0, `TextileData` v1.2.0,
-> `ElectronicsData` v1.2.0), except §2 and §6, re-read against the code on 2026-10-23.
-> Field-level detail lives in the types and schemas; this document describes shape and
+> **Last read against the code:** 2026-12-24, with `BatteryData` v2.12.0 and `TextileData`
+> v1.4.0. Field-level detail lives in the types and schemas; this document describes shape and
 > rules, not every column.
 
 ---
@@ -83,7 +79,7 @@ the EU registry's terminology.
 ### 3.1 Base passport (`Passport` struct)
 
 Every passport carries these fields, whatever its product group. Source:
-`dpp-domain/src/domain/passport/passport.rs`.
+`crates/dpp-domain/src/passport/record.rs`.
 
 **`PASSPORT_WIRE_KEYS` in that file is the authority**, not this table. It is a `const`
 the tests assert against, so it cannot drift. The table is a reading aid, only as fresh
@@ -93,13 +89,13 @@ as its last edit; if the two disagree, the constant is right.
 |---|---|---|---|
 | `id` | `PassportId` | `"id"` | Unique passport identifier |
 | `batch_id` | `Option<String>` | `"batchId"` | Optional batch or lot identifier (ESPR Art. 9). Free text, except on a batch-level passport, whose carrier prints it as GS1 AI 10: there it is one to twenty CSET 82 characters, and required |
-| `serial_number` | `Option<String>` | `"serialNumber"` | The **manufacturer's** serial for this physical unit, where the passport is item-level. Distinct from the carrier's AI 21, which is derived from the passport id and identifies the record. `Restricted`, and protected from patching |
+| `serial_number` | `Option<String>` | `"serialNumber"` | The **manufacturer's** serial for this physical unit, where the passport is item-level. Distinct from `carrier_serial`, which the label prints as AI 21. `Restricted`, and protected from patching |
 | `product_name` | `String` | `"productName"` | Human-readable product name (ESPR Art. 9) |
 | `product_group` | `ProductGroup` | `"productGroup"` | EU ESPR product group, the **dispatch key** (`battery`, `textile` and so on). Selects the schema and the plugin |
 | `applicable_instruments` | `Vec<InstrumentRef>` | `"applicableInstruments"` | The acts that applied at issuance, **recorded, not computed**, and immutable afterwards (see §3.5) |
 | `content_specifications` | `Vec<String>` | `"contentSpecifications"` | The identifiers of the content specifications the passport follows: for a battery registered with the EU registry, the Commission's specification IRIs, one per level. **Recorded, not computed**, like `applicable_instruments`, and never fetched. Each entry is a non-empty absolute `http` or `https` IRI and none repeats (checked at write time; reading refuses nothing). Public, and protected from patching. Omitted when empty |
 | `granularity` | `Option<Granularity>` | `"granularity"` | Model, batch or item level, an ESPR Art. 9(2)(d) delegated-act decision. `None` where no act has fixed one, which is every ESPR product group today; a battery passport is item level by Reg. (EU) 2023/1542 Art. 77. Also decides what the carrier prints after the GTIN: nothing at model level, the batch at batch level, the carrier serial at item level or when `None`. A stated level must agree with `batch_id` and `serial_number` |
-| `manufacturer` | `ManufacturerInfo` | `"manufacturer"` | Nested: name, address, optional did:web URL |
+| `manufacturer` | `ManufacturerInfo` | `"manufacturer"` | Nested: who made the product and how to reach them (§3.2) |
 | `materials` | `Vec<MaterialEntry>` | `"materials"` | Bill-of-materials entries |
 | `co2e_per_unit` | `Option<CarbonFootprint>` | `"co2ePerUnit"` | CO₂e per unit, as the operator declared it; the calculated figure is `ComplianceResult::co2e_score` |
 | `repairability_score` | `Option<RepairabilityScore>` | `"repairabilityScore"` | Structured `{overall, criteria}`, not a bare number |
@@ -109,6 +105,7 @@ as its last edit; if the two disagree, the constant is right.
 | `personal_data` | `BTreeMap<String, PersonalDataStatement>` | `"personalData"` | The operator's statement about personal data for each field its schema marks `x-personal-data`, keyed by the field's dotted path. A marked field with a value is refused at write time without one. The personal data itself is never in the passport: a statement says nothing is held, or names an erasable record held outside it and its GDPR Art. 6(1) basis. Shown only to audiences that see the field, never to the public. Omitted when empty |
 | `status` | `PassportStatus` | `"status"` | Lifecycle state (see §2) |
 | `qr_code_url` | `Option<String>` | `"qrCodeUrl"` | Public URL for QR code resolution |
+| `carrier_serial` | `Option<String>` | `"carrierSerial"` | The serial the label prints as GS1 AI 21, one to twenty CSET 82 characters. `None` means the default, twenty hex characters from the passport id. A successor carries its predecessor's here, so a printed label finds every version. Public |
 | `jws_signature` | `Option<String>` | `"jwsSignature"` | Compact JWS over the **full** canonical payload, using the signing key's algorithm |
 | `public_jws_signature` | `Option<String>` | `"publicJwsSignature"` | JWS over the **public projection**, a different redaction, so never interchangeable with the above |
 | `disclosure_signatures` | `BTreeMap<String, String>` | `"disclosureSignatures"` | Signatures over the non-public views, keyed by disclosure set (e.g. `public+restricted`), never by audience name |
@@ -123,10 +120,11 @@ as its last edit; if the two disagree, the constant is right.
 | `derived_from` | `Vec<DerivationRef>` | `"derivedFrom"` | Cross-operator predecessors this unit derives from, each typed with its Art. 77(7) operation. Plural because the article is. Omitted when empty |
 | `component_refs` | `Vec<ComponentRef>` | `"componentRefs"` | Cross-operator references to constituent passports, each with an optional `quantity` and `role` that the library carries and never interprets. Omitted when empty |
 | `life_status` | `Option<LifeStatus>` | `"lifeStatus"` | Product-life status from Battery Regulation Annex XIII point 4(c): `original`, `repurposed`, `re-used`, `remanufactured` or `waste`. Separate from `status`, the publication lifecycle. Classified `Individual`. `None` where the product group's act defines no such status. See [PRODUCT-LINEAGE.md](PRODUCT-LINEAGE.md) |
-| `retention_until` | `Option<DateTime<Utc>>` | `"retentionUntil"` | Computed at publish from the instrument bindings' retention fold |
+| `retention_until` | `Option<DateTime<Utc>>` | `"retentionUntil"` | How long the record must stay available. **The host sets it** before it publishes, from the years `InstrumentCatalog::retention_for` returns ([PUBLISHING.md](PUBLISHING.md)) |
 | `product_id` | `Option<Uuid>` | `"productId"` | Opaque link to an internal product-template record. **Not a legal identifier** |
 | `commodity_code` | `Option<DeclaredCommodityCode>` | `"commodityCode"` | CN code, kept as written: the type holds any string and `validated()` says whether it is a valid `CommodityCode`, so a stored or fetched passport never stops reading over it. Absent rather than guessed: a registry that requires it refuses the registration instead of the issuer inventing a classification |
 | `operator_identifier` | `Option<String>` | `"operatorIdentifier"` | The operator **at signing time**, covered by the signature. Reading it as "who is responsible today" is wrong for any passport that has changed hands |
+| `responsible_operator` | `Option<ResponsibleOperatorSnapshot>` | `"responsibleOperator"` | The economic operator answerable for the product: name, contact details, identifier, and the law that makes it so (ESPR Annex III point (k)). By value, like `facility`. A change of operator needs a corrected successor |
 | `facility` | `Option<FacilitySnapshot>` | `"facility"` | A snapshot, so a retired facility never orphans a published passport. Carries a country, an address string, and optionally a `locality` and a `region`, the place of manufacture of Reg. (EU) 2023/1542 Annex VI Part A point 3 |
 | `seal` | `Option<SealedEnvelope>` | `"seal"` | eIDAS qualified electronic seal over `jws_signature` |
 
@@ -633,7 +631,7 @@ Every product group has a typed variant and at least one schema. Only `battery` 
 | `detergent` | `DetergentData` | v1.2.0 | Reg. (EU) 2026/405. Surfactant bands per its Annex V |
 | `electronics` | `ElectronicsData` | v1.6.0 | Narrowed to the four device types Reg. (EU) 2023/1670 Art. 1(1) lists. **No passport obligation:** its instruments are displaced to EPREL |
 | `furniture` | `FurnitureData` | v1.3.0 | v1.2.0 drops `mattress` from `productType`; v1.1.0 is kept for stored documents |
-| `mattress` | `MattressData` | v1.1.0 | Split out of furniture: the working plan makes mattresses a **separate** product group. Fields are furniture's minus `productType`, with **nothing added**: no delegated act exists, so any mattress-specific field would be invented. No Wasm plugin |
+| `mattress` | `MattressData` | v1.1.0 | Split out of furniture: the working plan makes mattresses a **separate** product group. Fields are furniture's minus `productType`, with **nothing added**: no delegated act exists, so any mattress-specific field would be invented |
 | `steel` | `SteelData` | v1.2.0 | CBAM-aligned. Intermediate product; the earliest indicative act of any group |
 | `toy` | `ToyData` | v1.2.0 | Reg. (EU) 2025/2509 |
 | `tyre` | `TyreData` | v1.1.0 | |
@@ -760,7 +758,7 @@ safe only because nothing was ever stored under it.
 ## 5. Audit log (a host concern)
 
 Audit logging (who changed what, when and why) is not part of the core domain. A host
-records state transitions in an append-only audit log (`AuditEntry` records). The core
+records state transitions in an append-only audit log of its own. The core
 domain enforces lifecycle rules and retention locks but does not define audit storage.
 
 ---
@@ -810,7 +808,7 @@ embedded schema and supports runtime registration through `register()` and
 
 | Version bump | Change type | Backward compatible |
 |---|---|---|
-| Patch (`1.0.x`) | Clarifications to field descriptions | Yes |
+| Patch (`1.0.x`) | Not used: a wrong field description is corrected in place, and nothing else of a published version changes | Yes |
 | Minor (`1.x.0`) | New optional fields; provisional to strict | Yes |
 | Major (`x.0.0`) | Field renamed, type changed or removed | No |
 

@@ -35,7 +35,7 @@ use serde_json::json;
 // carries identity, scope, schema versions, disclosure and plugin binding, and no
 // law at all. Status, legal basis, passport obligation, dates, retention and
 // granularity are properties of an (act, product group) pair and live on
-// `InstrumentBinding` in `catalog::InstrumentCatalog`.
+// `InstrumentBinding` in `InstrumentCatalog`.
 let catalog = ProductGroupCatalog::new();
 let battery = catalog.get("battery").expect("battery is in the catalog");
 assert_eq!(battery.key, "battery");
@@ -73,6 +73,7 @@ restricted field in it would be served.
 
 | Crate | Role |
 |---|---|
+| `dpp-rules` | Regulatory rules and identifier syntax this crate applies; required |
 | `dpp-crypto` | JWS signing and the keystore; no dependency in either direction |
 | `dpp-vc` | Credentials, `did:web` and status lists; depends on this crate |
 | `dpp-digital-link` | GS1 Digital Link parsing; depends on this crate |

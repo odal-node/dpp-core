@@ -91,6 +91,7 @@ other end. Nothing here supports the phrase "GS1-certified".
 | Crate | Role |
 |---|---|
 | `dpp-domain` | Provides `Audience` and `Disclosure`; required |
+| `dpp-rules` | Provides the GS1 character set check; required |
 | `dpp-aas` | The AAS projection that used to live here; no dependency in either direction |
 
 ## Minimum Rust version

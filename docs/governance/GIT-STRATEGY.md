@@ -70,8 +70,8 @@ Enforced by the `main` repository ruleset:
 - Changes arrive only through a pull request; squash is the only merge method.
 - The required status checks must pass on a branch that is up to date with `main`:
   format, clippy, tests, security audit, docs and doctests, product group plugin tests,
-  the pull request title check, and the oracle suites (AAS, SD-JWT, DID, JSON-LD, GS1,
-  JAdES).
+  every feature combination, the pull request title check, and the oracle suites (AAS,
+  SD-JWT, DID, JSON-LD, GS1, JAdES, and VC-JOSE-COSE with the W3C test suite).
 - No force pushes and no deletion.
 
 With one maintainer, no approving review is required; the checks are the gate.

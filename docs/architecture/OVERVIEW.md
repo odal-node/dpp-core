@@ -47,7 +47,7 @@ stateDiagram-v2
 | `active` to `suspended` | A stated reason (recall, investigation and so on) | Signature kept; a resolver answers 410 |
 | `active` to `superseded` | A published successor whose `supersedes_id` points back | The old record stays readable |
 | `active` or `suspended` to `deactivated` | End of life (recycled, destroyed under a derogation, exported, lost) | Terminal; the record is kept |
-| `draft`, `active` or `suspended` to `retired` | Irreversible | A published record is kept until `retentionUntil`, computed at publish from the instrument bindings. A draft retired before publishing has no `retentionUntil` |
+| `draft`, `active` or `suspended` to `retired` | Irreversible | A published record is kept until `retentionUntil`, which the host sets before it publishes ([PUBLISHING.md](PUBLISHING.md)). A draft retired before publishing may have none |
 
 `retired`, `superseded` and `deactivated` are terminal. Your application records every
 transition; audit storage is its concern, not the domain's.
@@ -66,7 +66,7 @@ is not written here as though it were settled.
 ## 3. Data flow
 
 ```text
-WRITE PATH
+WRITE PATH (PUBLISHING.md has each step with its call)
 1. Manufacturer submits product data (JSON or CSV)
 2. Data validated against the product group's JSON Schema (VersionedSchemaRegistry)
 3. Compliance checks run through ComplianceRegistry (Wasm plugin or passthrough)
@@ -144,9 +144,9 @@ ComplianceRegistry
 and returns `PassthroughNoValidation` for every product group. A real determination (the
 recycled shares of the Battery Regulation, the CE marking of a toy)
 comes from the Wasm product group plugins, through a plugin-backed registry in a host. A
-computed determination passes through
-`gate_determination(catalog.is_in_force(product_group), …)`, so a provisional product
-group can never produce a binding `Compliant` or `NonCompliant`. See
+computed determination passes through `gate_determination(in_force, …)`, where `in_force` is
+whether `InstrumentCatalog::determinable_for(product_group)` returns any act, so a provisional
+product group can never produce a binding `Compliant` or `NonCompliant`. See
 [PLUGIN-HOST.md](PLUGIN-HOST.md).
 
 The trait is a technical extension point. Open Wasm plugins, a host's calculators or
@@ -221,7 +221,7 @@ trait SealPort              // eIDAS qualified electronic seal (ESPR Art. 13)
 
 `PassportRepository`, `IdentityPort`, `BackupCopyPort`, `ArchivedVersionPort`,
 `PersonalDataPort`, `RegistrySyncPort` and `SealPort` are `async`. The compliance and
-plugin traits are synchronous, because they must work in `no_std` and `wasm32` contexts.
+plugin traits are synchronous, because an assessment is a calculation: it waits for nothing.
 
 `dpp-vc` provides `LocalIdentityService`, an `IdentityPort` implementation backed by
 `dpp-crypto`'s local `KeyStore`. Implementing the remaining traits against your own

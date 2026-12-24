@@ -75,6 +75,61 @@ let credential = CredentialBuilder::new(
 A runnable version covering issuance and transfer is in
 [`examples/credential_and_transfer.rs`](examples/credential_and_transfer.rs).
 
+## Check an access credential
+
+Three questions, and a reader sees more than the public only when all three are answered
+with yes:
+
+1. **Did the issuer sign it?** `authenticate_access_credential` checks the token against the
+   issuer's DID document.
+2. **Do you trust that issuer for this audience?** Anybody with a domain can sign a
+   credential. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
+3. **Is it valid now, for this product group, and not revoked?**
+
+`verify_credential_with_revocation_and_trust` answers 2 and 3. It does **not** check the
+signature, and neither does any other `verify_credential_*` function that takes a
+`DppAccessCredential`: call `authenticate_access_credential` first.
+
+```rust
+use chrono::{DateTime, Utc};
+use dpp_domain::Audience;
+use dpp_vc::credential::{
+    StaticTrustedIssuers, VerificationResult, authenticate_access_credential,
+    verify_credential_with_revocation_and_trust,
+};
+use dpp_vc::status_list::StatusList;
+use serde_json::Value;
+
+/// What the holder of `token` may see of a battery passport.
+fn audience_of(
+    token: &str,
+    issuer_did_document: &Value,
+    trusted: &StaticTrustedIssuers,
+    status_list: Option<&StatusList>,
+    now: DateTime<Utc>,
+) -> Audience {
+    let Ok(credential) = authenticate_access_credential(token, issuer_did_document) else {
+        return Audience::Public;
+    };
+    match verify_credential_with_revocation_and_trust(
+        &credential,
+        Some("battery"),
+        None,
+        now,
+        status_list,
+        trusted,
+    ) {
+        VerificationResult::Valid { audience, .. } => audience,
+        _ => Audience::Public,
+    }
+}
+```
+
+Your application fetches the DID document and the status list, and verifies the credential
+the list comes in. A credential that names a status list is refused when the list is missing
+or cannot answer for it (`RevocationIndeterminate`): a list that could not be fetched is not
+a list that says "not revoked".
+
 ## Issuer keys: Ed25519 and the EC curves
 
 An issuer's signing key can be Ed25519, signing JWS with `EdDSA`, or an EC key on
@@ -311,6 +366,7 @@ Four more are the COSE form's:
 |---|---|
 | `dpp-domain` | Provides `Audience`, `Disclosure`, `PassportId` and `IdentityPort`; required |
 | `dpp-crypto` | Provides JWS signing and verification and the keystore; required |
+| `dpp-vocab` | Holds the record of every external vocabulary the JSON-LD context uses; required |
 
 The HTTP surface that issues and verifies these credentials is not part of this
 workspace; it belongs to your application. Everything below that

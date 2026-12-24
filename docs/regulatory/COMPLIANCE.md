@@ -76,7 +76,7 @@ When an EU regulation or delegated act is published or amended:
 1. **Monitor:** follow publications on EUR-Lex and the JTC 24 mailing lists.
 2. **Assess:** open a GitHub issue labelled `regulatory` describing the change and its
    effect on schemas, domain types or compliance rules.
-3. **Implement:** create a new schema version (never modify an existing one) and update
+3. **Implement:** create a new schema version (see [below](#schema-immutability)) and update
    domain types if needed. Every change goes through the normal pull request process.
 4. **Document:** update the mapping tables here and add a CHANGELOG entry that cites the
    regulation.
@@ -84,20 +84,20 @@ When an EU regulation or delegated act is published or amended:
 
 ### Schema immutability
 
-Published schema versions are **never modified**. If a regulation changes requirements, a
-new version is created, so a passport validated against v1 stays valid against v1 after
-v2 is published.
+What a published schema version accepts, and who may see each of its fields, **never
+changes**. If a regulation changes requirements, a new version is created, so a passport
+validated against v1 stays valid against v1 after v2 is published.
+`scripts/schema-freeze-check.sh` refuses a change to a version that a release tag holds.
 
-**When a citation in a published version turns out to be wrong**, that version keeps it
-and the correction is recorded as a known erratum in the module documentation of
-`dpp_domain::schemas`, beside the table that embeds the versions, so it reaches a reader
-who vendored the crate from crates.io and has nothing else to consult. Three are recorded
-today: `battery/v2.0.0`'s "Annex XIII §6", `battery/v2.6.0`'s Art. 13(4) marking
+**Its prose is the exception** (`title`, `description`, `$comment`, `examples`): nothing
+branches on it, so a wrong description is corrected in place and the CHANGELOG says so.
+Three wrong citations were left in their versions instead, and are recorded as known errata
+in the module documentation of `dpp_domain::schemas`, beside the table that embeds the
+versions, where a reader who vendored the crate finds them: `battery/v2.0.0`'s "Annex XIII §6", `battery/v2.6.0`'s Art. 13(4) marking
 citations, and the `textile` `allergens` description in v1.1.0 and v1.2.0.
 
-> **Errata cover field descriptions only.** A wrong *constant*, threshold or enumerated
-> category is not an erratum. It is a defect that needs a new schema version, because
-> something branches on it.
+> **This covers descriptions only.** A wrong *constant*, threshold or enumerated category is
+> a defect that needs a new schema version, because something branches on it.
 
 ## Compliance architecture
 

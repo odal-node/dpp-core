@@ -130,7 +130,9 @@ against regression. Its header explains why that is not a conformity check.
 - **Link-type negotiation:** content negotiation returning different passport
   representations (JSON-LD, HTML, AAS) based on the `linkType` query parameter.
 - **AAS submodel mapping:** conversion of passport JSON to AAS SubmodelElement structures,
-  with this library's own semantics. No IDTA or Catena-X conformance is claimed.
+  with this library's own semantics. No conformance to an IDTA submodel template or to
+  Catena-X is claimed. What is claimed for the metamodel is in
+  [`STANDARDS.md`](../architecture/STANDARDS.md).
 
 ## Unique identifier: ISO/IEC 15459 (Battery Regulation Art. 77(3))
 
@@ -322,8 +324,9 @@ oracle suites in their own workflows.
    the fetch are in [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,
-   failing closed on an index the list cannot answer. Fetching the status list credential
-   needs an HTTP client, so your application supplies the list.
+   failing closed on an index the list cannot answer. A Token Status List, which an SD-JWT VC
+   may name, is read by `dpp_vc::token_status_list`. Fetching either list needs an HTTP
+   client, so your application supplies it.
 3. **Schema hot-reload** is implemented, but the file-watching trigger lives in your
    application.
 4. **Wasm plugins** are outside the Cargo workspace. `just check` still formats, lints and

@@ -93,7 +93,7 @@ import graph, not a judgement about what each module does.
 | `catalog` | 3 | `ProductGroupCatalog`: identity, scope, schema versions, disclosure classes, plugin binding. It carries **no law** |
 | `credential` | 2 | The W3C Verifiable Credential 2.0 envelope that binds a passport to its signed payload |
 | `compliance` | 2 | The determination value objects: `ComplianceResult`, its findings, status and error |
-| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2 rather than 3 because `Passport::redact` takes an `Audience`, so the vocabulary cannot sit with the policy that filters by it |
+| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
 | `document` | 2 | `DocumentReference`: a typed pointer to a document (link, media type, optional title) that any product group can use |
 | `eol` | 5 | End-of-life declarations, and the derogation a destruction the Art. 25 ban reaches must cite |
 | `field_error` | 2 | `FieldError` and `ValidationErrors`: the per-field detail of a validation failure. Split from `error` because the two sit at different levels, and holding them together was a cycle |
@@ -189,8 +189,8 @@ Traits an application implements against its own infrastructure:
 | `RegistrySyncPort` | yes | EU registry registration and status sync |
 | `SealPort` | yes | eIDAS qualified electronic seal (ESPR Art. 13, eIDAS 910/2014) |
 
-The async traits use `async-trait`. The sync traits are plain Rust traits, compatible
-with `no_std` and `wasm32`.
+The async traits use `async-trait`. The sync traits are plain Rust traits. Both compile for
+`wasm32`.
 
 `dpp-vc` provides `LocalIdentityService`, an `IdentityPort` implementation backed by
 `dpp-crypto`'s local `KeyStore`.
@@ -262,11 +262,22 @@ validation evidence are supplied by the caller, and the module does not validate
 ## dpp-registry: EU registry interface
 
 Data types for the EU Digital Product Passport registry (ESPR Article 13).
-`wasm32`-safe: no I/O, no HTTP, no async runtime. It contains wire-format types
-(`RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `StatusResponse`,
-`TransferNotification`), the identifier structs (`ProductIdentifier`,
-`OperatorIdentifier`, `FacilityIdentifier`, `ProductItemIdentifier`), error types, and
-`RegistryEndpoint` with sandbox and production presets.
+`wasm32`-safe: no I/O, no HTTP, no async runtime. It contains:
+
+- what the Commission's published API documents define: the routes and headers (`endpoint`),
+  the body of a registration or a correction (`SubmissionRequest`), and the replies
+  (`AcceptedOperation`, then `RegistryTask` and `RegistryTaskItem`);
+- the registration data of one passport (`RegistrationPayload`), which holds more than that
+  body, with the check that it agrees with the passport (`check_coherence`);
+- the identifier structs (`ProductIdentifier`, `OperatorIdentifier`, `FacilityIdentifier`,
+  `ProductItemIdentifier`), the error types, and `RegistryEndpoint` with sandbox and
+  production presets;
+- `semantic::project_battery`, which writes a battery passport in the Commission's battery
+  model and lists every element it leaves out, with the reason.
+
+`RegistryBasis` says of each wire detail whether it is published or this crate's own.
+[COMPLIANCE.md](../regulatory/COMPLIANCE.md#eu-registry-readiness) has the account of what is
+settled and what is open.
 
 The port trait (`RegistrySyncPort`) and its stub implementation (`GhostRegistrySync`)
 live in `dpp_domain::ports::registry_sync`, not here. A host implements the port with an
@@ -350,10 +361,11 @@ through the generic projection, because a hand-written mapper asserts an AAS sub
 template that no standards body has ratified. A CI test fails the build if a provisional
 product group gains a typed mapper.
 
-**AAS-shaped output with our own semantics.** Every emitted `semanticId` is either
+**The metamodel's shape with our own semantics.** Every emitted `semanticId` is either
 `urn:odal-node:*` or carries a provenance record naming who verified it against the
 authority's published source, and a test enforces this. The crate emits no third-party
-identifiers today, so no IDTA conformance is claimed.
+identifiers today, so no conformance to a published submodel template is claimed. What is
+claimed is the shape of the Environment, in the scope [STANDARDS.md](STANDARDS.md) states.
 
 ---
 

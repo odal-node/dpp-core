@@ -56,15 +56,18 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **The repairability class is that of the index itself, and not of one rounded to two decimals.**
   Annex IV point 5 of Regulation (EU) 2023/1669 gives a formula and no rounding, and Annex II Table 4
-  sorts its result, so an index of 3,996 is class B. It was class A: the calculator rounded first, and
+  sorts its result, so an index of 3.996 is class B. It was class A: the calculator rounded first, and
   named a point 5.4 the act does not have. The index is added up in whole numbers, so a value a class
   begins at is on the right side of it. Fasteners, software updates and repair information accept 1, 3
   and 5 only, the scores the act gives them. `repairability_index::calculate` takes an
   `AssessmentClock`, refuses a date before the act applies, and returns a `receipt` as the other
-  calculators do. **Migration:** pass the clock, and round the index where it is shown. (#887)
+  calculators do. `RepairabilityIndexResult` no longer implements `PartialEq`, since its receipt
+  does not. **Migration:** pass the clock, round the index where it is shown, and compare the
+  members you mean. (#887)
 
 - **A battery chemistry this build does not know keeps its name.** `BatteryChemistry::Other` holds the
-  declared text, and `wire_str` takes `&self`. Until now the text was lost, and the passport was
+  declared text, so `wire_str` returns a `&str` borrowed from the value, where it returned a
+  `&'static str`, and is no longer `const`. Until now the text was lost, and the passport was
   written back as `Other`. `ProjectionError::UnmappedChemistry` names it in `code`. **Migration:** match
   on `Other(_)`. (#887)
 
@@ -226,9 +229,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `sparePartsDocument` (restricted) beside `componentPartNumbers` and `sparePartsContacts`, and
   `detailedComposition` (restricted) beside the structured material arrays. `safetyMeasures`
   and `testReportResults` are now superseded: they keep their type and their class and still
-  read. `wasteBatteryInformation` is never read as any one of the ten items. No new text member
-  records a language. Each Annex XIII point is owed once in the content table. The table drops
-  the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
+  read. `wasteBatteryInformation` is never read as any one of the ten items. The ten items and
+  `detailedComposition` are keyed by language (see the entry on that). Each Annex XIII point is
+  owed once in the content table. The table drops the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
   `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
   a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
   `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
@@ -323,10 +326,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   fallback recognises `http://`, `https://` and `mailto:` in any letter case, as URI schemes are
   case-insensitive, and emits the value as stated. The `website` takes its scheme in any
   letter case, as RFC 3986 section 3.1 has an implementation accept it, because it is
-  followed and never compared; identifiers keep the lower-case form. (#829)
-  **Migration:** add
+  followed and never compared; identifiers keep the lower-case form. **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
-  literals. (#824)
+  literals. (#824, #829)
 
 - **`FacilitySnapshot` gains `locality` and `region`, so a place of manufacture is not a text
   convention.** Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
@@ -453,7 +455,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   no error, after a rollback or during a rolling upgrade. `Passport::from_stored` now compares the
   document with what it would write back and records the difference in the new field
   `Passport::left_out`: a key at any depth, and a value read as `Other` because this build does not
-  know it, such as a new battery chemistry. `Passport::transition_to` refuses to publish such a
+  know it, such as a new life-cycle stage of a carbon footprint. `Passport::transition_to` refuses to publish such a
   passport, and the default `PassportRepository::patch_fields` refuses to change it, with the new
   `DppError::LeftOut`, which names every key and value as a JSON pointer. Suspending or retiring it
   stays possible. The field is not serialised, and a newer document read in full can be saved.
@@ -462,9 +464,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   passport. A build without this check must not write to a store that a newer one has used. (#863)
 
 - **A plugin says itself whose it is.** `PluginIdentity` gains `license`, `author` and `homepage`,
-  and `DppProductGroupPlugin::meta` no longer fills them in. Until now every plugin, a third party's
+  and `DppProductGroupPlugin` no longer fills them in. Until now every plugin, a third party's
   too, was described as written by Odal Node, under Apache-2.0, with this repository as its
-  homepage. `PluginMeta::author` is a `String`, no longer an `Option`. **Migration:** state the
+  homepage. A host reads them from `PluginDescriptor`, where `author` is a `String` and no longer an
+  `Option` (see the entry on the descriptor). **Migration:** state the
   three in `plugin_identity`, for example as `env!("CARGO_PKG_LICENSE")`, `env!("CARGO_PKG_AUTHORS")`
   and `Some(env!("CARGO_PKG_HOMEPAGE"))`, which read them from the plugin's `Cargo.toml`. (#875)
 
@@ -497,7 +500,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   cannot be read and one that exports the contract twice in the host's major version, each with its
   own `PluginRefusal`. Until now a plugin was asked by running
   it, and one that described itself in terms this build does not know gave an answer that could not
-  be read. `check_compatibility`, `CompatibilityStatus` and `AbiVersion` are removed.
+  be read. `check_compatibility`, `CompatibilityStatus`, `AbiVersion`, `ABI_VERSION_MAJOR`
+  and `ABI_VERSION_MINOR` are removed, and `ContractVersion::CURRENT` is the version of this build.
   **Migration:** call `check_contract` with the component's import and export names, then
   `PluginDescriptor::check_product_group` and `check_schema_version`. (#876)
 
@@ -679,7 +683,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
   can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
-  names, and carries no language. The `url` is a locator and is checked with
+  names. Its optional `integrity` and `language` have entries of their own. The `url` is a locator and is checked with
   `check_web_locator`: an absolute `http` or `https` URL with a host, in printable ASCII, the
   scheme in any letter case. The media type is stored as the operator declares it, and is never
   fetched and never guessed from the extension of the link. A blank title is refused. The checks
@@ -730,7 +734,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array. (#844)
 
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
-  chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
+  chemical symbols and the detailed composition.** The keys, and why each sits beside
   an earlier key and not in its place, are under Breaking. Every new property carries
   `x-disclosure`, the schema and the type are checked against each other by the schema
   parity tests, and a pass-through lens reads a v2.11.0 document forward. The schema and the
@@ -772,8 +776,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   nothing in a passport shows that. The self-discharge series is read as recorded, in the order
   it was written. Each of these is voluntary beside the member that carries the point, or has
   no existing member to carry it, and no requirement row is added. The AAS battery submodel
-  projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
-  health, the use history and the harmful events where they were, not projected.
+  projects `remainingUsableEnergyKwh` with the other measured figures, the state of health, and the
+  harmful events as part of the expected lifetime. The use history is not projected.
   (#788, #804, #811, #817)
 
   The same schema also adds model-level values, every one optional and none derived.
@@ -838,8 +842,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `resourceTitle` from the title. A passport that states only the superseded bare reference
   leaves the element out, with the reason, and no content type is invented. `chemicalSymbol`
   lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
-  and the detailed composition stay out, each with the reason that the model keys them by
-  language and core records none. (#787, #810, #825)
+  and the detailed composition are emitted as the model's language maps (see the entry on the
+  battery's language-keyed text). (#787, #810, #825)
 
   It also emits what the individual-battery tier now stores. `selfDischargingRateSet` is the
   dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
@@ -871,9 +875,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and is no longer inferred from the text of `markingInformation`: stated as applied it is
   `true`, and not stated, or stated as not applied, it is left out, with a reason for each.
   The Commission's model names no carbon footprint element, so a stored declaration, class or
-  figure is neither emitted nor listed as omitted. The oracle's observations are unchanged: 6 of
-  the 12 projected documents are valid under the Commission's schemas and 6 conform to its
-  shapes, and every one of them judges the passport node. (#804, #818, #819)
+  figure is neither emitted nor listed as omitted. All 12 projected
+  documents are valid under the Commission's schemas and conform to its shapes, and every one of
+  them judges the passport node. (#804, #818, #819)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
@@ -918,8 +922,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   Regulation (EU) 2023/1542, and a passport that states another level is refused. Portable
   and starting-lighting-ignition batteries have no subgroup and are refused, as is a
   chemistry, country or critical raw material that has no concept in the Commission's code
-  lists. Language-keyed text and typed resources are left out until core holds them in a
-  form the model accepts. A figure that is not a finite number and a cycle lifetime of
+  lists. Text keyed by language and typed resources are emitted where the passport holds
+  them in that form, and a text it states only as plain text is left out. A figure that is not a finite number and a cycle lifetime of
   zero, which the model cannot hold, are listed as omitted, and so is each member of the
   manufacturer and battery identification that the passport leaves out. (#803)
 
@@ -946,13 +950,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   applies from 23 September 2029. The weight ranges of surfactants are those of Annex V of that act, not
   Annex VII. Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
 
-- **The AAS export states everything an audience may see.** Textile left out twelve fields, electronics
+- **The AAS export no longer drops what an audience may see.** Textile left out twelve fields, electronics
   four, the manufacturer eight and every group its facility; a battery its expected lifetime and its
   state of health. The unsold-goods export did not say that a figure is an estimate, that the weight
   includes packaging, how the goods were treated, why in detail, or for which undertakings. A typed
   mapper now adds each field it does not write by hand, and a test compares every group with what its
   audience is shown. A blank serial or batch is no element, and members whose name cannot be an
-  `idShort`, as in an identifier of an unknown scheme, are kept as text in `otherMembers`. (#886)
+  `idShort`, as in an identifier of an unknown scheme, are kept as text in `otherMembers`. A battery's
+  documents, contacts, use history and two legacy figures stay out on purpose, because they are not
+  technical data. (#886)
 
 - **Plugins refuse what their schema refuses.** Construction, detergent, furniture, steel and toy took
   any text where the schema lists values, and textile a fibre without a name. A homepage left out of
