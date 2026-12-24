@@ -44,6 +44,9 @@ The item-by-item account, settled and open, is the EU Registry Readiness section
 - You implement `RegistrySyncPort` and need the request and response types.
 - You model passport registration and transfer-notification payloads for the EU
   registry.
+- You need a battery passport in the Commission's battery model.
+  `semantic::project_battery` writes one document per access level, never fills in a value
+  the passport does not state, and lists every element it leaves out with the reason.
 
 ## Example
 

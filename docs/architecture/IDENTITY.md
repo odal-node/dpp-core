@@ -235,7 +235,7 @@ entry over it.
 Rotation is the backend's. Archiving the old key and installing the new one is one write,
 so a crash leaves the old state or the new one, and a compromise revokes every copy of the
 key in that write. How a backend is opened, and the file store's lock, integrity tag and
-upgrade path, are not part of the trait. `MemoryKeyStore`, behind the `test-utils`
+upgrade path ([KEY-STORE.md](KEY-STORE.md)), are not part of the trait. `MemoryKeyStore`, behind the `test-utils`
 feature, is a second backend, and the signing, rotation and DID-document tests run
 against it as well as the file.
 
@@ -384,8 +384,9 @@ from: `build_qr_url` returns `None` for it, and the caller chooses the carrier.
 - `resolver_base` is deployment configuration. An operator sets it to their **own
   domain**, so the printed label carries the same trust root as their `did:web`
   identity.
-- The GTIN and identifier come from the **verified** passport fields. The URI is built
-  only after the JWS checks out, never from a stored `qrCodeUrl` value.
+- The GTIN and identifier come from the passport's own fields, never from a stored
+  `qrCodeUrl` value. Before you print a label for a published passport, check its JWS. The
+  first label is built before signing, because `qrCodeUrl` is part of what is signed.
 - What follows the GTIN is `Passport::carrier_qualifier`, chosen by the passport's
   `granularity`. A GTIN with AI 21 is a serialised GTIN, which GS1 defines as identifying
   **one individual** item, so a model-level or batch-level carrier, printed on every unit

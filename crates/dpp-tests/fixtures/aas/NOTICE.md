@@ -126,7 +126,7 @@ composes and the shell does not) for several releases, and no schema gate could
 ever have reported it. What rejects such a document is a strict AAS loader, not a
 validator.
 
-`the_shell_carries_no_member_outside_the_metamodel` is the separate gate for
+`no_element_carries_a_member_outside_the_metamodel` is the separate gate for
 that class of defect. It checks emitted members against the class's own member
 set, derived from these files by following the `allOf`/`$ref` inheritance chain.
 Upgrading revisions would not have helped: 3.0, 3.1 and 3.2 all accept the extra

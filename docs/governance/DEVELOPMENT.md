@@ -13,7 +13,7 @@ The development workflow, CI requirements and code review expectations for `dpp-
 - **cargo-audit** and **cargo-deny:** dependency advisories, licences, bans and sources.
   `just check` runs both (`cargo install cargo-audit cargo-deny`).
 - **`wasm32-unknown-unknown` target:** only for plugin builds and for `just wasm-build`,
-  which `just ci` runs on `dpp-domain` and `dpp-registry`
+  which `just ci` runs on `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas`
   (`rustup target add wasm32-unknown-unknown`).
 
 Optional:
@@ -77,8 +77,8 @@ conventions and release tagging are in [GIT-STRATEGY.md](GIT-STRATEGY.md).
 2. **One logical change per pull request.** Split unrelated changes.
 3. **Sign off every commit** with a `Signed-off-by:` line (`git commit -s`).
 4. **CI passes** before merge.
-5. **Respond to review feedback**, or explain why you disagree. Unresolved threads block
-   merging.
+5. **Respond to review feedback**, or explain why you disagree. GitHub does
+   not block a merge on an open thread, so check for them.
 
 ### Pull request titles
 

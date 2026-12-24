@@ -270,6 +270,9 @@ conventions and the pull request flow.
   [DATA-MODEL.md](docs/architecture/DATA-MODEL.md),
   [IDENTITY.md](docs/architecture/IDENTITY.md),
   [PLUGIN-HOST.md](docs/architecture/PLUGIN-HOST.md).
+- **In practice:** [PUBLISHING.md](docs/architecture/PUBLISHING.md) takes product data to
+  a signed passport, step by step; [KEY-STORE.md](docs/architecture/KEY-STORE.md) covers
+  the file with your signing keys, its back-up and its loss.
 - **Regulation:** [COMPLIANCE.md](docs/regulatory/COMPLIANCE.md) maps code to law,
   article by article; [CONFORMITY.md](docs/regulatory/CONFORMITY.md) is the
   alignment statement for assessment bodies.

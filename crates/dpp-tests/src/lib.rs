@@ -9,3 +9,15 @@
 //! --workspace` and CI.
 
 pub mod fixtures;
+
+/// Compiles and runs the example of `docs/architecture/PUBLISHING.md`.
+///
+/// It goes through four crates, so no crate that is published can hold it as its own.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/architecture/PUBLISHING.md")]
+struct PublishingGuide;
+
+/// Compiles and runs the example of `docs/architecture/KEY-STORE.md`.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/architecture/KEY-STORE.md")]
+struct KeyStoreGuide;

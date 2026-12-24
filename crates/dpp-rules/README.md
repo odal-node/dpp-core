@@ -89,7 +89,7 @@ A few files are scaffolding without rules yet (`common::units`, `textiles::care`
 
 | Rule | Why |
 |---|---|
-| `#![no_std]` + `alloc` in the default build | Wasm plugins use this crate, and `std` is unavailable to them |
+| `#![no_std]` + `alloc` in the default build | Wasm plugins use this crate, and it brings nothing with it into their file |
 | No non-optional `[dependencies]` | Any dependency here becomes a dependency of every plugin |
 | Borrowed primitive inputs | Callers adapt their own types; this crate depends on neither `dpp-domain` structs nor `serde_json::Value` |
 | One implementation per rule | The only acceptable duplication is a `pub use` re-export in `lib.rs` |

@@ -35,10 +35,10 @@
 //! The lower-level [`map_dpp_to_aas_submodel`] remains available as a generic
 //! JSON-to-submodel escape hatch.
 //!
-//! # This crate emits identifiers, not conformance
+//! # This crate emits identifiers, not conformance to a template
 //!
-//! Producing AAS-shaped output is not the same as conforming to an IDTA
-//! specification, and nothing here should be described as IDTA-conformant.
+//! The output has the shape of the metamodel. It follows no published IDTA submodel
+//! template, and nothing here should be described as an IDTA-conformant submodel.
 //!
 //! Every `semanticId` emitted is either in the `urn:odal-node:` namespace — our
 //! own concept, honestly named — or is a term the

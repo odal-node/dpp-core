@@ -22,7 +22,9 @@ outside its scope. The API reference for each crate is on [docs.rs](https://docs
 | Where does a new file go, and what checks it? | [architecture/CODE-LAYOUT.md](architecture/CODE-LAYOUT.md) |
 | Can I change a struct that is already stored somewhere? | [architecture/PERSISTED-SHAPES.md](architecture/PERSISTED-SHAPES.md): the one place where a pre-1.0 breaking change is not free |
 | Which port traits exist, and who implements them? | [architecture/PORTS.md](architecture/PORTS.md) |
+| In which order do I validate, assess, label, publish and sign a passport? | [architecture/PUBLISHING.md](architecture/PUBLISHING.md): the steps, with an example the test suite runs |
 | How do identity, signing and Verifiable Credentials work? | [architecture/IDENTITY.md](architecture/IDENTITY.md) |
+| What is in the key store file, how do I back it up, and what if a key is lost? | [architecture/KEY-STORE.md](architecture/KEY-STORE.md) |
 | How do product group plugins run in a sandbox? | [architecture/PLUGIN-HOST.md](architecture/PLUGIN-HOST.md) |
 | How do passports link to their components and predecessors? | [architecture/PRODUCT-LINEAGE.md](architecture/PRODUCT-LINEAGE.md): the bill-of-materials and second-life model, all five phases implemented |
 | Which acts apply to a product group, and from when? | [architecture/DATA-MODEL.md](architecture/DATA-MODEL.md) §3.5: the instrument catalog, and why applicable law is a set |
