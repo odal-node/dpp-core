@@ -3,7 +3,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::finding::{LintFinding, lint_product_group_data};
+use super::dispatch::lint_product_group_data;
+use super::finding::LintFinding;
 use crate::product_group::ProductGroupData;
 
 /// The result of running the plausibility lint pack against a passport's

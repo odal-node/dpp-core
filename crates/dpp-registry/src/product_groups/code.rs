@@ -8,6 +8,12 @@ use dpp_domain::ProductGroup;
 /// defines a submission for.
 pub const PRODUCT_GROUP_BATTERIES: &str = "BATTERIES";
 
+/// Whether a submission for the group with this registry code has to name the sub-group.
+/// The *DPP Registry Service API* 2.0.0 asks it of batteries.
+pub(crate) fn needs_sub_group(code: &str) -> bool {
+    code == PRODUCT_GROUP_BATTERIES
+}
+
 /// The registry's code for `group`, or `None` where none is known.
 ///
 /// `None` is not a code to fall back from. The published submission request is

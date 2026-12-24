@@ -27,5 +27,5 @@ mod identifier_paths;
 mod integer_reads;
 mod parity;
 mod planted;
-mod samples;
+pub(super) mod samples;
 mod shipped;

@@ -2,10 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::identifier::ProductIdentifier;
-use crate::product_group::payload::ProductGroupPayload;
-
 use super::common::SvhcSubstance;
+use super::common::cross_field::{country_error, svhc_error};
+use crate::field_error::FieldError;
+use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
+use crate::product_group::payload::ProductGroupPayload;
 
 /// A single fibre entry in a textile product's composition list.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -169,7 +171,50 @@ pub struct TextileData {
     pub pef_score: Option<f64>,
 }
 
+/// Validate a textile fibre composition list. Delegates to [`dpp_rules`].
+pub fn validate_fibre_composition(fibres: &[FibreEntry]) -> Result<(), String> {
+    let inputs: Vec<dpp_rules::FibreInput<'_>> = fibres
+        .iter()
+        .map(|f| dpp_rules::FibreInput {
+            fibre: &f.fibre,
+            pct: f.pct,
+            country_of_origin: f.country_of_origin.as_deref(),
+        })
+        .collect();
+    dpp_rules::validate_fibre_composition(&inputs)
+}
+
 impl ProductGroupPayload for TextileData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        let mut errors: Vec<FieldError> = country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect();
+        if let Err(message) = validate_fibre_composition(&self.fibre_composition) {
+            errors.push(FieldError {
+                field: "/fibreComposition".to_owned(),
+                message,
+            });
+        }
+        if let Some(country) = &self.country_of_raw_material_origin {
+            errors.extend(country_error("countryOfRawMaterialOrigin", country));
+        }
+        errors.extend(svhc_error(self.svhc_substances.as_deref()));
+        if let Some(ds) = self.durability_score
+            && !(0.0..=10.0).contains(&ds)
+        {
+            errors.push(FieldError {
+                field: "/durabilityScore".to_owned(),
+                message: format!("durability_score {ds} must be 0.0–10.0"),
+            });
+        }
+        errors
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

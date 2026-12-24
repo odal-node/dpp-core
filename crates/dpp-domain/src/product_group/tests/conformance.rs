@@ -26,7 +26,7 @@ fn sample_steel_data() -> ProductGroupData {
         recycled_scrap_content_pct: 35.0,
         product_category: "flat".into(),
         country_of_origin: "DE".into(),
-        production_route: ProductionRoute::ElectricArc,
+        production_route: SteelProductionRoute::ElectricArc,
         annual_production_tonnes: None,
     })
 }
@@ -37,7 +37,7 @@ fn sample_aluminium_data() -> ProductGroupData {
             crate::Gtin::parse("09506000134352").unwrap(),
         ),
         alloy_grade: "6xxx".into(),
-        production_route: ProductionRoute::SecondaryRecycled,
+        production_route: AluminiumProductionRoute::SecondaryRecycled,
         co2e_per_tonne_kg: 1200.0,
         recycled_content_pct: 60.0,
         country_of_origin: "DE".into(),

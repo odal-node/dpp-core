@@ -53,6 +53,8 @@ pub const REPAIRABILITY: &str = "urn:odal-node:aas:submodel-template:repairabili
 pub const DIGITAL_PRODUCT_PASSPORT: &str =
     "urn:odal-node:aas:submodel-template:digital-product-passport:1.0";
 
+// A product group's own template is in that group's file, with its version.
+
 // ── Properties ───────────────────────────────────────────────────────────────
 // The semanticId of an individual SubmodelElement.
 
@@ -67,50 +69,6 @@ pub const CO2E_PER_UNIT: &str = "urn:odal-node:aas:property:co2e-per-unit:1.0";
 
 /// Overall repairability index property (EN 45554 scale).
 pub const REPAIRABILITY_SCORE: &str = "urn:odal-node:aas:property:repairability-score:1.0";
-
-// The Catena-X Battery Pass aspect model is a candidate here; its
-// correspondence to this submodel's field set is not yet established. See
-// the `catena-x-battery-pass` vocabulary record in `dpp-vocab`.
-/// Odal Node battery technical data template.
-pub const BATTERY_TECHNICAL_DATA: &str =
-    "urn:odal-node:aas:submodel-template:battery-technical-data:1.0";
-
-/// Odal Node textile material declaration template.
-/// Will be replaced when IDTA publishes an official textile submodel template.
-pub const TEXTILE_MATERIAL: &str = "urn:odal-node:aas:submodel-template:textile-material:1.0";
-
-/// Odal Node electronics product data template.
-/// Will be replaced when IDTA publishes an official electronics submodel template.
-pub const ELECTRONICS_PRODUCT_DATA: &str =
-    "urn:odal-node:aas:submodel-template:electronics-product-data:1.0";
-
-// ⚠️ COMPLIANCE-PIN PENDING (watchlist 🟠): All odal-node URNs below are
-// placeholders. Replace with official IDTA URNs when templates are published.
-
-/// Odal Node steel product data template (EU ESPR carbon intensity).
-pub const STEEL_PRODUCT_DATA: &str = "urn:odal-node:aas:submodel-template:steel-product-data:1.0";
-
-/// Odal Node construction product data template (EU CPR 2024/3110).
-pub const CONSTRUCTION_PRODUCT_DATA: &str =
-    "urn:odal-node:aas:submodel-template:construction-product-data:1.0";
-
-/// Odal Node tyre product data template (EU Regulation 2020/740).
-pub const TYRE_PRODUCT_DATA: &str = "urn:odal-node:aas:submodel-template:tyre-product-data:1.0";
-
-/// Odal Node toy product data template (EU 2025/2509).
-pub const TOY_PRODUCT_DATA: &str = "urn:odal-node:aas:submodel-template:toy-product-data:1.0";
-
-/// Odal Node aluminium product data template (EU ESPR Working Plan 2025-2030, CBAM-aligned).
-pub const ALUMINIUM_PRODUCT_DATA: &str =
-    "urn:odal-node:aas:submodel-template:aluminium-product-data:1.0";
-
-/// Odal Node furniture product data template (EU ESPR Working Plan 2025-2030).
-pub const FURNITURE_PRODUCT_DATA: &str =
-    "urn:odal-node:aas:submodel-template:furniture-product-data:1.0";
-
-/// Odal Node detergent product data template (EU 2026/405).
-pub const DETERGENT_PRODUCT_DATA: &str =
-    "urn:odal-node:aas:submodel-template:detergent-product-data:1.0";
 
 /// Odal Node unsold goods report template (EU ESPR Arts. 24–25). Used by the
 /// disclosure export, not by a product group.

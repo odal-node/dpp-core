@@ -88,6 +88,7 @@
 //! any of this binds it ([`exemption`]): this crate holds neither its headcount nor
 //! its turnover, so the host says.
 
+mod adapters;
 pub mod aggregation;
 pub mod annex_i;
 mod apportion;
@@ -117,6 +118,7 @@ pub mod weight;
 mod tests;
 
 pub use crate::identifier::{CnCategory, CnCategoryError};
+pub use adapters::{unsold_goods_annex_vii_heading, unsold_goods_cn_depth_is_correct};
 pub use aggregation::{Aggregation, LineDescriptions, aggregate};
 pub use annex_i::{AnnexITable, annex_i_table};
 pub use ban::{DESTRUCTION_BAN_FROM, destruction_ban_applies};

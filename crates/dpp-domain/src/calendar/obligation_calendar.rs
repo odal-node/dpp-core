@@ -1,7 +1,7 @@
 //! [`ObligationCalendar`] — every dated obligation this build knows, in order.
 
 use chrono::NaiveDate;
-use dpp_rules::batteries::schedule::ScheduledChange;
+use dpp_rules::common::schedule::ScheduledChange;
 
 use super::{ObligationEvent, ObligationKind, ScheduleConflict};
 use crate::instrument::{DateBasis, Instrument, InstrumentCatalog, PassportObligation};

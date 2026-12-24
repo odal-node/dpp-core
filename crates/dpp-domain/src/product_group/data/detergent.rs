@@ -2,7 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::common::cross_field::country_error;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
 use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 
 /// A single surfactant ingredient in a detergent product.
@@ -53,7 +56,38 @@ pub struct DetergentData {
     pub biodegradable: Option<bool>,
 }
 
+/// Validate a detergent surfactant list. Delegates to [`dpp_rules`].
+pub fn validate_surfactants(surfactants: &[SurfactantEntry]) -> Result<(), String> {
+    let inputs: Vec<dpp_rules::SurfactantInput<'_>> = surfactants
+        .iter()
+        .map(|s| dpp_rules::SurfactantInput {
+            name: &s.name,
+            concentration_band: &s.concentration_band,
+            cas_number: s.cas_number.as_deref(),
+        })
+        .collect();
+    dpp_rules::validate_surfactants(&inputs)
+}
+
 impl ProductGroupPayload for DetergentData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        let mut errors: Vec<FieldError> = country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect();
+        if let Err(message) = validate_surfactants(&self.surfactants) {
+            errors.push(FieldError {
+                field: "/surfactants".to_owned(),
+                message,
+            });
+        }
+        errors
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

@@ -7,13 +7,15 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use super::super::common::cross_field::svhc_error;
+use super::super::common::{CriticalRawMaterial, SvhcSubstance};
 use super::index_scope_exclusion::IndexScopeExclusion;
 use super::repairability_index::RepairabilityIndexDeclaration;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
 use crate::product_group::repairability_score::RepairabilityScore;
 use crate::product_group::{DeviceType, EnergyEfficiencyClass, payload::ProductGroupPayload};
-
-use super::super::common::{CriticalRawMaterial, SvhcSubstance};
 
 /// Electronics product group data.
 ///
@@ -103,6 +105,16 @@ pub struct ElectronicsData {
 }
 
 impl ProductGroupPayload for ElectronicsData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        let svhc = svhc_error(self.svhc_substances.as_deref());
+        svhc.into_iter().collect()
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

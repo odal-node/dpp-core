@@ -2,8 +2,8 @@
 
 use alloc::vec::Vec;
 
-use crate::batteries::schedule::{ChangeKind, ScheduledChange};
 use crate::common::date::CalendarDate;
+use crate::common::schedule::{ChangeKind, ScheduledChange};
 
 // BOUNDARY-EXCEPTION(taxonomy): "Phase 1" and "Phase 2" are the two stages of
 // Regulation (EU) 2023/1542 Art. 8(2) and 8(3), with statutory dates — the

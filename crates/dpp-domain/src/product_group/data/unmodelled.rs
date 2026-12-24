@@ -1,10 +1,11 @@
 //! [`UnmodelledPayload`] — the data of a product group this build has no typed
 //! variant for.
 
-use crate::identifier::ProductIdentifier;
-use crate::product_group::ProductGroupPayload;
-
 use super::common::SvhcSubstance;
+use crate::field_error::FieldError;
+use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
+use crate::product_group::ProductGroupPayload;
 
 /// The payload of a product group this build has no typed variant for: the
 /// wire tag, the whole object as received, and the identifier it carries.
@@ -81,6 +82,16 @@ impl UnmodelledPayload {
 /// other three are named differently by each act, or not defined at all, so
 /// no key in an untyped object can be taken to mean them.
 impl ProductGroupPayload for UnmodelledPayload {
+    /// No rule can be asked of keys whose meaning is not known.
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        Vec::new()
+    }
+
+    /// What its act asks for is not known here.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// An untyped payload: no key in it can be taken to be an actor identifier, so
     /// none is named, as for the questions below.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {

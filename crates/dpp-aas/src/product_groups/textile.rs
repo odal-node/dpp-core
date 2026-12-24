@@ -3,7 +3,15 @@ use dpp_domain::TextileData;
 use crate::mapper::members_not_in;
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{double_property, string_property, svhc_substance_element};
-use crate::semantic_ids;
+use crate::templates::SubmodelTemplate;
+
+/// Odal Node textile material declaration template.
+/// Will be replaced when IDTA publishes an official textile submodel template.
+pub(super) const TEMPLATE: SubmodelTemplate = SubmodelTemplate {
+    product_group_key: "textile",
+    semantic_id: "urn:odal-node:aas:submodel-template:textile-material:1.0",
+    version: "1.0",
+};
 
 pub(super) fn build_textile_submodel(t: &TextileData, passport_id: &str) -> AasSubmodel {
     let mut elements = vec![
@@ -105,7 +113,7 @@ pub(super) fn build_textile_submodel(t: &TextileData, passport_id: &str) -> AasS
         id_short: "TextileMaterialDeclaration".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
-        semantic_id: Some(AasSemId::external(semantic_ids::TEXTILE_MATERIAL)),
+        semantic_id: Some(AasSemId::external(TEMPLATE.semantic_id)),
         submodel_elements: elements,
     }
 }

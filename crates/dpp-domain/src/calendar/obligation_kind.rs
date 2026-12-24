@@ -18,9 +18,9 @@ pub enum ObligationKind {
     Restriction,
 }
 
-impl From<dpp_rules::batteries::schedule::ChangeKind> for ObligationKind {
-    fn from(kind: dpp_rules::batteries::schedule::ChangeKind) -> Self {
-        use dpp_rules::batteries::schedule::ChangeKind;
+impl From<dpp_rules::common::schedule::ChangeKind> for ObligationKind {
+    fn from(kind: dpp_rules::common::schedule::ChangeKind) -> Self {
+        use dpp_rules::common::schedule::ChangeKind;
         match kind {
             ChangeKind::ContentRequirement => Self::ContentRequirement,
             ChangeKind::MinimumShare => Self::MinimumShare,

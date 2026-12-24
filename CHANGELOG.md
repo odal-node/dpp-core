@@ -15,6 +15,40 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **What belongs to one product group is in that group's own file.** Shared modules held rules of the
+  battery, the textile and others side by side, so a change for one group touched a file that all of
+  them depend on. Each group now answers for itself through `ProductGroupPayload`, and shared code only
+  asks. The trait gains two required methods: `cross_field_errors`, the rules between fields that a
+  schema cannot state, and `mandatory_content`, what the group's act has a passport state before its
+  first publish, as a `MandatoryContent`. Neither has a default. **Migration:** an implementation
+  outside this crate adds both; `Vec::new()` and `None` say that there is nothing to check. These
+  paths move, and the crate-root exports of `dpp-domain` stay where they were:
+
+  | Before | Now |
+  |---|---|
+  | `dpp_domain::validation::rules::validate_battery_operating_temp` | `dpp_domain::validate_battery_operating_temp` |
+  | `dpp_domain::validation::rules::battery_recycled_chemistry_conflicts` | `dpp_domain::battery_recycled_chemistry_conflicts` |
+  | `dpp_domain::validation::rules::validate_fibre_composition` | `dpp_domain::validate_fibre_composition` |
+  | `dpp_domain::validation::rules::validate_surfactants` | `dpp_domain::validate_surfactants` |
+  | `dpp_domain::validation::rules::validate_svhc_substances` | `dpp_domain::validate_svhc_substances` |
+  | `dpp_domain::validation::rules::unsold_goods_annex_vii_heading` | `dpp_domain::unsold_goods_annex_vii_heading` |
+  | `dpp_domain::validation::rules::unsold_goods_cn_depth_is_correct` | `dpp_domain::unsold_goods_cn_depth_is_correct` |
+  | `dpp_rules::batteries::schedule` | `dpp_rules::common::schedule` |
+  | `dpp_aas::semantic_ids::BATTERY_TECHNICAL_DATA` and the nine other templates of a group | `dpp_aas::product_group_submodel_template("battery")`, its `semantic_id` |
+
+  The same functions are gone from `dpp_domain::validation` itself. (#888)
+
+- **`ProductionRoute` is two types, `SteelProductionRoute` and `AluminiumProductionRoute`.** One enum
+  held the routes of both metals, so a steel passport could state `primary`. The JSON values are
+  unchanged. A route of the other metal, which no schema version ever allowed, reads as `Other`.
+  **Migration:** use the type of the metal. (#888)
+
+- **A country that does not exist is refused in every product group's data.** `ZZ` is two capital
+  letters, which is all a schema asks for, so a passport with that country of origin passed
+  validation while the group's plugin refused it. `countryOfOrigin`, and a textile's
+  `countryOfRawMaterialOrigin`, must be an ISO 3166-1 alpha-2 code. **Migration:** correct the code
+  in the draft. (#888)
+
 - **The repairability class is that of the index itself, and not of one rounded to two decimals.**
   Annex IV point 5 of Regulation (EU) 2023/1669 gives a formula and no rounding, and Annex II Table 4
   sorts its result, so an index of 3,996 is class B. It was class A: the calculator rounded first, and

@@ -2,9 +2,28 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::common::cross_field::country_error;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
+use crate::product_group::SvhcSubstance;
 use crate::product_group::payload::ProductGroupPayload;
-use crate::product_group::{ProductionRoute, SvhcSubstance};
+
+/// How steel was made, which decides what its carbon intensity can be compared with.
+/// A route this build does not know reads as `Other`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum SteelProductionRoute {
+    /// Integrated blast furnace / basic oxygen furnace.
+    BlastFurnace,
+    /// Electric arc furnace, typically secondary.
+    ElectricArc,
+    /// Direct reduced iron.
+    DirectReduction,
+    #[serde(other)]
+    Other,
+}
 
 /// Iron and Steel product group data for EU ESPR carbon intensity reporting.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -22,13 +41,24 @@ pub struct SteelData {
     /// ISO 3166-1 alpha-2 country of production.
     pub country_of_origin: String,
     /// Steel production route — determines carbon intensity calculation basis.
-    pub production_route: ProductionRoute,
+    pub production_route: SteelProductionRoute,
     /// Annual production volume in tonnes (optional).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub annual_production_tonnes: Option<f64>,
 }
 
 impl ProductGroupPayload for SteelData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect()
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

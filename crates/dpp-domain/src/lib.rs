@@ -89,17 +89,17 @@ pub use crate::{
     personal_data::{HeldOutside, LawfulBasis, PersonalDataRecordId, PersonalDataStatement},
     product::ProductIdentity,
     product_group::{
-        AluminiumData, BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprint,
-        CarbonFootprintByStage, CarbonFootprintClass, CarbonFootprintClassError,
-        CarbonFootprintDeclaration, CarbonFootprintReview, CarbonFootprintReviewType,
-        ChemicalSymbols, ChemicalSymbolsError, ConstructionData, DetergentData, DeviceType,
-        DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData, EnergyEfficiencyClass,
-        EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData, HarmfulEvents,
-        HazardSymbol, HazardousSubstance, Histogram, HistogramBin, HistogramError,
+        AluminiumData, AluminiumProductionRoute, BatteryChemistry, BatteryData, BatteryStatus,
+        BatteryType, CarbonFootprint, CarbonFootprintByStage, CarbonFootprintClass,
+        CarbonFootprintClassError, CarbonFootprintDeclaration, CarbonFootprintReview,
+        CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError, ConstructionData,
+        DetergentData, DeviceType, DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData,
+        EnergyEfficiencyClass, EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData,
+        HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin, HistogramError,
         HistogramRangeUnit, HistogramValueUnit, LifecycleStage, MaterialComposition, MattressData,
-        ProductGroup, ProductGroupData, ProductionRoute, RepairCriterion, RepairabilityScore,
-        SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram,
-        StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry, SvhcSubstance,
+        ProductGroup, ProductGroupData, RepairCriterion, RepairabilityScore, SelfDischargeRate,
+        SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+        StateOfHealth, SteelData, SteelProductionRoute, SurfactantEntry, SvhcSubstance,
         SystemBoundary, TemperatureHistogram, TemperatureRange, TextileData, ToyData, TyreData,
         UnmodelledPayload, UsageHistory, WasteBatteryManagement,
     },
@@ -122,13 +122,16 @@ pub use field_error::{FieldError, ValidationErrors};
 #[cfg(not(target_arch = "wasm32"))]
 pub use validation::{
     BatchValidationItem, ProductGroupValidator, ProductGroupValidatorRegistry, batch_errors,
-    battery_recycled_chemistry_conflicts, check_personal_data, personal_data_marks,
-    unsold_goods_annex_vii_heading, unsold_goods_cn_depth_is_correct,
-    validate_battery_operating_temp, validate_fibre_composition, validate_passport,
-    validate_product_group_data, validate_product_group_data_batch,
-    validate_product_group_data_with_registry, validate_raw_product_group_data,
-    validate_surfactants, validate_svhc_substances,
+    check_personal_data, personal_data_marks, validate_passport, validate_product_group_data,
+    validate_product_group_data_batch, validate_product_group_data_with_registry,
+    validate_raw_product_group_data,
 };
+
+pub use product_group::{
+    battery_recycled_chemistry_conflicts, validate_battery_operating_temp,
+    validate_fibre_composition, validate_surfactants, validate_svhc_substances,
+};
+pub use unsold_goods::{unsold_goods_annex_vii_heading, unsold_goods_cn_depth_is_correct};
 
 pub use compliance::{
     ComplianceError, ComplianceErrorKind, ComplianceFinding, ComplianceResult, ComplianceStatus,
