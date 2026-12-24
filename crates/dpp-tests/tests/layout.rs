@@ -1320,7 +1320,7 @@ fn without_texts(code: &str) -> String {
         let skipped = if rest.starts_with("//") {
             rest.find('\n')
         } else if rest.starts_with("/*") {
-            rest.find("*/").map(|end| end + 2)
+            block_comment_length(rest)
         } else if let Some(quote) = quote {
             Some(quote.len())
         } else if rest.starts_with('"') {
@@ -1333,6 +1333,28 @@ fn without_texts(code: &str) -> String {
     }
     kept.push_str(rest);
     kept
+}
+
+/// How long the block comment at the start of `text` is. One comment may hold another, and
+/// ends only after it.
+fn block_comment_length(text: &str) -> Option<usize> {
+    let (mut depth, mut at) = (0, 0);
+    while let Some(next) = text[at..].find(['/', '*']) {
+        at += next;
+        if text[at..].starts_with("/*") {
+            depth += 1;
+            at += 2;
+        } else if text[at..].starts_with("*/") {
+            depth -= 1;
+            at += 2;
+            if depth == 0 {
+                return Some(at);
+            }
+        } else {
+            at += 1;
+        }
+    }
+    None
 }
 
 /// How long the string literal at the start of `text` is, given what stands `before` it: a
@@ -1489,7 +1511,7 @@ fn an_import_is_seen_however_it_is_written() {
     assert_eq!(names("fn a(b: crate::seal::Mode) {}", 1), ["seal"]);
     assert!(names("use super::sibling::A;\nuse other_crate::lint::B;", 2).is_empty());
 
-    let texts = "let a = \"crate::x\"; // crate::x\nlet b = r#\"\"crate::x\"\"#; /* crate::x */\n\
+    let texts = "let a = \"crate::x\"; // crate::x\nlet b = r#\"\"crate::x\"\"#; /* a /* b */ crate::x */\n\
                  let c = \"\\\"crate::x\"; let d = ('\"', '\\'', 'e); crate::lint::A;";
     assert_eq!(names(&without_texts(texts), 2), ["lint"]);
 
