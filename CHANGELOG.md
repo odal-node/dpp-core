@@ -43,6 +43,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   unchanged. A route of the other metal, which no schema version ever allowed, reads as `Other`.
   **Migration:** use the type of the metal. (#888)
 
+- **`product_group_calculator_map` returns an iterator.** Each product group lists its own
+  calculators, and the map joins the lists. **Migration:** drop the `.iter()`. The iterator goes
+  through the entries once, so call the function again for a second pass, and collect it for a length
+  or an index. (#889)
+
 - **A country that does not exist is refused in every product group's data.** `ZZ` is two capital
   letters, which is all a schema asks for, so a passport with that country of origin passed
   validation while the group's plugin refused it. `countryOfOrigin`, and a textile's
