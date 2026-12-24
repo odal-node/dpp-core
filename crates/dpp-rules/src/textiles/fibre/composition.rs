@@ -27,7 +27,7 @@ pub fn fibre_sum_ok(pcts: &[f64]) -> bool {
     sums_to(pcts.iter().copied(), 100.0, FIBRE_SUM_TOLERANCE).0
 }
 
-/// Validate a textile fibre composition: non-empty, each `pct` in `[0, 100]`,
+/// Validate a textile fibre composition: non-empty, each fibre named, each `pct` in `[0, 100]`,
 /// any `country_of_origin` a valid ISO 3166-1 alpha-2 code, and the percentages
 /// summing to ~100% (± [`FIBRE_SUM_TOLERANCE`]).
 pub fn validate_fibre_composition(fibres: &[FibreInput<'_>]) -> Result<(), String> {
@@ -35,6 +35,9 @@ pub fn validate_fibre_composition(fibres: &[FibreInput<'_>]) -> Result<(), Strin
         return Err(String::from("fibre_composition must not be empty"));
     }
     for f in fibres {
+        if f.fibre.trim().is_empty() {
+            return Err(String::from("each fibre must be named"));
+        }
         if !percentage_in_range(f.pct) {
             return Err(format!(
                 "fibre '{}' has invalid pct {} — must be a finite value in 0–100",

@@ -63,3 +63,11 @@ fn infinity_pct_rejected() {
         "unexpected: {err}"
     );
 }
+
+#[test]
+fn a_fibre_without_a_name_is_refused() {
+    for name in ["", " "] {
+        let err = validate_fibre_composition(&[fibre(name, 100.0)]).unwrap_err();
+        assert!(err.contains("named"), "unexpected: {err}");
+    }
+}

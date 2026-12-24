@@ -33,6 +33,13 @@ pub fn battery_recycled_chemistry_conflicts(
 
 pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
     let mut errors = Vec::new();
+    // The schema asks for one character, and a space is one.
+    if battery.battery_chemistry.wire_str().trim().is_empty() {
+        errors.push(FieldError {
+            field: "/batteryChemistry".to_owned(),
+            message: "the chemistry must be named".to_owned(),
+        });
+    }
     // Operating temperature range must be physically coherent (min < max).
     if let Err(message) =
         validate_battery_operating_temp(battery.operating_temp_min_c, battery.operating_temp_max_c)

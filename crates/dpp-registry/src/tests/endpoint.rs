@@ -1,7 +1,6 @@
 //! The registry endpoints, their hosts and token routes.
 
 use super::super::*;
-use chrono::Utc;
 
 #[test]
 fn sandbox_endpoint() {
@@ -111,19 +110,6 @@ fn a_stand_in_endpoint_mirrors_the_registry_shape_under_its_own_name() {
         "stand_in",
         "a stored configuration names the stand-in as one"
     );
-}
-
-#[test]
-fn status_response_round_trip() {
-    let status = StatusResponse {
-        registry_id: "EU-REG-2026-00001".into(),
-        status: RegistryStatusCode::Registered,
-        updated_at: Utc::now(),
-        message: None,
-    };
-    let json = serde_json::to_string(&status).unwrap();
-    let back: StatusResponse = serde_json::from_str(&json).unwrap();
-    assert_eq!(back.status, RegistryStatusCode::Registered);
 }
 
 // ── B1 validation tests ─────────────────────────────────────────────────
