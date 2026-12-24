@@ -29,6 +29,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   2.0.0. **Migration:** `registry_id` is `unique_registration_identifier`, `updated_at` is
   `last_updated`, and there is no `message`. (#904)
 
+- **A battery's chemistry and a textile's fibre need a name that is not blank.** A single space met the
+  schema's minimum length, so the data read as valid and the group's plugin then refused it. Both are
+  now refused when the data is validated. A stored or fetched passport still reads as it did.
+  **Migration:** name the chemistry and each fibre before validating. (#904)
+
 - **What belongs to one product group is in that group's own file.** Shared modules held rules of the
   battery, the textile and others side by side, so a change for one group touched a file that all of
   them depend on. Each group now answers for itself through `ProductGroupPayload`, and shared code only
@@ -953,10 +958,6 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
-
-- **A battery's chemistry and a textile's fibre need a name that is not blank.** A single space met the
-  schema's minimum length, so the data read as valid and the group's plugin then refused it. Both are
-  now refused when the data is validated. (#904)
 
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)

@@ -21,8 +21,8 @@
 //! [`SubmissionRequest`]; [`RegistrationPayload`] models the registration data,
 //! which holds more. An accepted submission is answered with
 //! [`AcceptedOperation`], and its task is read as [`RegistryTask`] and
-//! [`RegistryTaskItem`]. The replies of the registration record and product group
-//! routes are not modelled.
+//! [`RegistryTaskItem`]. The registration record is read as
+//! [`RegistrationDetails`]. The replies of the product group routes are not modelled.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
