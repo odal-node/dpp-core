@@ -1,13 +1,13 @@
 //! Where the passport sits in the credential: under one claim, with only the
 //! claims the Issuer set at the root.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use base64::Engine;
 use serde_json::{Map, Value, json};
 
-use dpp_crypto::sd_jwt::SdJwt;
-use dpp_domain::ProductGroup;
+use dpp_crypto::sd_jwt::{ClaimPath, SdJwt};
+use dpp_domain::{Disclosure, ProductGroup, access::ProductGroupAccessPolicy};
 
 use super::super::{Issuance, PASSPORT_CLAIM, SdJwtVcError, issue, vct_for, verify};
 use super::common::*;
@@ -78,11 +78,19 @@ fn root_names(claims: &Map<String, Value>) -> BTreeSet<&str> {
 }
 
 fn issue_payload(store: &dpp_crypto::keystore::KeyStore, payload: &Value) -> SdJwt {
+    issue_payload_with_policy(store, payload, &policy())
+}
+
+fn issue_payload_with_policy(
+    store: &dpp_crypto::keystore::KeyStore,
+    payload: &Value,
+    policy: &ProductGroupAccessPolicy,
+) -> SdJwt {
     issue(
         store,
         KEY_ID,
         payload,
-        &policy(),
+        policy,
         &Issuance {
             issuer: ISSUER,
             vct: &vct_for(ProductGroup::Battery, SCHEMA_VERSION),
@@ -94,6 +102,112 @@ fn issue_payload(store: &dpp_crypto::keystore::KeyStore, payload: &Value) -> SdJ
         },
     )
     .expect("issue")
+}
+
+fn policy_with_envelope_disclosure(
+    envelope_disclosure: HashMap<String, Disclosure>,
+) -> ProductGroupAccessPolicy {
+    ProductGroupAccessPolicy {
+        name: "test".to_owned(),
+        product_group: "battery".to_owned(),
+        field_disclosure: HashMap::new(),
+        envelope_disclosure,
+        default_disclosure: Disclosure::Public,
+        public_envelope_fields: BTreeSet::new(),
+        language_map_paths: BTreeSet::new(),
+    }
+}
+
+#[test]
+fn a_conformity_claim_inside_an_array_is_concealed_and_selectively_disclosed() {
+    let store = temp_store("sdjwtvc-array-privacy", KEY_ID);
+    let policy = policy_with_envelope_disclosure(HashMap::from([(
+        "evidence.jwsSignature".to_owned(),
+        Disclosure::Conformity,
+    )]));
+    let first_signature = "first-private-signature";
+    let second_signature = "second-private-signature";
+    let passport = json!({
+        "evidence": [
+            { "label": "first", "jwsSignature": first_signature },
+            { "label": "second", "jwsSignature": second_signature }
+        ]
+    });
+    let credential = issue_payload_with_policy(&store, &passport, &policy);
+    let signed = signed_claims(&credential);
+
+    assert_eq!(
+        signed[PASSPORT_CLAIM]["evidence"][0]["label"],
+        json!("first")
+    );
+    assert_eq!(
+        signed[PASSPORT_CLAIM]["evidence"][1]["label"],
+        json!("second")
+    );
+    for index in 0..2 {
+        assert!(
+            signed[PASSPORT_CLAIM]["evidence"][index]
+                .get("jwsSignature")
+                .is_none(),
+            "array element {index} exposed its private signature"
+        );
+        assert!(
+            signed[PASSPORT_CLAIM]["evidence"][index]
+                .get("_sd")
+                .is_some(),
+            "array element {index} has no disclosure digest"
+        );
+    }
+    assert!(signed.get("_sd_alg").is_some());
+    let signed_json = serde_json::to_string(&signed).expect("signed claims serialize");
+    assert!(!signed_json.contains(first_signature));
+    assert!(!signed_json.contains(second_signature));
+
+    let path = ClaimPath::claim(PASSPORT_CLAIM)
+        .key("evidence")
+        .index(0)
+        .key("jwsSignature");
+    let reveal = credential
+        .digests_for_paths(&[path])
+        .expect("the first signature is a disclosure");
+    assert_eq!(reveal.len(), 1);
+    let reveal: Vec<&str> = reveal.iter().map(String::as_str).collect();
+    let presentation = credential
+        .present(&reveal)
+        .expect("the selected disclosure is presentable")
+        .serialise();
+    let claims = verify(
+        &presentation,
+        &public_key(&store),
+        &vct_for(ProductGroup::Battery, SCHEMA_VERSION),
+        now(),
+        None,
+        VerifyOptions::new(),
+    )
+    .expect("the selective presentation verifies");
+
+    assert_eq!(
+        claims[PASSPORT_CLAIM]["evidence"][0]["jwsSignature"],
+        json!(first_signature)
+    );
+    assert!(
+        claims[PASSPORT_CLAIM]["evidence"][1]
+            .get("jwsSignature")
+            .is_none(),
+        "revealing one element also revealed another"
+    );
+}
+
+#[test]
+fn an_all_public_policy_does_not_add_an_sd_alg_claim() {
+    let store = temp_store("sdjwtvc-public-only", KEY_ID);
+    let policy = policy_with_envelope_disclosure(HashMap::new());
+    let credential = issue_payload_with_policy(&store, &json!({"label": "public"}), &policy);
+
+    assert!(credential.disclosures().is_empty());
+    let signed = signed_claims(&credential);
+    assert!(signed.get("_sd_alg").is_none());
+    assert!(signed[PASSPORT_CLAIM].get("_sd").is_none());
 }
 
 /// The whole of what a reader finds at the root, and nothing a passport put there.
