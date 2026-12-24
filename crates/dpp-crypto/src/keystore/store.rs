@@ -18,7 +18,7 @@ use super::crypto::{
     verify_envelope_hmac,
 };
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
-use super::error::KeyStoreMissing;
+use super::error::{KeyStoreMissing, KeyStoreTooNew};
 use super::lock::StoreLock;
 use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
@@ -38,8 +38,16 @@ const ARGON2_SALT_LEN: usize = 16;
 /// to its own fingerprint** via AES-GCM associated data — see
 /// [`KeyStore::record_aad`].
 ///
-/// Absent from a file means pre-V4, which is the only thing the number is used
-/// to decide.
+/// Absent from a file means pre-V4. A higher number is a file of a later release, which
+/// [`refuse_later_format`] refuses.
+///
+/// Raise it with every change of what a file holds, an added member included: the number is
+/// all an older build has to know a newer file by.
+///
+/// The integrity tag does not cover it. Nothing can be weakened through it today: a file
+/// with a lower number is refused, or its records do not decrypt. **The next format puts it
+/// under the tag** ([`compute_envelope_hmac`]). That is not a change to make by itself,
+/// because every file would be migrated and no earlier release could open one again.
 const STORE_VERSION: u32 = 4;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -309,7 +317,8 @@ impl KeyStore {
     ///
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
     /// in this process or another. [`KeyStoreMissing`] if no file is at `path`: an open
-    /// never makes a store, [`Self::create`] does. Names the specific property the store
+    /// never makes a store, [`Self::create`] does. [`KeyStoreTooNew`] if a later release
+    /// wrote the file. Names the specific property the store
     /// predates, and points at `open_and_migrate`.
     pub fn open(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
         let lock = StoreLock::acquire(path.as_ref())?;
@@ -396,6 +405,7 @@ impl KeyStore {
             .with_context(|| format!("look for the key store file {}", path.as_ref().display()))?;
         if exists {
             let bytes = std::fs::read(&path).context("Failed to read key store file")?;
+            refuse_later_format(path.as_ref(), &bytes)?;
 
             // Try to deserialize as the V2/V3 envelope first. A legacy V0/V1
             // store is a raw `{ "key_id": KeyRecord }` map with no envelope
@@ -821,6 +831,44 @@ impl KeyStore {
             keys: keys_clone,
         };
         serde_json::to_vec(&envelope).context("Failed to serialise key store")
+    }
+}
+
+/// What a file says of its format, and nothing else of it.
+///
+/// The other members are skipped and not read. One that no value here can hold, such as a
+/// number past `f64`, must not hide the version.
+#[derive(serde::Deserialize)]
+struct StatedFormat {
+    version: Option<StatedVersion>,
+}
+
+/// In the oldest format, a bare map of records, `version` can only be the name of a key,
+/// whose value is no number.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StatedVersion {
+    Number(u64),
+    Other(serde::de::IgnoredAny),
+}
+
+/// Refuse a file that states a later format than [`STORE_VERSION`].
+///
+/// Asked before the file is read as anything: a later format may have a shape this build
+/// cannot read, and that would be reported as damage.
+fn refuse_later_format(path: &Path, bytes: &[u8]) -> Result<(), KeyStoreTooNew> {
+    let stated = serde_json::from_slice::<StatedFormat>(bytes)
+        .ok()
+        .and_then(|file| file.version);
+    match stated {
+        Some(StatedVersion::Number(found)) if found > u64::from(STORE_VERSION) => {
+            Err(KeyStoreTooNew {
+                path: path.to_owned(),
+                found,
+                supported: STORE_VERSION,
+            })
+        }
+        _ => Ok(()),
     }
 }
 

@@ -105,7 +105,7 @@ jobs:
         run: node .github/oracle/tokenstatuslist/issue.mjs
 
       - name: Read what it issued
-        run: CHECK_STATUS_LIST_ORACLE_ISSUED=target/status-list-oracle/issued.json cargo test -p dpp-tests --test status_list_oracle_corpus what_an_independent
+        run: CHECK_STATUS_LIST_ORACLE_ISSUED=target/status-list-oracle/issued.json cargo test -p dpp-tests --test status_list_oracle_corpus what_an_independent -- --include-ignored
 
       # What failed, in a form that can be read without rerunning anything.
       - name: Keep the corpus

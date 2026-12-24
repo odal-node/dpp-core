@@ -37,7 +37,10 @@ fn every_producible_shape_satisfies_table_1() {
     for h in &headers {
         for p in &payloads {
             let prepared = prepare(h, p).expect("prepares");
-            let compact = prepared.assemble(&[7u8; 64]).into_string();
+            let compact = prepared
+                .assemble(&[7u8; 64])
+                .expect("assembles")
+                .into_string();
             let violations = table_1_b_b_violations(&compact);
             assert!(
                 violations.is_empty(),
@@ -62,7 +65,10 @@ fn every_producible_shape_satisfies_table_1() {
 fn the_table_1_checker_catches_each_violation() {
     fn with_header(mutate: impl FnOnce(&mut serde_json::Map<String, Value>)) -> String {
         let prepared = prepare(&header(), b"payload").expect("prepares");
-        let compact = prepared.assemble(&[0u8; 64]).into_string();
+        let compact = prepared
+            .assemble(&[0u8; 64])
+            .expect("assembles")
+            .into_string();
         let parts: Vec<&str> = compact.split('.').collect();
         let mut h: serde_json::Map<String, Value> =
             serde_json::from_slice(&B64.decode(parts[0]).expect("b64")).expect("json");
@@ -133,6 +139,7 @@ fn the_table_1_checker_catches_each_violation() {
     let clean = prepare(&header(), b"payload")
         .expect("prepares")
         .assemble(&[0u8; 64])
+        .expect("assembles")
         .into_string();
     assert!(table_1_b_b_violations(&clean).is_empty());
 }

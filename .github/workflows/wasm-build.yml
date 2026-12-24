@@ -15,6 +15,7 @@ on:
     paths:
       - "crates/dpp-registry/**"
       - "crates/dpp-domain/**"
+      - "crates/dpp-crypto/**"
       - "crates/dpp-rules/**"
       - "crates/dpp-plugin-sdk/**"
       - "crates/dpp-plugin-traits/**"
@@ -128,3 +129,5 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          # Mirrors `just run-plugins`: `just demo` has to keep working.
+          cargo run --locked --quiet --example every_product_group > /dev/null

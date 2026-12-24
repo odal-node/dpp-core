@@ -1077,6 +1077,12 @@ impl Passport {
 
         errors.extend(self.product_group_mismatch());
 
+        // The product data is JSON by the time this reaches it, and is walked where it is
+        // validated.
+        errors.extend(crate::field_error::refuse_non_finite(|wanted| {
+            crate::field_error::numbers(self, wanted)
+        }));
+
         errors.extend(
             self.content_rules()
                 .and_then(|rules| rules.placing_date_conflict(self.placed_on_market_date)),

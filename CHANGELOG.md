@@ -68,6 +68,26 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   written back as `Other`. `ProjectionError::UnmappedChemistry` names it in `code`. **Migration:** match
   on `Other(_)`. (#887)
 
+- **A JAdES signature cannot be assembled from an empty signature value.** A signing service that
+  answered with nothing left `header.payload.` with the type of a signature. `PreparedJades::assemble`
+  returns a `Result`, and takes `&self`, so a refusal costs nothing. It and
+  `assemble_with_unprotected_header` return the new `JadesAssemblyError`. **Migration:** handle the
+  error. (#902)
+
+- **A number that is infinite or not a number is refused.** JSON has no such number, so it was written
+  as `null`, and validation took the field for one left out. `Passport::validate` names those of the
+  passport's own members, `validate_product_group_data` those of the product data, and
+  `validate_passport` both. Data that arrives as JSON cannot hold one, so this meets only a program that
+  computes its figures. An infinite capacity is above 2 kWh for Art. 8 of Regulation (EU) 2023/1542 too,
+  as it was for the passport. **Migration:** state a finite number, or leave the field out where it is
+  optional. (#902)
+
+- **A date in the AAS export has the type of a date.** Every one was `xs:string`, which a reader cannot
+  tell from text. A calendar date is `xs:date` and an instant `xs:dateTime`, and the values are
+  unchanged. `AasDataType` gains `Date`. **Migration:** match on the new variant, and expect the types
+  of `manufacturingDate`, `placedOnMarketDate`, `putIntoServiceDate`, `recordedAt`,
+  `firmwareUpdateUntil`, `financialYearStart` and `financialYearEnd`. (#902)
+
 - **A selective disclosure cannot hide a member under a reserved name.** `sd_jwt::conceal_elements`
   returns a `Result`. It refuses an element that reads as a placeholder, and `conceal` a member named
   `_sd`, `_sd_alg` or `...`. A holder would have received a credential that no verifier reads. An
@@ -564,6 +584,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`just demo` shows one passport of every product group going the whole way**: assessed by its
+  compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
+  and exported. It ends in an error at the first step that does not hold, and CI runs it.
+  `just demo battery` does it for one group. (#902)
+
+- **A key store file of a later format is refused, with an error of its own.** `KeyStore::open` and
+  `open_and_migrate` opened one, dropped what they did not know at the next save, or called it tampered
+  with. They now return the new `KeyStoreTooNew`, which names both formats, and leave the file as it is.
+  No release has written such a file yet: this is for a host that will go back to this one. (#902)
+
 - **`Validator::refuse` records a failure of a plugin's own beside the others**, so that one answer
   names them all, as the interface promises. The detergent and textile plugins gave two answers. (#887)
 
@@ -909,6 +939,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
+
+- **The detergent schemas state the biodegradability rule as the act has it.** They said that no
+  surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
+  2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule
+  applies from 23 September 2029. The weight ranges of surfactants are those of Annex V of that act, not
+  Annex VII. Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
 
 - **The AAS export states everything an audience may see.** Textile left out twelve fields, electronics
   four, the manufacturer eight and every group its facility; a battery its expected lifetime and its

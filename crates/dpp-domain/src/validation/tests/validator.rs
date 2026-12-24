@@ -81,6 +81,30 @@ fn battery_inverted_operating_temp_fails_cross_field() {
     );
 }
 
+/// The JSON of each has a `null` there, which the schema takes for a field left out.
+#[test]
+fn a_number_json_cannot_state_is_refused_by_name() {
+    for number in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        let data = ProductGroupData::Battery(Box::new(BatteryData {
+            operating_temp_max_c: Some(number),
+            ..battery_inner()
+        }));
+        let refused = validate_product_group_data(&data).expect_err("refused");
+        let fields: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
+        assert!(fields.contains(&"/operatingTempMaxC"), "{fields:?}");
+
+        let mut passport = crate::test_support::fully_populated_passport();
+        passport.materials = vec![crate::material::MaterialEntry {
+            name: "aluminium".into(),
+            weight_kg: 1.5,
+            recycled_pct: Some(number),
+            country_of_origin: None,
+        }];
+        let refused = passport.validate().expect_err("refused").to_string();
+        assert!(refused.contains("/materials/0/recycledPct"), "{refused}");
+    }
+}
+
 #[test]
 fn valid_textile_passes() {
     assert!(validate_product_group_data(&valid_textile()).is_ok());

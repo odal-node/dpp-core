@@ -32,11 +32,12 @@
 //! ```text
 //! EMIT_STATUS_LIST_CORPUS=1 cargo test -p dpp-tests --test status_list_oracle_corpus
 //! CHECK_STATUS_LIST_ORACLE_ISSUED=target/status-list-oracle/issued.json \
-//!   cargo test -p dpp-tests --test status_list_oracle_corpus
+//!   cargo test -p dpp-tests --test status_list_oracle_corpus -- --include-ignored
 //! ```
 //!
 //! Without the variables the tests still check that every case reads as its `accepts`
-//! says, so an ordinary `just check` gets that coverage without producing files.
+//! says, so an ordinary `just check` gets that coverage without producing files. The test
+//! of the other direction is ignored there, and fails when it is run without its variable.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -405,10 +406,10 @@ fn disagreements(file: &Value) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "reads what another implementation issued, from the file CHECK_STATUS_LIST_ORACLE_ISSUED names"]
 fn what_an_independent_implementation_issued_verifies_here() {
-    let Some(given) = std::env::var_os("CHECK_STATUS_LIST_ORACLE_ISSUED") else {
-        return;
-    };
+    let given = std::env::var_os("CHECK_STATUS_LIST_ORACLE_ISSUED")
+        .expect("CHECK_STATUS_LIST_ORACLE_ISSUED names the file");
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join(given);

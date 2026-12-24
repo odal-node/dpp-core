@@ -108,7 +108,7 @@ jobs:
         run: node .github/oracle/jose/issue.mjs
 
       - name: Verify what it signed
-        run: CHECK_JOSE_ORACLE_ISSUED=target/jose-oracle/issued.json cargo test -p dpp-vc --lib jose::tests::oracle::reverse -- --nocapture
+        run: CHECK_JOSE_ORACLE_ISSUED=target/jose-oracle/issued.json cargo test -p dpp-vc --lib jose::tests::oracle::reverse -- --include-ignored --nocapture
 
       # Our own signatures are RFC 6979 deterministic, so the corpus must be byte for
       # byte the same. The library's are not: Ed25519 is, and ECDSA draws a fresh

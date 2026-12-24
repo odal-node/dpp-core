@@ -121,37 +121,82 @@ fn starts_a_word(line: &str, at: usize) -> bool {
     !line[..at].chars().next_back().is_some_and(is_word_char)
 }
 
-/// Every IETF specification `line` cites, spelled as the register spells it.
+/// A file as one line of text, and where in it each line of the file begins.
 ///
-/// Case-sensitive on purpose: `rfc9901_vector_tests` is a file name, not a
-/// citation, and JSON Schema's `draft-07` is not an Internet-Draft name.
-fn citations(line: &str) -> Vec<String> {
+/// A citation goes on over a line break as any sentence does: `RFC` can end one line and
+/// its number begin the next. So what marks a comment or a quote is left out, and one
+/// space stands between two lines.
+fn joined(text: &str) -> (String, Vec<usize>) {
+    let mut joined = String::with_capacity(text.len());
+    let mut starts = Vec::new();
+    for line in text.lines() {
+        starts.push(joined.len());
+        let line = line.trim();
+        let marker = ["///", "//!", "//", "#", "*", ">"]
+            .into_iter()
+            .find_map(|marker| line.strip_prefix(marker));
+        joined.push_str(marker.unwrap_or(line).trim_start());
+        joined.push(' ');
+    }
+    (joined, starts)
+}
+
+/// The number `text` begins with, if it can be one of an RFC, and what follows it.
+fn rfc_number(text: &str) -> Option<(&str, &str)> {
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let (number, rest) = text.split_at(digits);
+    // No ceiling: RFC numbers have no fixed width, and a series that passed 9999 shows
+    // what a fixed one costs.
+    (digits >= 3 && !rest.chars().next().is_some_and(is_word_char)).then_some((number, rest))
+}
+
+/// Every IETF specification `text` cites, spelled as the register spells it, with where
+/// the citation stands.
+///
+/// In lower case only `rfc 7515`, with its space, is one: `rfc9901_vector_tests` is a file
+/// name. And JSON Schema's `draft-07` is not an Internet-Draft name.
+fn citations(text: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
 
-    for (at, _) in line.match_indices("RFC") {
-        if !starts_a_word(line, at) {
+    for (at, name) in text.match_indices("RFC").chain(text.match_indices("rfc")) {
+        if !starts_a_word(text, at) {
             continue;
         }
-        let rest = &line[at + 3..];
-        let rest = rest.strip_prefix([' ', '\u{a0}', '-']).unwrap_or(rest);
-        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        let ends_cleanly = !rest[digits..].chars().next().is_some_and(is_word_char);
-        // No ceiling: RFC numbers have no fixed width, and a series that
-        // passed 9999 shows what a fixed one costs.
-        if digits >= 3 && ends_cleanly {
-            found.push(format!("RFC {}", &rest[..digits]));
+        let rest = &text[at + 3..];
+        let list = rest.strip_prefix('s');
+        let rest = list.unwrap_or(rest);
+        let after_a_space = rest.strip_prefix([' ', '\u{a0}']);
+        let rest = if name == "RFC" {
+            after_a_space.or(rest.strip_prefix('-')).unwrap_or(rest)
+        } else {
+            let Some(rest) = after_a_space else { continue };
+            rest
+        };
+        // `RFCs 7515, 7517 and 7518` is three, and `RFC 7515/7518` two. After one RFC a
+        // comma or an `and` may be followed by any number.
+        let separators: &[&str] = match list {
+            Some(_) => &["/", ", and ", ", ", " and ", " or "],
+            None => &["/"],
+        };
+        let mut next = rfc_number(rest);
+        while let Some((number, rest)) = next {
+            found.push((at, format!("RFC {number}")));
+            next = separators
+                .iter()
+                .find_map(|separator| rest.strip_prefix(separator))
+                .and_then(rfc_number);
         }
     }
 
-    for (at, _) in line.match_indices("draft-ietf-") {
-        if !starts_a_word(line, at) {
+    for (at, _) in text.match_indices("draft-ietf-") {
+        if !starts_a_word(text, at) {
             continue;
         }
-        let name: String = line[at..]
+        let name: String = text[at..]
             .chars()
             .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
             .collect();
-        found.push(name.trim_end_matches('-').to_owned());
+        found.push((at, name.trim_end_matches('-').to_owned()));
     }
 
     found
@@ -371,13 +416,13 @@ fn cited() -> BTreeMap<String, Vec<String>> {
         }
         let text = fs::read_to_string(&file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
-        for (index, line) in text.lines().enumerate() {
-            for spec in citations(line) {
-                cited
-                    .entry(spec)
-                    .or_default()
-                    .push(format!("{relative}:{}", index + 1));
-            }
+        let (text, starts) = joined(&text);
+        for (at, spec) in citations(&text) {
+            let line = starts.partition_point(|start| *start <= at);
+            cited
+                .entry(spec)
+                .or_default()
+                .push(format!("{relative}:{line}"));
         }
     }
     cited
@@ -580,6 +625,16 @@ fn the_detector_catches_what_it_is_for() {
         ("per RFC 10007 §3", vec!["RFC 10007"]),
         ("RFC10007", vec!["RFC 10007"]),
         ("RFC 99999", vec!["RFC 99999"]),
+        ("as rfc 7515 has it", vec!["RFC 7515"]),
+        ("RFC 7515/7518", vec!["RFC 7515", "RFC 7518"]),
+        (
+            "RFCs 7515, 7517 and 7518 apply",
+            vec!["RFC 7515", "RFC 7517", "RFC 7518"],
+        ),
+        ("in RFC 7515, 2015", vec!["RFC 7515"]),
+        ("/// the JWS of RFC\n/// 7515 says", vec!["RFC 7515"]),
+        ("  under RFC\n  8785).", vec!["RFC 8785"]),
+        ("//! RFCs 7515 and\n//! 7518", vec!["RFC 7515", "RFC 7518"]),
         (
             "profile draft-ietf-oauth-sd-jwt-vc-28, read",
             vec!["draft-ietf-oauth-sd-jwt-vc-28"],
@@ -589,7 +644,9 @@ fn the_detector_catches_what_it_is_for() {
             vec!["draft-ietf-oauth-sd-jwt-vc"],
         ),
     ] {
-        assert_eq!(citations(line), expected, "in: {line}");
+        let (text, _) = joined(line);
+        let found: Vec<String> = citations(&text).into_iter().map(|(_, s)| s).collect();
+        assert_eq!(found, expected, "in: {line}");
     }
 
     assert!(has_revision("draft-ietf-oauth-sd-jwt-vc-28"));
@@ -601,6 +658,8 @@ fn the_detector_catches_what_it_is_for() {
         "mod rfc9901_vector_tests;",
         "\"$schema\": \"http://json-schema.org/draft-07/schema#\"",
         "several RFCs apply",
+        "fn rfc_7515_vectors() {}",
+        "the RFC\n1. a list that follows",
         "RFC 12345abc is a longer identifier, not an RFC number",
         "a draft-19 profile",
         "XRFC 7515",

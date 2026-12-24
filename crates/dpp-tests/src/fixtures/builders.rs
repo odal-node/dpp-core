@@ -229,6 +229,8 @@ pub fn passport_with(
         .expect("product group data is an object")
         .insert("productGroup".to_owned(), tag.clone());
     let wire = passport.as_object_mut().expect("a passport is an object");
+    // `base_passport` states the current version, which `data` may not be of.
+    wire.insert("schemaVersion".to_owned(), version.into());
     wire.insert("productGroup".to_owned(), tag);
     wire.insert("productGroupData".to_owned(), data);
     passport

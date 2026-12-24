@@ -9,7 +9,9 @@
 use dpp_domain::unsold_goods::{DisclosureScope, UnsoldGoodsReport};
 
 use crate::model::{AasSemId, AasSubmodel};
-use crate::property::{boolean_property, double_property, opt_enum_wire_str, string_property};
+use crate::property::{
+    boolean_property, date_property, double_property, opt_enum_wire_str, string_property,
+};
 use crate::semantic_ids;
 
 /// One submodel per disclosure, carrying the Annex I header and a flattened
@@ -37,12 +39,8 @@ pub(super) fn build_unsold_goods_submodel(r: &UnsoldGoodsReport, id: &str) -> Aa
             },
             None,
         ),
-        string_property(
-            "financialYearStart",
-            &r.financial_year.start.to_string(),
-            None,
-        ),
-        string_property("financialYearEnd", &r.financial_year.end.to_string(), None),
+        date_property("financialYearStart", r.financial_year.start),
+        date_property("financialYearEnd", r.financial_year.end),
         double_property("totalWeightKg", r.total_weight_kg() as f64, None),
         double_property("totalUnits", r.total_units() as f64, None),
     ];

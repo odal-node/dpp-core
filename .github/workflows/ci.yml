@@ -194,14 +194,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: just
       # Nothing else runs `cargo package`, so a crate that cannot be packaged
       # would surface only inside a release, after earlier crates were published.
-      # This runs the recipe the pre-release hook runs, on every pull request.
+      # This runs what the pre-release hook runs, on every pull request.
       - name: Package every publishable crate
-        run: just package-check
+        run: bash scripts/package-check.sh
+      # A release that is tried again has the version number of the first try, and that
+      # is where the check would have read the crates of the run before.
+      - name: Packaging check self-test
+        run: bash scripts/package-check.test.sh
 
   audit:
     name: Security audit

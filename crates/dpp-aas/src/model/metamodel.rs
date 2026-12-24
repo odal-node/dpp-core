@@ -68,6 +68,10 @@ pub enum AasDataType {
     Integer,
     #[serde(rename = "xs:boolean")]
     Boolean,
+    /// A calendar date, without a time or an offset.
+    #[serde(rename = "xs:date")]
+    Date,
+    /// An instant.
     #[serde(rename = "xs:dateTime")]
     DateTime,
 }

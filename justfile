@@ -178,6 +178,9 @@ relock:
 # Package every publishable crate and verify each one builds from its packaged
 # form, the way crates.io receives it.
 #
+# The script gives each run a build folder of its own. In one that was used before, cargo
+# checks the crates of the run before.
+#
 # Nothing else runs `cargo package`. A crate that cannot be packaged, such as one
 # whose `include_str!` reaches outside its directory, fails only inside
 # cargo-release, which publishes crates one at a time: the crates before it would
@@ -192,7 +195,7 @@ relock:
 # present at that point are its own. CI checks out a clean tree, so the flag changes
 # nothing there.
 package-check:
-    cargo package --allow-dirty --workspace --exclude dpp-tests --exclude dpp-benches
+    bash scripts/package-check.sh
 
 # Check the public API against the last published release.
 #
@@ -330,6 +333,7 @@ release-checks-self-test:
     bash scripts/release-image-check.test.sh
     bash scripts/release-tag-check.test.sh
     bash scripts/release-crates-check.test.sh
+    bash scripts/package-check.test.sh
 
 # A released schema version changes only in its prose. The reasons are in the
 # script; the self-test proves it refuses every other change.
@@ -555,6 +559,25 @@ run-plugins: build-plugins
     cd plugin-conformance && cargo fmt --check
     cd plugin-conformance && cargo clippy --locked --all-targets -- -D warnings
     cd plugin-conformance && cargo test --locked
+    cd plugin-conformance && cargo run --locked --quiet --example every_product_group > /dev/null
+
+# Take one passport of every product group the whole way and show it: assessed by its
+# compiled plugin, labelled, published, signed and exported. Ends in an error at the first
+# step that does not hold.
+# Usage: just demo   or just demo battery for that group alone, which builds one plugin
+demo GROUP="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    group={{quote(GROUP)}}
+    group="${group#product-group-}"
+    if [ -z "$group" ]; then
+        just build-plugins
+    elif [ -d "plugins/product-group-$group" ]; then
+        just build-plugin "$group"
+    fi
+    # A name there is no plugin for is refused here, with the names there are.
+    cd plugin-conformance
+    cargo run --locked --quiet --example every_product_group -- "$group"
 
 # Build a single product-group plugin and print the artifact path.
 # Usage: just build-plugin product-group-battery   or just build-plugin battery

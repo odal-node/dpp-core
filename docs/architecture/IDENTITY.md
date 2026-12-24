@@ -206,6 +206,10 @@ mistyped path, or a volume that is not mounted, fails at the open instead of bec
 empty store that the next `generate_key` fills with a new identity. On Unix every save
 writes the file readable by its owner alone (`0600`).
 
+Both also refuse a file of a later format than the build writes, as `KeyStoreTooNew`, and
+leave it as it is. That is what a host meets that goes back to an earlier release after a
+later one upgraded the file, and it is not reported as tampering.
+
 A store has one handle at a time. `open` takes an exclusive lock on `<store file>.lock`
 and holds it until the handle is dropped, or the process ends; a second `open` of the file,
 here or in another process, is refused at once with `KeyStoreLocked`, and the caller retries

@@ -39,9 +39,13 @@ Validate product data against its regulatory schema, sign it, and verify the
 signature. This uses only the published crates.
 
 ```bash
+rustup update stable
 cargo new hello-dpp && cd hello-dpp
 cargo add dpp-domain dpp-crypto serde_json anyhow tempfile
 ```
+
+The first line matters. Each release needs a recent Rust, and with an older one `cargo add` takes an
+earlier release without saying so, which this example does not compile with.
 
 Replace `src/main.rs` with:
 
@@ -250,6 +254,9 @@ cargo build --workspace          # needs no database, no services, no environmen
 cargo nextest run --workspace    # unit and integration tests
 just check                       # the CI gate: fmt, clippy, tests, doctests, plugins, docs, lockfiles, audit
 ```
+
+`just demo` takes one passport of every product group from its data to a signed public view, through
+the compiled plugins, and shows each step. `just demo battery` does it for one group.
 
 `just check` compiles in parallel and can exhaust memory on a 16 GB machine; set
 `CARGO_BUILD_JOBS=3` if it does. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup,

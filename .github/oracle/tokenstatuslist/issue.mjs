@@ -2,7 +2,7 @@
  * Has the independent implementation issue Status List Tokens, for `dpp-vc` to read.
  *
  * Writes `target/status-list-oracle/issued.json`. `CHECK_STATUS_LIST_ORACLE_ISSUED=...
- * cargo test -p dpp-tests --test status_list_oracle_corpus` then verifies each token
+ * cargo test -p dpp-tests --test status_list_oracle_corpus -- --include-ignored` then verifies each token
  * with `StatusListToken::verify`, and reads every entry the file lists with `status`.
  * Writing is the library's (`signStatusListJwt`, over a `StatusList` it built); the
  * signature is Node's `crypto`, handed to it as the callback. The keys are generated

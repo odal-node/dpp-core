@@ -421,6 +421,29 @@ impl ProductGroupData {
             .unwrap_or_default()
     }
 
+    /// The JSON pointer of each `f64` in the data that `wanted` accepts.
+    ///
+    /// Asked of the typed data and not of this enum, whose `Serialize` goes through JSON
+    /// and has lost by then what a number that is not finite was.
+    pub(crate) fn numbers(&self, wanted: &dyn Fn(f64) -> bool) -> Vec<String> {
+        use crate::field_error::numbers;
+        match self {
+            Self::Battery(d) => numbers(d, wanted),
+            Self::Textile(d) => numbers(d, wanted),
+            Self::Steel(d) => numbers(d, wanted),
+            Self::Electronics(d) => numbers(d, wanted),
+            Self::Construction(d) => numbers(d, wanted),
+            Self::Tyre(d) => numbers(d, wanted),
+            Self::Toy(d) => numbers(d, wanted),
+            Self::Aluminium(d) => numbers(d, wanted),
+            Self::Furniture(d) => numbers(d, wanted),
+            Self::Mattress(d) => numbers(d, wanted),
+            Self::Detergent(d) => numbers(d, wanted),
+            Self::Other(unmodelled) => numbers(unmodelled.data(), wanted),
+            Self::Unread { payload, .. } => numbers(payload, wanted),
+        }
+    }
+
     /// The rules for what this group's act has a passport state before its first publish,
     /// if it has such rules.
     pub fn mandatory_content(&self) -> Option<&dyn crate::product_group::MandatoryContent> {

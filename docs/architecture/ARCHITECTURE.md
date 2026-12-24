@@ -224,7 +224,8 @@ AES-256-GCM, persisted as a JSON file on the local filesystem. `generate_key` ma
 default Ed25519 key; `generate_key_with` chooses another supported algorithm. The path is
 injected, so tests use temporary directories.
 
-- `open(path, passphrase)`: open or create a key store
+- `create(path, passphrase)` and `open(path, passphrase)`: make a key store, or open one
+  that exists
 - `generate_key(key_id)`: generate the default Ed25519 key pair
 - `load_key(key_id)`: load an existing key
 - `archive_key(key_id)` and `rotate_key(key_id)`: archive the current key, or archive it

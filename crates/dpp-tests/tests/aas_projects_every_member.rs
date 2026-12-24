@@ -8,8 +8,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use dpp_aas::{AasSubmodel, AssetIdentity, build_aas_environment};
+use dpp_aas::{AasDataType, AasSubmodel, AasSubmodelElement, AssetIdentity, build_aas_environment};
 use dpp_domain::access::redact_passport;
+use dpp_domain::schemas::VersionedSchemaRegistry;
 use dpp_domain::{Audience, Passport, ProductGroupCatalog};
 use serde_json::{Value, json};
 
@@ -72,15 +73,147 @@ fn members(value: &Value) -> impl Iterator<Item = &str> {
         .map(|(name, _)| name.as_str())
 }
 
-#[test]
-fn every_member_an_audience_may_see_has_an_element() {
+/// The document of each product group that states every field its group has.
+fn documents() -> Vec<(String, Value)> {
     let dir =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../dpp-domain/tests/fixtures/full-documents");
+    let paths = std::fs::read_dir(dir).expect("the full documents");
+    paths
+        .map(|entry| {
+            let path = entry.expect("an entry").path();
+            let group = path.file_stem().unwrap().to_str().unwrap().to_owned();
+            let data = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            (group, data)
+        })
+        .collect()
+}
+
+/// The members a schema declares as a date or an instant, at any depth.
+fn dates_of(schema: &Value, name: &str, out: &mut BTreeSet<(String, String)>) {
+    if let Some(format @ ("date" | "date-time")) = schema["format"].as_str() {
+        out.insert((name.to_owned(), format.to_owned()));
+    }
+    match schema {
+        Value::Object(members) => {
+            for (key, member) in members {
+                dates_of(member, key, out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| dates_of(item, name, out)),
+        _ => {}
+    }
+}
+
+/// Every property of a submodel, at any depth, with its type.
+fn properties<'a>(elements: &'a [AasSubmodelElement], out: &mut Vec<(&'a str, &'a AasDataType)>) {
+    for element in elements {
+        match element {
+            AasSubmodelElement::Property(p) => out.push((&p.id_short, &p.value_type)),
+            AasSubmodelElement::SubmodelElementCollection(c) => properties(&c.value, out),
+            _ => {}
+        }
+    }
+}
+
+/// The type each date a document states has to have in the export, at any depth.
+fn stated_dates(
+    value: &Value,
+    dates: &BTreeSet<(String, String)>,
+    out: &mut Vec<(String, AasDataType)>,
+) {
+    match value {
+        Value::Object(members) => {
+            for (name, member) in members {
+                let is = |format: &str| dates.contains(&(name.clone(), format.to_owned()));
+                if member.is_string() && is("date") {
+                    out.push((name.clone(), AasDataType::Date));
+                } else if member.is_string() && is("date-time") {
+                    out.push((name.clone(), AasDataType::DateTime));
+                }
+                stated_dates(member, dates, out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| stated_dates(item, dates, out)),
+        _ => {}
+    }
+}
+
+/// The schema of a group says which of its members are dates. A reader of the export has
+/// only the type of the element to tell them from text by. Each date that is stated has an
+/// element of its own, so that one that is lost is not hidden by another of its name.
+#[test]
+fn every_date_has_the_type_of_one() {
+    let registry = VersionedSchemaRegistry::new();
+    let mut documents = documents();
+    // The full document has the health of a vehicle's battery. That of a stationary one
+    // holds instants, inside a list.
+    let (group, mut stationary) = documents
+        .iter()
+        .find(|(group, _)| group == "battery")
+        .cloned()
+        .expect("a battery");
+    stationary["stateOfHealth"] = json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 90.0,
+        "selfDischargeRatePctPerMonth": 1.5,
+        "selfDischargeRateSeries": [
+            { "recordedAt": "2027-06-01T08:00:00Z", "value": 1.5, "unit": "percentPerMonth" },
+            { "recordedAt": "2027-07-01T08:00:00Z", "value": 1.6, "unit": "percentPerMonth" },
+        ],
+    });
+    documents.push((group, stationary));
+
+    let mut seen = BTreeSet::new();
+    for (group, data) in documents {
+        let passport = passport(&group, data);
+        let version = passport.schema_version.parse().expect("a version");
+        let schema = registry.get(&group, &version).expect("a schema");
+        let schema: Value = serde_json::from_str(schema).expect("a schema is JSON");
+        let mut dates = BTreeSet::new();
+        dates_of(&schema, "", &mut dates);
+
+        for audience in [Audience::LegitimateInterest, Audience::Authority] {
+            let mut shown = serde_json::to_value(redact_passport(&passport, audience)).unwrap();
+            let data = shown["productGroupData"].as_object_mut().expect("data");
+            if group == "battery" {
+                data.retain(|name, _| !NOT_TECHNICAL_DATA.split(", ").any(|not| not == name));
+            }
+            let mut stated = Vec::new();
+            stated_dates(&shown["productGroupData"], &dates, &mut stated);
+
+            let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
+            let shell = build_aas_environment(&passport, identity, audience).expect("a shell");
+            let mut found = Vec::new();
+            let of_the_group = shell.submodels.last().expect("a submodel");
+            properties(&of_the_group.submodel_elements, &mut found);
+            let mut found: Vec<(String, AasDataType)> = found
+                .into_iter()
+                .filter(|(name, _)| dates.iter().any(|(date, _)| date == name))
+                .map(|(name, value_type)| (name.to_owned(), value_type.clone()))
+                .collect();
+            stated.sort_by(|a, b| a.0.cmp(&b.0));
+            found.sort_by(|a, b| a.0.cmp(&b.0));
+            assert_eq!(found, stated, "{group}, {audience:?}");
+            seen.extend(stated.into_iter().map(|(name, _)| name));
+        }
+    }
+    let seen: Vec<&str> = seen.iter().map(String::as_str).collect();
+    assert_eq!(
+        seen,
+        [
+            "firmwareUpdateUntil",
+            "manufacturingDate",
+            "placedOnMarketDate",
+            "putIntoServiceDate",
+            "recordedAt"
+        ]
+    );
+}
+
+#[test]
+fn every_member_an_audience_may_see_has_an_element() {
     let mut followed = 0;
-    for entry in std::fs::read_dir(dir).expect("the full documents") {
-        let path = entry.expect("an entry").path();
-        let group = path.file_stem().unwrap().to_str().unwrap().to_owned();
-        let data = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for (group, data) in documents() {
         let passport = passport(&group, data);
         for audience in [
             Audience::Public,

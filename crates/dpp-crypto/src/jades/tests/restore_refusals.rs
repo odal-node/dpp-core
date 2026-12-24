@@ -268,7 +268,8 @@ fn restoration_refuses_what_is_not_a_signature_it_could_have_built_on() {
     // A compact JWS is a B-B signature, and has no components to restore.
     let compact = prepare(&header(), b"payload")
         .expect("prepares")
-        .assemble(&[0x42; 64]);
+        .assemble(&[0x42; 64])
+        .expect("assembles");
     assert!(matches!(
         restore_error(compact.as_str()),
         JadesRestoreError::InvalidSerialization

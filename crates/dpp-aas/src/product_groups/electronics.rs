@@ -3,7 +3,8 @@ use dpp_domain::product_group::ElectronicsData;
 use crate::mapper::members_not_in;
 use crate::model::{AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
-    boolean_property, double_property, enum_wire_str, integer_property, string_property,
+    boolean_property, date_time_property, double_property, enum_wire_str, integer_property,
+    string_property,
 };
 use crate::semantic_ids;
 use crate::templates::SubmodelTemplate;
@@ -53,12 +54,8 @@ pub(super) fn build_electronics_submodel(e: &ElectronicsData, passport_id: &str)
     if let Some(v) = e.expected_lifetime_years {
         elements.push(integer_property("expectedLifetimeYears", v as i64, None));
     }
-    if let Some(ref dt) = e.firmware_update_until {
-        elements.push(string_property(
-            "firmwareUpdateUntil",
-            &dt.to_rfc3339(),
-            None,
-        ));
+    if let Some(until) = e.firmware_update_until {
+        elements.push(date_time_property("firmwareUpdateUntil", until));
     }
     if let Some(ref url) = e.repair_manual_url {
         elements.push(AasSubmodelElement::ReferenceElement(

@@ -7,6 +7,7 @@ mod create;
 mod dir_sync;
 mod integrity;
 mod kdf;
+mod later_format;
 mod lock;
 mod memory;
 mod migration;

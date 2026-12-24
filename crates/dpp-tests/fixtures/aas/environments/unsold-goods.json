@@ -70,13 +70,13 @@
         {
           "modelType": "Property",
           "idShort": "financialYearStart",
-          "valueType": "xs:string",
+          "valueType": "xs:date",
           "value": "2027-01-01"
         },
         {
           "modelType": "Property",
           "idShort": "financialYearEnd",
-          "valueType": "xs:string",
+          "valueType": "xs:date",
           "value": "2027-12-31"
         },
         {

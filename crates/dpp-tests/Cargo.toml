@@ -55,6 +55,8 @@ base64     = { workspace = true }
 # (domain + crypto + gs1), so they live in a dedicated member crate rather
 # than the virtual workspace root (where Cargo never compiled them).
 [dev-dependencies]
+# `kept_documents` keeps passports in the in-memory archive and back-up copy.
+dpp-domain          = { workspace = true, features = ["test-utils"] }
 dpp-digital-link    = { workspace = true }
 dpp-aas             = { workspace = true }
 dpp-vocab           = { workspace = true }
