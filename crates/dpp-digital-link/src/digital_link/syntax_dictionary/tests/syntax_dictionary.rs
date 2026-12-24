@@ -194,6 +194,40 @@ fn components_account_for_the_reported_lengths() {
     }
 }
 
+/// The length of every entry, counted from the file by its digits alone. An optional
+/// component with a linter, `[N6],yymmdd`, was once left out of its AI's length, and a
+/// scan with a harvest date range was refused as too long.
+#[test]
+fn every_length_is_the_one_the_file_states() {
+    let text = DICTIONARY;
+    let mut read = 0;
+    for line in text
+        .lines()
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
+    {
+        let body = line.split('#').next().unwrap_or_default();
+        let mut fields = body.split_whitespace();
+        let ai = fields.next().expect("an AI").split('-').next().unwrap();
+        let stated: usize = fields
+            .filter(|field| {
+                let field = field.trim_start_matches('[');
+                let mut chars = field.chars();
+                matches!(chars.next(), Some('N' | 'X' | 'Y' | 'Z'))
+                    && matches!(chars.next(), Some('.' | '0'..='9'))
+            })
+            .map(|field| {
+                let spec = field.split([',', ']']).next().unwrap();
+                spec.trim_start_matches(|c: char| !c.is_ascii_digit())
+                    .parse::<usize>()
+                    .expect("a length")
+            })
+            .sum();
+        assert_eq!(ai_spec(ai).expect("a known AI").max_len, stated, "{line}");
+        read += 1;
+    }
+    assert!(read > 150, "only {read} entries were read");
+}
+
 #[test]
 fn parses_requisite_groups_and_exclusion_patterns() {
     let serial = ai_pairing_rules("21");

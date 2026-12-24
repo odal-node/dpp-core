@@ -15,6 +15,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A selective disclosure cannot hide a member under a reserved name.** `sd_jwt::conceal_elements`
+  returns a `Result`. It refuses an element that reads as a placeholder, and `conceal` a member named
+  `_sd`, `_sd_alg` or `...`. A holder would have received a credential that no verifier reads. An
+  SD-JWT VC refuses the same as `SdJwtVcError::ReservedMember`. **Migration:** handle the error. (#886)
+
+- **An access credential that states `exp`, `nbf` or `aud` beside its credential is refused.** Those
+  claims were read past, so a token that had expired by its own claim opened a passport. The refusal
+  is `AuthenticationFailure::UnevaluatedClaim`. **Migration:** state the period in the credential's
+  `validFrom` and `validUntil`, as `sign_access_credential` does. (#886)
+
+- **An identifier that states one application identifier twice with two values is refused.**
+  `DigitalLinkError::ConflictingValues` names both, and a value stated twice alike is read once. An
+  optional part of a value is there whole or not at all, and an IPv4 address in front of `::` is no
+  address. (#886)
+
+- **`AssetIdentity::Named` refuses more names and lengths.** `passportId`, `serialId` and `batchId` are
+  the shell's own, so `RESERVED_ASSET_ID_NAMES` has six entries, and a name is at most 64 characters
+  and a value 2,000, as AAS Part 1 has it. (#886)
+
 - **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
   v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
   from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
@@ -481,6 +500,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`AasSubmodelElement::id_short` and `LegalEntityIdentifier::scheme`** read what every variant has.
+  (#886)
+
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
   `DeliveryComparison`, `FigureComparison` and `DisclosedTotals` are written and read as camelCase
   JSON. `FigureComparison` also writes `difference`, `share` and `isWithinTolerance`, and works them
@@ -820,6 +842,24 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
+
+- **The AAS export states everything an audience may see.** Textile left out twelve fields, electronics
+  four, the manufacturer eight and every group its facility; a battery its expected lifetime and its
+  state of health. The unsold-goods export did not say that a figure is an estimate, that the weight
+  includes packaging, how the goods were treated, why in detail, or for which undertakings. A typed
+  mapper now adds each field it does not write by hand, and a test compares every group with what its
+  audience is shown. A blank serial or batch is no element, and members whose name cannot be an
+  `idShort`, as in an identifier of an unknown scheme, are kept as text in `otherMembers`. (#886)
+
+- **Content negotiation reads `Accept` as RFC 9110 has it**: `q` in either case and at any place, media
+  types in either case, and a quoted parameter value as one text. A resolver address with a query, a
+  fragment or no host is refused before a QR code is printed with it. (#886)
+
+- **A registration proof dated at the end of the calendar no longer panics.** An address with a space,
+  a control character or a backslash is not registered. (#886)
+
+- **`did_for` reads a base address in any case and drops the user part**, and the credential context
+  defines `custom`. (#886)
 
 - **`SubmissionOutcome` reads every value of the Commission's task status.** The registry's
   OpenAPI of 18 December 2026 (*DPP Activity Dashboard Service API* 2.0.0) gives a task a

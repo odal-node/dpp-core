@@ -1,6 +1,7 @@
 use dpp_domain::BatteryData;
 
 use crate::builder::AasError;
+use crate::mapper::members;
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
     double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
@@ -97,7 +98,8 @@ pub(super) fn build_battery_submodel(
     //   `wasteBatteryInformation`, `wasteBatteryManagement`,
     //   `separateCollectionSymbolApplied` (the statement about a marking, beside
     //   `markingInformation`),
-    //   `dueDiligenceAssurances` (a list of references to assurance documents) and
+    //   `dueDiligenceAssurances` (a list of references to assurance documents),
+    //   `dueDiligenceOperatorScope` (a statement about the operator) and
     //   `carbonFootprintDeclaration` (a declaration whose study and review are documents,
     //   and which the guidance has not filled yet).
     //   This submodel is a
@@ -119,13 +121,16 @@ pub(super) fn build_battery_submodel(
     //   `MultiLanguageProperty`.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
+    // - **Legacy figures** — `internalResistanceMohm` and `roundTripEfficiencyPct` do not
+    //   say which measurement they are, so they are not a technical property. The fields
+    //   that replaced them project.
     //
-    // `expectedLifetime` and `stateOfHealth` are in none of those categories.
-    // Both are measurements and both belong in a technical snapshot; they are
-    // absent because nobody has mapped them, which is a gap rather than a
-    // decision, and the only one left in this mapper. The members added to
-    // them, the measured remaining capacity and power, the self-discharge
-    // series and the split of the harmful-event hours, share that gap.
+    // `expectedLifetime` and `stateOfHealth` are in none of those categories: both are
+    // measurements of the battery and belong in a technical snapshot. They project with
+    // every member they state.
+    elements.extend(members(b, |key| {
+        matches!(key, "expectedLifetime" | "stateOfHealth")
+    }));
     push_opt_double!(b.minimal_voltage_v, "minimalVoltageV");
     push_opt_double!(b.maximum_voltage_v, "maximumVoltageV");
     push_opt_double!(b.original_power_capability_w, "originalPowerCapabilityW");

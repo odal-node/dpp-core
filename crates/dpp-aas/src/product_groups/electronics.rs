@@ -1,5 +1,6 @@
 use dpp_domain::product_group::ElectronicsData;
 
+use crate::mapper::members_not_in;
 use crate::model::{AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
     boolean_property, double_property, enum_wire_str, integer_property, string_property,
@@ -60,6 +61,9 @@ pub(super) fn build_electronics_submodel(e: &ElectronicsData, passport_id: &str)
             AasReference::external("disassemblyInstructionsUrl", url),
         ));
     }
+
+    let rest = members_not_in(&elements, e);
+    elements.extend(rest);
 
     AasSubmodel {
         id: format!("urn:odal-node:dpp:{passport_id}:electronics-product-data"),

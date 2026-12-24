@@ -225,7 +225,8 @@ fn build(node: &Node) -> Built {
             let children: Vec<(&Slot, Built)> =
                 slots.iter().map(|slot| (slot, build(&slot.node))).collect();
             let items: Vec<Value> = children.iter().map(|(_, c)| c.signed.clone()).collect();
-            let (signed, own) = conceal_elements(&items, |position, _| children[position].0.hidden);
+            let (signed, own) =
+                conceal_elements(&items, |position, _| children[position].0.hidden).unwrap();
 
             let mut hidden_digests = own.iter().map(Disclosure::digest);
             let mut disclosures = own.clone();

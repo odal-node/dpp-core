@@ -240,6 +240,93 @@ fn accept_header_q_value_respected() {
 }
 
 #[test]
+fn accept_header_q_is_read_wherever_it_stands() {
+    for header in [
+        "text/html;level=1;q=0, application/json;q=0.5",
+        "text/html; level=1; q=0.1, application/json;q=0.5",
+        "text/html;Q=0.1, application/json;q=0.5",
+        "text/html; q = 0.1, application/json;q=0.5",
+    ] {
+        let req = ResolutionRequest::from_accept_header(header);
+        assert_eq!(req.media_type, Some(DppMediaType::Json), "{header}");
+    }
+}
+
+/// The header comes from whoever asks. A `NaN` among many entries once left them
+/// without an order, and sorting them panicked.
+#[test]
+fn accept_header_with_a_q_that_is_no_weight_is_read() {
+    for entries in 1..200u32 {
+        let header: Vec<String> = (0..entries)
+            .map(|i| match (i * 7919 + entries) % 3 {
+                0 => format!("a/{i};q=NaN"),
+                _ => format!("a/{i};q=0.{}1", i * 7919 % 1000),
+            })
+            .collect();
+        let req = ResolutionRequest::from_accept_header(&header.join(","));
+        assert!(req.media_type.is_some());
+    }
+    for q in ["NaN", "inf", "-1", "2", "", "x"] {
+        let header = format!("text/html;q={q}, application/json;q=0.9");
+        let req = ResolutionRequest::from_accept_header(&header);
+        assert_eq!(req.media_type, Some(DppMediaType::Html), "q={q} is no q");
+    }
+}
+
+#[test]
+fn a_media_type_is_read_in_either_case() {
+    let req = ResolutionRequest::from_accept_header("Application/JSON");
+    assert_eq!(req.media_type, Some(DppMediaType::Json));
+    assert_eq!(
+        DppMediaType::parse("Image/PNG"),
+        DppMediaType::parse("image/png")
+    );
+}
+
+/// `Custom` is public and read back as it was written, so a descriptor can hold any spelling.
+#[test]
+fn a_descriptor_is_found_in_whichever_case_it_was_written() {
+    for custom in ["Image/PNG", "image/png", "IMAGE/PNG"] {
+        let mut descs = sample_descriptors();
+        descs[2].media_type = DppMediaType::Custom(custom.to_owned());
+        for accept in ["Image/PNG", "image/png"] {
+            let mut req = ResolutionRequest::from_accept_header(accept);
+            req.link_type = Some(Gs1LinkType::DigitalProductPassport);
+            let found = negotiate(&descs, &req).expect("a passport link");
+            assert_eq!(found.media_type.as_mime(), custom, "Accept: {accept}");
+        }
+    }
+}
+
+/// RFC 9110 §5.6.6 lets a parameter's value be a quoted string, and a `;`, a `,` or a `q=`
+/// inside the quotes is text.
+#[test]
+fn a_quoted_parameter_value_is_not_taken_apart() {
+    for (accept, expected) in [
+        (
+            r#"application/ld+json;profile="https://example.org/p;q=0;v=1", application/json;q=0.5"#,
+            DppMediaType::JsonLd,
+        ),
+        (
+            r#"application/ld+json;profile="a,b";q=0.4, application/json;q=0.5"#,
+            DppMediaType::Json,
+        ),
+        (
+            r#"application/ld+json;profile="a\";q=0";q=0.9, application/json;q=0.5"#,
+            DppMediaType::JsonLd,
+        ),
+        // Never closed: the rest of the header is the value.
+        (
+            r#"application/ld+json;profile="a;q=0, application/json;q=0.5"#,
+            DppMediaType::JsonLd,
+        ),
+    ] {
+        let req = ResolutionRequest::from_accept_header(accept);
+        assert_eq!(req.media_type, Some(expected), "{accept}");
+    }
+}
+
+#[test]
 fn accept_header_wildcard_only_returns_none() {
     let req = ResolutionRequest::from_accept_header("*/*");
     assert_eq!(req.media_type, None);

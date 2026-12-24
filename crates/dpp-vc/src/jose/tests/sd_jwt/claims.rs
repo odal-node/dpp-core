@@ -169,7 +169,7 @@ fn disclosed(key: &KeyEntry, name: &str, value: Value) -> String {
 fn forge_sd_concealing_aud_entry(key: &KeyEntry, document: &Value, position: usize) -> String {
     let mut document = document.as_object().expect("an object").clone();
     let entries = document["aud"].as_array().expect("an array").clone();
-    let (kept, disclosures) = conceal_elements(&entries, |at, _| at == position);
+    let (kept, disclosures) = conceal_elements(&entries, |at, _| at == position).unwrap();
     document.insert("aud".to_owned(), Value::Array(kept));
     let payload = build_payload(document, true);
     forge_sd(key, &sd_credential_header(key), &payload, &disclosures)

@@ -93,16 +93,18 @@ pub(super) fn check_value(code: &str, spec: &AiSpec, value: &str) -> Result<(), 
         if remaining == 0 {
             break;
         }
+        // An optional component is there whole or not at all: a harvest date in AI
+        // 7007 may be followed by a second date, and not by three digits of one.
+        if remaining < component.min_len {
+            return Err(DigitalLinkError::ValueTooShort {
+                code: code.to_owned(),
+                min_len: at + component.min_len,
+                actual: len,
+            });
+        }
         // A fixed-length component takes exactly its length, and the variable
-        // one the dictionary allows last takes whatever is left. Clamped to what
-        // remains, so a dictionary entry that this reading did not anticipate
-        // shortens a component instead of running past the value.
-        let take = if component.min_len == component.max_len {
-            component.max_len
-        } else {
-            component.max_len.min(remaining)
-        };
-        let end = (at + take).min(len);
+        // one the dictionary allows last takes whatever is left.
+        let end = at + component.max_len.min(remaining);
         let part = &chars[at..end];
         check_charset(code, component.kind, part)?;
         check_linters(code, component, part)?;

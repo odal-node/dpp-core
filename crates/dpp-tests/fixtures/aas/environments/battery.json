@@ -197,6 +197,12 @@
               }
             ]
           }
+        },
+        {
+          "modelType": "Property",
+          "idShort": "country",
+          "valueType": "xs:string",
+          "value": "DE"
         }
       ]
     },

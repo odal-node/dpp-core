@@ -94,6 +94,14 @@ fn a_page_of_rows_is_read() {
     assert_eq!(row.succeeded(), None);
 }
 
+/// A result beside a status that is not final is not a result yet.
+#[test]
+fn a_running_task_has_no_result_whatever_its_outcome_says() {
+    let running = finished("PENDING", "SUCCEEDED", "VERIFIED");
+    assert!(!running.status.is_terminal());
+    assert_eq!(running.succeeded(), None);
+}
+
 /// A finished row without an outcome says nothing about the result.
 #[test]
 fn a_finished_row_without_its_outcome_is_not_read_as_failed() {

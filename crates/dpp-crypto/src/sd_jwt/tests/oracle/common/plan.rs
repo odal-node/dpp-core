@@ -110,7 +110,8 @@ fn walk(
             let positions: Vec<usize> = (0..processed.len())
                 .filter(|i| hidden.contains(&child(at, Seg::Idx(*i))))
                 .collect();
-            let (kept, disclosures) = conceal_elements(&processed, |i, _| positions.contains(&i));
+            let (kept, disclosures) =
+                conceal_elements(&processed, |i, _| positions.contains(&i)).unwrap();
             for (disclosure, i) in disclosures.into_iter().zip(positions) {
                 found.push((child(at, Seg::Idx(i)), disclosure));
             }

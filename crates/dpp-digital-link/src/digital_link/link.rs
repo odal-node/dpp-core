@@ -54,23 +54,7 @@ impl DigitalLink {
         let path_end = uri.find('?').unwrap_or(uri.len());
         let uri_no_query = &uri[..path_end];
 
-        // The grammar's `scheme` is one of four spellings: `http` and `https`, and
-        // the same two in capitals. It is kept as written, so a link read from a
-        // label builds back to the same base.
-        let (scheme, without_scheme) = uri_no_query
-            .split_once("://")
-            .filter(|(scheme, _)| matches!(*scheme, "http" | "https" | "HTTP" | "HTTPS"))
-            .ok_or_else(|| {
-                DigitalLinkError::InvalidScheme(
-                    uri_no_query.split("://").next().unwrap_or("").to_owned(),
-                )
-            })?;
-        let slash_pos = without_scheme.find('/').unwrap_or(without_scheme.len());
-        let host = &without_scheme[..slash_pos];
-        let path = &without_scheme[slash_pos..];
-        if !is_valid_authority(host) {
-            return Err(DigitalLinkError::InvalidHost(host.to_owned()));
-        }
+        let (scheme, host, path) = split_web_uri(uri_no_query)?;
 
         // `path` is empty or starts with `/`. One trailing slash is tolerated, as
         // resolvers are asked to; every other empty segment is kept, so the
@@ -100,12 +84,10 @@ impl DigitalLink {
             return Err(DigitalLinkError::InvalidPathSegment((*bad).to_owned()));
         }
 
-        let stem: Vec<&str> = stem.iter().copied().filter(|s| !s.is_empty()).collect();
-        let path_prefix = if stem.is_empty() {
-            String::new()
-        } else {
-            format!("/{}", stem.join("/"))
-        };
+        // Empty segments inside the stem stay, since `/a//b` is another path than
+        // `/a/b`. Ones at its end go, as `build` writes one slash after the base.
+        let path_prefix: String = stem.iter().map(|s| format!("/{s}")).collect();
+        let path_prefix = path_prefix.trim_end_matches('/');
 
         let mut i = 0;
         let mut primary_key: Option<PrimaryKey> = None;
@@ -271,6 +253,42 @@ impl DigitalLink {
             (Some(batch), None) => CarrierQualifier::Batch(Cow::Borrowed(batch)),
             (None, None) => CarrierQualifier::Model,
         })
+    }
+}
+
+/// The scheme, authority and path of a Web URI that has no query.
+fn split_web_uri(uri: &str) -> Result<(&str, &str, &str), DigitalLinkError> {
+    // The grammar's `scheme` is one of four spellings: `http` and `https`, and the
+    // same two in capitals. It is kept as written, so a link read from a label
+    // builds back to the same base.
+    let (scheme, rest) = uri
+        .split_once("://")
+        .filter(|(scheme, _)| matches!(*scheme, "http" | "https" | "HTTP" | "HTTPS"))
+        .ok_or_else(|| {
+            DigitalLinkError::InvalidScheme(uri.split("://").next().unwrap_or("").to_owned())
+        })?;
+    let (host, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    if !is_valid_authority(host) {
+        return Err(DigitalLinkError::InvalidHost(host.to_owned()));
+    }
+    Ok((scheme, host, path))
+}
+
+/// `base` without its trailing slashes, if a link built on it is one
+/// [`DigitalLink::parse`] reads back with the same base.
+///
+/// A query or a fragment cannot stand in it, because the path goes on after it. A
+/// segment that is itself a primary key, such as `/01`, cannot either: a reader
+/// would begin the link there.
+pub(super) fn check_resolver_base(base: &str) -> Result<&str, DigitalLinkError> {
+    let base = base.trim_end_matches('/');
+    let (_, _, path) = split_web_uri(base)?;
+    let bad = path
+        .split('/')
+        .find(|s| !is_segment(s, b"") || ai_spec(s).is_some_and(|spec| spec.dl_primary_key));
+    match bad {
+        Some(segment) => Err(DigitalLinkError::InvalidPathSegment(segment.to_owned())),
+        None => Ok(base),
     }
 }
 

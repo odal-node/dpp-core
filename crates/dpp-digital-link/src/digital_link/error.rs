@@ -23,6 +23,12 @@ pub enum DigitalLinkError {
         expected: u32,
         actual: u32,
     },
+    #[error("Application Identifier '{ai}' appears twice, as '{first}' and as '{second}'")]
+    ConflictingValues {
+        ai: String,
+        first: String,
+        second: String,
+    },
     #[error("URI scheme must be 'http' or 'https', got '{0}'")]
     InvalidScheme(String),
     #[error("'{0}' is not a host a GS1 Digital Link URI can have")]

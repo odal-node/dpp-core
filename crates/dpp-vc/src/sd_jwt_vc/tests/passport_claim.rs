@@ -31,6 +31,37 @@ const REGISTERED: [&str; 12] = [
     "status",
 ];
 
+/// A product group this build has no type for carries whatever its document holds. A
+/// member SD-JWT gives a meaning to would be gone at the Verifier, with no error.
+#[test]
+fn a_member_sd_jwt_reserves_is_refused_at_any_depth() {
+    let store = temp_store("sd-jwt-vc-reserved", KEY_ID);
+    let vct = vct_for(ProductGroup::Battery, SCHEMA_VERSION);
+    let issuance = Issuance {
+        issuer: ISSUER,
+        vct: &vct,
+        issued_at: ISSUED_AT,
+        expires_at: Some(EXPIRES_AT),
+        not_before: None,
+        holder_key: None,
+        status: None,
+    };
+    for (name, member) in [
+        ("_sd", json!(["x"])),
+        ("_sd_alg", json!("x")),
+        ("...", json!("x")),
+    ] {
+        for depth in 0..3 {
+            let mut payload = json!({ name: member });
+            for _ in 0..depth {
+                payload = json!({ "list": [payload] });
+            }
+            let refused = issue(&store, KEY_ID, &payload, &policy(), &issuance);
+            assert_eq!(refused.unwrap_err(), SdJwtVcError::ReservedMember { name });
+        }
+    }
+}
+
 /// The Issuer-signed JWT's claims as signed, with no Disclosure processed.
 fn signed_claims(credential: &SdJwt) -> Map<String, Value> {
     let part = credential.jwt().split('.').nth(1).expect("a compact JWS");

@@ -87,18 +87,12 @@ impl std::error::Error for AasError {}
 /// Returns `(AasShell, Vec<AasSubmodel>)`. The shell's `submodels` list
 /// contains only ID references; the payloads are in the `Vec`.
 ///
-/// `gtin` becomes the `globalAssetId` and a `specificAssetId` entry for GS1
-/// Digital Link routing. It is a parameter, and not read off the passport, so
-/// that the asset identity stays the caller's to decide — a file export, or an
-/// asset the passport's identifier does not name, needs one the passport does
-/// not carry.
-///
-/// 🚨 The `specificAssetId` it populates is named `gtin` unconditionally, so a
-/// caller passing anything else — an EN 18219 scheme 2 or 3 identifier, an
-/// internal asset key — gets that value under a GS1 label. Pre-existing, and
-/// wider than the passport's own identifier: it is the shell's asset identity,
-/// not `ProductGroupData::product_identifier`, which the product-group submodel
-/// emits separately as `productIdentifier`.
+/// `identity` becomes the `globalAssetId` and the first `specificAssetId`, whose name
+/// follows from its scheme. It is a parameter, and not read off the passport, so that the
+/// asset identity stays the caller's to decide — a file export, or an asset the
+/// passport's identifier does not name, needs one the passport does not carry.
+/// [`AssetIdentity::from_passport`] is the usual one. The `ProductIdentification`
+/// submodel states the passport's own identifier as `productIdentifier` either way.
 ///
 /// # Masking
 ///
@@ -164,13 +158,14 @@ pub fn build_aas_from_passport(
             value: passport_id.clone(),
         },
     ];
-    if let Some(serial) = &passport.serial_number {
+    // A blank one names nothing, and the metamodel wants at least one character.
+    if let Some(serial) = passport.serial_number.as_ref().filter(|s| stated(s)) {
         specific_asset_ids.push(SpecificAssetId {
             name: "serialId".into(),
             value: serial.clone(),
         });
     }
-    if let Some(batch) = &passport.batch_id {
+    if let Some(batch) = passport.batch_id.as_ref().filter(|s| stated(s)) {
         specific_asset_ids.push(SpecificAssetId {
             name: "batchId".into(),
             value: batch.clone(),
@@ -280,6 +275,11 @@ pub fn build_aas_environment(
         submodels,
         concept_descriptions: Vec::new(),
     })
+}
+
+/// Whether a text says anything.
+pub(crate) fn stated(text: &str) -> bool {
+    !text.trim().is_empty()
 }
 
 /// The AAS `assetKind` a passport's registration level implies.

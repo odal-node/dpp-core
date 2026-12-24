@@ -95,6 +95,21 @@ fn an_http_base_url_is_resolved_over_https() {
     );
 }
 
+/// The DID is published, so what stands before the host is no part of it: not a scheme in
+/// capitals, and not the password a base URL was configured with.
+#[test]
+fn only_the_host_of_a_base_url_reaches_the_did() {
+    for base in [
+        "https://example.com:8443",
+        "HTTPS://example.com:8443/",
+        "https://admin:secret@example.com:8443/path",
+        "https://a@b@example.com:8443?next=https://other.example",
+        "example.com:8443?next=https://other.example",
+    ] {
+        assert_eq!(did_for(base), "did:web:example.com%3A8443", "{base}");
+    }
+}
+
 /// What `did_for` makes of a base URL that is an IP address is not a DID the method
 /// allows, and the function says so rather than building a URL for it.
 #[test]

@@ -20,8 +20,8 @@
 //! ## Primary entry point
 //!
 //! [`build_aas_from_passport`] maps a typed [`Passport`](dpp_domain::Passport)
-//! plus a GS1 GTIN string into a complete `(AasShell, Vec<AasSubmodel>)` ready
-//! for serialisation or registry submission. The shell references its submodels
+//! plus an [`AssetIdentity`] into a complete `(AasShell, Vec<AasSubmodel>)` holding what
+//! the given audience may see. The shell references its submodels
 //! by ID following the IDTA AAS Part 2 API pattern — shell and submodels are
 //! served from separate endpoints.
 //!

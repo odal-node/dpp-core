@@ -251,6 +251,14 @@ fn each_check_of_step_5_refuses_on_its_own() {
             rebound(&presented, &key, kb_header(), with("nbf", json!(NOW + 61))),
             "nbf",
         ),
+        (
+            rebound(&presented, &key, kb_header(), with("exp", json!("later"))),
+            "exp",
+        ),
+        (
+            rebound(&presented, &key, kb_header(), with("nbf", json!("now"))),
+            "nbf",
+        ),
     ] {
         assert_eq!(rejected(sd_jwt), refused(why), "{why}");
     }

@@ -17,6 +17,23 @@ fn issue() -> SdJwt {
     SdJwt::new(stub_jwt(&payload), disclosures)
 }
 
+/// Hidden or not, a member the mechanism reserves would be gone for the reader.
+#[test]
+fn an_object_with_a_reserved_member_is_refused() {
+    for name in ["_sd", "_sd_alg", "..."] {
+        let mut object = sample();
+        object.insert(name.to_owned(), json!(["x"]));
+        for hide in ["", name, "serialNumber"] {
+            let refused = conceal(&object, |n| n == hide).unwrap_err();
+            assert_eq!(
+                refused,
+                SdJwtError::Disclosure(DisclosureError::ReservedClaimName),
+                "{name}, hiding {hide:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn concealed_claims_leave_no_cleartext_in_the_payload() {
     let (concealed, disclosures) = conceal(&sample(), |name| HIDDEN.contains(&name)).unwrap();

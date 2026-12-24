@@ -1,5 +1,6 @@
 use dpp_domain::TextileData;
 
+use crate::mapper::members_not_in;
 use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{double_property, string_property, svhc_substance_element};
 use crate::semantic_ids;
@@ -95,6 +96,9 @@ pub(super) fn build_textile_submodel(t: &TextileData, passport_id: &str) -> AasS
             },
         ));
     }
+
+    let rest = members_not_in(&elements, t);
+    elements.extend(rest);
 
     AasSubmodel {
         id: format!("urn:odal-node:dpp:{passport_id}:textile-material-declaration"),

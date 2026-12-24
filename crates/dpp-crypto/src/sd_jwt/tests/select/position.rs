@@ -40,7 +40,8 @@ fn a_hidden_element_counts_toward_a_position_whether_or_not_it_is_revealed() {
     let (items, disclosures) = conceal_elements(
         &[json!("a"), json!("b"), json!("c"), json!("d")],
         |position, _| position % 2 == 0,
-    );
+    )
+    .unwrap();
     let token = SdJwt::new(
         stub_jwt(&build_payload(object(json!({ "list": items })), false)),
         disclosures,
@@ -118,7 +119,8 @@ fn a_decoy_is_not_an_element() {
 /// that were withheld, and they look like decoys, so positions after them move.
 #[test]
 fn a_token_that_was_already_presented_in_part_counts_a_withheld_element_as_a_decoy() {
-    let (items, disclosures) = conceal_elements(&[json!("a"), json!("b"), json!("c")], |_, _| true);
+    let (items, disclosures) =
+        conceal_elements(&[json!("a"), json!("b"), json!("c")], |_, _| true).unwrap();
     let (a, b, c) = (
         disclosures[0].clone(),
         disclosures[1].clone(),
@@ -149,7 +151,7 @@ fn one_member_of_one_element_of_a_hidden_array_of_objects_takes_only_what_leads_
     let (first, first_d) = conceal(&object(json!({ "n": "A", "a": 1 })), |k| k == "a").unwrap();
     let (second, second_d) = conceal(&object(json!({ "n": "B", "a": 2 })), |k| k == "n").unwrap();
     let (people, element_d) =
-        conceal_elements(&[Value::Object(first), Value::Object(second)], |_, _| true);
+        conceal_elements(&[Value::Object(first), Value::Object(second)], |_, _| true).unwrap();
     let (root, root_d) = conceal(&object(json!({ "people": people })), |k| k == "people").unwrap();
 
     let people_digest = digest_named(&root_d, "people");

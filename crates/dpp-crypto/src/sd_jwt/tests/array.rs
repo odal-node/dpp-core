@@ -9,7 +9,9 @@
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::super::{Disclosure, SdJwt, SdJwtError, build_payload, conceal_elements};
+use super::super::{
+    Disclosure, DisclosureError, SdJwt, SdJwtError, build_payload, conceal_elements,
+};
 use super::common::stub_jwt;
 
 fn processed(payload: &Value, disclosures: Vec<Disclosure>) -> Result<Value, SdJwtError> {
@@ -30,6 +32,19 @@ fn without_decoys(kept: &[Value], disclosures: &[Disclosure]) -> Vec<Value> {
         .filter(|item| held.contains(item) || item.get("...").is_none())
         .cloned()
         .collect()
+}
+
+/// A verifier takes such an element for a placeholder it holds nothing for, and the
+/// reader never learns that the array had it.
+#[test]
+fn an_element_that_looks_like_a_placeholder_is_refused() {
+    let reserved = || Err(SdJwtError::Disclosure(DisclosureError::ReservedClaimName));
+    let items = [json!({"...": "note"}), json!("b")];
+    assert_eq!(conceal_elements(&items, |_, _| false), reserved());
+    assert_eq!(conceal_elements(&items, |at, _| at == 1), reserved());
+    // Not a placeholder, by clause 7.1 step 3.b.ii, so nothing drops it.
+    let items = [json!({"...": 1}), json!({"...": "x", "y": 1})];
+    assert_eq!(conceal_elements(&items, |_, _| false).unwrap().0, items);
 }
 
 #[test]
@@ -67,7 +82,7 @@ fn an_element_can_be_any_json_value() {
 
 #[test]
 fn two_equal_elements_get_two_salts_and_so_two_digests() {
-    let (kept, disclosures) = conceal_elements(&[json!("DE"), json!("DE")], |_, _| true);
+    let (kept, disclosures) = conceal_elements(&[json!("DE"), json!("DE")], |_, _| true).unwrap();
     assert_eq!(disclosures.len(), 2);
     assert_ne!(disclosures[0].salt(), disclosures[1].salt());
     assert_ne!(disclosures[0].digest(), disclosures[1].digest());
@@ -83,7 +98,7 @@ fn two_equal_elements_get_two_salts_and_so_two_digests() {
 #[test]
 fn concealing_keeps_each_placeholder_in_the_position_it_replaced() {
     let items = [json!("a"), json!("b"), json!("c"), json!("d")];
-    let (kept, disclosures) = conceal_elements(&items, |position, _| position % 2 == 1);
+    let (kept, disclosures) = conceal_elements(&items, |position, _| position % 2 == 1).unwrap();
 
     // Two placeholders stand for something, and the rest are decoys up to eight.
     assert_eq!(kept.len(), 2 + 8);
@@ -108,7 +123,8 @@ fn the_predicate_is_given_each_position_and_value() {
     let (kept, disclosures) = conceal_elements(&items, |position, value| {
         seen.push((position, value.clone()));
         false
-    });
+    })
+    .unwrap();
     assert_eq!(seen, vec![(0, json!(1)), (1, json!("x")), (2, json!(null))]);
     assert_eq!(kept, items);
     assert!(disclosures.is_empty());
@@ -117,7 +133,7 @@ fn the_predicate_is_given_each_position_and_value() {
 #[test]
 fn concealing_does_not_reach_into_an_element() {
     let items = [json!({ "inner": [1, 2] })];
-    let (kept, disclosures) = conceal_elements(&items, |_, _| false);
+    let (kept, disclosures) = conceal_elements(&items, |_, _| false).unwrap();
     assert_eq!(kept, items);
     assert!(disclosures.is_empty());
 }
@@ -125,7 +141,7 @@ fn concealing_does_not_reach_into_an_element() {
 #[test]
 fn every_element_hidden_and_revealed_comes_back_in_order() {
     let items = vec![json!("x"), json!(2), json!({ "k": "v" }), json!([3])];
-    let (kept, disclosures) = conceal_elements(&items, |_, _| true);
+    let (kept, disclosures) = conceal_elements(&items, |_, _| true).unwrap();
     let payload = build_payload(
         json!({ "list": kept })
             .as_object()
@@ -262,7 +278,7 @@ fn an_element_disclosure_no_digest_refers_to_refuses_the_token() {
 
 #[test]
 fn an_element_has_no_claim_name_to_look_for() {
-    let (kept, disclosures) = conceal_elements(&[json!("x")], |_, _| true);
+    let (kept, disclosures) = conceal_elements(&[json!("x")], |_, _| true).unwrap();
     let sd_jwt = SdJwt::new(stub_jwt(&json!({ "list": kept })), disclosures.clone());
     assert!(sd_jwt.digests_for_claim("x").is_empty());
     assert!(sd_jwt.digests_for_claim("...").is_empty());
@@ -298,7 +314,7 @@ proptest! {
         let hidden: Vec<bool> = elements.iter().map(|(_, h, _)| *h).collect();
         let revealed: Vec<bool> = elements.iter().map(|(_, _, r)| *r).collect();
 
-        let (kept, disclosures) = conceal_elements(&items, |position, _| hidden[position]);
+        let (kept, disclosures) = conceal_elements(&items, |position, _| hidden[position]).unwrap();
         let payload = build_payload(
             json!({ "list": kept }).as_object().cloned().expect("object"),
             !disclosures.is_empty(),

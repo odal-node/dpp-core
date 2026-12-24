@@ -100,7 +100,11 @@ impl ProofOfRegistration {
     /// and the field is deliberately not in one.
     #[must_use]
     pub fn available_until(&self) -> DateTime<Utc> {
-        self.generated_at + Duration::days(AVAILABILITY_DAYS)
+        // The date is the registry's own statement. One at the end of the calendar has no
+        // day ninety days later.
+        self.generated_at
+            .checked_add_signed(Duration::days(AVAILABILITY_DAYS))
+            .unwrap_or(DateTime::<Utc>::MAX_UTC)
     }
 
     /// Whether the registry would still serve this proof at `now`.
@@ -112,7 +116,8 @@ impl ProofOfRegistration {
     /// to notice it is asking a different question.
     #[must_use]
     pub fn is_available_at(&self, now: DateTime<Utc>) -> bool {
-        now < self.available_until()
+        // Not `now < available_until()`, which stops at the end of the calendar.
+        now.signed_duration_since(self.generated_at) < Duration::days(AVAILABILITY_DAYS)
     }
 
     /// Validate that what arrived carries the Art. 9(2) minimum.

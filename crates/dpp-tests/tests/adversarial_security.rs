@@ -272,12 +272,14 @@ fn signature_tamper_rejected() {
     let payload = json!({"passportId": "xyz-456", "status": "active"});
     let mut jws = dpp_crypto::jws::signer::sign(&store, "key", &payload, "test-kid").expect("sign");
 
-    // Flip the last character of the signature.
-    let last = jws.pop().unwrap();
-    jws.push(if last == 'A' { 'B' } else { 'A' });
+    // The first character of the signature. The last one carries unused bits, so a change
+    // there can be refused as an encoding without the signature being looked at.
+    let at = jws.rfind('.').expect("three segments") + 1;
+    let other = if jws[at..].starts_with('A') { "B" } else { "A" };
+    jws.replace_range(at..=at, other);
 
-    let ok = dpp_crypto::jws::signer::verify(&store, "key", &jws).unwrap_or(false);
-    assert!(!ok, "signature tamper must be rejected");
+    let verified = dpp_crypto::jws::signer::verify(&store, "key", &jws);
+    assert!(matches!(verified, Ok(false)), "{verified:?}");
 }
 
 // ─── Fail-closed redaction tests ──────────────────────────────────────────────

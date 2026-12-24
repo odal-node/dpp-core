@@ -113,6 +113,8 @@ pub struct Issuance<'a> {
 /// # Errors
 ///
 /// [`SdJwtVcError::PayloadNotAnObject`] if `payload` is not a JSON object,
+/// [`SdJwtVcError::ReservedMember`] if a member of it is named `_sd`, `_sd_alg` or
+/// `...`, which a Verifier would drop,
 /// [`SdJwtVcError::EmptyValidityWindow`] if the credential would expire when it is
 /// issued or before it starts, [`SdJwtVcError::Unbounded`] if it has neither an `exp`
 /// nor a status reference, [`SdJwtVcError::MalformedStatus`] if the status reference
@@ -129,6 +131,9 @@ pub fn issue(
     let Some(object) = payload.as_object() else {
         return Err(SdJwtVcError::PayloadNotAnObject);
     };
+    if let Some(name) = crate::jose::document_reserved_member(object) {
+        return Err(SdJwtVcError::ReservedMember { name });
+    }
     match credential.expires_at {
         // A credential that expires when it is issued, or before it starts, verifies
         // nowhere. That is a mistake of the Issuer's, and a Holder would find it at

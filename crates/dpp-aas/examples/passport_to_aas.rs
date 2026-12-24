@@ -12,7 +12,8 @@ use dpp_domain::Audience;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{
     CarbonFootprint, FibreEntry, Gtin, ManufacturerInfo, MaterialEntry, Passport, PassportId,
-    PassportStatus, ProductGroup, ProductGroupData, RepairabilityScore, TextileData,
+    PassportStatus, ProductGroup, ProductGroupCatalog, ProductGroupData, RepairabilityScore,
+    TextileData,
 };
 
 fn main() {
@@ -109,7 +110,12 @@ fn main() {
         updated_at: Utc::now(),
         published_at: None,
         placed_on_market_date: None,
-        schema_version: "1.0.0".into(),
+        // The version of the group's schema the data is written in. A field that version
+        // does not know would not be shown.
+        schema_version: ProductGroupCatalog::new()
+            .current_schema_version("textile")
+            .expect("textile has a schema")
+            .into(),
         retention_locked: false,
         version: 1,
         supersedes_id: None,

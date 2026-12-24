@@ -4,6 +4,7 @@ use dpp_domain::{Passport, ProductGroupData, ProductIdentifier};
 
 use super::codec::percent_encode;
 use super::error::DigitalLinkError;
+use super::link::check_resolver_base;
 use super::syntax_dictionary::ai_spec;
 use super::value::check_value;
 
@@ -40,6 +41,10 @@ use super::value::check_value;
 ///
 /// # Errors
 ///
+/// [`DigitalLinkError::InvalidScheme`], [`DigitalLinkError::InvalidHost`] or
+/// [`DigitalLinkError::InvalidPathSegment`] when `resolver_base` is not the start
+/// of a Digital Link, such as `id.example.com` without its `https://`.
+///
 /// [`DigitalLinkError::EmptyValue`], [`DigitalLinkError::ValueTooLong`] or
 /// [`DigitalLinkError::OutsideCset82`] when the value to print — an attributed
 /// serial in AI 21, or a batch-level passport's batch in AI 10 — is one GS1
@@ -70,7 +75,7 @@ pub fn build_qr_url(
     let qualifier = passport
         .carrier_qualifier()
         .ok_or_else(|| DigitalLinkError::EmptyValue("10".to_owned()))?;
-    let base = resolver_base.trim_end_matches('/');
+    let base = check_resolver_base(resolver_base)?;
 
     let Some((ai, value)) = qualifier.ai_element() else {
         return Ok(Some(format!("{base}/01/{}", gtin.as_str())));

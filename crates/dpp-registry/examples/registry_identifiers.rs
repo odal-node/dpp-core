@@ -2,8 +2,8 @@
 //! validation. Specified by ESPR Annex III — product (b), operator (g)/(h),
 //! facility (i); Art. 13 is the registry that stores them.
 //!
-//! `dpp-registry` is wasm32-safe — pure types, no I/O. The platform repo
-//! provides the HTTP transport that submits these to the registry.
+//! `dpp-registry` is wasm32-safe — pure types, no I/O. Sending these to the registry over
+//! HTTP is the caller's part.
 //!
 //! Run with: `cargo run --example registry_identifiers -p dpp-registry`
 

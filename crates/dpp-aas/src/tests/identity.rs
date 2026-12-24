@@ -122,6 +122,39 @@ fn a_scheme_issued_identity_cannot_carry_whitespace() {
     assert!(Gtin::parse("0950600013 52").is_err());
 }
 
+/// The metamodel holds 64 characters of name and 2000 of value.
+#[test]
+fn a_caller_chosen_key_longer_than_aas_allows_is_refused() {
+    let named = |name: usize, value: usize| {
+        let (name, value) = ("n".repeat(name), format!("urn:{}", "v".repeat(value - 4)));
+        AssetIdentity::Named {
+            name: &name,
+            value: &value,
+        }
+        .validate()
+    };
+    assert!(named(64, 2000).is_ok());
+    for refused in [named(65, 2000), named(64, 2001)] {
+        assert!(matches!(refused, Err(AasError::UnusableAssetIdentity(_))));
+    }
+}
+
+/// `validate` lets a blank serial and a blank batch through, and an AAS value has at least
+/// one character.
+#[test]
+fn a_blank_serial_or_batch_names_nothing() {
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.serial_number = Some(" ".into());
+    passport.batch_id = Some(String::new());
+    let (shell, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), Audience::Authority)
+            .expect("a shell");
+    let document = serde_json::to_string(&(shell, submodels)).expect("JSON");
+    for name in ["serialId", "batchId", "serialNumber"] {
+        assert!(!document.contains(name), "{name} in {document}");
+    }
+}
+
 #[test]
 fn a_caller_chosen_key_that_is_not_a_uri_is_wrapped() {
     // The safe direction: wrapping a non-URI yields a valid URN, while failing

@@ -9,7 +9,7 @@
 use dpp_domain::unsold_goods::{DisclosureScope, UnsoldGoodsReport};
 
 use crate::model::{AasSemId, AasSubmodel};
-use crate::property::{double_property, opt_enum_wire_str, string_property};
+use crate::property::{boolean_property, double_property, opt_enum_wire_str, string_property};
 use crate::semantic_ids;
 
 /// One submodel per disclosure, carrying the Annex I header and a flattened
@@ -24,6 +24,8 @@ pub(super) fn build_unsold_goods_submodel(r: &UnsoldGoodsReport, id: &str) -> Aa
     let mut elements = vec![
         string_property("entityName", &r.entity.name, None),
         string_property("entityIdentifier", r.entity.identifier.value(), None),
+        // Without the scheme a reader cannot resolve the value.
+        string_property("entityIdentifierScheme", r.entity.identifier.scheme(), None),
         string_property(
             "disclosureScope",
             match r.entity.scope {
@@ -44,6 +46,16 @@ pub(super) fn build_unsold_goods_submodel(r: &UnsoldGoodsReport, id: &str) -> Aa
         double_property("totalWeightKg", r.total_weight_kg() as f64, None),
         double_property("totalUnits", r.total_units() as f64, None),
     ];
+
+    if let DisclosureScope::Consolidated { undertakings } = &r.entity.scope {
+        for (i, undertaking) in undertakings.iter().enumerate() {
+            elements.push(string_property(
+                &format!("undertaking{i}"),
+                undertaking,
+                None,
+            ));
+        }
+    }
 
     for (i, line) in r.lines.iter().enumerate() {
         let reason_str = opt_enum_wire_str(&line.reason);
@@ -72,12 +84,44 @@ pub(super) fn build_unsold_goods_submodel(r: &UnsoldGoodsReport, id: &str) -> Aa
             line.units_discarded.value as f64,
             None,
         ));
+        // Annex I marks an estimated value with `±` and gives the packaging a column of its
+        // own: the figures above mean something else with either.
+        for (name, holds) in [
+            ("WeightEstimated", line.weight_kg.estimated),
+            ("UnitsEstimated", line.units_discarded.estimated),
+            ("PackagingIncluded", line.packaging_included),
+        ] {
+            elements.push(boolean_property(&format!("line{i}{name}"), holds, None));
+        }
         // Absent, not empty, where no derogation applies (Annex I note (h):
         // "where applicable").
         if let Some(reason_str) = reason_str {
             elements.push(string_property(
                 &format!("line{i}Reason"),
                 &reason_str,
+                None,
+            ));
+        }
+        if let Some(detail) = &line.reason_detail {
+            elements.push(string_property(
+                &format!("line{i}ReasonDetail"),
+                detail,
+                None,
+            ));
+        }
+        for (name, pct) in [
+            (
+                "PreparingForReusePct",
+                line.treatment.preparing_for_reuse_pct,
+            ),
+            ("RecyclingPct", line.treatment.recycling_pct),
+            ("OtherRecoveryPct", line.treatment.other_recovery_pct),
+            ("DisposalPct", line.treatment.disposal_pct),
+            ("UnknownPct", line.treatment.unknown_pct),
+        ] {
+            elements.push(double_property(
+                &format!("line{i}{name}"),
+                f64::from(pct),
                 None,
             ));
         }

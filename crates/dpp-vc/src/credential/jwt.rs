@@ -198,6 +198,17 @@ pub enum AuthenticationFailure {
         /// What was wrong with it.
         reason: String,
     },
+    /// The payload carries a JWT claim that limits when or by whom the token may be
+    /// accepted, `exp`, `nbf` or `aud`, and this verification evaluates none of them.
+    ///
+    /// An access credential states its validity in `validFrom` and `validUntil`, and
+    /// [`sign_access_credential`] writes no such claim. An issuer that adds one means
+    /// it, so the token is refused rather than accepted beyond the limit.
+    #[error("the payload carries `{claim}`, a limit this verification does not evaluate")]
+    UnevaluatedClaim {
+        /// The claim's name.
+        claim: &'static str,
+    },
     /// The credential names an issuer other than the DID document it was
     /// checked against.
     #[error(
@@ -227,6 +238,9 @@ impl AuthenticationFailure {
         }
     }
 }
+
+/// The JWT claims that limit a token (RFC 7519 §4.1.3 to §4.1.5).
+const LIMITING_CLAIMS: [&str; 3] = ["exp", "nbf", "aud"];
 
 /// Authenticate a VC-JWT and return the credential it carries.
 ///
@@ -316,10 +330,22 @@ pub fn authenticate_access_credential_with_reason(
         .map_err(|e| AuthenticationFailure::MalformedPayload {
             reason: format!("payload is not base64url: {e}"),
         })?;
+    let not_a_credential = |e: serde_json::Error| AuthenticationFailure::MalformedPayload {
+        reason: format!("payload is not a credential: {e}"),
+    };
     let credential: DppAccessCredential =
-        serde_json::from_slice(&bytes).map_err(|e| AuthenticationFailure::MalformedPayload {
-            reason: format!("payload is not a credential: {e}"),
-        })?;
+        serde_json::from_slice(&bytes).map_err(not_a_credential)?;
+
+    // `DppAccessCredential` has no member for these, so reading it drops them. The key alone
+    // counts: a claim that is `null` was written by somebody too.
+    let payload: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(&bytes).map_err(not_a_credential)?;
+    if let Some(claim) = LIMITING_CLAIMS
+        .into_iter()
+        .find(|claim| payload.contains_key(*claim))
+    {
+        return Err(AuthenticationFailure::UnevaluatedClaim { claim });
+    }
 
     // Bind the credential to the document it was checked against. Without this, a
     // caller that resolved the wrong DID — or was handed one — would accept a

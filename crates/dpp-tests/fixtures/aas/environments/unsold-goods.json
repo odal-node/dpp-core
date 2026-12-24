@@ -57,6 +57,12 @@
         },
         {
           "modelType": "Property",
+          "idShort": "entityIdentifierScheme",
+          "valueType": "xs:string",
+          "value": "EUID"
+        },
+        {
+          "modelType": "Property",
           "idShort": "disclosureScope",
           "valueType": "xs:string",
           "value": "standalone"
@@ -111,9 +117,57 @@
         },
         {
           "modelType": "Property",
+          "idShort": "line0WeightEstimated",
+          "valueType": "xs:boolean",
+          "value": "true"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0UnitsEstimated",
+          "valueType": "xs:boolean",
+          "value": "false"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0PackagingIncluded",
+          "valueType": "xs:boolean",
+          "value": "false"
+        },
+        {
+          "modelType": "Property",
           "idShort": "line0Reason",
           "valueType": "xs:string",
           "value": "damagedOrContaminated"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0PreparingForReusePct",
+          "valueType": "xs:double",
+          "value": "20"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0RecyclingPct",
+          "valueType": "xs:double",
+          "value": "50"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0OtherRecoveryPct",
+          "valueType": "xs:double",
+          "value": "20"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0DisposalPct",
+          "valueType": "xs:double",
+          "value": "5"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "line0UnknownPct",
+          "valueType": "xs:double",
+          "value": "5"
         },
         {
           "modelType": "Property",
