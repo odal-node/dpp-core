@@ -1,0 +1,16 @@
+# Only mutation runs use this profile (`.cargo/mutants.toml` names it). Every other
+# run keeps nextest's defaults.
+[profile.mutants]
+# One failed test settles a mutant, so nothing waits for the tests still running.
+fail-fast = { max-fail = 1, terminate = "immediate" }
+# A mutant can turn a loop into one that never ends. Killed after a minute, its test
+# fails and the mutant counts as caught. Such a loop can also allocate as it goes, tens
+# of megabytes a second, and a CI runner has 16 GB for four tests at a time: raise this
+# for one test below, not for all of them here.
+slow-timeout = { period = "20s", terminate-after = 3 }
+
+[[profile.mutants.overrides]]
+# Opens a key store once for every value it tampers with, and each open derives a
+# key: 107 s on a CI runner, and more on a busy machine. Slow by design, not hung.
+filter = 'package(dpp-crypto) and test(=keystore::tests::tamper::every_integrity_covered_leaf_and_truncated_file_is_rejected)'
+slow-timeout = { period = "60s", terminate-after = 10 }

@@ -1,23 +1,21 @@
 name: Mutation testing
 
-# Monthly: which small breakages of `dpp-crypto` and `dpp-rules` do the tests not
-# notice?
+# Monthly: which small breakages of the library crates do the tests not notice?
 #
 # `cargo-mutants` changes the code one way at a time (a comparison reversed, a
 # function made to return a constant) and runs the tests. A change nothing fails
 # on is a mutant that survived: either a missing test or a line that does nothing.
-# This was done by hand on both crates during recent changes and found things; this
-# makes it routine.
+# `dpp-tests` holds only tests, so there is nothing in it to change.
 #
 # Report only, and worth keeping only for as long as the surviving mutants are
 # read. The report is the job summary of the final job, which lists every survivor
 # in one place. Nothing fails on a survivor: a mutant that survives is not a defect
 # in a change, it is a question about the tests.
 #
-# Cost: each crate takes about an hour end to end, which is why it is monthly, why
-# each crate is cut into four shards that run side by side, and why it is not a
-# pull-request check. `dpp-crypto`'s baseline alone is more than a minute of
-# tests, and each mutant pays for the rebuild and the test run again.
+# Cost: about 5,600 mutants, and each pays for a rebuild and a test run. That is why
+# it is monthly, why the large crates are cut into shards that run side by side, and
+# why it is not a pull-request check. `PACKAGES` says how many shards each crate
+# gets. A shard has 150 minutes: raise the number when one comes near that.
 #
 # A mutant is judged by the tests of the crate that holds it. One that only
 # another crate's tests would catch, such as the cross-crate suite in `dpp-tests`,
@@ -35,18 +33,51 @@ permissions:
 env:
   CARGO_TERM_COLOR: never
   RUST_BACKTRACE: 1
-  SHARDS: 4
+  # Every library crate, and the number of shards it is cut into.
+  PACKAGES: >-
+    dpp-aas:1
+    dpp-calc:1
+    dpp-crypto:10
+    dpp-digital-link:1
+    dpp-domain:8
+    dpp-plugin-sdk:1
+    dpp-plugin-traits:1
+    dpp-registry:1
+    dpp-rules:1
+    dpp-vc:8
+    dpp-vocab:1
 
 jobs:
+  plan:
+    name: One job per shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Turn PACKAGES into the matrix
+        id: matrix
+        run: |
+          matrix=$(
+            for entry in $PACKAGES; do
+              for ((shard = 0; shard < ${entry#*:}; shard++)); do
+                jq -cn --arg package "${entry%:*}" --argjson shard "$shard" \
+                  --argjson shards "${entry#*:}" '{$package, $shard, $shards}'
+              done
+            done | jq -cs '{include: .}'
+          )
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   mutants:
     name: ${{ matrix.package }}, shard ${{ matrix.shard }}
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix:
-        package: [dpp-rules, dpp-crypto]
-        shard: [0, 1, 2, 3]
+      # The organisation runs 20 jobs at a time, and pull requests need some of them.
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,16 +95,17 @@ jobs:
       # Exit status 0 is every mutant caught, 2 some survived, 3 some timed out.
       # Anything else is the tool not running to the end (4 is the unmutated tests
       # failing), and that is a failure, because a report with nothing in it must
-      # not read as one with nothing to report. `--all-features` for the reason in
-      # `ci.yml`: without it `dpp-rules` does not build its signed-ruleset code.
+      # not read as one with nothing to report. The features and the test runner
+      # are set in `.cargo/mutants.toml`.
       - name: cargo mutants
         env:
           PACKAGE: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
         run: |
           rc=0
-          cargo mutants --package "$PACKAGE" --all-features --test-tool nextest \
-            --shard "$SHARD/$SHARDS" --output out || rc=$?
+          cargo mutants --package "$PACKAGE" --shard "$SHARD/$SHARDS" \
+            --output out || rc=$?
           case "$rc" in
             0|2|3) ;;
             *) echo "::error::cargo-mutants did not run to the end (exit status $rc)"; exit "$rc" ;;
@@ -110,7 +142,8 @@ jobs:
             echo "### Mutants the tests did not catch"
             echo
             echo "A survivor is a question about the tests, not a defect. A mutant that only another crate's tests would catch shows up here."
-            for package in dpp-crypto dpp-rules; do
+            for entry in $PACKAGES; do
+              package=${entry%:*}
               echo
               echo "#### $package"
               caught=$(cat results/mutants-"$package"-*/caught.txt 2>/dev/null | wc -l)
