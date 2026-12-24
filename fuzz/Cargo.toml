@@ -142,4 +142,11 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "did_webvh_log"
+path = "fuzz_targets/did_webvh_log.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]

@@ -1,0 +1,7 @@
+//! Tests of the `did_webvh` module.
+
+mod common;
+mod identifier;
+mod interop;
+mod keys;
+mod refusals;
