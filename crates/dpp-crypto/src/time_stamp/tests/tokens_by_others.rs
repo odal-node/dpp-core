@@ -1,10 +1,14 @@
-//! Tokens this crate did not make: six by OpenSSL, and one that a public service gave for the
+//! Tokens this crate did not make: seven by OpenSSL, and one that a public service gave for the
 //! same random text.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use super::super::{TimeStampStatement, TimeStampTokenError, read_time_stamp_token};
+use super::super::{
+    CertificatePathError, TimeStampStatement, TimeStampTokenError, read_time_stamp_token,
+};
+
+use crate::x509::test_support::root;
 
 const STAMPED: &str = include_str!("../fixtures/letters.txt");
 const OPENSSL_RSA: &str = include_str!("../fixtures/openssl-rsa.txt");
@@ -15,17 +19,22 @@ const OPENSSL_OLDER_NAME: &str = include_str!("../fixtures/openssl-older-name.tx
 /// RSA-3072 with the longest salt there is room for, 350 octets.
 const OPENSSL_RSA_PSS: &str = include_str!("../fixtures/openssl-rsa-pss.txt");
 const OPENSSL_P521: &str = include_str!("../fixtures/openssl-p521.txt");
+/// An issuer signed the certificate of this service with RSASSA-PSS. The certificate of the
+/// issuer is in the token, and the root that signed that one, on P-521, is apart.
+const OPENSSL_ISSUERS: &str = include_str!("../fixtures/openssl-issuers.txt");
+const OPENSSL_ISSUERS_ROOT: &str = include_str!("../fixtures/openssl-issuers-root.txt");
 const OPENSSL_RSA_1024: &str = include_str!("../fixtures/openssl-rsa-1024.txt");
 /// RSA-4096 with SHA-256. The certificates of its issuers are in it too.
 const DIGICERT: &str = include_str!("../fixtures/digicert.txt");
 /// Each with the minute it states.
-const GOOD: [(&str, &str); 6] = [
+const GOOD: [(&str, &str); 7] = [
     (OPENSSL_RSA, "11:34"),
     (OPENSSL_P384, "11:34"),
     (DIGICERT, "11:34"),
     (OPENSSL_OLDER_NAME, "15:43"),
     (OPENSSL_RSA_PSS, "15:43"),
     (OPENSSL_P521, "15:43"),
+    (OPENSSL_ISSUERS, "15:43"),
 ];
 
 fn bytes(token: &str) -> Vec<u8> {
@@ -116,4 +125,59 @@ fn the_issuers_in_a_token_are_returned() {
     };
     assert_eq!(others(OPENSSL_RSA).len(), 0);
     assert_eq!(others(DIGICERT).len(), 2);
+}
+
+/// The token brings two issuers, and one that issued those is not in it.
+#[test]
+fn the_certificate_of_a_public_service_leads_to_its_issuers() {
+    let statement = read(&bytes(DIGICERT)).expect("a time-stamp");
+    let paths = |anchor: &Vec<u8>, day: &str| {
+        let at = format!("{day}T00:00:00Z").parse().expect("a time");
+        statement.find_path(&[], std::slice::from_ref(anchor), at)
+    };
+    let mut lengths: Vec<_> = statement
+        .other_certificates
+        .iter()
+        .map(|anchor| {
+            paths(anchor, "2026-12-26")
+                .expect("a path")
+                .certificates()
+                .len()
+        })
+        .collect();
+    lengths.sort_unstable();
+    assert_eq!(lengths, [2, 3]);
+
+    // The upper of the two ends on 9 November 2031, and the certificate of the service in 2037.
+    let refused: Vec<_> = statement
+        .other_certificates
+        .iter()
+        .filter_map(|anchor| paths(anchor, "2031-11-10").err())
+        .collect();
+    assert_eq!(refused, [CertificatePathError::OutsideValidity]);
+
+    let another = read(&bytes(OPENSSL_RSA)).expect("a time-stamp").certificate;
+    let refused = paths(&another, "2026-12-26");
+    assert_eq!(refused, Err(CertificatePathError::NoIssuer));
+}
+
+#[test]
+fn a_path_goes_over_rsassa_pss_and_p_521() {
+    let statement = read(&bytes(OPENSSL_ISSUERS)).expect("a time-stamp");
+    let at = "2026-12-26T00:00:00Z".parse().expect("a time");
+    let path = statement.find_path(&[], &[bytes(OPENSSL_ISSUERS_ROOT)], at);
+    assert_eq!(path.expect("a path").certificates().len(), 3);
+}
+
+/// Whoever made the token chose what is in it, and the caller chose what comes with it.
+#[test]
+fn what_a_token_is_filled_with_does_not_hide_what_the_caller_has() {
+    let mut statement = read(&bytes(OPENSSL_ISSUERS)).expect("a time-stamp");
+    let at = "2026-12-26T00:00:00Z".parse().expect("a time");
+    let namesake = root("An example issuer", |_| {}).certificate;
+    let issuer = std::mem::replace(&mut statement.other_certificates, vec![namesake; 101]);
+    let anchors = [bytes(OPENSSL_ISSUERS_ROOT)];
+    let without = statement.find_path(&[], &anchors, at);
+    assert_eq!(without, Err(CertificatePathError::TooMany));
+    assert!(statement.find_path(&issuer, &anchors, at).is_ok());
 }

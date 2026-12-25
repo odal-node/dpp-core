@@ -1,12 +1,12 @@
 //! One token for each reason to refuse one.
 
 use proptest::prelude::*;
-use rcgen::KeyUsagePurpose;
+use rcgen::{CustomExtension, KeyUsagePurpose};
 use sha2::{Digest, Sha384};
 
 use super::super::{TimeStampStatement, TimeStampTokenError, read_time_stamp_token};
 use super::service::{CODE_SIGNING, Draft, HashOf, NAMED, NAMED_OLDER, TIME_STAMPING};
-use crate::x509::test_support::{EXAMPLE, der, oid};
+use crate::x509::test_support::{EXAMPLE, der, oid, root};
 
 const STAMPED: &[u8] = b"the signature value of a JWS";
 
@@ -74,6 +74,29 @@ fn the_key_has_to_be_for_signing() {
         let refused = read(|draft| draft.key_usages = usages);
         assert_eq!(refused, Err(TimeStampTokenError::NotForTimeStamping));
     }
+}
+
+/// RFC 5280 §4.2. A caller who compares the certificate with a list of its own never asks for a
+/// path, so this is not left to the path.
+#[test]
+fn a_certificate_with_an_unknown_critical_extension_is_not_judged() {
+    let read = |is_critical| {
+        let top = root("Top", |_| {});
+        let service = top.service(|params| {
+            let id = [1, 3, 6, 1, 4, 1, 32473, 1];
+            let mut extension = CustomExtension::from_oid_content(&id, vec![5, 0]);
+            extension.set_criticality(is_critical);
+            params.custom_extensions.push(extension);
+        });
+        let token = Draft::good().token_of(&service.certificate, &service.key, STAMPED);
+        read_time_stamp_token(&token, STAMPED)
+    };
+    assert!(read(false).is_ok());
+    let refused = read(true);
+    assert!(
+        matches!(refused, Err(TimeStampTokenError::Unsupported(_))),
+        "{refused:?}"
+    );
 }
 
 /// Nobody signs which certificates come with a token.
