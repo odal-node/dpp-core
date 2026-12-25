@@ -68,25 +68,43 @@ fn a_broken_computer_takes_no_passport_with_it() {
     assert!(!verifies(&log, &old) && verifies(&log, &new));
 }
 
+/// The key a store signs with is revoked there. An older one, which turns out to be stolen
+/// after it was replaced, the store cannot revoke any more. The log can withdraw it.
 #[test]
-fn a_key_is_withdrawn_in_the_place_that_has_it() {
+fn an_older_key_is_withdrawn_in_the_log() {
     let store = store();
     let mut log = started(&store);
-    let keys = DidWebvhChangeKeys {
-        signer: &key("second"),
-        next: &[public("third")],
-    };
+    let older = store.load_key(MAKER).expect("the key").public_key();
+    let stolen = passport(&log, &store);
+    store.rotate_key(MAKER).expect("a new key");
     let current = store.load_key(MAKER).expect("the key").public_key();
-    for (why, stolen) in [
-        ("the store would list it again", current.clone()),
-        ("nobody listed it", public("somebody")),
-    ] {
-        let answer = log.withdraw(&[stolen], &store, MAKER, &keys, days(100));
-        assert_eq!(answer, Err(DidWebvhWriteError::CannotWithdraw), "{why}");
-    }
-    store.revoke_and_rotate(MAKER).expect("a new key");
-    let answer = log.withdraw(&[current], &store, MAKER, &keys, days(100));
-    assert_eq!(answer, Ok(()), "the store has revoked it");
+    let mut turn = 0;
+    let mut change = |withdrawn: &[PublicKey]| {
+        let names = ["second", "third", "fourth", "fifth"];
+        let keys = DidWebvhChangeKeys {
+            signer: &key(names[turn]),
+            next: &[public(names[turn + 1])],
+        };
+        let day = days(100 * (turn as i64 + 1));
+        let answer = log.withdraw(withdrawn, &store, MAKER, &keys, day);
+        turn += usize::from(answer.is_ok());
+        answer.map(|()| log.clone())
+    };
+    let genuine = |log: &DidWebvhLog| passport(log, &store);
+    let cannot = Err(DidWebvhWriteError::CannotWithdraw);
+    assert_eq!(change(&[public("somebody")]), cannot, "nobody listed it");
+    let log = change(&[]).expect("both are listed");
+    assert!(verifies(&log, &stolen) && verifies(&log, &genuine(&log)));
+    assert_eq!(change(&[current]), cannot, "the store signs with it");
+    let log = change(&[older]).expect("a change");
+    assert!(!verifies(&log, &stolen) && verifies(&log, &genuine(&log)));
+
+    // The store still has it as a good key, and it does not come back.
+    let mut log = change(&[]).expect("a change");
+    assert!(!verifies(&log, &stolen) && verifies(&log, &genuine(&log)));
+    log.finish(&store, MAKER, &key("fifth"), days(500))
+        .expect("an end");
+    assert!(!verifies(&log, &stolen) && verifies(&log, &genuine(&log)));
 }
 
 /// The end is for good, so it does not list a key that the store has revoked, also when the
@@ -274,4 +292,68 @@ fn a_log_of_another_program_is_read_and_not_changed() {
         !is_ours(ours("first"), hash("first")),
         "a passport key is announced"
     );
+}
+
+/// A key for changes makes one change here. Other programs may use one again, and whoever
+/// found it after its first use could then make the next change.
+#[test]
+fn a_log_whose_change_keys_are_used_again_is_not_changed() {
+    let hash = |name: &str| multihash(multikey(name).as_bytes());
+    let start = |next: &[&str]| {
+        Log::start_with(|draft| {
+            let did = "did:webvh:{SCID}:acme.example";
+            draft.document = document_of(did, Some(&public("first")), &[]);
+            let next: Vec<_> = next.iter().map(|name| hash(name)).collect();
+            draft.parameters["nextKeyHashes"] = json!(next);
+        })
+    };
+    let then = |log: Log, signer: &'static str, keys: &[&str], next: &[&str]| {
+        let keys: Vec<_> = keys.iter().map(|name| multikey(name)).collect();
+        let next: Vec<_> = next.iter().map(|name| hash(name)).collect();
+        log.then(|draft| {
+            draft.signer = signer;
+            draft.parameters = json!({"updateKeys": keys, "nextKeyHashes": next});
+        })
+    };
+    let two = || then(start(&["b"]), "b", &["b"], &["c"]);
+    for (what, log, is_ours) in [
+        ("the control", two(), true),
+        (
+            "an end",
+            then(then(two(), "c", &["c"], &[]), "c", &[], &[]),
+            true,
+        ),
+        ("half an end", then(two(), "c", &["c"], &[]), false),
+        ("none announced", start(&[]), false),
+        (
+            "no key, one announced",
+            then(start(&[]), "update", &[], &["c"]),
+            false,
+        ),
+        (
+            "one not announced",
+            then(start(&[]), "update", &["b"], &["c"]),
+            false,
+        ),
+        (
+            "one that is spent",
+            then(start(&["b"]), "b", &["b"], &["update"]),
+            false,
+        ),
+        (
+            "the signer again",
+            then(start(&["b"]), "b", &["b"], &["b", "c"]),
+            false,
+        ),
+        (
+            "two at once",
+            then(start(&["b", "c"]), "b", &["b", "c"], &["d"]),
+            false,
+        ),
+    ] {
+        assert!(log.read().is_ok(), "{what}");
+        let opened = DidWebvhLog::open(&log.did, &log.text(), now());
+        let expected = (!is_ours).then_some(DidWebvhWriteError::AnotherProgram);
+        assert_eq!(opened.err(), expected, "{what}");
+    }
 }

@@ -107,8 +107,8 @@ pub enum DidWebvhWriteError {
     /// an old copy does. Revoke it there.
     #[error("the key backend signs with a key that was withdrawn")]
     KeyWithdrawn,
-    /// The key to withdraw is not listed, or the key backend has it as a valid key and would
-    /// list it again. Revoke it there instead.
+    /// The key to withdraw is not listed, or the key backend signs with it. Revoke it there
+    /// instead, which gives the backend a new one.
     #[error("the key to withdraw is not listed, or has to be revoked in the key backend")]
     CannotWithdraw,
     /// The DID is at that address already.

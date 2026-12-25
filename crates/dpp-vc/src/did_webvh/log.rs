@@ -81,7 +81,9 @@ impl DidWebvhLog {
         };
         let (scid, entry) = with_scid(&entry).ok_or(no_form)?;
         let did = format!("{PREFIX}{scid}:{address}");
-        append(String::new(), 1, &scid, entry, &did, keys.signer, now)
+        let mut text = String::new();
+        append(&mut text, 1, &scid, entry, keys.signer, now)?;
+        Self::open(&did, &text, now)
     }
 
     /// Take up a log that was stored, to change it. It is checked as a verifier would.
@@ -101,7 +103,8 @@ impl DidWebvhLog {
         let listed = listed.collect::<Option<Vec<_>>>();
         let listed = listed.ok_or(DidWebvhWriteError::AnotherProgram)?;
         let is_shared = |key: &PublicKey| history.has_change_key(key);
-        if listed.iter().any(|listed| listed.keys().any(is_shared)) {
+        let shares_a_key = listed.iter().any(|listed| listed.keys().any(is_shared));
+        if shares_a_key || !history.has_single_use_keys() {
             return Err(DidWebvhWriteError::AnotherProgram);
         }
         let mut text = text.to_owned();
@@ -139,7 +142,8 @@ impl DidWebvhLog {
     /// well, after a revocation no longer the old one.
     ///
     /// A signature by a key that is no longer listed stops verifying, whenever it was made. A
-    /// listed key that `store` has no record of stays listed.
+    /// listed key that `store` has no record of stays listed. If the backend before `store`
+    /// had revoked one and that was never published, name it in [`withdraw`](Self::withdraw).
     ///
     /// # Errors
     ///
@@ -155,9 +159,9 @@ impl DidWebvhLog {
         self.publish(&did, store, key_id, &[], keys, now)
     }
 
-    /// Withdraw the keys in `stolen`, which `store` cannot revoke because it has no record of
-    /// them: they were on a computer that is gone. The rest is as in
-    /// [`update_keys`](Self::update_keys).
+    /// Withdraw the keys in `stolen`, which `store` cannot revoke: they were on a computer that
+    /// is gone, or they are older keys of `store`, which revokes only its current one. The
+    /// rest is as in [`update_keys`](Self::update_keys).
     ///
     /// Every passport they signed stops verifying, the genuine ones too. For a key that is
     /// lost and that nobody else can have, this is not needed.
@@ -165,7 +169,7 @@ impl DidWebvhLog {
     /// # Errors
     ///
     /// [`DidWebvhWriteError`], [`CannotWithdraw`](DidWebvhWriteError::CannotWithdraw) for a
-    /// key that is not listed, or that `store` has as a valid one.
+    /// key that is not listed, or that `store` signs with now.
     pub fn withdraw(
         &mut self,
         stolen: &[PublicKey],
@@ -208,8 +212,9 @@ impl DidWebvhLog {
     /// For a maker who stops. The last document is in line with `store`, as after
     /// [`update_keys`](Self::update_keys), so a key that was revoked and not yet withdrawn
     /// here is not listed for ever. **Destroy the keys that sign passports before you publish
-    /// this**: one that is stolen later can never be withdrawn. If one has to be revoked
-    /// before that, throw this log away, take up the stored one, and finish that.
+    /// this**: one that is stolen later can never be withdrawn. Keep the log
+    /// as it was before until this one is published. If a key has to be revoked in between,
+    /// throw this one away, take up the other, and finish that.
     ///
     /// A verifier sees that nothing can follow
     /// ([`is_finished`](DidWebvhHistory::is_finished)). The method's other way to end a DID,
@@ -240,9 +245,11 @@ impl DidWebvhLog {
         let stop_announcing = json!({"updateKeys": [last_key], "nextKeyHashes": []});
         let second_before = now - Duration::seconds(1);
         let nobody = json!({"updateKeys": []});
-        *self = self
-            .with(stop_announcing, document.clone(), signer, second_before)?
-            .with(nobody, document, signer, now)?;
+        let entries = [
+            (stop_announcing, document.clone(), second_before),
+            (nobody, document, now),
+        ];
+        *self = self.with(entries, signer, now)?;
         Ok(())
     }
 
@@ -262,7 +269,8 @@ impl DidWebvhLog {
             |key| self.is_for_passports(&passport_keys, key),
             |key| self.history.has_spent(key),
         )?;
-        *self = self.with(Value::Object(parameters), document, keys.signer, now)?;
+        let entry = (Value::Object(parameters), document, now);
+        *self = self.with([entry], keys.signer, now)?;
         Ok(())
     }
 
@@ -291,19 +299,28 @@ impl DidWebvhLog {
         passport_keys.has(key) || self.listed.iter().any(|listed| listed.has(key))
     }
 
-    /// This log with one more entry.
-    fn with(
+    /// This log with more entries, each with its settings, its document and its time. It is
+    /// read once they are all there.
+    fn with<const N: usize>(
         &self,
-        parameters: Value,
-        document: Value,
+        entries: [(Value, Value, DateTime<Utc>); N],
         signer: &KeyEntry,
         now: DateTime<Utc>,
     ) -> Result<Self, DidWebvhWriteError> {
-        let before = &self.last.version_id;
-        let number = self.history.versions().len() + 1;
-        let did = document["id"].as_str().unwrap_or_default().to_owned();
-        let entry = content(before, now, parameters, document);
-        append(self.text.clone(), number, before, entry, &did, signer, now)
+        let mut text = self.text.clone();
+        let mut before = self.last.version_id.clone();
+        let mut did = self.did().to_owned();
+        let mut number = self.history.versions().len();
+        for (parameters, document, time) in entries {
+            number += 1;
+            document["id"]
+                .as_str()
+                .unwrap_or_default()
+                .clone_into(&mut did);
+            let entry = content(&before, time, parameters, document);
+            before = append(&mut text, number, &before, entry, signer, time)?;
+        }
+        Self::open(&did, &text, now)
     }
 }
 
@@ -330,24 +347,23 @@ fn content(
     .collect()
 }
 
-/// `text` with `entry` hashed, signed and added to it, once a verifier would accept it.
+/// Hash and sign `entry`, add it to `text`, and return its `versionId`.
 fn append(
-    mut text: String,
+    text: &mut String,
     number: usize,
     before: &str,
     mut entry: Map<String, Value>,
-    did: &str,
     signer: &KeyEntry,
     now: DateTime<Utc>,
-) -> Result<DidWebvhLog, DidWebvhWriteError> {
+) -> Result<String, DidWebvhWriteError> {
     let id = version_id(&entry, number, before);
     let id = id.map_err(|reason| DidWebvhError::Entry { number, reason })?;
-    entry.insert("versionId".to_owned(), Value::String(id));
+    entry.insert("versionId".to_owned(), json!(id));
     let proof = proof::create(signer, &entry, &stated(now))?;
     entry.insert("proof".to_owned(), json!([proof]));
     text.push_str(&Value::Object(entry).to_string());
     text.push('\n');
-    DidWebvhLog::open(did, &text, now)
+    Ok(id)
 }
 
 /// `key` as a log writes it, if it may sign one.

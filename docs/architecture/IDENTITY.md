@@ -244,13 +244,15 @@ stops it, and the same key then signs the last entry.
 **A passport key that is listed stays listed until it is withdrawn**, because every passport it
 signed stops verifying then. The `KeyBackend` withdraws a key by revoking it. A key that the backend
 has no record of stays: a maker whose computer broke goes on with a new backend, and every passport
-from the old one keeps verifying. If the computer was stolen, `withdraw` names its key. A key that was
-withdrawn does not come back: a backend restored from an old copy, which still signs with it, is an
-error until it is revoked there too.
+from the old one keeps verifying. `withdraw` names a key that the backend cannot revoke: one from a
+computer that was stolen, one that a lost backend had revoked before that was published, or an older
+key, since a backend revokes only its current one. A key that was withdrawn does not come back: a
+backend restored from an old copy, which still signs with it, is an error until it is revoked there
+too.
 
 **Only a log that this library wrote is changed.** `DidWebvhLog::open` refuses any other, although
 `DidWebvhHistory::read` reads it. Another program can say more about a key than is said here, or use
-one key for passports and for changes, and none of the assurances above holds for its log.
+one key for two things or twice, and none of the assurances above holds for its log.
 
 **Every entry is read back before it is kept**, by the same check a verifier makes. An entry that
 breaks a rule is an error, and the log stays as it was.
@@ -264,8 +266,9 @@ key may sign an entry, so a copy of that log cannot have been cut off
 (`DidWebvhHistory::is_finished`). It does not rule out a second log: whoever stole an announced
 change key can write another entry after an earlier one, and finish that. A verifier that has seen the
 right one tells them apart by the entry it kept. A passport key that is stolen after the end cannot
-be withdrawn either, so the maker destroys those keys before publishing it. If one has to be revoked
-in between, the maker throws the finished log away and finishes the stored one again. The method's
+be withdrawn either, so the maker destroys those keys before publishing it. The application keeps the
+log as it was before until the finished one is published: if a key has to be revoked in between, it
+throws the finished one away and finishes the other. The method's
 `deactivated` takes the document away, and with it every passport the maker ever signed, so it is
 read and not offered.
 

@@ -28,6 +28,8 @@ pub struct DidWebvhHistory {
     change_keys: BTreeSet<String>,
     /// The hash of every key that was ever announced for a change.
     announced: BTreeSet<String>,
+    /// Whether every key was announced, changed the log once, and was never announced again.
+    has_single_use_keys: bool,
     deactivated: bool,
     finished: bool,
 }
@@ -58,13 +60,23 @@ impl DidWebvhHistory {
         let mut settings: Option<Parameters> = None;
         let mut change_keys = BTreeSet::new();
         let mut announced = BTreeSet::new();
+        let mut has_single_use_keys = true;
         for (index, line) in log.split('\n').enumerate() {
             let number = index + 1;
             let refused = |reason| DidWebvhError::Entry { number, reason };
             let entry = Entry::parse(line).map_err(refused)?;
             let before = settings.as_ref().zip(versions.last());
             let after = check(&entry, number, scid, before, now).map_err(refused)?;
+            let was_announced = settings
+                .as_ref()
+                .is_none_or(|s| !s.next_key_hashes.is_empty());
+            has_single_use_keys &= match after.update_keys.as_slice() {
+                [key] => was_announced && !change_keys.contains(key),
+                keys => keys.is_empty() && after.next_key_hashes.is_empty(),
+            };
             change_keys.extend(after.update_keys.iter().cloned());
+            let mut spent = change_keys.iter().map(|key| key_hash(key));
+            has_single_use_keys &= !spent.any(|hash| after.next_key_hashes.contains(&hash));
             announced.extend(after.next_key_hashes.iter().cloned());
             settings = Some(after);
             versions.push(DidWebvhVersion {
@@ -77,12 +89,15 @@ impl DidWebvhHistory {
             return Err(DidWebvhError::OtherDid);
         }
         let settings = settings.unwrap_or_default();
+        let is_open = !settings.next_key_hashes.is_empty();
+        let finished = settings.update_keys.is_empty() && !is_open;
         Ok(Self {
             versions,
             change_keys,
             announced,
             deactivated: settings.deactivated,
-            finished: settings.update_keys.is_empty() && settings.next_key_hashes.is_empty(),
+            finished,
+            has_single_use_keys: has_single_use_keys && (is_open || finished),
         })
     }
 
@@ -90,6 +105,13 @@ impl DidWebvhHistory {
     #[must_use]
     pub fn versions(&self) -> &[DidWebvhVersion] {
         &self.versions
+    }
+
+    /// Whether every change was made as this library makes it: by one key that the entry
+    /// before announced, that made no other, and that is not announced again. The last two
+    /// entries of a finished log share one.
+    pub(super) fn has_single_use_keys(&self) -> bool {
+        self.has_single_use_keys
     }
 
     /// Whether `key` was ever used for a change.

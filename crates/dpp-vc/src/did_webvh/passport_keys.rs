@@ -37,13 +37,14 @@ impl PassportKeys {
         Ok(read)
     }
 
-    fn has_valid(&self, key: &PublicKey) -> bool {
-        self.current.as_ref() == Some(key) || self.archived.contains(key)
-    }
-
     /// Whether the backend has `key`, revoked or not.
     pub(super) fn has(&self, key: &PublicKey) -> bool {
-        self.has_valid(key) || self.revoked.contains(key)
+        let mut keys = self
+            .current
+            .iter()
+            .chain(&self.archived)
+            .chain(&self.revoked);
+        keys.any(|known| known == key)
     }
 
     /// These keys, as the first entry lists them.
@@ -65,9 +66,10 @@ impl PassportKeys {
         withdrawn: &[PublicKey],
     ) -> Result<Listed, DidWebvhWriteError> {
         let is_listed = |key: &PublicKey| before.last().is_some_and(|last| last.has(key));
+        let is_current = |key: &PublicKey| self.current.as_ref() == Some(key);
         if !withdrawn
             .iter()
-            .all(|key| is_listed(key) && !self.has_valid(key))
+            .all(|key| is_listed(key) && !is_current(key))
         {
             return Err(DidWebvhWriteError::CannotWithdraw);
         }
@@ -78,10 +80,11 @@ impl PassportKeys {
         }
         let valid = self.archived.iter().filter(|key| !was_withdrawn(key));
         let unknown = before.last().into_iter().flat_map(Listed::keys);
-        let unknown = unknown.filter(|key| !self.has(key) && !withdrawn.contains(key));
+        let others = valid.chain(unknown.filter(|key| !self.has(key)));
+        let others = others.filter(|key| !withdrawn.contains(key));
         Ok(Listed {
             current: self.current.clone(),
-            others: valid.chain(unknown).cloned().collect(),
+            others: others.cloned().collect(),
         })
     }
 }
