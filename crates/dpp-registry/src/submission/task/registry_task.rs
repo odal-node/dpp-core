@@ -62,14 +62,18 @@ impl RegistryTask {
     /// `Some(false)` is not always the registry refusing the data. A task that
     /// failed technically, with `status` `ERROR`, carries
     /// `outcomeResult: FAILED` too, and `status` tells the two apart.
+    ///
+    /// A reply that contradicts itself, such as `ERROR` with `SUCCEEDED`, has no
+    /// result either: reading it as success would record a registration that may
+    /// not exist.
     #[must_use]
     pub fn succeeded(&self) -> Option<bool> {
-        if !self.status.is_terminal() {
-            return None;
-        }
-        match self.outcome.as_ref()?.outcome_result.as_ref()? {
-            SubmissionOutcome::Success => Some(true),
-            SubmissionOutcome::Failure => Some(false),
+        use SubmissionOutcome::{Completed, Error, Failure, Success};
+
+        let result = self.outcome.as_ref()?.outcome_result.as_ref()?;
+        match (&self.status, result) {
+            (Completed | Success, Success) => Some(true),
+            (Completed | Error | Failure, Failure) => Some(false),
             _ => None,
         }
     }
