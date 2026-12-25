@@ -1017,6 +1017,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   revocation between the two gave a document that listed the revoked key and not its successor, until it was
   made again. (#908)
 
+- **A registry reply that contradicts itself is no longer read as a registration.**
+  `RegistryTask::succeeded` looked only at the result of a finished task, so `status` `ERROR` with
+  `outcomeResult` `SUCCEEDED` answered `Some(true)`. A status and a result that contradict each other now
+  answer `None`, as an unknown result does. No published reply has this form. (#913)
+
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
   2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule
