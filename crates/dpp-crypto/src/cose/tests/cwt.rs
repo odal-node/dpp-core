@@ -206,3 +206,29 @@ fn a_cwt_claims_value_never_changes_what_a_valid_signature_over_other_bytes_mean
     tampered[last] ^= 1;
     assert_eq!(verify(&tampered), Err(CoseError::Signature));
 }
+
+/// The half-precision examples of RFC 8949 Appendix A, and a negative subnormal.
+#[test]
+fn a_half_precision_float_is_widened_exactly() {
+    let read = |bits: u16| {
+        let bytes = [vec![0xf9], bits.to_be_bytes().to_vec()].concat();
+        super::super::cbor::read_float(&mut super::super::cbor::Reader::new(&bytes), "a float")
+            .expect("a float")
+    };
+    for (bits, value) in [
+        (0x0000, 0.0),
+        (0x3c00, 1.0),
+        (0x3e00, 1.5),
+        (0x7bff, 65504.0),
+        (0x0001, 5.960_464_477_539_063e-8),
+        (0x0400, 0.000_061_035_156_25),
+        (0xc400, -4.0),
+        (0x8001, -5.960_464_477_539_063e-8),
+        (0x7c00, f64::INFINITY),
+        (0xfc00, f64::NEG_INFINITY),
+    ] {
+        assert_eq!(read(bits).to_bits(), f64::to_bits(value), "{bits:#06x}");
+    }
+    assert_eq!(read(0x8000).to_bits(), (-0.0_f64).to_bits());
+    assert!(read(0x7e00).is_nan());
+}

@@ -88,6 +88,10 @@ fn authorities_follow_the_uri_grammar() {
         "[2001:db8::8a2e:370:7334]:443",
         "[::ffff:192.0.2.1]",
         "[v7.a:b]",
+        "[1:2:3:4:5:6:7:8]",
+        // An IPv4 address is the last two of the eight groups.
+        "[1:2:3:4:5:6:192.0.2.1]",
+        "[::1:2:3:4:5:192.0.2.1]",
         "my_host~name.example",
         "a%20b.example",
     ] {
@@ -103,6 +107,16 @@ fn authorities_follow_the_uri_grammar() {
         "[::1",
         "[1:2:3:4:5:6:7:8:9]",
         "[1::2::3]",
+        // Eight groups are written, so `::` stands for none.
+        "[1::2:3:4:5:6:7:8]",
+        "[1:2:3:4::5:6:7:8]",
+        "[v.a]",
+        "[vg.a]",
+        "[v7.]",
+        "[v7.a%b]",
+        "a%2.example",
+        "a%2g.example",
+        "a%g2.example",
         "[12345::1]",
         "[::1]x",
         "[::256.0.0.1]",

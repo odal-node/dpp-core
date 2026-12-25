@@ -413,3 +413,26 @@ fn an_arc_reaches_what_a_backend_overrides() {
         }
     }
 }
+
+/// Every question about the keys a shared store holds gets the store's own answer.
+#[test]
+fn an_arc_answers_as_the_store_it_holds() {
+    let store = MemoryKeyStore::new();
+    store.generate_key("k").expect("generate");
+    store
+        .rotate_key_to("k", KeyAlgorithm::EcdsaP256)
+        .expect("rotate");
+    let shared = Arc::new(store);
+    let backend: &dyn KeyBackend = &shared;
+
+    let algorithms =
+        |keys: &[PublicKeyInfo]| keys.iter().map(|key| key.algorithm).collect::<Vec<_>>();
+    let current: Vec<PublicKeyInfo> = backend.public_key("k").into_iter().collect();
+    assert_eq!(algorithms(&current), [KeyAlgorithm::EcdsaP256]);
+    let archived = backend.archived_public_keys("k");
+    assert_eq!(algorithms(&archived), [KeyAlgorithm::Ed25519]);
+    let listed = backend.list().expect("list");
+    assert!(listed.iter().any(|(id, _)| id == "k"));
+    assert!(backend.has_key("k"));
+    assert!(!backend.has_key("absent"));
+}

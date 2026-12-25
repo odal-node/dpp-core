@@ -107,6 +107,14 @@ fn a_value_read_as_the_catch_all_is_left_out() {
     assert_eq!(left_out(doc), ["/co2ePerUnit/systemBoundary"]);
 }
 
+/// `Other` is a value of its own, so stating it is not the same as being read as it.
+#[test]
+fn a_value_stated_as_other_is_not_left_out() {
+    let mut doc = newer_battery();
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "Other"});
+    assert_eq!(left_out(doc), Vec::<String>::new());
+}
+
 /// A chemistry is free text in the schema, so one this build has no code for is kept as
 /// declared, and the passport can be saved.
 #[test]

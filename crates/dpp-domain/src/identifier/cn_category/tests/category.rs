@@ -33,3 +33,8 @@ fn a_text_with_no_chapter_in_it_does_not_panic() {
 fn a_full_commodity_code_is_not_a_category() {
     assert!(CnCategory::parse("62034231").is_err());
 }
+
+#[test]
+fn a_category_is_written_as_its_digits() {
+    assert_eq!(CnCategory::parse("6203").unwrap().to_string(), "6203");
+}

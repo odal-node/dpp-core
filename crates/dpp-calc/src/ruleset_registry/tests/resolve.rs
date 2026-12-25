@@ -413,3 +413,42 @@ fn a_dated_ruleset_outranks_one_awaiting_an_act_and_one_that_ended() {
         "got {got:?}"
     );
 }
+
+/// Of two rows that are still to come the sooner one is named, and of two that ended the
+/// later one, wherever they stand in the table.
+#[test]
+fn the_row_nearest_to_the_date_gives_the_reason_in_either_order() {
+    let later = row("later", Effectivity::open(date(2031, 1, 1)), None);
+    let sooner = row("sooner", Effectivity::open(date(2030, 1, 1)), None);
+    for all in [
+        [("cat", later), ("cat", sooner)],
+        [("cat", sooner), ("cat", later)],
+    ] {
+        let got = resolve::resolve(&all, "cat", date(2026, 1, 1));
+        let Assessability::NotYetInForce { ruleset_id, .. } = got else {
+            panic!("expected NotYetInForce, got {got:?}");
+        };
+        assert_eq!(ruleset_id, "sooner");
+    }
+
+    let first = row(
+        "first",
+        Effectivity::closed(date(2020, 1, 1), date(2021, 12, 31)),
+        None,
+    );
+    let second = row(
+        "second",
+        Effectivity::closed(date(2022, 1, 1), date(2024, 12, 31)),
+        None,
+    );
+    for all in [
+        [("cat", first), ("cat", second)],
+        [("cat", second), ("cat", first)],
+    ] {
+        let got = resolve::resolve(&all, "cat", date(2026, 1, 1));
+        let Assessability::Expired { ruleset_id, .. } = got else {
+            panic!("expected Expired, got {got:?}");
+        };
+        assert_eq!(ruleset_id, "second");
+    }
+}

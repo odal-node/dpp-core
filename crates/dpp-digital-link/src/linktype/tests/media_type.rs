@@ -315,6 +315,13 @@ fn a_quoted_parameter_value_is_not_taken_apart() {
             r#"application/ld+json;profile="a\";q=0";q=0.9, application/json;q=0.5"#,
             DppMediaType::JsonLd,
         ),
+        // The escaped quote does not close the value, so the comma after it is text.
+        (
+            r#"application/ld+json;profile="a\", b";q=0.2, application/json;q=0.5"#,
+            DppMediaType::Json,
+        ),
+        // Outside quotes a backslash escapes nothing, so the comma after it separates.
+        (r"text/html;q=0.1;v=\,application/json", DppMediaType::Json),
         // Never closed: the rest of the header is the value.
         (
             r#"application/ld+json;profile="a;q=0, application/json;q=0.5"#,
@@ -329,6 +336,13 @@ fn a_quoted_parameter_value_is_not_taken_apart() {
 #[test]
 fn accept_header_wildcard_only_returns_none() {
     let req = ResolutionRequest::from_accept_header("*/*");
+    assert_eq!(req.media_type, None);
+}
+
+/// RFC 9110 §12.4.2: a weight of 0 means "not acceptable", so it is never the answer.
+#[test]
+fn accept_header_with_a_weight_of_zero_is_not_an_answer() {
+    let req = ResolutionRequest::from_accept_header("application/json;q=0");
     assert_eq!(req.media_type, None);
 }
 

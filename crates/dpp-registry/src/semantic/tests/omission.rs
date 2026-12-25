@@ -208,12 +208,28 @@ fn a_state_of_health_set_of_the_other_subgroup_is_left_out() {
         }),
     )));
     assert_eq!(projection.subgroup, Subgroup::Evb);
-    omitted(&projection, AccessLevel::Res3, "stateOfCertifiedEnergy");
+    let reason = omitted(&projection, AccessLevel::Res3, "stateOfCertifiedEnergy").reason;
+    assert!(reason.contains("another battery category"), "{reason}");
     assert!(!is_emitted(
         &projection,
         AccessLevel::Res3,
         "stateOfCertifiedEnergy"
     ));
+
+    // And an industrial battery holding the electric-vehicle set states no efficiency.
+    let projection = project(&passport_with(with_field(
+        "industrial",
+        "stateOfHealth",
+        json!({ "parameterSet": "electricVehicle", "socePct": 92.5 }),
+    )));
+    assert_eq!(projection.subgroup, Subgroup::Ind);
+    let reason = omitted(
+        &projection,
+        AccessLevel::Res3,
+        "remainingRoundTripEfficiency",
+    )
+    .reason;
+    assert!(reason.contains("another battery category"), "{reason}");
 }
 
 #[test]

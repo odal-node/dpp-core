@@ -15,7 +15,7 @@ use crate::repairability::calculate;
 use crate::repairability::parameters::RepairabilityInputs;
 use crate::ruleset::{Effectivity, ParameterBasis, Ruleset};
 
-fn valid_inputs() -> RepairabilityInputs {
+pub(super) fn valid_inputs() -> RepairabilityInputs {
     RepairabilityInputs {
         disassembly: 2,
         spare_parts: 2,
@@ -96,7 +96,7 @@ fn jws_carrying(m: &RulesetManifest) -> String {
 }
 
 /// A bundle offering `content`, signed-shaped and internally consistent.
-fn bundle_offering(content: serde_json::Value) -> SignedBundle {
+pub(super) fn bundle_offering(content: serde_json::Value) -> SignedBundle {
     let manifest = RulesetManifest {
         bundle_version: "2026-Q3.1".to_owned(),
         effective_date: at(2026, 7, 1),
@@ -110,7 +110,7 @@ fn bundle_offering(content: serde_json::Value) -> SignedBundle {
     }
 }
 
-fn accept(bundle: &SignedBundle) -> RulesetAcceptance {
+pub(super) fn accept(bundle: &SignedBundle) -> RulesetAcceptance {
     verify_bundle(
         bundle,
         &PinnedKey {
@@ -128,13 +128,13 @@ fn accept(bundle: &SignedBundle) -> RulesetAcceptance {
 
 /// A bundle slice for the heuristic, with weights that sum to 1.0 but
 /// deliberately differ from the compiled-in ones.
-fn heuristic_slice(weights: serde_json::Value) -> serde_json::Value {
+pub(super) fn heuristic_slice(weights: serde_json::Value) -> serde_json::Value {
     serde_json::json!({
         "rulesets": { "repairability-heuristic-v1": { "weights": weights } }
     })
 }
 
-fn even_weights() -> serde_json::Value {
+pub(super) fn even_weights() -> serde_json::Value {
     serde_json::json!({
         "disassembly": 0.5,
         "spareParts": 0.1,
@@ -145,7 +145,7 @@ fn even_weights() -> serde_json::Value {
     })
 }
 
-fn in_force() -> AssessmentClock {
+pub(super) fn in_force() -> AssessmentClock {
     AssessmentClock::placed_on(chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date"))
 }
 

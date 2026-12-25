@@ -301,6 +301,42 @@ fn a_placeholder_nested_in_arrays_and_objects_is_found() {
     assert_eq!(shown["a"]["b"], json!([[{ "c": ["found"] }]]));
 }
 
+/// Hidden elements chained so that each is a list, nested `depth` deep, that ends in the
+/// digest of the next.
+fn chained_lists(links: usize, depth: usize) -> (Value, Vec<Disclosure>) {
+    let mut value = json!(1);
+    let mut disclosures = Vec::new();
+    for _ in 0..links {
+        for _ in 0..depth {
+            value = json!([value]);
+        }
+        let disclosure = Disclosure::element(value);
+        value = json!([{ "...": disclosure.digest() }]);
+        disclosures.push(disclosure);
+    }
+    (json!({ "list": value }), disclosures)
+}
+
+/// The nesting bound counts lists as it counts objects, whether they are nested inside one
+/// Disclosure or reached through a chain of them. Without it, a chain runs the reader out
+/// of stack.
+#[test]
+fn a_chain_of_hidden_lists_is_held_to_the_nesting_bound() {
+    for (links, depth) in [(1, 126), (200, 0), (100, 120)] {
+        let (payload, disclosures) = chained_lists(links, depth);
+        assert_eq!(
+            processed(&payload, disclosures),
+            Err(SdJwtError::TooDeep(127)),
+            "{links} of {depth}"
+        );
+    }
+    for (links, depth) in [(1, 125), (60, 0), (2, 60)] {
+        let (payload, disclosures) = chained_lists(links, depth);
+        let shown = processed(&payload, disclosures);
+        assert!(shown.is_ok(), "{links} of {depth}: {shown:?}");
+    }
+}
+
 proptest! {
     /// Against a model written without any of this code: whatever subset of an
     /// array's elements is hidden, and whatever subset of those is revealed, what

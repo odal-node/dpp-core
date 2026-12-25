@@ -286,3 +286,40 @@ fn a_record_without_weight_surfaces_as_a_domain_finding() {
         ["unsold_goods.record_without_weight"]
     );
 }
+
+#[test]
+fn a_textile_is_run_through_the_textile_lints() {
+    let textile = crate::product_group::TextileData {
+        repair_count: Some(2),
+        repair_history_url: None,
+        ..crate::test_support::sample_textile_data()
+    };
+    let data = ProductGroupData::Textile(Box::new(textile));
+    let findings = lint_product_group_data(&data, Utc::now());
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.code == "textile.repair_count_without_history"),
+        "{findings:?}"
+    );
+}
+
+#[test]
+fn a_financial_year_that_ends_before_it_starts_is_flagged() {
+    let date = |(y, m, d)| chrono::NaiveDate::from_ymd_opt(y, m, d).expect("a date");
+    let mut report = crate::test_support::sample_unsold_goods_report();
+    let start = (2027, 4, 2);
+    for (end, backwards) in [
+        ((2026, 5, 3), true),
+        ((2027, 3, 3), true),
+        ((2027, 4, 1), true),
+        ((2027, 4, 2), false),
+    ] {
+        report.financial_year.start = date(start);
+        report.financial_year.end = date(end);
+        let flagged = lint_unsold_goods_report(&report)
+            .iter()
+            .any(|f| f.code == "unsold_goods.financial_year_ends_before_it_starts");
+        assert_eq!(flagged, backwards, "{start:?} to {end:?}");
+    }
+}

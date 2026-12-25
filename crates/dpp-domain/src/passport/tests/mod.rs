@@ -6,6 +6,7 @@ mod compliance_binding;
 mod component;
 mod content_specifications;
 mod derivation;
+mod footprint;
 mod from_stored;
 mod id;
 mod left_out;

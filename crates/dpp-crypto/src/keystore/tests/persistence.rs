@@ -164,3 +164,29 @@ fn malformed_nonce_returns_error_not_panic() {
         "malformed nonce must return Err, not panic"
     );
 }
+
+/// The oldest stores come in two shapes, a bare map of records and the same map in an
+/// envelope that names no key derivation. The keys of either are all there.
+#[test]
+fn a_legacy_store_keeps_its_keys_in_either_shape() {
+    let map: KeyRecordMap = HashMap::from([(
+        "old-key".to_owned(),
+        KeyRecord {
+            encrypted_signing_key: vec![0u8; 48],
+            nonce: vec![0u8; 12],
+            fingerprint: "deadbeef".to_owned(),
+            verifying_key_hex: format!("{:064x}", 0),
+            revoked: false,
+            algorithm: default_algorithm(),
+        },
+    )]);
+    for (shape, content) in [
+        ("bare", serde_json::json!(map)),
+        ("envelope", serde_json::json!({ "keys": map })),
+    ] {
+        let path = temp_path(&format!("legacy-{shape}"));
+        std::fs::write(&path, content.to_string()).expect("write");
+        let store = KeyStore::open_permissively(&path, "any-pass").expect("open");
+        assert!(store.has_key("old-key"), "{shape}");
+    }
+}

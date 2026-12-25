@@ -164,3 +164,13 @@ fn register_rejects_current_version_not_in_list() {
     ));
     assert_eq!(catalog.len(), 11);
 }
+
+/// A projection asks this to choose between describing a type and describing an instance.
+#[test]
+fn only_the_model_level_describes_a_type() {
+    use crate::catalog::Granularity;
+
+    assert!(Granularity::Model.describes_a_type());
+    assert!(!Granularity::Batch.describes_a_type());
+    assert!(!Granularity::Item.describes_a_type());
+}

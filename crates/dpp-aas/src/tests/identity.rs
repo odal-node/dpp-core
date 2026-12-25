@@ -160,19 +160,25 @@ fn a_caller_chosen_key_that_is_not_a_uri_is_wrapped() {
     // The safe direction: wrapping a non-URI yields a valid URN, while failing
     // to wrap one yields a `globalAssetId` that is not an identifier at all.
     let passport = minimal_passport(ProductGroup::Textile);
-    let (shell, _) = build_aas_from_passport(
-        &passport,
-        AssetIdentity::Named {
+    let global_asset_id = |value| {
+        let identity = AssetIdentity::Named {
             name: "internalAssetKey",
-            value: "PLANT-7/LINE-2",
-        },
-        Audience::Public,
-    )
-    .expect("masking");
-    assert_eq!(
-        shell.asset_information.global_asset_id,
-        "urn:odal-node:product:PLANT-7/LINE-2"
-    );
+            value,
+        };
+        build_aas_from_passport(&passport, identity, Audience::Public)
+            .expect("masking")
+            .0
+            .asset_information
+            .global_asset_id
+    };
+    // No scheme, a scheme with nothing after it, and two that are no scheme: RFC 3986 has
+    // it begin with a letter and hold no `_`.
+    for key in ["PLANT-7/LINE-2", "plant:", "7plant:line", "my_plant:line"] {
+        assert_eq!(global_asset_id(key), format!("urn:odal-node:product:{key}"));
+    }
+    for uri in ["https://example.com/a/1", "urn:example:7", "x-a+b.c:1"] {
+        assert_eq!(global_asset_id(uri), uri);
+    }
 }
 
 #[test]

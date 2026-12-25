@@ -49,3 +49,17 @@ fn non_digit_characters_rejected() {
     assert!(validate_cas_format("80-0A-7").is_err());
     assert!(validate_cas_format("80-05-Z").is_err());
 }
+
+/// The first segment has two to seven digits. Each number here has a correct check digit, so
+/// only its length decides.
+#[test]
+fn the_first_segment_has_two_to_seven_digits() {
+    for (cas, valid) in [
+        ("5-05-0", false),
+        ("50-00-0", true),
+        ("1234567-89-5", true),
+        ("12345678-90-0", false),
+    ] {
+        assert_eq!(validate_cas_format(cas).is_ok(), valid, "{cas}");
+    }
+}

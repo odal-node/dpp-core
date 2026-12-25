@@ -194,6 +194,35 @@ fn an_empty_history_is_unknown() {
     assert!(!history.was_granted_at(at(2027, 1, 1)));
 }
 
+#[test]
+fn the_current_status_is_the_one_of_the_latest_period_begun() {
+    let history = TrustServiceHistory::new(vec![
+        TrustServiceStatusPeriod {
+            status: TrustServiceStatus::Granted,
+            starting_at: at(2026, 1, 1),
+        },
+        TrustServiceStatusPeriod {
+            status: TrustServiceStatus::Withdrawn,
+            starting_at: at(2028, 1, 1),
+        },
+    ]);
+    for (now, status) in [
+        (at(2025, 1, 1), None),
+        (at(2027, 1, 1), Some(&TrustServiceStatus::Granted)),
+        (at(2029, 1, 1), Some(&TrustServiceStatus::Withdrawn)),
+    ] {
+        assert_eq!(history.current_status(now), status);
+    }
+}
+
+#[test]
+fn a_service_type_is_written_as_its_uri() {
+    let uri = "http://uri.etsi.org/TrstSvc/Svctype/CA/QC";
+    let service_type = TrustServiceType::new(uri);
+    assert_eq!(service_type.as_str(), uri);
+    assert_eq!(service_type.to_string(), uri);
+}
+
 /// `looks_qualified` reads a naming convention, so it is held to every service
 /// type the standard lists, not to the six this crate names.
 ///
