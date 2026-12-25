@@ -1022,6 +1022,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `outcomeResult` `SUCCEEDED` answered `Some(true)`. A status and a result that contradict each other now
   answer `None`, as an unknown result does. No published reply has this form. (#913)
 
+- **An AAS export with a character no AAS document can hold is refused.** The AAS metamodel takes only
+  the characters XML 1.0 can write (constraint AASd-130). A passport can hold others, such as a control
+  character pasted into a name, and the export wrote them out: a document that every published AAS schema
+  refuses. `build_aas_environment`, `build_aas_from_passport` and `build_unsold_goods_environment` now
+  answer `AasError::UnwritableCharacter` with the name of the element and the character. The passport
+  stays valid. (#914)
+
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
   2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule

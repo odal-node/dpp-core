@@ -9,4 +9,5 @@ mod mapper;
 mod model;
 mod projection;
 mod shell;
+mod text;
 mod unsold_goods;
