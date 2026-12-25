@@ -47,6 +47,15 @@ fn a_small_input_that_expands_past_the_default_budget_is_refused() {
 }
 
 #[test]
+fn the_default_budget_accepts_a_list_above_one_mebibyte() {
+    let bits = vec![0u8; 2 * 1024 * 1024];
+    let encoded = encode_list(&bits);
+    let list = StatusList::from_encoded_list(&encoded).expect("fits the 16 MiB default budget");
+
+    assert_eq!(list.len_bits(), bits.len() * 8);
+}
+
+#[test]
 fn bit_indexing_is_big_endian_within_byte() {
     let list = StatusList::from_bitstring(vec![0b1000_0001]);
     assert_eq!(list.get(0), Some(true));
