@@ -1029,6 +1029,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   answer `AasError::UnwritableCharacter` with the name of the element and the character. The passport
   stays valid. (#914)
 
+- **The warming factor of HFC-245fa is that of the IPCC's sixth report.** `gwp_factors::by_name` gave
+  858, which is the figure of the fifth report, beside figures that are all of the sixth. Table 7.SM.7
+  gives 962. Nothing in this workspace calls the function; a footprint a caller computed from it for
+  this gas was 11 % too low. (#916)
+
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
   2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule

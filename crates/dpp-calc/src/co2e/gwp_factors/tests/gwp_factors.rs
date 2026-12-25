@@ -47,6 +47,14 @@ fn sf6_is_ar6_value_not_ar5() {
     assert_eq!(by_name("sulphur hexafluoride"), Some(25_200.0));
 }
 
+/// HFC-245fa GWP100 = 962 per IPCC AR6 WG-I Table 7.SM.7. The table held 858, the AR5
+/// value, beside figures that are all from AR6.
+#[test]
+fn hfc_245fa_is_ar6_value_not_ar5() {
+    assert_eq!(by_name("HFC-245fa"), Some(962.0));
+    assert_eq!(by_name("1,1,1,3,3-pentafluoropropane"), Some(962.0));
+}
+
 #[test]
 fn hfc_and_pfc_spot_check() {
     assert_eq!(by_name("HFC-134a"), Some(1_526.0));
