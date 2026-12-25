@@ -357,3 +357,38 @@ fn a_log_whose_change_keys_are_used_again_is_not_changed() {
         assert_eq!(opened.err(), expected, "{what}");
     }
 }
+
+/// A key that is withdrawn here stays withdrawn. Another program can list it again, and the
+/// next entry would carry it on as a good one.
+#[test]
+fn a_log_in_which_a_withdrawn_key_returns_is_not_changed() {
+    let listing = |did: &str, names: &[&str]| {
+        let keys: Vec<_> = names.iter().map(|name| public(name)).collect();
+        document_of(did, keys.first(), &keys[1..])
+    };
+    let hash = |name: &str| json!([multihash(multikey(name).as_bytes())]);
+    for (entries, is_ours) in [
+        ([["p", "o"], ["q", "p"], ["q", "p"]], true),
+        ([["p", "o"], ["q", "p"], ["r", "q"]], true),
+        ([["p", "o"], ["q", "o"], ["q", "p"]], false),
+        ([["p", "o"], ["q", "o"], ["p", "q"]], false),
+    ] {
+        let mut log = Log::start_with(|draft| {
+            draft.document = listing("did:webvh:{SCID}:acme.example", &entries[0]);
+            draft.parameters["nextKeyHashes"] = hash("b");
+        });
+        for (names, signer, next) in [(entries[1], "b", "c"), (entries[2], "c", "d")] {
+            let did = log.did.clone();
+            log = log.then(|draft| {
+                draft.document = listing(&did, &names);
+                draft.signer = signer;
+                draft.parameters =
+                    json!({"updateKeys": [multikey(signer)], "nextKeyHashes": hash(next)});
+            });
+        }
+        assert!(log.read().is_ok(), "{entries:?}");
+        let opened = DidWebvhLog::open(&log.did, &log.text(), now());
+        let expected = (!is_ours).then_some(DidWebvhWriteError::AnotherProgram);
+        assert_eq!(opened.err(), expected, "{entries:?}");
+    }
+}

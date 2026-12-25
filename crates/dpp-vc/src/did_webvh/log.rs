@@ -89,8 +89,9 @@ impl DidWebvhLog {
     /// Take up a log that was stored, to change it. It is checked as a verifier would.
     ///
     /// Only a log that this library wrote is taken up. Another program can say more about a
-    /// key than is said here, or use one key for passports and for changes, and the next
-    /// entry would lose the one or rely on the other. [`DidWebvhHistory::read`] reads any log.
+    /// key than is said here, use one key for passports and for changes, or list a key again
+    /// that was withdrawn, and the next entry would lose the one or rely on the others.
+    /// [`DidWebvhHistory::read`] reads any log.
     ///
     /// # Errors
     ///
@@ -104,7 +105,7 @@ impl DidWebvhLog {
         let listed = listed.ok_or(DidWebvhWriteError::AnotherProgram)?;
         let is_shared = |key: &PublicKey| history.has_change_key(key);
         let shares_a_key = listed.iter().any(|listed| listed.keys().any(is_shared));
-        if shares_a_key || !history.has_single_use_keys() {
+        if shares_a_key || Listed::has_returned_key(&listed) || !history.has_single_use_keys() {
             return Err(DidWebvhWriteError::AnotherProgram);
         }
         let mut text = text.to_owned();
@@ -164,7 +165,10 @@ impl DidWebvhLog {
     /// rest is as in [`update_keys`](Self::update_keys).
     ///
     /// Every passport they signed stops verifying, the genuine ones too. For a key that is
-    /// lost and that nobody else can have, this is not needed.
+    /// lost and that nobody else can have, this is not needed. What they sign from now on does
+    /// not verify either, and `store` does not stop that: a
+    /// [`KeyEntry`](dpp_crypto::keystore::KeyEntry) of an older key goes on signing, so load
+    /// the current one again wherever passports are signed.
     ///
     /// # Errors
     ///
@@ -212,7 +216,9 @@ impl DidWebvhLog {
     /// For a maker who stops. The last document is in line with `store`, as after
     /// [`update_keys`](Self::update_keys), so a key that was revoked and not yet withdrawn
     /// here is not listed for ever. **Destroy the keys that sign passports before you publish
-    /// this**: one that is stolen later can never be withdrawn. Keep the log
+    /// this**: one that is stolen later can never be withdrawn. Read the
+    /// last document before you publish it, to see that a key you meant to withdraw is gone:
+    /// a rotation just before a revocation makes `store` revoke the newer key. Keep the log
     /// as it was before until this one is published. If a key has to be revoked in between,
     /// throw this one away, take up the other, and finish that.
     ///

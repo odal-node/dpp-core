@@ -24,9 +24,9 @@ const CLOCK_TOLERANCE: Duration = Duration::minutes(5);
 #[derive(Debug, Clone, PartialEq)]
 pub struct DidWebvhHistory {
     versions: Vec<DidWebvhVersion>,
-    /// Every key that was ever allowed to sign a change, as a Multikey.
-    change_keys: BTreeSet<String>,
-    /// The hash of every key that was ever announced for a change.
+    /// The hash of every key that signed a change, for as long as each signed only one.
+    spent: BTreeSet<String>,
+    /// The hash of every key that was announced for a change, for as long as that was so.
     announced: BTreeSet<String>,
     /// Whether every key was announced, changed the log once, and was never announced again.
     has_single_use_keys: bool,
@@ -58,7 +58,7 @@ impl DidWebvhHistory {
         }
         let mut versions: Vec<DidWebvhVersion> = Vec::new();
         let mut settings: Option<Parameters> = None;
-        let mut change_keys = BTreeSet::new();
+        let mut spent = BTreeSet::new();
         let mut announced = BTreeSet::new();
         let mut has_single_use_keys = true;
         for (index, line) in log.split('\n').enumerate() {
@@ -70,14 +70,16 @@ impl DidWebvhHistory {
             let was_announced = settings
                 .as_ref()
                 .is_none_or(|s| !s.next_key_hashes.is_empty());
-            has_single_use_keys &= match after.update_keys.as_slice() {
-                [key] => was_announced && !change_keys.contains(key),
-                keys => keys.is_empty() && after.next_key_hashes.is_empty(),
-            };
-            change_keys.extend(after.update_keys.iter().cloned());
-            let mut spent = change_keys.iter().map(|key| key_hash(key));
-            has_single_use_keys &= !spent.any(|hash| after.next_key_hashes.contains(&hash));
-            announced.extend(after.next_key_hashes.iter().cloned());
+            // What breaks this rule once cannot be changed here, so nothing more is collected.
+            if has_single_use_keys {
+                let is_new = match after.update_keys.as_slice() {
+                    [key] => was_announced && spent.insert(key_hash(key)),
+                    keys => keys.is_empty() && after.next_key_hashes.is_empty(),
+                };
+                let mut next = after.next_key_hashes.iter();
+                has_single_use_keys = is_new && !next.any(|hash| spent.contains(hash));
+                announced.extend(after.next_key_hashes.iter().cloned());
+            }
             settings = Some(after);
             versions.push(DidWebvhVersion {
                 version_id: entry.version_id,
@@ -93,7 +95,7 @@ impl DidWebvhHistory {
         let finished = settings.update_keys.is_empty() && !is_open;
         Ok(Self {
             versions,
-            change_keys,
+            spent,
             announced,
             deactivated: settings.deactivated,
             finished,
@@ -114,12 +116,13 @@ impl DidWebvhHistory {
         self.has_single_use_keys
     }
 
-    /// Whether `key` was ever used for a change.
+    /// Whether `key` was ever used for a change, in a log with
+    /// [single-use keys](Self::has_single_use_keys).
     pub(super) fn has_spent(&self, key: &PublicKey) -> bool {
-        self.change_keys.contains(&key.multikey())
+        self.spent.contains(&key_hash(&key.multikey()))
     }
 
-    /// Whether `key` was ever used for a change or announced for one.
+    /// Whether `key` was ever used for a change or announced for one, in such a log.
     pub(super) fn has_change_key(&self, key: &PublicKey) -> bool {
         self.has_spent(key) || self.announced.contains(&key_hash(&key.multikey()))
     }
@@ -230,7 +233,8 @@ fn check(
 
     let announced = before.filter(|(settings, _)| !settings.next_key_hashes.is_empty());
     if let Some((settings_before, _)) = announced {
-        let is_announced = |key: &String| settings_before.next_key_hashes.contains(&key_hash(key));
+        let hashes: BTreeSet<&String> = settings_before.next_key_hashes.iter().collect();
+        let is_announced = |key: &String| hashes.contains(&key_hash(key));
         if !settings.update_keys.iter().all(is_announced) {
             return Err(LogEntryError::UnannouncedKey);
         }

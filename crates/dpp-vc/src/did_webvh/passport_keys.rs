@@ -1,5 +1,7 @@
 //! The keys for passports: those a key backend has, and those the next entry lists.
 
+use std::collections::BTreeSet;
+
 use dpp_crypto::jws::PublicKey;
 use dpp_crypto::keystore::KeyBackend;
 use serde_json::Value;
@@ -114,6 +116,19 @@ impl Listed {
         let aliases = document.get("alsoKnownAs").and_then(Value::as_array);
         let own = listed.document(version.did(), aliases.cloned().unwrap_or_default());
         (own == *document).then_some(listed)
+    }
+
+    /// Whether an entry lists a key again that one before it had withdrawn.
+    pub(super) fn has_returned_key(entries: &[Self]) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut last = BTreeSet::new();
+        entries.iter().any(|entry| {
+            let keys: BTreeSet<_> = entry.keys().map(PublicKey::multikey).collect();
+            let has_returned = keys.difference(&last).any(|key| seen.contains(key));
+            seen.extend(keys.iter().cloned());
+            last = keys;
+            has_returned
+        })
     }
 
     pub(super) fn keys(&self) -> impl Iterator<Item = &PublicKey> {
