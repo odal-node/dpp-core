@@ -8,4 +8,4 @@ mod tests;
 
 pub use error::CertificatePathError;
 pub use search::CertificatePath;
-pub(crate) use search::{Given, find_path};
+pub(crate) use search::{Given, find_path, find_path_that};

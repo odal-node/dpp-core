@@ -646,6 +646,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and policy constraints, critical or not. An issuer that states extended key usages, and neither
   time-stamping nor any purpose, is refused, which is stricter than RFC 5280. It does not look at
   revocation. (#923, #929)
+- **`TimeStampStatement::judge` says whether the time in a token holds.** It takes trust anchors and
+  revocation data (CRLs and OCSP responses) from the caller and fetches nothing. The answer is that it
+  holds, that it does not, or that what was given does not decide it, with what is missing. Older tokens
+  of a service that was revoked are judged by the reason, as RFC 3161 §4 says, where ETSI EN 319 102-1
+  leaves them open. A revocation counts from any data the issuer signed, even where that data is not
+  enough to say that a certificate is good. A certificate the caller names as a trust anchor is not
+  looked up, and is the caller's to watch. (#923)
 - **A battery is asked about a remaining capacity that does not fit its other values.** The lint pack is
   1.3.0. `battery.remaining_capacity_fade_mismatch` compares what is left with what is lost, which
   Annex IV of Regulation (EU) 2023/1542 defines as shares of one amount.

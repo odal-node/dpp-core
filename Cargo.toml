@@ -125,7 +125,7 @@ p256         = { version = "0.14", default-features = false, features = ["ecdsa"
 p384         = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 # For reading RFC 3161 time-stamp tokens. RSA is there because public services sign with it;
 # nothing in this workspace holds an RSA key or signs with one. SHA-1 is there because tokens
-# name a certificate by it; no signature with it is accepted.
+# and OCSP responses name a certificate by it; no signature with it is accepted.
 der          = { version = "0.8.3", default-features = false, features = ["alloc", "oid", "std"] }
 rsa          = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
 sha1         = { version = "0.11", default-features = false }

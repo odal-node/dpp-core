@@ -9,7 +9,7 @@ use der::oid::AssociatedOid;
 use der::{Decode, Tag, Tagged};
 use x509_cert::Certificate;
 use x509_cert::ext::Extension;
-use x509_cert::ext::pkix::{CertificatePolicies, PrivateKeyUsagePeriod};
+use x509_cert::ext::pkix::{BasicConstraints, CertificatePolicies, PrivateKeyUsagePeriod};
 use x509_cert::name::Name;
 
 use super::algorithm::verify;
@@ -148,6 +148,17 @@ impl<'a> GivenCertificate<'a> {
 
     pub(crate) fn issuer(&self) -> &Name {
         self.read.tbs_certificate().issuer()
+    }
+
+    pub(crate) fn has_extension(&self, id: ObjectIdentifier) -> bool {
+        let mut extensions = self.extensions().iter();
+        extensions.any(|extension| extension.extn_id == id)
+    }
+
+    /// Whether it says that it may issue certificates.
+    pub(crate) fn is_for_issuing(&self) -> Result<bool, X509Error> {
+        let constraints = self.extension::<BasicConstraints>()?;
+        Ok(constraints.is_some_and(|constraints| constraints.ca))
     }
 
     pub(crate) fn extension<'e, T>(&'e self) -> Result<Option<T>, X509Error>
