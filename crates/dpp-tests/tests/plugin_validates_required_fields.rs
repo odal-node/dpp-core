@@ -26,7 +26,7 @@
 //! # What this can and cannot see
 //!
 //! It reads the field names of `require_*` calls out of the plugin source, comments and
-//! tests left out, because `plugins/*` are excluded from the workspace and this crate
+//! tests left out, because the plugins are excluded from the workspace and this crate
 //! cannot call `validate_input`. An `optional_*` call accepts a field that is absent, so
 //! it is no check of a required one.
 //!
@@ -136,7 +136,7 @@ fn every_plugin_checks_every_field_its_schema_requires() {
     let mut checked = 0usize;
 
     for (crate_name, groups) in PLUGIN_GROUPS {
-        let dir = root.join("plugins").join(crate_name);
+        let dir = root.join("plugins/product-groups").join(crate_name);
         assert!(
             dir.is_dir(),
             "{crate_name} is in PLUGIN_GROUPS but not on disk — update the list deliberately"
@@ -206,9 +206,9 @@ fn the_plugin_list_covers_every_plugin_on_disk() {
     let root = workspace_root();
     // A dropped entry shrinks one side of a set comparison, turning "these
     // agree" into "these agree as far as I could read".
-    let on_disk: BTreeSet<String> = fs::read_dir(root.join("plugins"))
-        .expect("plugins/ is readable")
-        .map(|e| e.expect("reading an entry of plugins/"))
+    let on_disk: BTreeSet<String> = fs::read_dir(root.join("plugins/product-groups"))
+        .expect("plugins/product-groups/ is readable")
+        .map(|e| e.expect("reading an entry of plugins/product-groups/"))
         .filter(|e| e.path().is_dir())
         .filter_map(|e| {
             let n = e.file_name().to_str()?.to_owned();

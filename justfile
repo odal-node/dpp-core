@@ -79,7 +79,7 @@ fmt-check:
 # people vendor is the part that mattered.
 #
 # 🚨 All four workspaces, not the root alone. `plugins/`, `fuzz/` and
-# `plugin-conformance/` have their own lockfiles and manifests, and a scan of the root
+# `plugins/conformance/` have their own lockfiles and manifests, and a scan of the root
 # reads none of them: the first two were unchecked for advisories, licences and
 # bans until this looped over them. Every
 # workspace is scanned before the recipe fails, so one run names every finding.
@@ -87,7 +87,7 @@ audit:
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    for ws in . plugins fuzz plugin-conformance; do
+    for ws in . plugins fuzz plugins/conformance; do
         echo "== $ws"
         cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
         cargo deny --manifest-path "$ws/Cargo.toml" check bans licenses sources || rc=1
@@ -109,7 +109,7 @@ audit:
 lock-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz plugin-conformance; do
+    for ws in . plugins fuzz plugins/conformance; do
         (cd "$ws" && cargo metadata --locked --format-version 1 > /dev/null) || {
             echo "ERROR: $ws/Cargo.lock does not match $ws/Cargo.toml. Run 'just lock-regen' and commit the lockfile."
             exit 1
@@ -134,7 +134,7 @@ lock-check:
 lock-regen:
     #!/usr/bin/env bash
     set -euo pipefail
-    for ws in . plugins fuzz plugin-conformance; do
+    for ws in . plugins fuzz plugins/conformance; do
         (cd "$ws" && cargo update --workspace)
     done
 
@@ -171,7 +171,7 @@ relock:
         echo "dry run: leaving the lockfiles beside the root alone."
         exit 0
     fi
-    for ws in plugins fuzz plugin-conformance; do
+    for ws in plugins fuzz plugins/conformance; do
         (cd "$ws" && cargo update --workspace)
     done
 
@@ -263,7 +263,7 @@ test-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/{{prefix}}-*; do
+    for plugin in plugins/product-groups/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Testing $plugin..."
         (cd "$plugin" && cargo test --quiet)
@@ -274,7 +274,7 @@ test-plugins prefix=PLUGIN_PREFIX:
     # is not hypothetical: these directories were once `plugins/sector-*`, and
     # the CI job that globbed them went silently green at the rename. That job
     # gained this guard; this recipe, which is what `just check` runs, did not.
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
     echo "All $ran plugin test suites passed."
 
 # Formatting and lint for the product-group plugins.
@@ -288,25 +288,25 @@ fmt-check-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/{{prefix}}-*; do
+    for plugin in plugins/product-groups/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         (cd "$plugin" && cargo fmt --check)
         ran=$((ran + 1))
     done
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
     echo "$ran plugin crates formatted correctly."
 
 lint-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/{{prefix}}-*; do
+    for plugin in plugins/product-groups/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Linting $plugin..."
         (cd "$plugin" && cargo clippy --all-targets -- -D warnings)
         ran=$((ran + 1))
     done
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
     echo "$ran plugin crates linted clean."
 
 # Format the plugins in place — the counterpart to `just fmt` for the crates
@@ -314,7 +314,7 @@ lint-plugins prefix=PLUGIN_PREFIX:
 fmt-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
-    for plugin in plugins/{{prefix}}-*; do
+    for plugin in plugins/product-groups/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         (cd "$plugin" && cargo fmt)
     done
@@ -540,13 +540,13 @@ build-plugins prefix=PLUGIN_PREFIX:
     # eleventh plugin would have been tested and linted here and never built,
     # which is the drift a hand-maintained list always ends in.
     built=0
-    for plugin in plugins/{{prefix}}-*; do
+    for plugin in plugins/product-groups/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Building $plugin..."
         bash scripts/build-plugin.sh "$plugin"
         built=$((built + 1))
     done
-    [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }
+    [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
     echo "All $built plugins built."
 
 # Run every compiled plugin the way a host does: in a WebAssembly runtime, with nothing
@@ -556,10 +556,10 @@ build-plugins prefix=PLUGIN_PREFIX:
 # the component. Not part of `check`, because a cold build of the runtime takes minutes;
 # `ci` and the plugin job in CI run it.
 run-plugins: build-plugins
-    cd plugin-conformance && cargo fmt --check
-    cd plugin-conformance && cargo clippy --locked --all-targets -- -D warnings
-    cd plugin-conformance && cargo test --locked
-    cd plugin-conformance && cargo run --locked --quiet --example every_product_group > /dev/null
+    cd plugins/conformance && cargo fmt --check
+    cd plugins/conformance && cargo clippy --locked --all-targets -- -D warnings
+    cd plugins/conformance && cargo test --locked
+    cd plugins/conformance && cargo run --locked --quiet --example every_product_group > /dev/null
 
 # Take one passport of every product group the whole way and show it: assessed by its
 # compiled plugin, labelled, published, signed and exported. Ends in an error at the first
@@ -572,11 +572,11 @@ demo GROUP="":
     group="${group#product-group-}"
     if [ -z "$group" ]; then
         just build-plugins
-    elif [ -d "plugins/product-group-$group" ]; then
+    elif [ -d "plugins/product-groups/product-group-$group" ]; then
         just build-plugin "$group"
     fi
     # A name there is no plugin for is refused here, with the names there are.
-    cd plugin-conformance
+    cd plugins/conformance
     cargo run --locked --quiet --example every_product_group -- "$group"
 
 # Build a single product-group plugin and print the artifact path.
@@ -597,7 +597,7 @@ build-plugin PLUGIN:
     fi
     # Normalize name: accept "product-group-battery" or "battery"
     PLUGIN_NAME="${PLUGIN_RAW#product-group-}"
-    PLUGIN_DIR="${ROOT_DIR}/plugins/product-group-${PLUGIN_NAME}"
+    PLUGIN_DIR="${ROOT_DIR}/plugins/product-groups/product-group-${PLUGIN_NAME}"
     if [ ! -d "$PLUGIN_DIR" ]; then
         echo "Plugin directory not found: $PLUGIN_DIR"
         exit 2
@@ -605,7 +605,7 @@ build-plugin PLUGIN:
     echo "Building $PLUGIN_DIR"
     bash "$ROOT_DIR/scripts/build-plugin.sh" "$PLUGIN_DIR"
     # The product-group plugins share one workspace (plugins/Cargo.toml), so cargo
-    # writes here — not to plugins/product-group-<name>/target, which older layouts
+    # writes here — not to a target directory of the plugin's own, which older layouts
     # left behind and which a consumer globbing for *.wasm will happily find.
     ART="${ROOT_DIR}/plugins/target/wasm32-unknown-unknown/release/product_group_${PLUGIN_NAME}.wasm"
     if [ ! -f "$ART" ]; then

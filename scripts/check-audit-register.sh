@@ -34,7 +34,7 @@
 #      deny.toml would be a suppression with none of the above
 #
 # The one register covers all four workspaces
-# (`.`, `plugins/`, `fuzz/`, `plugin-conformance/`):
+# (`.`, `plugins/`, `fuzz/`, `plugins/conformance/`):
 # `just audit` reads each lockfile with this `.cargo/audit.toml`. So an entry is
 # stale only when no lockfile raises it, and a graph claim must hold in every
 # workspace with every feature on, since a consumer of a published crate can
@@ -48,7 +48,7 @@ cd "$REPO_ROOT"
 
 AUDIT_TOML="${1:-.cargo/audit.toml}"
 DENY_TOML="${2:-deny.toml}"
-WORKSPACES=(. plugins fuzz plugin-conformance)
+WORKSPACES=(. plugins fuzz plugins/conformance)
 STATUS=0
 fail() { echo "FAIL: $*" >&2; STATUS=1; }
 

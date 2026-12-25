@@ -13,7 +13,7 @@ use crate::PRIMARY_MATERIALS;
 fn primary_materials_are_the_schemas() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../crates/dpp-domain/schemas/mattress/v1.1.0.json"
+        "/../../../crates/dpp-domain/schemas/mattress/v1.1.0.json"
     );
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
     let schema: Value = serde_json::from_str(&text).expect("the schema is JSON");

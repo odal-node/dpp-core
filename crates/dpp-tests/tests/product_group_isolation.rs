@@ -144,12 +144,12 @@ const OTHER_MEANING: &[(&str, &str, &str)] = &[
         "a critical raw material in a battery",
     ),
     (
-        "plugins/product-group-construction/src/lib.rs",
+        "plugins/product-groups/product-group-construction/src/lib.rs",
         "steel",
         "a construction product made of it",
     ),
     (
-        "plugins/product-group-toy/src/lib.rs",
+        "plugins/product-groups/product-group-toy/src/lib.rs",
         "textile",
         "what a toy is made of",
     ),
@@ -260,7 +260,12 @@ fn sources() -> Vec<(String, String)> {
     }
     let root = workspace_root();
     let mut out = Vec::new();
-    for packages in ["crates", "plugins"] {
+    for packages in [
+        "crates",
+        "plugins",
+        "plugins/product-groups",
+        "plugins/examples",
+    ] {
         for entry in fs::read_dir(root.join(packages)).expect("the packages") {
             let src = entry.expect("an entry").path().join("src");
             if src.is_dir() {

@@ -134,7 +134,7 @@ fn failures(
 }
 
 fn real_plugins() -> Vec<(String, String, String)> {
-    let dir = workspace_root().join("plugins");
+    let dir = workspace_root().join("plugins/product-groups");
     let mut plugins: Vec<_> = fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
         .flatten()

@@ -87,7 +87,7 @@ Before running `cargo release`:
    otherwise see. Check that the dry run shows `Replacing in ../../plugins/Cargo.toml` with
    the version you mean to ship, and the `relock` hook's dry-run line. The lockfiles move
    only on `--execute`, where the release commit names `plugins/Cargo.toml`,
-   `plugins/Cargo.lock`, `fuzz/Cargo.lock` and `plugin-conformance/Cargo.lock`.
+   `plugins/Cargo.lock`, `fuzz/Cargo.lock` and `plugins/conformance/Cargo.lock`.
    When the version bump comes in on a feature pull request, that pull request does the
    same by hand: edit the line and run `just relock`.
 10. **A consumer passes against this commit.** A published crate cannot be taken back: a
@@ -232,7 +232,7 @@ downstream `Cargo.lock` files.
 
 ## Product group plugins
 
-The Wasm product group plugins (`plugins/product-group-*`) are outside the workspace and
+The Wasm product group plugins (`plugins/product-groups/product-group-*`) are outside the workspace and
 are not published to crates.io, and no release ships their `.wasm` files. Their version and
 lockfile are still part of every release:
 

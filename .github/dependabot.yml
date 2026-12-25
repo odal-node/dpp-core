@@ -23,9 +23,9 @@ updates:
   - package-ecosystem: cargo
     directories:
       - "/"
-      - "/plugins/*"
+      - "/plugins/product-groups/*"
+      - "/plugins/conformance"
       - "/fuzz"
-      - "/plugin-conformance"
     schedule:
       interval: weekly
       day: monday
