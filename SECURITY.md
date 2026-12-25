@@ -30,7 +30,7 @@ This policy covers every crate published from this repository.
 
 | Crate | Security-relevant surface |
 |---|---|
-| `dpp-crypto` | Ed25519 and ECDSA keys, JWS and COSE signing/verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure |
+| `dpp-crypto` | Ed25519 and ECDSA keys, JWS and COSE signing/verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure, and with the feature `time-stamp` the reading of time-stamp tokens and certificates (untrusted input) |
 | `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, `did:key` and `did:webvh` keys, status lists |
 | `dpp-domain` | Disclosure classes and redaction, schema validation, transfer-chain integrity |
 | `dpp-digital-link` | GS1 Digital Link parsing (untrusted input) |
@@ -89,6 +89,8 @@ On every push and pull request:
 |---|---|---|
 | JWS and COSE signatures | Ed25519 (`EdDSA`), P-256 (`ES256`), P-384 (`ES384`), P-521 (`ES512`) | `ed25519-dalek`, `p256`, `p384`, `p521` |
 | JAdES baseline construction | ETSI B-B, B-T, B-LT and B-LTA assembly; signing, TSA access and evidence are caller supplied | `dpp-crypto` |
+| The signature on a time-stamp token, verification only (feature `time-stamp`). The purpose and the validity of the certificate are checked, and its issuer and its revocation are not | RSA with PKCS #1 v1.5 and PSS, from 2,048 bits; ECDSA on P-256, P-384 and P-521; SHA-256, SHA-384 and SHA-512 | `rsa`, `p256`, `p384`, `p521`, `sha2` |
+| Finding the certificate that a time-stamp token names (feature `time-stamp`) | SHA-1, where the token uses it. No signature with SHA-1 is accepted | `sha1` |
 | Keystore encryption of private keys at rest | AES-256-GCM | `aes-gcm` |
 | Keystore key derivation from the passphrase | Argon2id | `argon2` |
 | Keystore record integrity | HMAC-SHA256 | `hmac`, `sha2` |

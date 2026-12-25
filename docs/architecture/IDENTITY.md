@@ -502,7 +502,8 @@ signing input for an external signer, then assembles attached-payload signatures
   renewal appends a later timestamp without rewriting earlier protected components.
 
 The timestamp-authority traits are I/O-free ports; an application provides their
-implementations and validates the RFC 3161 responses and imprints. The builder assembles
+implementations and validates the RFC 3161 responses and imprints, for which
+`dpp_crypto::time_stamp` has the check of a token. The builder assembles
 the supplied validation values but does not establish evidence completeness, certificate
 trust, or qualified-signature status. See the [`dpp-crypto` guide](../../crates/dpp-crypto/README.md)
 for the construction boundaries and DSS test scope.

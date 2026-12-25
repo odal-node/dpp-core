@@ -21,6 +21,10 @@ ed25519-dalek    = { workspace = true }
 p256             = { workspace = true }
 p384             = { workspace = true }
 p521             = { workspace = true }
+der              = { workspace = true, optional = true }
+rsa              = { workspace = true, optional = true }
+sha1             = { workspace = true, optional = true }
+x509-cert        = { workspace = true, optional = true }
 zeroize          = { workspace = true }
 aes-gcm          = { workspace = true }
 rand             = { workspace = true }
@@ -43,6 +47,9 @@ uuid             = { workspace = true }
 # `MemoryKeyStore`, a `KeyBackend` that keeps its keys in memory, for tests of the
 # code that signs through a backend. Not for production use.
 test-utils = []
+# `time_stamp`, which says what an RFC 3161 time-stamp token proves. It is off by default,
+# since it alone needs RSA and the reading of certificates, and who signs needs neither.
+time-stamp = ["dep:der", "dep:rsa", "dep:sha1", "dep:x509-cert", "sha2/oid"]
 
 [dev-dependencies]
 uuid          = { version = "1.14", features = ["v4"] }
@@ -58,6 +65,9 @@ ring          = "0.17.12"
 serde_json_canonicalizer = "0.4.1"
 rcgen = { version = "0.14.9", default-features = false, features = ["ring", "pem"] }
 x509-parser = "0.18.1"
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

@@ -137,6 +137,7 @@ separation means:
 |---|---|---|---|---|
 | Signing | Ed25519 (`EdDSA`), P-256 (`ES256`), P-384 (`ES384`), P-521 (`ES512`) | `ed25519-dalek`, `p256`, `p384`, `p521` | Passport authenticity (JWS and COSE) | ESPR Art. 11(g): data authentication, reliability and integrity |
 | JAdES construction | ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA | `dpp-crypto` | Assemble baseline signatures; signer, TSA and validation evidence are supplied by the caller | ETSI TS 119 182-1 |
+| Reading of time-stamp tokens | RFC 3161 with RSA and ECDSA, verification only | `rsa`, `p256`, `p384`, `p521`, `x509-cert` | What a token proves about a time | None recorded |
 | Keystore encryption | AES-256-GCM, Argon2id key derivation | `aes-gcm`, `argon2` | Private keys at rest | Key custody, so signatures can be trusted |
 | Hashing | SHA-256 | `sha2` | Thumbprints, content digests, hash pins | Integrity |
 | Entropy | OS CSPRNG | `rand` | Key generation | |

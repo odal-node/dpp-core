@@ -214,10 +214,11 @@ without its HTTP client.
 
 ## dpp-crypto: cryptographic primitives
 
-Signing and key management. No HTTP, no database and **no workspace dependencies**. The
-credential and DID layer lives in [`dpp-vc`](#vc-trust), and the per-field
+Signing, key management, and checking what was signed. No HTTP, no database and **no workspace
+dependencies**. The credential and DID layer lives in [`dpp-vc`](#vc-trust), and the per-field
 disclosure policy is `dpp_domain::access`. Signing bytes, deciding whose signature means
-what, and deciding which fields a role may see are three jobs; this crate does the first.
+what, and deciding which fields a role may see are three jobs; this crate does the first. It also
+checks whether a signature holds, and leaves to its caller whom to trust.
 
 ### KeyStore
 
@@ -258,6 +259,14 @@ The single place JWS verification lives:
 `COSE_Sign1` signing and verification under the same four key algorithms. `jades` prepares
 and assembles ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA signatures; TSA ports and
 validation evidence are supplied by the caller, and the module does not validate trust.
+
+### Time-stamps
+
+`time_stamp`, behind the feature `time-stamp`, says what an RFC 3161 token proves.
+`read_time_stamp_token(token, stamped)` checks everything that needs nothing from outside, and
+returns the time and the certificate of the service. Anybody can run such a service, so whether to
+trust that certificate is for the caller. The feature is off by default: it brings RSA and the
+reading of certificates, and who signs needs neither.
 
 ---
 

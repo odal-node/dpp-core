@@ -5,7 +5,8 @@
 /// Implementations live with the application and may perform I/O. They receive
 /// the ASCII bytes of the base64url-encoded JWS Signature Value, and return the
 /// DER-encoded `TimeStampToken` after validating the RFC 3161 response and its
-/// message imprint.
+/// message imprint. `time_stamp::read_time_stamp_token`, behind the feature `time-stamp`,
+/// checks the token and its imprint, and returns the certificate to judge.
 pub trait TimestampAuthority {
     /// The error returned when the time-stamping service cannot issue a token.
     type Error: std::error::Error + Send + Sync + 'static;
