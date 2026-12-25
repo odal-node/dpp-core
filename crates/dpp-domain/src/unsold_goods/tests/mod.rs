@@ -14,7 +14,6 @@ mod exclusion;
 mod record;
 mod report;
 mod retention;
-#[cfg(not(target_arch = "wasm32"))]
 mod schema;
 mod treatment;
 mod wire;

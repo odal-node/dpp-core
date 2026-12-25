@@ -24,7 +24,6 @@ use super::super::*;
 /// Resolves the version from the catalog rather than naming one, so a schema
 /// bump does not need this test edited — and cannot quietly leave it asserting
 /// against a superseded version.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_fully_populated_battery_serialises_into_the_current_schema() {
     use crate::product_group::{
@@ -251,7 +250,6 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
 /// The eight remaining product groups are stubs of seven to ten fields; when one grows
 /// a real model it should gain a fixture like this rather than rely on the
 /// mechanical parity sweep that found the battery gap.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_fully_populated_textile_serialises_into_the_current_schema() {
     use crate::product_group::{FibreEntry, SvhcSubstance, TextileData};

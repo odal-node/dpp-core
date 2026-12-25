@@ -7,8 +7,6 @@
 //! the type does not know), the schema is the strict side, which is the safe direction: a
 //! document that validates is one the type reads.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};
