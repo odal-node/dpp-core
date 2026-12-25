@@ -19,13 +19,18 @@ libfuzzer-sys = "0.4"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 p521 = { version = "0.14", default-features = false, features = ["ecdsa"] }
+dpp-aas = { path = "../crates/dpp-aas" }
 dpp-crypto = { path = "../crates/dpp-crypto" }
 dpp-digital-link = { path = "../crates/dpp-digital-link" }
 dpp-domain = { path = "../crates/dpp-domain" }
 dpp-tests = { path = "../crates/dpp-tests" }
 dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
+dpp-registry = { path = "../crates/dpp-registry" }
 dpp-rules = { path = "../crates/dpp-rules", features = ["bundle"] }
 dpp-vc = { path = "../crates/dpp-vc" }
+# Holds `aas_export` to the published schemas of the AAS metamodel.
+jsonschema = { version = "0.66.1", default-features = false, features = ["idna"] }
+serde = "1"
 serde_json = "1.0.157"
 # The WHATWG URL parser a fetching client uses, only to read back `did_web_document_url`'s output in `did_web_url`.
 url = "2.5"
@@ -187,6 +192,27 @@ bench = false
 [[bin]]
 name = "did_webvh_log"
 path = "fuzz_targets/did_webvh_log.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "aas_export"
+path = "fuzz_targets/aas_export.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_projection"
+path = "fuzz_targets/registry_projection.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_reply"
+path = "fuzz_targets/registry_reply.rs"
 test = false
 doc = false
 bench = false
