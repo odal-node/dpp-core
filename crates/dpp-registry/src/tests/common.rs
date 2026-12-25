@@ -2,6 +2,7 @@
 
 use super::super::*;
 use chrono::Utc;
+use dpp_domain::ports::registry_sync::ServiceProviderRef;
 use uuid::Uuid;
 
 pub(super) fn sample_product_id() -> ProductIdentifier {
@@ -59,6 +60,6 @@ pub(crate) fn sample_payload() -> RegistrationPayload {
         jws_signature: Some("eyJhbGciOiJFZERTQSJ9...".into()),
         commodity_code: Some("85076000".into()),
         backup_url: Some("https://backup.example.com/dpp/abc.json".into()),
-        service_provider: Some(ServiceProviderReference::named("Example Backup GmbH")),
+        service_provider: Some(ServiceProviderRef::named("Example Backup GmbH")),
     }
 }
