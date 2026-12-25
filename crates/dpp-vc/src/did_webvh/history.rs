@@ -1,5 +1,7 @@
 //! Checking a whole log, and asking it for a key.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Duration, Utc};
 use dpp_crypto::jws::{PublicKey, extract_kid_from_jws, resolve_verification_key};
 use serde_json::Value;
@@ -22,6 +24,8 @@ const CLOCK_TOLERANCE: Duration = Duration::minutes(5);
 #[derive(Debug, Clone, PartialEq)]
 pub struct DidWebvhHistory {
     versions: Vec<DidWebvhVersion>,
+    /// Every key that was ever allowed to sign a change, as a Multikey.
+    change_keys: BTreeSet<String>,
     deactivated: bool,
     finished: bool,
 }
@@ -50,12 +54,15 @@ impl DidWebvhHistory {
         }
         let mut versions: Vec<DidWebvhVersion> = Vec::new();
         let mut settings: Option<Parameters> = None;
+        let mut change_keys = BTreeSet::new();
         for (index, line) in log.split('\n').enumerate() {
             let number = index + 1;
             let refused = |reason| DidWebvhError::Entry { number, reason };
             let entry = Entry::parse(line).map_err(refused)?;
             let before = settings.as_ref().zip(versions.last());
-            settings = Some(check(&entry, number, scid, before, now).map_err(refused)?);
+            let after = check(&entry, number, scid, before, now).map_err(refused)?;
+            change_keys.extend(after.update_keys.iter().cloned());
+            settings = Some(after);
             versions.push(DidWebvhVersion {
                 version_id: entry.version_id,
                 version_time: entry.version_time,
@@ -68,6 +75,7 @@ impl DidWebvhHistory {
         let settings = settings.unwrap_or_default();
         Ok(Self {
             versions,
+            change_keys,
             deactivated: settings.deactivated,
             finished: settings.update_keys.is_empty() && settings.next_key_hashes.is_empty(),
         })
@@ -79,6 +87,11 @@ impl DidWebvhHistory {
         &self.versions
     }
 
+    /// Whether an entry ever named `key` as one that may sign a change.
+    pub(super) fn has_change_key(&self, key: &PublicKey) -> bool {
+        self.change_keys.contains(&key.multikey())
+    }
+
     /// Whether the last entry deactivated the DID.
     #[must_use]
     pub fn is_deactivated(&self) -> bool {
@@ -87,8 +100,9 @@ impl DidWebvhHistory {
 
     /// Whether nothing can follow the last entry, because no key may sign one.
     ///
-    /// Then a copy of this log cannot be out of date, and what it says of a key is final. A
-    /// log that is not finished may be a copy with its end cut off.
+    /// Then this copy cannot be one whose end was cut off, as any other may be. It does not
+    /// say that there is no second log: whoever stole an announced change key can write
+    /// another entry after an earlier one, and finish that.
     #[must_use]
     pub fn is_finished(&self) -> bool {
         self.finished || self.deactivated
@@ -133,7 +147,7 @@ impl DidWebvhHistory {
 /// Both ways, so that what was different stays different. A document can still have a key
 /// under the old address, for another use, and writing only the new address as the old one
 /// would make the two one key.
-fn exchanged(value: &Value, a: &str, b: &str) -> Value {
+pub(super) fn exchanged(value: &Value, a: &str, b: &str) -> Value {
     let is_end = |rest: &&str| rest.is_empty() || rest.starts_with('#');
     match value {
         Value::String(text) => {

@@ -35,7 +35,8 @@
 //! written.
 //!
 //! What is written always announces the keys for the next change, which the method leaves
-//! open. Without it, whoever steals the key that made the last change has the DID.
+//! open. Without it, whoever steals the key that made the last change has the DID. Only the
+//! end of a log is not announced.
 
 mod change_keys;
 mod entry;
@@ -44,6 +45,7 @@ mod history;
 mod identifier;
 mod log;
 mod parameters;
+mod passport_keys;
 mod proof;
 mod version;
 

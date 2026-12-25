@@ -21,7 +21,7 @@ const EVERY_ALGORITHM: [KeyAlgorithm; 4] = [
 ];
 
 /// A directory removed when it drops, with the store file and the lock file beside it.
-struct TempDir(PathBuf);
+pub(super) struct TempDir(PathBuf);
 
 impl Drop for TempDir {
     fn drop(&mut self) {
@@ -33,7 +33,7 @@ impl Drop for TempDir {
 /// A file store in a directory of its own, and the directory's owner. Bind them in that
 /// order: the store drops first, so its lock is released before the directory goes, and
 /// both drop when a scenario panics.
-fn file_store() -> (TempDir, KeyStore) {
+pub(super) fn file_store() -> (TempDir, KeyStore) {
     let dir = crate::test_support::temp_dir("backend-contract");
     std::fs::create_dir_all(&dir).expect("make the directory");
     let store = crate::test_support::create_empty_store(&dir.join("keys.json"));
@@ -355,6 +355,11 @@ impl KeyBackend for Overriding {
         true
     }
 
+    fn public_keys(&self, _key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
+        let key = MemoryKeyStore::new().generate_key("overridden").ok()?;
+        Some((PublicKeyInfo::new(&key.public_key(), false), Vec::new()))
+    }
+
     fn generate_key(&self, _key_id: &str) -> Result<KeyEntry> {
         anyhow::bail!("overridden generate_key")
     }
@@ -385,6 +390,10 @@ fn an_arc_reaches_what_a_backend_overrides() {
         ("in an Arc", &shared),
     ] {
         assert!(backend.has_key("absent"), "{how}: has_key");
+        assert!(
+            backend.public_keys("absent").is_some(),
+            "{how}: public_keys"
+        );
         let refused = [
             ("generate_key", backend.generate_key("k")),
             ("rotate_key", backend.rotate_key("k")),

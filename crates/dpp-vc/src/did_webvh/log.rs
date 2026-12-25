@@ -7,19 +7,9 @@ use serde_json::{Map, Value, json};
 
 use super::entry::{SCID_PLACEHOLDER, version_id, with_scid};
 use super::identifier::PREFIX;
+use super::passport_keys::{PassportKeys, lists};
 use super::{DidWebvhError, DidWebvhHistory, DidWebvhVersion, DidWebvhWriteError, LogEntryError};
 use super::{change_keys::DidWebvhChangeKeys, proof};
-use crate::did_builder::document_of;
-
-/// The members of a document that this module writes.
-const OWN_MEMBERS: [&str; 6] = [
-    "@context",
-    "id",
-    "verificationMethod",
-    "assertionMethod",
-    "authentication",
-    "alsoKnownAs",
-];
 
 /// The log of a `did:webvh` DID, for the one who controls it.
 ///
@@ -43,10 +33,17 @@ const OWN_MEMBERS: [&str; 6] = [
 /// document lists them, as [`build_did_document`](crate::build_did_document) does: the current one,
 /// and the archived ones that are not revoked. The [change keys](DidWebvhChangeKeys) sign
 /// entries of this log and nothing else, and wait somewhere safe in between.
+///
+/// **A passport key that is listed stays listed until it is withdrawn**, because every
+/// passport it signed stops verifying then. `store` withdraws a key by revoking it.
+/// [`withdraw`](Self::withdraw) does it for a key `store` has never had, or has no longer.
+/// So a maker whose computer broke goes on with a new `store`, and loses no passport.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DidWebvhLog {
     text: String,
     history: DidWebvhHistory,
+    /// The last version in `history`.
+    last: DidWebvhVersion,
 }
 
 impl DidWebvhLog {
@@ -69,8 +66,10 @@ impl DidWebvhLog {
         now: DateTime<Utc>,
     ) -> Result<Self, DidWebvhWriteError> {
         let did = format!("{PREFIX}{SCID_PLACEHOLDER}:{address}");
-        let document = document(store, did, key_id)?;
-        let mut parameters = keys.parameters(&document, "")?;
+        let passport_keys = PassportKeys::read(store, key_id)?;
+        let document = passport_keys.document(&did)?;
+        let was_used = |key: &PublicKey| passport_keys.revoked(key).is_some();
+        let mut parameters = keys.parameters(&document, was_used)?;
         parameters.insert("method".to_owned(), json!("did:webvh:1.0"));
         parameters.insert("scid".to_owned(), json!(SCID_PLACEHOLDER));
         parameters.insert("portable".to_owned(), json!(true));
@@ -91,11 +90,17 @@ impl DidWebvhLog {
     /// [`DidWebvhError`].
     pub fn open(did: &str, text: &str, now: DateTime<Utc>) -> Result<Self, DidWebvhError> {
         let history = DidWebvhHistory::read(did, text, now)?;
+        let last = history.versions().last().cloned();
+        let last = last.ok_or(DidWebvhError::EmptyLog)?;
         let mut text = text.to_owned();
         if !text.ends_with('\n') {
             text.push('\n');
         }
-        Ok(Self { text, history })
+        Ok(Self {
+            text,
+            history,
+            last,
+        })
     }
 
     /// The log as it is stored and published, the content of `did.jsonl`.
@@ -114,13 +119,14 @@ impl DidWebvhLog {
     /// `{did}#{thumbprint URI}`.
     #[must_use]
     pub fn did(&self) -> &str {
-        self.last().did()
+        self.last.did()
     }
 
-    /// List the keys `store` has now: after a rotation the new one as well, after a
-    /// revocation no longer the old one.
+    /// Bring the document in line with `store`: after a rotation it lists the new key as
+    /// well, after a revocation no longer the old one.
     ///
-    /// A signature by a key that is no longer listed stops verifying, whenever it was made.
+    /// A signature by a key that is no longer listed stops verifying, whenever it was made. A
+    /// listed key that `store` has no record of stays listed.
     ///
     /// # Errors
     ///
@@ -133,7 +139,30 @@ impl DidWebvhLog {
         now: DateTime<Utc>,
     ) -> Result<(), DidWebvhWriteError> {
         let did = self.did().to_owned();
-        self.publish(did, store, key_id, keys, now)
+        self.publish(&did, store, key_id, &[], keys, now)
+    }
+
+    /// Withdraw the keys in `stolen`, which `store` cannot revoke because it has no record of
+    /// them: they were on a computer that is gone. The rest is as in
+    /// [`update_keys`](Self::update_keys).
+    ///
+    /// Every passport they signed stops verifying, the genuine ones too. For a key that is
+    /// lost and that nobody else can have, this is not needed.
+    ///
+    /// # Errors
+    ///
+    /// [`DidWebvhWriteError`], [`CannotWithdraw`](DidWebvhWriteError::CannotWithdraw) for a
+    /// key that is not listed, or that `store` has as a valid one.
+    pub fn withdraw(
+        &mut self,
+        stolen: &[PublicKey],
+        store: &dyn KeyBackend,
+        key_id: &str,
+        keys: &DidWebvhChangeKeys<'_>,
+        now: DateTime<Utc>,
+    ) -> Result<(), DidWebvhWriteError> {
+        let did = self.did().to_owned();
+        self.publish(&did, store, key_id, stolen, keys, now)
     }
 
     /// Move the DID to `address`, written as for [`Self::start`]. Its code stays the same.
@@ -157,31 +186,43 @@ impl DidWebvhLog {
         if did == self.did() {
             return Err(DidWebvhWriteError::SameAddress);
         }
-        self.publish(did, store, key_id, keys, now)
+        self.publish(&did, store, key_id, &[], keys, now)
     }
 
     /// End the log. Nobody can change it after this, and every passport signed by a key it
-    /// lists keeps verifying.
+    /// still lists keeps verifying.
     ///
-    /// For a maker who stops. A copy of the log can then no longer be out of date, which
-    /// [`DidWebvhHistory::is_finished`] tells a verifier. **Destroy the keys that sign
-    /// passports first**: one that is stolen later can never be withdrawn. The method's other
-    /// way to end a DID, `deactivated`, is not offered: it takes the document away, and with it
-    /// every passport ever signed.
+    /// For a maker who stops. The last document is in line with `store`, as after
+    /// [`update_keys`](Self::update_keys), so a key that was revoked and not yet withdrawn
+    /// here is not listed for ever. **Destroy the keys that sign passports before you publish
+    /// this**: one that is stolen later can never be withdrawn.
+    ///
+    /// A verifier sees that nothing can follow
+    /// ([`is_finished`](DidWebvhHistory::is_finished)). The method's other way to end a DID,
+    /// `deactivated`, is not offered: it takes the document away, and with it every passport
+    /// ever signed.
     ///
     /// It adds two entries, because a log that announces its keys has to stop announcing
-    /// first. The first is dated one second before `now`, since times have to grow.
+    /// first. `signer` signs both. The first is dated one second before `now`, since times
+    /// have to grow.
     ///
     /// # Errors
     ///
     /// [`DidWebvhWriteError`].
     pub fn finish(
         &mut self,
+        store: &dyn KeyBackend,
+        key_id: &str,
         signer: &KeyEntry,
         now: DateTime<Utc>,
     ) -> Result<(), DidWebvhWriteError> {
-        let last_key = change_key(&signer.public_key())?;
-        let document = self.last().document.clone();
+        let passport_keys = PassportKeys::read(store, key_id)?;
+        let document = passport_keys.document_after(&self.last, self.did(), &[])?;
+        let last_key = signer.public_key();
+        if lists(&document, &last_key) {
+            return Err(DidWebvhWriteError::KeyInUse);
+        }
+        let last_key = change_key(&last_key)?;
         let stop_announcing = json!({"updateKeys": [last_key], "nextKeyHashes": []});
         let second_before = now - Duration::seconds(1);
         let nobody = json!({"updateKeys": []});
@@ -191,33 +232,25 @@ impl DidWebvhLog {
         Ok(())
     }
 
-    /// An entry whose document has the DID `did` and the keys in `store`.
+    /// An entry whose document has the DID `did` and is in line with `store`.
     fn publish(
         &mut self,
-        did: String,
+        did: &str,
         store: &dyn KeyBackend,
         key_id: &str,
+        withdrawn: &[PublicKey],
         keys: &DidWebvhChangeKeys<'_>,
         now: DateTime<Utc>,
     ) -> Result<(), DidWebvhWriteError> {
-        let old = self.last();
-        let members = old.document.as_object().into_iter().flat_map(Map::keys);
-        for name in members {
-            if !OWN_MEMBERS.contains(&name.as_str()) {
-                return Err(DidWebvhWriteError::UnknownMember(name.clone()));
-            }
-        }
-        // Every address it had, and not the one it has.
-        let aliases = old.document.get("alsoKnownAs").and_then(Value::as_array);
-        let mut aliases = aliases.cloned().unwrap_or_default();
-        aliases.push(json!(old.did()));
-        aliases.retain(|alias| *alias != did);
-
-        let mut document = document(store, did, key_id)?;
-        if !aliases.is_empty() {
-            document["alsoKnownAs"] = Value::Array(aliases);
-        }
-        let parameters = Value::Object(keys.parameters(&document, &self.text)?);
+        let passport_keys = PassportKeys::read(store, key_id)?;
+        let document = passport_keys.document_after(&self.last, did, withdrawn)?;
+        let was_used = |key: &PublicKey| {
+            let mut documents = self.history.versions().iter().map(|v| &v.document);
+            passport_keys.revoked(key).is_some()
+                || self.history.has_change_key(key)
+                || documents.any(|document| lists(document, key))
+        };
+        let parameters = Value::Object(keys.parameters(&document, was_used)?);
         *self = self.with(parameters, document, keys.signer, now)?;
         Ok(())
     }
@@ -230,28 +263,12 @@ impl DidWebvhLog {
         signer: &KeyEntry,
         now: DateTime<Utc>,
     ) -> Result<Self, DidWebvhWriteError> {
-        let before = &self.last().version_id;
+        let before = &self.last.version_id;
         let number = self.history.versions().len() + 1;
         let did = document["id"].as_str().unwrap_or_default().to_owned();
         let entry = content(before, now, parameters, document);
         append(self.text.clone(), number, before, entry, &did, signer, now)
     }
-
-    fn last(&self) -> &DidWebvhVersion {
-        let versions = self.history.versions();
-        versions
-            .last()
-            .expect("a history that was read has a version")
-    }
-}
-
-/// The document of `did`, with the keys `store` has under `key_id`.
-fn document(
-    store: &dyn KeyBackend,
-    did: String,
-    key_id: &str,
-) -> Result<Value, DidWebvhWriteError> {
-    document_of(store, did, key_id).map_err(|e| DidWebvhWriteError::DocumentKeys(e.to_string()))
 }
 
 /// The time as an entry states it: UTC, to the second.

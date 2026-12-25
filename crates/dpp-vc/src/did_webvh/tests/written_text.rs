@@ -72,7 +72,7 @@ pub(super) fn whole_life() -> DidWebvhLog {
         at("2026-05-01"),
     )
     .expect("a move");
-    log.finish(&key("change-3"), at("2026-12-01"))
+    log.finish(&two, "maker", &key("change-3"), at("2026-12-01"))
         .expect("an end");
     log
 }

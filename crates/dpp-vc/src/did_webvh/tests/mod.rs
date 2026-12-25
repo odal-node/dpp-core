@@ -4,6 +4,8 @@ mod common;
 mod identifier;
 mod interop;
 mod keys;
+mod maker;
+mod passport_keys;
 mod refusals;
 mod writing;
 mod written_text;

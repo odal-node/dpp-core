@@ -58,38 +58,33 @@ pub fn build_did_document(
     base_url: &str,
     key_id: &str,
 ) -> anyhow::Result<Value> {
-    document_of(store, did_for(base_url), key_id)
+    // Only the public key is needed to build a DID document — read it
+    // directly from the store's plaintext `verifying_key_hex` rather than
+    // decrypting the private signing key just to derive it back.
+    let (current, archived) = store
+        .public_keys(key_id)
+        .ok_or_else(|| anyhow::anyhow!("no key found for {key_id}"))?;
+    document_of(did_for(base_url), &current, &archived)
 }
 
 /// The document [`build_did_document`] describes, for a DID of any method that has one.
 pub(crate) fn document_of(
-    store: &dyn KeyBackend,
     did: String,
-    key_id: &str,
+    current: &PublicKeyInfo,
+    archived: &[PublicKeyInfo],
 ) -> anyhow::Result<Value> {
-    // Only the public key is needed to build a DID document — read it
-    // directly from the store's plaintext `verifying_key_hex` rather than
-    // decrypting the private signing key just to derive it back.
-    let current = store
-        .public_key(key_id)
-        .ok_or_else(|| anyhow::anyhow!("no key found for {key_id}"))?;
-
     let mut verification_methods = Vec::new();
     let mut authentication = None;
     if !current.revoked {
-        let primary = verification_method(&did, &current)?;
+        let primary = verification_method(&did, current)?;
         authentication = Some(primary["id"].clone());
         verification_methods.push(primary);
     }
 
     // Revoked keys are excluded entirely — neither a verification method nor an
     // assertionMethod — so signatures they produced no longer verify.
-    for archived_key in store
-        .archived_public_keys(key_id)
-        .into_iter()
-        .filter(|k| !k.revoked)
-    {
-        verification_methods.push(verification_method(&did, &archived_key)?);
+    for archived_key in archived.iter().filter(|k| !k.revoked) {
+        verification_methods.push(verification_method(&did, archived_key)?);
     }
 
     let mut doc = Map::new();

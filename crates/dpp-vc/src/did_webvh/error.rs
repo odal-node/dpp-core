@@ -97,11 +97,16 @@ pub enum DidWebvhWriteError {
     /// No key is announced for the next change, so there could never be one.
     #[error("announce at least one key for the next change")]
     NoNextKey,
-    /// A key announced for the next change signs this one or has signed one before, or a
-    /// change key also signs passports. Whoever steals that key from the machine that signs
-    /// could then take over the DID, which announcing keys is there to prevent.
+    /// A key announced for the next change signs this one, was a change key before, or has
+    /// ever been a key for passports. Or the key that signs this change is also one for
+    /// passports. Whoever stole that key from the machine that signs could then take over the
+    /// DID, which announcing keys is there to prevent.
     #[error("a key for the next change must be a new one, and none may also sign passports")]
     KeyInUse,
+    /// The key to withdraw is not listed, or the key backend has it as a valid key and would
+    /// list it again. Revoke it there instead.
+    #[error("the key to withdraw is not listed, or has to be revoked in the key backend")]
+    CannotWithdraw,
     /// The DID is at that address already.
     #[error("the DID is already at that address")]
     SameAddress,

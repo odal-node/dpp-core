@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use super::DidWebvhWriteError;
 use super::entry::key_hash;
 use super::log::change_key;
+use super::passport_keys::lists;
 
 /// Who signs a change of a [`DidWebvhLog`](super::DidWebvhLog), and who may sign the next.
 ///
@@ -28,27 +29,19 @@ pub struct DidWebvhChangeKeys<'a> {
 }
 
 impl DidWebvhChangeKeys<'_> {
-    /// The settings of an entry with these keys, whose document is `document`, after the
-    /// entries in `log`.
+    /// The settings of an entry with these keys, whose document is `document`. `was_used`
+    /// tells whether a key has been one for passports or for changes before.
     pub(super) fn parameters(
         &self,
         document: &Value,
-        log: &str,
+        was_used: impl Fn(&PublicKey) -> bool,
     ) -> Result<Map<String, Value>, DidWebvhWriteError> {
         if self.next.is_empty() {
             return Err(DidWebvhWriteError::NoNextKey);
         }
         let signer = self.signer.public_key();
-        let signs_passports = |key: &PublicKey| {
-            let methods = document["verificationMethod"].as_array();
-            let listed = key.published_jwk();
-            methods.is_some_and(|m| m.iter().any(|vm| vm["publicKeyJwk"] == listed))
-        };
-        // A log shows every key that has signed one of its entries.
-        let is_in_use = |key: &PublicKey| {
-            *key == signer || signs_passports(key) || log.contains(&key.multikey())
-        };
-        if signs_passports(&signer) || self.next.iter().any(is_in_use) {
+        let is_in_use = |key: &PublicKey| *key == signer || lists(document, key) || was_used(key);
+        if lists(document, &signer) || self.next.iter().any(is_in_use) {
             return Err(DidWebvhWriteError::KeyInUse);
         }
         let hashes = self.next.iter();

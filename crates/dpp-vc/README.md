@@ -249,7 +249,7 @@ cargo run -p dpp-vc --example did_webvh_history
 ```text
 1. Acme starts: did:webvh:<code>:acme.example
    the first passport: signed by a listed key
-2. A new key signs passports, and the old one stays listed
+2. The computer broke. A new one signs passports, and the old key stays listed
    the first passport: signed by a listed key
 3. Acme is called Volta now: did:webvh:<code>:volta.example
    the first passport: signed by a listed key

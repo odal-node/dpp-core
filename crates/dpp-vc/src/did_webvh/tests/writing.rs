@@ -1,57 +1,15 @@
-//! Writing a log: a DID's whole life, who can change it, and what is not written.
+//! Writing a log: a DID's whole life, who can change it, and what cannot be written.
 
-use chrono::{DateTime, Duration, Utc};
-use dpp_crypto::jws::{KeyAlgorithm, PublicKey, signer::sign_typed_with};
+use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
 use dpp_crypto::keystore::{KeyBackend, KeyEntry, MemoryKeyStore, SignError};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::super::{
-    DidWebvhChangeKeys, DidWebvhError, DidWebvhHistory, DidWebvhLog, DidWebvhWriteError,
-    LogEntryError,
+    DidWebvhChangeKeys, DidWebvhError, DidWebvhLog, DidWebvhWriteError, LogEntryError,
 };
-use super::common::{key, now};
+use super::common::{Log, key, multihash, multikey, now};
+use super::maker::{MAKER, days, passport, public, refused, started, store, verifies};
 use crate::did_builder::DidWebUrlError;
-
-const MAKER: &str = "maker";
-
-/// A store with a key that signs passports.
-fn store() -> MemoryKeyStore {
-    let store = MemoryKeyStore::new();
-    store.generate_key(MAKER).expect("a key");
-    store
-}
-
-fn public(name: &str) -> PublicKey {
-    key(name).public_key()
-}
-
-fn days(count: i64) -> DateTime<Utc> {
-    now() - Duration::days(1000 - count)
-}
-
-/// A log at `acme.example` that announces the change keys called `second` and `spare`.
-fn started(store: &MemoryKeyStore) -> DidWebvhLog {
-    let keys = DidWebvhChangeKeys {
-        signer: &key("first"),
-        next: &[public("second"), public("spare")],
-    };
-    DidWebvhLog::start("acme.example", store, MAKER, &keys, days(0)).expect("a log")
-}
-
-/// A passport signed today with the store's current key.
-fn passport(log: &DidWebvhLog, store: &MemoryKeyStore) -> String {
-    let key = store.load_key(MAKER).expect("the key");
-    let kid = format!("{}#{}", log.did(), key.public_key().thumbprint_uri());
-    sign_typed_with(&key, &json!({"product": "a battery"}), &kid, None, None).expect("a token")
-}
-
-/// Whether somebody who fetched the log as it is now can verify `passport`.
-fn verifies(log: &DidWebvhLog, passport: &str) -> bool {
-    let history = DidWebvhHistory::read(log.did(), log.text(), now()).expect("a valid log");
-    assert_eq!(&history, log.history());
-    let key = history.resolve_verification_key(passport);
-    key.is_some_and(|key| dpp_crypto::jws::verify_jws(passport, &key).is_ok())
-}
 
 #[test]
 fn passports_verify_through_a_new_key_a_move_and_the_end() {
@@ -85,7 +43,8 @@ fn passports_verify_through_a_new_key_a_move_and_the_end() {
 
     // The maker stops.
     assert!(!log.history().is_finished());
-    log.finish(&key("fourth"), days(300)).expect("an end");
+    log.finish(&store, MAKER, &key("fourth"), days(300))
+        .expect("an end");
     assert!(log.history().is_finished());
     for passport in [&first, &second, &third] {
         assert!(verifies(&log, passport));
@@ -98,26 +57,6 @@ fn passports_verify_through_a_new_key_a_move_and_the_end() {
     assert_eq!(answer, Err(refused(6, LogEntryError::UnauthorizedKey)));
 }
 
-fn refused(number: usize, reason: LogEntryError) -> DidWebvhWriteError {
-    DidWebvhWriteError::Refused(DidWebvhError::Entry { number, reason })
-}
-
-#[test]
-fn a_stolen_passport_key_is_withdrawn() {
-    let store = store();
-    let mut log = started(&store);
-    let stolen = passport(&log, &store);
-    store.revoke_and_rotate(MAKER).expect("a new key");
-    let keys = DidWebvhChangeKeys {
-        signer: &key("second"),
-        next: &[public("third")],
-    };
-    log.update_keys(&store, MAKER, &keys, days(100))
-        .expect("a change");
-    assert!(!verifies(&log, &stolen));
-    assert!(verifies(&log, &passport(&log, &store)));
-}
-
 /// Only a key the last entry announced can write the next one: not the key that signs
 /// passports, not a change key that was used, not one the thief brings.
 #[test]
@@ -128,22 +67,31 @@ fn a_thief_without_an_announced_key_changes_nothing() {
     let theirs = MemoryKeyStore::new();
     theirs.generate_key(MAKER).expect("a key");
     let passport_key = store.load_key(MAKER).expect("the key");
-    for (who, signer) in [
-        ("the passport key", &passport_key),
-        ("a spent change key", &key("first")),
-        ("a key of their own", &key("thief")),
+    let makers = [passport_key.public_key()];
+    for (who, signer, expected) in [
+        ("a spent change key", &key("first"), None),
+        ("a key of their own", &key("thief"), None),
+        (
+            "the passport key",
+            &passport_key,
+            Some(DidWebvhWriteError::KeyInUse),
+        ),
     ] {
         let keys = DidWebvhChangeKeys {
             signer,
             next: &[public("theirs")],
         };
-        let expected = Err(refused(2, LogEntryError::UnannouncedKey));
+        let unannounced = refused(2, LogEntryError::UnannouncedKey);
+        let expected = Err(expected.unwrap_or(unannounced.clone()));
         let answer = log.update_keys(&theirs, MAKER, &keys, days(100));
         assert_eq!(answer, expected, "{who}");
         let answer = log.move_to("thief.example", &theirs, MAKER, &keys, days(100));
         assert_eq!(answer, expected, "{who}");
-        let answer = log.finish(signer, days(100));
+        let answer = log.finish(&theirs, MAKER, signer, days(100));
         assert_eq!(answer, expected, "{who}");
+        // With the maker's own key out of the document, only the announcement is in the way.
+        let answer = log.withdraw(&makers, &theirs, MAKER, &keys, days(100));
+        assert_eq!(answer, Err(unannounced), "{who}");
         assert_eq!(log, before, "{who}");
     }
 }
@@ -152,7 +100,6 @@ fn a_thief_without_an_announced_key_changes_nothing() {
 /// must not pass for one.
 #[test]
 fn a_log_is_finished_only_when_no_key_may_change_it() {
-    use super::common::{Log, multihash, multikey};
     let next = json!([multihash(multikey("next").as_bytes())]);
     for (parameters, is_finished, why) in [
         (json!({}), false, "the key of the entry before may sign"),
@@ -256,6 +203,22 @@ fn keys_that_would_not_protect_the_did_are_refused() {
     }
 }
 
+/// The same log can be spelled another way, and its keys are the same.
+#[test]
+fn a_spent_key_is_known_however_the_log_spells_it() {
+    let store = store();
+    let log = started(&store);
+    let spelled = log.text().replace("\"z6Mk", "\"\\u007a6Mk");
+    assert_ne!(spelled, log.text());
+    let mut log = DidWebvhLog::open(log.did(), &spelled, now()).expect("the same log");
+    let keys = DidWebvhChangeKeys {
+        signer: &key("second"),
+        next: &[public("first")],
+    };
+    let answer = log.update_keys(&store, MAKER, &keys, days(100));
+    assert_eq!(answer, Err(DidWebvhWriteError::KeyInUse));
+}
+
 /// The keys that sign passports may be of any kind.
 #[test]
 fn passports_may_be_signed_with_an_ec_key() {
@@ -346,33 +309,4 @@ fn a_stored_log_is_taken_up_where_it_was() {
 
     let edited = log.text().replace("acme", "volta");
     assert!(DidWebvhLog::open(log.did(), &edited, now()).is_err());
-}
-
-/// Another program can have written the log. What it put into the document and this
-/// library would not write again is not dropped without a word.
-#[test]
-fn a_document_with_more_in_it_is_not_overwritten() {
-    let foreign = super::common::Log::start_with(|draft| {
-        draft.document["service"] = json!([{"id": "#shop", "type": "Shop"}]);
-    });
-    let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
-    let keys = DidWebvhChangeKeys {
-        signer: &key("update"),
-        next: &[public("next")],
-    };
-    let store = store();
-    let answer = log.update_keys(&store, MAKER, &keys, now());
-    let lost = DidWebvhWriteError::UnknownMember("service".to_owned());
-    assert_eq!(answer, Err(lost));
-
-    // Without it, a log that announced no key takes up doing so.
-    let plain = super::common::Log::start();
-    let mut log = DidWebvhLog::open(&plain.did, &plain.text(), now()).expect("a log");
-    assert_eq!(log.update_keys(&store, MAKER, &keys, now()), Ok(()));
-    let last: Value =
-        serde_json::from_str(log.text().lines().last().expect("an entry")).expect("JSON");
-    assert_eq!(
-        last["parameters"]["nextKeyHashes"].as_array().map(Vec::len),
-        Some(1)
-    );
 }

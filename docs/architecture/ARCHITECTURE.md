@@ -326,7 +326,8 @@ For who signed, without I/O. [IDENTITY.md](IDENTITY.md) says how they compare.
 - `did_key`: `did_key_for(key)` and `did_key_document(did)`, a DID that is nothing but a key.
 - `did_webvh`: `did_webvh_log_url(did)`, and `DidWebvhHistory::read(did, log, now)`, which
   checks a signed history of an address's keys, fetched or copied, and finds the key a token
-  names in it. `DidWebvhLog` writes one: `start`, `update_keys`, `move_to` and `finish`.
+  names in it. `DidWebvhLog` writes one: `start`, `update_keys`, `withdraw`, `move_to` and
+  `finish`.
 
 ### LocalIdentityService
 

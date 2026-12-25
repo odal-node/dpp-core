@@ -635,11 +635,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A `did:webvh` can be started, changed and ended.** `dpp_vc::DidWebvhLog` writes the history that
   `DidWebvhHistory` reads: `start`, `update_keys` after a rotation or a revocation, `move_to` another address,
-  and `finish`, after which nobody can change it and every passport stays valid. Each change is signed by a
-  key the one before announced, and `DidWebvhChangeKeys` refuses a change key that also signs passports, so
-  a thief on the machine that signs cannot take over the DID. Two keys can be announced, and either is
-  enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished` tells a verifier
-  that a copy cannot be out of date. (#908)
+  and `finish`, after which nobody can change it and every passport signed by a key it still lists stays
+  valid. A key it lists stays listed until the key backend has it revoked, or `withdraw` names it, so a
+  maker whose computer broke loses no passport. Each change is signed by a key the one before announced,
+  and the end by the key of the change before it. `DidWebvhChangeKeys` refuses a change key that is or was
+  a passport key, so a thief on the machine that signs cannot take over the DID. Two keys can be announced,
+  and either is enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished`
+  tells a verifier that a copy has not been cut off. (#908)
 
 - **A `did:key` can be made and read.** `dpp_vc::did_key_for` writes a public key as a DID, and
   `did_key_document` gives the DID document it stands for, for all four key algorithms. It needs no
@@ -648,6 +650,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **A key written as a Multikey is read.** `PublicKey::from_multikey` and `multikey`, for Ed25519, P-256,
   P-384 and P-521, and `resolve_verification_key` takes a method's `publicKeyMultibase`. Until now a
   document that wrote its keys that way, as many tools do, gave no key at all. (#906)
+
+- **The keys to publish are read at one moment.** `KeyBackend::public_keys` gives the current key and the
+  archived ones together, and both stores answer it from one read. A backend of your own needs no change:
+  the provided method asks again when a rotation came in between. `PublicKeyInfo` can be compared, cloned
+  and printed. (#908)
 
 - **`just demo` shows one passport of every product group going the whole way**: assessed by its
   compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
@@ -1004,6 +1011,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   now depends on `thiserror` directly. (#830)
 
 ### Fixed
+
+- **A key revoked while a document is made is no longer published in it.** `build_did_document` and
+  `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A
+  revocation between the two gave a document that listed the revoked key and not its successor, until it was
+  made again. (#908)
 
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)

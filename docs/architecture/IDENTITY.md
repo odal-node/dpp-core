@@ -231,12 +231,19 @@ Two kinds of key are kept apart, and `DidWebvhLog` refuses one key in both place
 | Are | in the `KeyBackend`, on a machine that is connected | somewhere safe, until they are needed |
 | Are used | every day | once each |
 | Of what kind | any the library signs with | Ed25519, which the method requires |
-| If one is stolen | revoke it and publish a new entry | the thief can take over the DID |
-| If all are lost | make new ones and publish a new entry | the DID can never change again; passports keep verifying |
+| If one is stolen | revoke it, or `withdraw` it if its computer is gone, and publish the entry | the thief can take over the DID |
+| If all are lost | make new ones and publish the entry; earlier passports keep verifying | the DID can never change again; passports keep verifying |
 
 **The keys for the next change are always announced**, by their hash, in the entry before. So a
 thief on the machine that signs passports cannot touch the DID. Any one of the announced keys
-is enough, so announce two and keep them in different places.
+is enough, so announce two and keep them in different places. A key that was ever a passport key or
+a change key cannot be announced. The end is the one exception to the announcing: `finish` first
+stops it, and the same key then signs the last entry.
+
+**A passport key that is listed stays listed until it is withdrawn**, because every passport it
+signed stops verifying then. The `KeyBackend` withdraws a key by revoking it. A key that the backend
+has no record of stays: a maker whose computer broke goes on with a new backend, and every passport
+from the old one keeps verifying. If the computer was stolen, `withdraw` names its key.
 
 **Every entry is read back before it is kept**, by the same check a verifier makes. An entry that
 breaks a rule is an error, and the log stays as it was.
@@ -245,9 +252,12 @@ breaks a rule is an error, and the log stays as it was.
 written a second time, because two different entries with one number are two histories. The keys
 for the next change are made and stored before the entry that announces them.
 
-**`finish` ends a log and keeps every passport valid.** After it no key may sign an entry, so a copy
-of the log can no longer be out of date (`DidWebvhHistory::is_finished`). A passport key that is
-stolen after that cannot be withdrawn either, so the maker destroys those keys first. The method's
+**`finish` ends a log, and every passport signed by a key it still lists keeps verifying.** After it no
+key may sign an entry, so a copy of that log cannot have been cut off
+(`DidWebvhHistory::is_finished`). It does not rule out a second log: whoever stole an announced
+change key can write another entry after an earlier one, and finish that. A verifier that has seen the
+right one tells them apart by the entry it kept. A passport key that is stolen after the end cannot
+be withdrawn either, so the maker destroys those keys before publishing it. The method's
 `deactivated` takes the document away, and with it every passport the maker ever signed, so it is
 read and not offered.
 

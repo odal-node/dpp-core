@@ -50,15 +50,17 @@ fn main() -> Result<(), anyhow::Error> {
     let passport = sign_typed_with(&key, &passport, &kid, None, None)?;
     check(&log, &passport, today)?;
 
-    // The key in the drawer is lost. The one at the bank is as good.
-    computer.rotate_key("maker")?;
+    // The computer breaks, and the key in the drawer is lost. A new computer and the key at
+    // the bank are enough.
+    let computer = MemoryKeyStore::new();
+    computer.generate_key("maker")?;
     let new_in_drawer = drawer.generate_key("new, in the drawer")?;
     let keys = DidWebvhChangeKeys {
         signer: &at_the_bank,
         next: &[new_in_drawer.public_key()],
     };
     log.update_keys(&computer, "maker", &keys, at("2025-06-01")?)?;
-    println!("2. A new key signs passports, and the old one stays listed");
+    println!("2. The computer broke. A new one signs passports, and the old key stays listed");
     check(&log, &passport, today)?;
 
     let last = drawer.generate_key("last")?;
@@ -76,7 +78,7 @@ fn main() -> Result<(), anyhow::Error> {
     println!("3. Acme is called Volta now: {}", log.did());
     check(&log, &passport, today)?;
 
-    log.finish(&last, at("2026-12-01")?)?;
+    log.finish(&computer, "maker", &last, at("2026-12-01")?)?;
     println!("4. The company closes. Nobody can change the identity any more");
     check(&log, &passport, today)?;
     Ok(())
