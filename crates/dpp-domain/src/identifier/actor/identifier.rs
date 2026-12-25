@@ -159,7 +159,9 @@ impl<'de> Deserialize<'de> for ActorIdentifier {
             && let Some(serde_json::Value::String(gln)) = members.get("gln")
             && let Err(GlnError::InvalidCheckDigit { expected, .. }) = Gln::parse(gln)
         {
-            let verified_gln = format!("{}{}", &gln[..gln.len() - 1], char::from(b'0' + expected));
+            let mut verified_gln = gln.clone();
+            verified_gln.pop();
+            verified_gln.push(char::from(b'0' + expected));
             let mut verified_members = members.clone();
             verified_members.insert("gln".to_owned(), serde_json::Value::String(verified_gln));
             // Validate every other known-field constraint before retaining the

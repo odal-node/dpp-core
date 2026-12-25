@@ -32,21 +32,15 @@ pub struct ActRef {
 /// "annexed to the report" is not. `Art.` and `Article` must be followed by a
 /// digit, so "Article 33" counts and "the articles it covers" does not.
 pub fn cites_article_or_annex(prose: &str) -> bool {
-    let has_roman_annex = prose.match_indices("Annex ").any(|(i, _)| {
-        prose[i + "Annex ".len()..]
-            .chars()
-            .next()
-            .is_some_and(|c| "IVXLCDM".contains(c))
-    });
-    let has_article = ["Art. ", "Article "].iter().any(|marker| {
-        prose.match_indices(marker).any(|(i, _)| {
-            prose[i + marker.len()..]
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_digit())
-        })
-    });
-    has_roman_annex || has_article
+    let followed_by = |marker: &str, wanted: fn(char) -> bool| {
+        prose
+            .split(marker)
+            .skip(1)
+            .any(|after| after.starts_with(wanted))
+    };
+    followed_by("Annex ", |c| "IVXLCDM".contains(c))
+        || followed_by("Art. ", |c| c.is_ascii_digit())
+        || followed_by("Article ", |c| c.is_ascii_digit())
 }
 
 /// Every act reference in `prose`, resolved to CELEX.
@@ -68,6 +62,10 @@ pub fn cites_article_or_annex(prose: &str) -> bool {
 /// because **Decisions carry the same form** — `Commission Decision 2011/833/EU`
 /// is `32011D0833`, not `32011L0833`. The form was the primary signal once, and
 /// the word had to agree with it; that read every such Decision as a Directive.
+#[allow(
+    clippy::string_slice,
+    reason = "each cut is beside a digit, a `/` or a capital letter that was read there, one byte each"
+)]
 pub fn act_refs(prose: &str) -> Vec<ActRef> {
     let bytes = prose.as_bytes();
     let mut found = Vec::new();
@@ -203,6 +201,10 @@ fn nearest_kind_word(before: &str) -> Option<char> {
 /// Only the *leading* boundary is checked. "regulations" and "decision's" are
 /// the same kind word inflected, and refusing them would trade one false reading
 /// for another — whereas a preceding letter means a different word entirely.
+#[allow(
+    clippy::string_slice,
+    reason = "each cut is where `rfind` found the word"
+)]
 fn word_start(haystack: &str, word: &str) -> Option<usize> {
     let mut search_end = haystack.len();
     while let Some(position) = haystack[..search_end].rfind(word) {

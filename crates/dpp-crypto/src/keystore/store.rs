@@ -889,7 +889,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     // `std::fs::rename` replaces an existing destination on both Unix and Windows.
     std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+        remove_temp(&tmp);
         anyhow::anyhow!("atomically replace key store: {e}")
     })
 }
@@ -907,7 +907,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     let linked = std::fs::hard_link(&tmp, path);
-    let _ = std::fs::remove_file(&tmp);
+    remove_temp(&tmp);
     linked.map_err(|e| {
         if e.kind() == ErrorKind::AlreadyExists {
             anyhow::anyhow!(
@@ -965,6 +965,17 @@ thread_local! {
     pub(crate) static FAIL_DIR_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Remove a temp file that is no longer needed. What was to be done with it has been
+/// decided by then, so a failure is said and not returned: the file is a whole copy of the
+/// store, under the passphrase it had, and somebody has to remove it.
+pub(crate) fn remove_temp(tmp: &Path) {
+    if let Err(e) = std::fs::remove_file(tmp)
+        && e.kind() != ErrorKind::NotFound
+    {
+        tracing::warn!(path = %tmp.display(), error = %e, "could not remove a temporary copy of the key store");
+    }
+}
+
 /// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.
 fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     use std::io::Write;
@@ -987,7 +998,7 @@ fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
         Ok(())
     })();
     if let Err(e) = write_result {
-        let _ = std::fs::remove_file(&tmp);
+        remove_temp(&tmp);
         return Err(e);
     }
     Ok(tmp)

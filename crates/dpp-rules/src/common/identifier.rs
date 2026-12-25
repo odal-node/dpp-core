@@ -150,6 +150,10 @@ pub fn is_absolute_web_locator(url: &str) -> bool {
 /// Everything [`check_web_url`] and [`check_web_locator`] share: the authority,
 /// the host and the characters, once `scheme_len` bytes of `://`-terminated
 /// ASCII scheme have been read. Kept as one body so the two cannot drift apart.
+#[allow(
+    clippy::string_slice,
+    reason = "the scheme is ASCII, and each other cut is beside an `@`, a `]` or a `:` that was found"
+)]
 fn check_after_scheme(url: &str, scheme_len: usize) -> Result<(), WebUrlRejection> {
     let rest = &url[scheme_len..];
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

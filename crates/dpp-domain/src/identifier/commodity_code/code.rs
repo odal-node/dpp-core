@@ -78,6 +78,10 @@ impl CommodityCode {
     /// Every CN-8 and TARIC-10 code extends an HS-6 subheading, so this is the
     /// globally comparable part of any of the three.
     #[must_use]
+    #[allow(
+        clippy::string_slice,
+        reason = "`parse` lets in digits only, and six at least"
+    )]
     pub fn hs_subheading(&self) -> &str {
         &self.0[..6]
     }
