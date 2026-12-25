@@ -127,14 +127,23 @@ fn granularity_is_the_acts_item_level_when_the_passport_agrees_or_states_none() 
     );
 }
 
+/// The model writes each status as core does, but for the hyphen in `re-used`.
 #[test]
-fn core_s_re_used_is_the_models_reused() {
-    let data = with_field("ev", "batteryStatus", json!("re-used"));
-    let projection = project(&passport_with(data));
-    assert_eq!(
-        element(&projection, AccessLevel::Res3, "batteryStatus"),
-        &json!(format!("{BATTERY}battery-status#reused"))
-    );
+fn every_battery_status_maps_to_the_models_concept() {
+    for (core, model) in [
+        ("original", "original"),
+        ("re-used", "reused"),
+        ("repurposed", "repurposed"),
+        ("remanufactured", "remanufactured"),
+        ("waste", "waste"),
+    ] {
+        let data = with_field("ev", "batteryStatus", json!(core));
+        let projection = project(&passport_with(data));
+        assert_eq!(
+            element(&projection, AccessLevel::Res3, "batteryStatus"),
+            &json!(format!("{BATTERY}battery-status#{model}"))
+        );
+    }
 }
 
 #[test]
@@ -368,6 +377,18 @@ fn the_product_identifier_is_the_gtin_or_the_identifier_text() {
         element(&projection, AccessLevel::Pub, "uniqueProductIdentifier"),
         &json!("https://example.com/id/1")
     );
+
+    let did = "did:web:example.com:products:1";
+    let data = with_field(
+        "ev",
+        "productIdentifier",
+        json!({ "scheme": "did", "did": did }),
+    );
+    let projection = project(&passport_with(data));
+    assert_eq!(
+        element(&projection, AccessLevel::Pub, "uniqueProductIdentifier"),
+        &json!(did)
+    );
 }
 
 #[test]
@@ -444,5 +465,14 @@ fn a_blank_trade_mark_is_left_out_and_the_identifier_is_not_projected() {
             "manufacturerTradeName": "ExampleCell",
         }),
         "a blank mark is not stated, and the model has no element for the identifier"
+    );
+}
+
+/// The model's own file names carry these keys.
+#[test]
+fn an_access_level_is_named_as_the_models_files_name_it() {
+    assert_eq!(
+        AccessLevel::ALL.map(AccessLevel::key),
+        ["pub", "res1", "res2", "res3"]
     );
 }

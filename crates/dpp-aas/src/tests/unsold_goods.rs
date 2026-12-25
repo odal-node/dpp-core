@@ -169,6 +169,13 @@ fn a_product_group_without_a_typed_mapper_still_carries_its_data() {
         "the generic projection must carry the product_group's fields, not drop them"
     );
     assert!(
+        product_group_submodel
+            .submodel_elements
+            .iter()
+            .all(|e| e.id_short() != "productGroup"),
+        "the key that names the group is not one of its fields"
+    );
+    assert!(
         product_group_submodel.semantic_id.is_none(),
         "a generic projection asserts no semanticId — there is no ratified \
          template for it to name"

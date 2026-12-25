@@ -102,6 +102,10 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
+          # Every test process is held to 2 GiB. A loop a mutant leaves without an end can
+          # allocate until the runner is out of memory, which stops the job and loses the
+          # results of its shard. Held, the test fails and the mutant counts as caught.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --data=2147483648
         run: |
           rc=0
           cargo mutants --package "$PACKAGE" --shard "$SHARD/$SHARDS" \

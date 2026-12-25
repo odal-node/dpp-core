@@ -244,6 +244,20 @@ fn declaration_is_undetermined_on_and_after_the_floor() {
     };
     assert_eq!(not_before, CalendarDate::new(2028, 8, 18));
     assert!(empowerment.contains("Art. 8(1)"));
+
+    // The floor itself is the first day the answer is unknown.
+    for (category, floor) in [
+        (
+            Art8Category::IndustrialEvSli,
+            CalendarDate::new(2028, 8, 18),
+        ),
+        (Art8Category::Lmt, CalendarDate::new(2033, 8, 18)),
+    ] {
+        assert!(matches!(
+            art8_declaration_duty_for(category, floor),
+            Art8DeclarationDuty::Undetermined { .. }
+        ));
+    }
 }
 
 #[test]

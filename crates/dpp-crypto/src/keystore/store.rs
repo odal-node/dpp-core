@@ -103,6 +103,7 @@ pub(crate) fn default_algorithm() -> KeyAlgorithm {
 /// `algorithm` travels with the key because a reader cannot otherwise know how
 /// to represent it: the DID-document builder needs it to choose the JWK shape,
 /// and guessing is how a key ends up published under the wrong `kty`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PublicKeyInfo {
     pub verifying_key_hex: String,

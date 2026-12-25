@@ -37,9 +37,10 @@
 //! because serialised products need a distinct shape (batch/lot alongside the
 //! serial), not because the Regulation lists it apart.
 //!
-//! [`ServiceProviderReference`] is Annex III **point (l)**, and is here for the
-//! same reason: it names a party, with the same scheme/value/metadata shape.
-//! It is deliberately *not* called an identifier — see the type.
+//! Annex III **point (l)** names a party too, the service provider, with the same
+//! scheme/value/metadata shape. Its type is `dpp-domain`'s
+//! [`ServiceProviderRef`](dpp_domain::ports::registry_sync::ServiceProviderRef), which says why
+//! it is *not* called an identifier; [`validate_service_provider`] checks it here.
 //!
 //! Grouped in one file rather than split per-type: they are one vocabulary
 //! with symmetric shape (scheme + value + metadata), and share the

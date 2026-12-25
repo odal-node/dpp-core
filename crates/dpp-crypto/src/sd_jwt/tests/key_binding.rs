@@ -381,3 +381,31 @@ fn a_verifier_that_does_not_require_key_binding_reads_the_token_as_before() {
     assert!(presented.has_key_binding());
     assert!(presented.disclosed_payload().is_ok());
 }
+
+/// Where each time check draws its line: the last second it accepts, and the next one. The
+/// policy takes a proof of up to 300 seconds, with clocks up to 60 seconds apart.
+#[test]
+fn each_time_check_draws_its_line_where_the_policy_says() {
+    let key = holder("kb-times");
+    let presented = issued(&key)
+        .present_with_key_binding(&[], &binding(), &key)
+        .unwrap();
+    for (claim, last_accepted, first_refused) in [
+        ("iat", NOW - 300, NOW - 301),
+        ("iat", NOW + 60, NOW + 61),
+        // RFC 7519 section 4.1.4: refused on or after the time given.
+        ("exp", NOW - 59, NOW - 60),
+        ("nbf", NOW + 60, NOW + 61),
+    ] {
+        for (time, expected) in [
+            (last_accepted, None),
+            (first_refused, Some(SdJwtError::KeyBindingRejected(claim))),
+        ] {
+            let mut claims = good_claims(&presented);
+            claims[claim] = json!(time);
+            let read = rebound(&presented, &key, kb_header(), claims)
+                .disclosed_payload_with_key_binding(&policy());
+            assert_eq!(read.err(), expected, "{claim} {:+}", time - NOW);
+        }
+    }
+}

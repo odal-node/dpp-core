@@ -346,6 +346,8 @@ fn an_lei_is_twenty_upper_case_characters_with_a_correct_iso_7064_check() {
     // Twenty characters, and ASCII ones.
     assert!(!is_valid_lei("529900T8BM49AURSDO5"));
     assert!(!is_valid_lei("529900T8BM49AURSDO555"));
+    // Leading zeros leave the check digits correct and make it another string.
+    assert!(!is_valid_lei("00529900T8BM49AURSDO55"));
     assert!(!is_valid_lei(""));
     assert!(!is_valid_lei("529900T8BM49AURSDÖ55"));
 }

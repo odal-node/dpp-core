@@ -127,9 +127,29 @@ fn duns_and_eori_structure_validated() {
     let eori_bad = OperatorIdentifier {
         scheme: "eori".into(),
         value: "1234567890".into(), // missing 2-letter country prefix
-        ..duns_ok
+        ..duns_ok.clone()
     };
     assert!(eori_bad.validate().is_err());
+
+    for (scheme, value, valid) in [
+        // Fifteen characters after the country is the most an EORI has.
+        ("eori", "DE123456789012345", true),
+        ("eori", "DE1234567890123456", false),
+        ("eori", "D11234567890", false),
+        ("eori", "1E1234567890", false),
+        ("eori", "DE", false),
+        ("vat", "DE123456789", true),
+        ("vat", "123456789", false),
+        ("vat", "de123456789", false),
+        ("vat", "DE 123456789", false),
+    ] {
+        let operator = OperatorIdentifier {
+            scheme: scheme.into(),
+            value: value.into(),
+            ..duns_ok.clone()
+        };
+        assert_eq!(operator.validate().is_ok(), valid, "{scheme} {value}");
+    }
 }
 
 #[test]

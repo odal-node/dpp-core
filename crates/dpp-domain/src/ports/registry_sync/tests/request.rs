@@ -418,3 +418,16 @@ fn a_request_queued_before_the_category_existed_is_still_read() {
     assert_eq!(read.category_in_group, None);
     assert_eq!(read.request_id, request.request_id);
 }
+
+#[test]
+fn a_registration_is_made_at_the_level_the_act_fixed() {
+    use crate::catalog::Granularity;
+
+    for (act, registration) in [
+        (Granularity::Model, RegistrationGranularity::Model),
+        (Granularity::Batch, RegistrationGranularity::Batch),
+        (Granularity::Item, RegistrationGranularity::Item),
+    ] {
+        assert_eq!(RegistrationGranularity::from(act), registration);
+    }
+}

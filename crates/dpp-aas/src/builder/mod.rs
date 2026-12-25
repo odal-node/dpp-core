@@ -2,5 +2,7 @@
 //! a complete AAS shell + submodels.
 
 mod environment;
+mod text;
 
 pub use environment::*;
+pub(crate) use text::refuse_unwritable;

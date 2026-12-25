@@ -17,8 +17,8 @@ use dpp_crypto::jades::{
 use libfuzzer_sys::fuzz_target;
 
 const FAKE_TOKEN: [u8; 17] = [
-    0x30, 0x0f, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02, 0xa0, 0x02,
-    0x30, 0x00,
+    0x30, 0x0f, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02, 0xa0, 0x02, 0x30,
+    0x00,
 ];
 const FAKE_DER: &[u8] = b"\x30\x82\x01\x0a-not-a-real-certificate-";
 
@@ -73,7 +73,10 @@ static SIGNATURES: LazyLock<Vec<String>> = LazyLock::new(|| {
         .map(|signature| signature.as_str().to_owned())
         .collect::<Vec<_>>();
     for signature in &signatures {
-        assert!(JadesSignature::restore(signature).is_ok(), "valid fixture restores");
+        assert!(
+            JadesSignature::restore(signature).is_ok(),
+            "valid fixture restores"
+        );
     }
     for signature in &signatures[..2] {
         assert!(
@@ -93,8 +96,8 @@ static SIGNATURES: LazyLock<Vec<String>> = LazyLock::new(|| {
 
 fn check_restore(input: &str) {
     if let Ok(signature) = JadesSignature::restore(input) {
-        let restored = JadesSignature::restore(signature.as_str())
-            .expect("restored signature restores again");
+        let restored =
+            JadesSignature::restore(signature.as_str()).expect("restored signature restores again");
         assert_eq!(restored.as_str(), signature.as_str());
     }
     if let Ok(archived) = JadesSignature::restore_archived(input) {

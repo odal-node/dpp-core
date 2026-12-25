@@ -16,9 +16,14 @@ fuzz_target!(|text: &str| {
     let imports: Vec<&str> = imports.lines().collect();
     let exports: Vec<&str> = exports.lines().collect();
     if let Ok(version) = check_contract(imports.iter().copied(), exports.iter().copied()) {
-        assert!(imports.is_empty(), "accepted a plugin that imports {imports:?}");
+        assert!(
+            imports.is_empty(),
+            "accepted a plugin that imports {imports:?}"
+        );
         assert!(version.is_supported());
-        let mut fit = exports.iter().filter(|name| check_contract([], [**name]).is_ok());
+        let mut fit = exports
+            .iter()
+            .filter(|name| check_contract([], [**name]).is_ok());
         let named = format!("{CONTRACT_INTERFACE}@{}.", version.major);
         assert!(fit.next().is_some_and(|name| name.starts_with(&named)));
         assert!(fit.next().is_none(), "accepted one of several");

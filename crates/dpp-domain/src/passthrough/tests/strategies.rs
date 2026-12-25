@@ -63,6 +63,22 @@ fn battery_passthrough_leaves_recycled_content_unset() {
     );
 }
 
+/// The one figure a battery declares that means the same here is carried over, and a record
+/// without it has none.
+#[test]
+fn battery_passthrough_lifts_the_declared_footprint() {
+    for declared in [Some(42.5), None] {
+        let data = ProductGroupData::Battery(Box::new(crate::product_group::BatteryData {
+            co2e_per_unit_kg: declared,
+            ..crate::test_support::sample_battery_data()
+        }));
+        let result = PassthroughBatteryStrategy
+            .compute(&data, None)
+            .expect("battery data");
+        assert_eq!(result.co2e_score, declared);
+    }
+}
+
 /// A strategy handed another product group's data errors rather than panicking.
 ///
 /// This is a host routing bug, and a library that aborts the process on one

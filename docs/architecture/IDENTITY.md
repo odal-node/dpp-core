@@ -1,8 +1,8 @@
-# Identity: `did:web`, signing and key management
+# Identity: DIDs, signing and key management
 
 Identity spans two crates: the cryptographic primitives in `dpp-crypto` (key
 management, JWS and COSE signing, and JAdES construction) and the trust layer in
-`dpp-vc` (`did:web` documents, Verifiable Credentials, status lists). This document
+`dpp-vc` (DID documents, Verifiable Credentials, status lists). This document
 also covers the trust model that binds a physical product to its passport.
 
 The split is deliberate: signing bytes is a different job from deciding whose signature
@@ -138,6 +138,147 @@ repository's.
    it does not treat the missing key as an unavailable document. It reports the passport as
    not verified. To make such a passport verify again, the issuer publishes a new version of
    it, signed with a key the document lists.
+
+### The other two methods
+
+A passport signed under a `did:key` or a `did:webvh` DID is checked the same way: get the
+keys the DID stands for, find the one the token names, verify. What differs is where the
+keys come from, and what a good signature then says.
+
+| | `did:web` | `did:key` | `did:webvh` |
+|---|---|---|---|
+| The DID is | an address | the key itself | a code and an address |
+| The keys come from | a document at the address | the DID | a signed history at the address, or a copy of it |
+| Needs a fetch | yes | no | no, if a copy is at hand |
+| After a key change | the same DID | another DID | the same DID |
+| After a move to another address | another DID | nothing to move | the same code |
+| A new owner of the address | speaks for the maker | nothing to take over | cannot continue the history |
+| A stolen key can be withdrawn | yes | no | yes |
+
+```rust
+// did:key: no fetch.
+let document = dpp_vc::did_key_document(did).ok_or("not a did:key this library reads")?;
+let key = resolve_verification_key(&document, jws);
+
+// did:webvh: fetch the log, or take the copy that came with the passport.
+let url = dpp_vc::did_webvh_log_url(did)?;
+let history = dpp_vc::DidWebvhHistory::read(did, &log, now)?;
+let key = history.resolve_verification_key(jws);
+```
+
+**Neither says who the maker is.** Anybody makes a `did:key` in a moment, and anybody starts
+a `did:webvh` history that names any address in its first entry. A verifier shows the DID or
+the address it confirmed, never "the manufacturer", unless something else ties the two. For a
+`did:webvh` that is the address the log was fetched from, and not an earlier one that the log or
+the token names.
+
+The fetch contract above holds for a `did:webvh` log too, with these differences:
+
+- The URL is the one `did_webvh_log_url` returns, and the file is `did.jsonl`.
+- `DidWebvhHistory::read` takes the place of the `id` check in rule 4. It checks every entry:
+  its hash and its place, its time, that a key signed it that was allowed to, and that its
+  document belongs to the same code.
+- **A log is an answer as of its last entry, fetched or copied.** A log whose newest entries
+  are cut off is still valid. Whoever supplies a copy can supply one from before a key was
+  withdrawn, and so can an address that was restored from a backup, or that the maker no
+  longer holds. Rule 5 bounds the age of the response and not of the log in it. So the verifier
+  states the date of the last entry, and keeps, for each code, the `versionId` of the newest
+  entry it has accepted. A log without that entry is an older one, and a failed fetch. A
+  verifier that has never seen the newer entry cannot tell, and nothing in the log tells it,
+  unless the log is finished: then it cannot have been cut off.
+- **A deactivated DID is an answer, and not a failed fetch.** The verifier keeps the entry that
+  says so as the newest one, like any other, and reports the passport as not verified.
+- **Rule 2 has one exception: a DID that has moved.** The rule is there because another host can
+  write any `id`. It cannot write this history, whose code is the hash of its first entry and
+  whose changes are signed, and the specification prefers a redirect from the old address to the
+  new one. A verifier may follow one redirect, with rules 1 and 3 applied to the new URL, and use the
+  log it finds only if `read` accepts it for the DID that was asked for, and the URL is the one
+  `did_webvh_log_url` gives for the DID of its last entry, `history.versions().last()`. An older
+  log, served from somewhere else, fails the second check. `current()` is not for this: it is
+  `None` once the DID is deactivated.
+- **When the old address is gone, only a copy says where the maker is now.** A passport names the
+  address it was signed under. The last entry of a copy names a later one, and the verifier
+  fetches there. Without the old address and without a copy, a passport signed before the move
+  can no longer be verified. A maker who moves therefore lets the log travel with the passport,
+  and keeps the old address, with the whole log or a redirect, for the passports that went out
+  without it.
+
+`DidWebvhHistory::resolve_verification_key` looks a key up in the newest version, as rule 6
+asks. A DID that moved keeps its code, so a passport signed under the old address finds its
+key in the document of the new one.
+
+A log that uses witnesses is refused: their proofs are in a second file, which this library
+does not read.
+
+### Writing a `did:webvh` log
+
+`DidWebvhLog` starts a log and adds the changes a maker needs: a new or a withdrawn passport
+key, a new address, and the end. It returns text, and does no I/O.
+
+```rust
+let keys = DidWebvhChangeKeys { signer: &first, next: &[drawer.public_key(), bank.public_key()] };
+let mut log = DidWebvhLog::start("example.com", &store, "maker", &keys, now)?;
+// Later: a key was stolen. The store has revoked it and made another.
+let keys = DidWebvhChangeKeys { signer: &drawer, next: &[new_drawer.public_key(), bank.public_key()] };
+log.update_keys(&store, "maker", &keys, later)?;
+```
+
+Two kinds of key are kept apart, and `DidWebvhLog` refuses one key in both places:
+
+| | Passport keys | Change keys |
+|---|---|---|
+| Sign | passports | entries of the log |
+| Are | in the `KeyBackend`, on a machine that is connected | somewhere safe, until they are needed |
+| Are used | every day | once each |
+| Of what kind | any the library signs with | Ed25519, which the method requires |
+| If one is stolen | revoke it, or `withdraw` it if its computer is gone, and publish the entry | the thief can take over the DID |
+| If all are lost | make new ones and publish the entry; earlier passports keep verifying | the DID can never change again; passports keep verifying |
+
+**The keys for the next change are always announced**, by their hash, in the entry before. So a
+thief on the machine that signs passports cannot touch the DID. Any one of the announced keys
+is enough, so announce two and keep them in different places. A key that was announced and has not
+signed an entry can be announced again. One that has signed an entry cannot, and no key is ever both
+a passport key and a change key. The end is the one exception to the announcing: `finish` first
+stops it, and the same key then signs the last entry.
+
+**A passport key that is listed stays listed until it is withdrawn**, because every passport it
+signed stops verifying then. The `KeyBackend` withdraws a key by revoking it. A key that the backend
+has no record of stays: a maker whose computer broke goes on with a new backend, and every passport
+from the old one keeps verifying. `withdraw` names a key that the backend cannot revoke: one from a
+computer that was stolen, one that a lost backend had revoked before that was published, or an older
+key, since a backend revokes only its current one. A key that was withdrawn does not come back: a
+backend restored from an old copy, which still signs with it, is an error until it is revoked there
+too.
+
+Read the document before you publish it, to see that the key you meant is gone. A backend revokes
+the key that is current at that moment, so if a routine rotation came just before, it revokes the
+newer one, and the other has to be named in `withdraw`. A `KeyEntry` of an older key also goes on
+signing after `withdraw`, and what it signs does not verify: load the current key again wherever
+passports are signed.
+
+**Only a log that this library wrote is changed.** `DidWebvhLog::open` refuses any other, although
+`DidWebvhHistory::read` reads it. Another program can say more about a key than is said here, use
+one key for two things or twice, or list a withdrawn key again, and none of the assurances above holds for its log.
+
+**Every entry is read back before it is kept**, by the same check a verifier makes. An entry that
+breaks a rule is an error, and the log stays as it was. Each entry is dated at least one second after
+the one before, so after quick changes the last one can be a few seconds ahead of the clock. The caller
+publishes it when that time has come, because a verifier may refuse it until then.
+
+**The caller stores the log before it publishes it**, and never loses it: an entry cannot be
+written a second time, because two different entries with one number are two histories. The keys
+for the next change are made and stored before the entry that announces them.
+
+**`finish` ends a log, and every passport signed by a key it still lists keeps verifying.** After it no
+key may sign an entry, so a copy of that log cannot have been cut off
+(`DidWebvhHistory::is_finished`). It does not rule out a second log: whoever stole an announced
+change key can write another entry after an earlier one, and finish that. A verifier that has seen the
+right one tells them apart by the entry it kept. A passport key that is stolen after the end cannot
+be withdrawn either, so the maker destroys those keys before publishing it. The caller keeps the
+log as it was before until the finished one is published: if a key has to be revoked in between, it
+throws the finished one away and finishes the other. The method's
+`deactivated` takes the document away, and with it every passport the maker ever signed, so it is
+read and not offered.
 
 ---
 

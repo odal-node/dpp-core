@@ -60,3 +60,15 @@ fn non_binding_statuses_pass_through_regardless() {
         );
     }
 }
+
+#[test]
+fn a_determination_carries_the_status_it_was_made_with_and_no_violation() {
+    let mut result = ComplianceResult::with_status(ComplianceStatus::NonCompliant);
+    assert_eq!(result.compliance_status, ComplianceStatus::NonCompliant);
+    assert!(!result.has_violations());
+
+    result
+        .violations
+        .push(ComplianceFinding::new("example.code", "", "an example"));
+    assert!(result.has_violations());
+}

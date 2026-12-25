@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::super::*;
 use super::common::{FAKE_DER, FAKE_TOKEN, header};
-use super::lifecycle::{b_t, clear_b_lta, restore_error, rewrite_components};
+use super::lifecycle::{b_t, clear_b_lta, evidence, restore_error, rewrite_components};
 use super::restore_refusals::restored_with;
 
 fn certificates() -> Value {
@@ -225,4 +225,27 @@ fn a_header_that_names_the_certificate_only_through_x5c_is_not_time_stamped() {
         .assemble_with_timestamp(&[0x42; 64], &Issues)
         .expect("a digest of the signing certificate is what Table 1 asks for");
     }
+}
+
+/// Clause 5.3.6.1: a time-stamp's validation data goes straight after the time-stamp, which
+/// need not be the first unsigned component of a signature made elsewhere.
+#[test]
+fn evidence_is_put_after_the_time_stamp_wherever_that_stands() {
+    let elsewhere = rewrite_components(&signature_time_stamp_only(), |components| {
+        components.insert(0, json!({"cSig": "a counter signature"}));
+    });
+    let long_term = JadesSignature::restore(&elsewhere)
+        .expect("restores")
+        .add_long_term_evidence(evidence())
+        .expect("takes evidence");
+
+    let written: Value = serde_json::from_str(long_term.as_str()).expect("flattened JWS JSON");
+    let names: Vec<&str> = written["header"]["etsiU"]
+        .as_array()
+        .expect("components")
+        .iter()
+        .flat_map(|component| component.as_object().expect("an object").keys())
+        .map(String::as_str)
+        .collect();
+    assert_eq!(names, ["cSig", "sigTst", "tstVD", "xVals", "rVals"]);
 }

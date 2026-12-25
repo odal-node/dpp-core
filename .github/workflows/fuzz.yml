@@ -35,6 +35,15 @@ jobs:
           - jws_malleability
           - jades_restore
           - vc_verify
+          - signed_claims
+          - sd_jwt_presentation
+          - public_view
+          - ruleset_bundle
+          - link_negotiation
+          - transfer_chain
+          - aas_export
+          - registry_projection
+          - registry_reply
           - cose_sign1_verify
           - sd_jwt_parse
           - status_list_decode
@@ -45,6 +54,7 @@ jobs:
           - resolve_verification_key
           - element_string_parse
           - did_web_url
+          - did_webvh_log
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

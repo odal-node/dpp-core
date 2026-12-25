@@ -60,6 +60,17 @@ fn a_battery_whose_chemistry_is_blank_is_refused() {
     assert_eq!(at, ["/batteryChemistry"]);
 }
 
+/// Typed data still answers to the schema, which states ranges the types do not.
+#[test]
+fn a_typed_battery_outside_the_schemas_range_is_refused() {
+    let mut b = battery_inner();
+    b.nominal_voltage_v = -48.0;
+    let refused =
+        validate_product_group_data(&ProductGroupData::Battery(Box::new(b))).expect_err("refused");
+    let at: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
+    assert_eq!(at, ["/nominalVoltageV"]);
+}
+
 #[test]
 fn battery_positive_cobalt_on_lfp_fails_cross_field() {
     let mut b = battery_inner(); // chemistry = LFP (no cobalt)

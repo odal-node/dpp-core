@@ -1,0 +1,2 @@
+{"@context":["https://www.w3.org/ns/credentials/v2"],"type":["VerifiablePresentation"],"holder":"did:web:issuer.example","nbf":1789000000,"exp":1789000000.5,"aud":["https://other.example","https://verifier.example"],"_sd":["#1"]}
+["salt-one","note","text"]

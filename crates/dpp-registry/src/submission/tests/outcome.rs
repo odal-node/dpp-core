@@ -125,6 +125,20 @@ fn result(upi: &str) -> PassportResult {
     }
 }
 
+/// The verdict on one passport is read from its published word, and an unknown word is kept.
+#[test]
+fn a_passport_outcome_is_read_from_its_wire_word() {
+    for (wire, outcome) in [
+        ("ACCEPTED", PassportOutcome::Accepted),
+        ("REJECTED", PassportOutcome::Rejected),
+        ("LATER", PassportOutcome::Unrecognised("LATER".into())),
+    ] {
+        let read: PassportOutcome = serde_json::from_value(wire.into()).unwrap();
+        assert_eq!(read, outcome);
+        assert_eq!(serde_json::to_value(&outcome).unwrap(), wire);
+    }
+}
+
 /// 🚨 Results are found by identifier, never by position.
 ///
 /// The failure report lists only the passports that failed, so the second

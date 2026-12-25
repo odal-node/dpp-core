@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](../../LICENSE)
 
 W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or
-COSE), SD-JWT VCs, `did:web` documents, revocation through a Bitstring Status List or a
+COSE), SD-JWT VCs, `did:web`, `did:key` and `did:webvh` DIDs, revocation through a Bitstring Status List or a
 Token Status List, and the JSON-LD context they are expressed in, for EU Digital Product
 Passports. Part of
 [dpp-core](https://github.com/odal-node/dpp-core) by [Odal Node](https://odal-node.io).
@@ -18,6 +18,8 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 - You issue or verify a credential that proves a supply-chain actor's role: an
   authorised repairer, a recycler, a market-surveillance authority.
 - You publish or resolve a `did:web` document for a manufacturer or operator.
+- You check a signature made under a `did:key`, a DID that is nothing but a key, or under a
+  `did:webvh`, a web address with a signed history of its keys. See `did_key` and `did_webvh`.
 - You check whether a credential has been revoked against a Bitstring Status List.
 - You check whether an SD-JWT VC has been revoked or suspended against a Token Status List
   (`dpp_vc::token_status_list`), a draft that is not yet an RFC.
@@ -195,6 +197,65 @@ is the verification method's absolute DID URL, and in the SD-JWT VC metadata it 
 thumbprint URI alone. A key that was rotated out is still listed while it is not
 revoked, so a signature it made still verifies. A revoked key is listed in neither
 document, the current one included, and signs nothing.
+
+## A signer without a website
+
+A `did:key` is a public key written as a DID. Nothing has to be published or fetched.
+
+```rust
+use dpp_crypto::jws::resolve_verification_key;
+use dpp_vc::did_key_document;
+
+/// Whether `token` names, and is signed by, the key that `did` is.
+fn signed_by(did: &str, token: &str) -> bool {
+    did_key_document(did)
+        .and_then(|document| resolve_verification_key(&document, token))
+        .is_some_and(|key| dpp_crypto::jws::verify_jws(token, &key).is_ok())
+}
+
+assert!(!signed_by("did:web:maker.example.com", "not a token"));
+```
+
+It says that the holder of that key signed, and nothing about who that is. A new key is a new
+DID, and a stolen one cannot be withdrawn. A `did:webvh` can do both, because it keeps a signed
+history:
+
+```rust
+use chrono::Utc;
+use dpp_crypto::jws::verify_jws;
+use dpp_vc::{DidWebvhError, DidWebvhHistory};
+
+/// Whether `token` is signed by a key that `log`, the maker's history, still lists.
+fn still_listed(did: &str, log: &str, token: &str) -> Result<bool, DidWebvhError> {
+    let history = DidWebvhHistory::read(did, log, Utc::now())?;
+    let key = history.resolve_verification_key(token);
+    Ok(key.is_some_and(|key| verify_jws(token, &key).is_ok()))
+}
+
+assert!(still_listed("did:web:maker.example.com", "", "").is_err());
+```
+
+`log` is the file at `did_webvh_log_url(did)`, or a copy that came with the passport. A copy can
+be old, so the answer is as of its last entry: `history.versions().last()` has the time.
+
+A maker writes that file with `DidWebvhLog`, which starts it and adds a new key, a new address or
+the end. The example [`did_webvh_history`](examples/did_webvh_history.rs) plays a maker's whole
+life:
+
+```bash
+cargo run -p dpp-vc --example did_webvh_history
+```
+
+```text
+1. Acme starts: did:webvh:<code>:acme.example
+   the first passport: signed by a listed key
+2. The computer broke. A new one signs passports, and the old key stays listed
+   the first passport: signed by a listed key
+3. Acme is called Volta now: did:webvh:<code>:volta.example
+   the first passport: signed by a listed key
+4. The company closes. Nobody can change the identity any more
+   the first passport: signed by a listed key
+```
 
 ## Any credential and presentation, as VC-JOSE-COSE
 

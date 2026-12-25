@@ -1,6 +1,7 @@
 //! The registration payload and its envelope.
 
 use chrono::{DateTime, Utc};
+use dpp_domain::ports::registry_sync::ServiceProviderRef;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -8,7 +9,7 @@ use crate::error::RegistryValidationError;
 use crate::granularity::{Granularity, RegistrationLevel};
 use crate::identifiers::{
     FacilityIdentifier, OperatorIdentifier, ProductIdentifier, ProductItemIdentifier,
-    ServiceProviderReference,
+    validate_service_provider,
 };
 use crate::submission::{MAX_PRODUCT_IDENTIFIER_CHARS, RegistrationSubmission};
 
@@ -84,7 +85,7 @@ pub struct RegistrationPayload {
     /// URL with no provider beside it describes a back-up that, as a matter of
     /// law, someone is hosting — and Annex III(l) is the point that says who.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_provider: Option<ServiceProviderReference>,
+    pub service_provider: Option<ServiceProviderRef>,
 }
 
 impl RegistrationPayload {
@@ -155,7 +156,7 @@ impl RegistrationPayload {
                     "serviceProvider".into(),
                 ));
             }
-            (_, Some(provider)) => provider.validate()?,
+            (_, Some(provider)) => validate_service_provider(provider)?,
             (None, None) => {}
         }
         for (name, value) in [

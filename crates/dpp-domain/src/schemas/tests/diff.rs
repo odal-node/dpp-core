@@ -214,3 +214,15 @@ fn a_requirement_added_inside_a_sub_object_is_reported_at_its_path() {
     assert_eq!(diff.required_added, vec!["entity/id".to_owned()]);
     assert!(!diff.is_purely_additive());
 }
+
+/// A property may be of more than one type, and the report names them all.
+#[test]
+fn a_property_of_several_types_is_reported_with_all_of_them() {
+    let prev = json!({ "properties": { "note": { "type": "string" } } });
+    let next = json!({ "properties": { "note": { "type": ["string", "null"] } } });
+
+    let diff = diff_schemas(&prev, &next);
+    assert_eq!(diff.properties.len(), 1);
+    assert_eq!(diff.properties[0].before, "string");
+    assert_eq!(diff.properties[0].after, "string|null");
+}

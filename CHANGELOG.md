@@ -15,6 +15,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **One type names the service provider of a back-up copy.** `dpp_registry::ServiceProviderReference`
+  is gone. `RegistrationPayload` holds the `ServiceProviderRef` that `RegistrationRequest` holds, so
+  nobody copies four fields from one to the other. The JSON is unchanged, and so is what is refused.
+  **Migration:** use `dpp_domain::ports::registry_sync::ServiceProviderRef`, and call
+  `dpp_registry::validate_service_provider(&provider)` where you called `provider.validate()`. (#924)
+
+- **A verification method that gives its key twice resolves to nothing.** With both a `publicKeyJwk`
+  and a `publicKeyMultibase`, `resolve_verification_key` read the first and ignored the second, so two
+  verifiers could take two keys from one document. Controlled Identifiers v1.0 §2.2.1 forbids it, also
+  when the two agree. **Migration:** publish one of them. `build_did_document` always has. (#906)
+
 - **What a plausibility lint reports is in `dpp_domain::plausibility`.** `LintResult`, `LintFinding`
   and `LintSeverity` were in `lint`, the module that reads a passport's data and judges it, so the
   passport imported that module to hold its own `lint_result`. The values have a module of their own
@@ -621,6 +632,36 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **A signature under a `did:webvh` can be checked.** The DID is a web address with a code, and its file
+  is a signed history of the keys, so it outlives a new key, a move to another address, and the address
+  itself. `dpp_vc::DidWebvhHistory::read` checks a whole history, fetched or copied, and
+  `resolve_verification_key` finds the key a token names in it, also for a token signed before a move.
+  `did_webvh_log_url` gives the URL. No I/O. A history that uses witnesses is refused.
+  A copy can be old: the answer is as of its last entry. (#906)
+
+- **A `did:webvh` can be started, changed and ended.** `dpp_vc::DidWebvhLog` writes the history that
+  `DidWebvhHistory` reads: `start`, `update_keys` after a rotation or a revocation, `move_to` another address,
+  and `finish`, after which nobody can change it and every passport signed by a key it still lists stays
+  valid. A key it lists stays listed until the key backend has it revoked, or `withdraw` names it, so a
+  maker whose computer broke loses no passport. Only a log written here can be changed. Each change is signed by a key the one before announced,
+  and the end by the key of the change before it. No key can be a change key and a
+  passport key, so a thief on the machine that signs cannot take over the DID. Two keys can be announced,
+  and either is enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished`
+  tells a verifier that a copy has not been cut off. (#908)
+
+- **A `did:key` can be made and read.** `dpp_vc::did_key_for` writes a public key as a DID, and
+  `did_key_document` gives the DID document it stands for, for all four key algorithms. It needs no
+  website, and says nothing about who holds the key. (#906)
+
+- **A key written as a Multikey is read.** `PublicKey::from_multikey` and `multikey`, for Ed25519, P-256,
+  P-384 and P-521, and `resolve_verification_key` takes a method's `publicKeyMultibase`. Until now a
+  document that wrote its keys that way, as many tools do, gave no key at all. (#906)
+
+- **The keys to publish are read at one moment.** `KeyBackend::public_keys` gives the current key and the
+  archived ones together. It is a provided method, so a backend of your own needs no change: it asks again
+  when a rotation came in between. `PublicKeyInfo` can be compared, cloned
+  and printed. (#908)
+
 - **`just demo` shows one passport of every product group going the whole way**: assessed by its
   compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
   and exported. It ends in an error at the first step that does not hold, and CI runs it.
@@ -975,7 +1016,34 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   from the rename listed under Breaking, and none of the three exposes a cause. `dpp-registry`
   now depends on `thiserror` directly. (#830)
 
+- **A served view no longer reads the schema again.** `ProductGroupAccessPolicy::for_schema_version` read
+  the policy out of the schema on every call, and every view of a passport calls it. For a battery that is
+  a schema of 114 KB: the public view of a small battery passport took 4.0 ms and takes 0.06 ms. A
+  policy is now kept once it has been read. What a view shows is unchanged. (#919)
+
 ### Fixed
+
+- **A key revoked between two reads is no longer published.** `build_did_document` and
+  `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A
+  revocation between the two gave a document that listed the revoked key and not its successor, until it was
+  made again. (#908)
+
+- **A registry reply that contradicts itself is no longer read as a registration.**
+  `RegistryTask::succeeded` looked only at the result of a finished task, so `status` `ERROR` with
+  `outcomeResult` `SUCCEEDED` answered `Some(true)`. A status and a result that contradict each other now
+  answer `None`, as an unknown result does. No published reply has this form. (#913)
+
+- **An AAS export with a character no AAS document can hold is refused.** The AAS metamodel takes only
+  the characters XML 1.0 can write (constraint AASd-130). A passport can hold others, such as a control
+  character pasted into a name, and the export wrote them out: a document that every published AAS schema
+  refuses. `build_aas_environment`, `build_aas_from_passport` and `build_unsold_goods_environment` now
+  answer `AasError::UnwritableCharacter` with the name of the element and the character. The passport
+  stays valid. (#914)
+
+- **The warming factor of HFC-245fa is that of the IPCC's sixth report.** `gwp_factors::by_name` gave
+  858, which is the figure of the fifth report, beside figures that are all of the sixth. Table 7.SM.7
+  gives 962. Nothing in this workspace calls the function; a footprint a caller computed from it for
+  this gas was 11 % too low. (#916)
 
 - **The detergent schemas state the biodegradability rule as the act has it.** They said that no
   surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
