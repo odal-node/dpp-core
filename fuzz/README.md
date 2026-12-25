@@ -38,6 +38,7 @@ the property it checks; parser targets must refuse malformed input without panic
 | `did_web_url` | `did_web_document_url`, its URL read back by the `url` crate: HTTPS, a domain host, and the host, port and path the DID names | A DID a verifier is asked to resolve |
 | `did_webvh_log` | `DidWebvhHistory::read` and its `resolve_verification_key`, on a DID, a token and a log split at the first two line breaks | A maker's signed history, fetched or copied into a file with a passport |
 | `time_stamp_token` | `read_time_stamp_token` on DER bytes; for the certificates of the seeds, whose keys are not kept, no other time may come out | A time-stamp that comes with a signature or a file |
+| `time_stamp_revocation` | `TimeStampStatement::judge` with the bytes as a CRL and as an OCSP response, on the token of a revoked service whose keys were discarded, so a token that holds is a failure | A revocation server, or a file with a signature |
 
 Every `[[bin]]` in `Cargo.toml` is also listed in the matrix in
 `.github/workflows/fuzz.yml`, which is the only place the targets run.

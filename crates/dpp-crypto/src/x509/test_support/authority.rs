@@ -5,7 +5,7 @@ use der::Encode;
 use der::asn1::ObjectIdentifier;
 use rcgen::{
     BasicConstraints, CertificateParams, CustomExtension, DnType, IsCa, Issuer, KeyPair,
-    KeyUsagePurpose, date_time_ymd,
+    KeyUsagePurpose, PublicKeyData, SignatureAlgorithm, SigningKey, date_time_ymd,
 };
 
 pub(crate) const TIME_STAMPING: ObjectIdentifier =
@@ -88,6 +88,21 @@ impl Authority {
         }
     }
 
+    /// The same, with the key in its compressed form (RFC 5480 §2.2).
+    pub(crate) fn certify_compressed(&self, name: &str, key: KeyPair) -> Authority {
+        let params = params(name);
+        let issuer = Issuer::from_params(&self.params, &self.key);
+        let compressed = CompressedKey::of(&key);
+        let certificate = params
+            .signed_by(&compressed, &issuer)
+            .expect("a certificate");
+        Authority {
+            certificate: certificate.der().to_vec(),
+            params,
+            key,
+        }
+    }
+
     /// The certificate of a time-stamping service that this one issues.
     pub(crate) fn service(&self, change: impl FnOnce(&mut CertificateParams)) -> Authority {
         self.issue("A service", |params| {
@@ -101,6 +116,31 @@ impl Authority {
 
     pub(crate) fn copy_of_key(&self) -> KeyPair {
         KeyPair::try_from(self.key.serialize_der()).expect("a key")
+    }
+
+    pub(crate) fn sign(&self, bytes: &[u8]) -> Vec<u8> {
+        self.key.sign(bytes).expect("a signature")
+    }
+}
+
+/// An elliptic curve key with one coordinate, and with the last bit of the other in front of it.
+struct CompressedKey(Vec<u8>);
+
+impl CompressedKey {
+    fn of(key: &KeyPair) -> Self {
+        let point = key.der_bytes();
+        let form = 2 + point[point.len() - 1] % 2;
+        Self([&[form], &point[1..=point.len() / 2]].concat())
+    }
+}
+
+impl PublicKeyData for CompressedKey {
+    fn der_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    fn algorithm(&self) -> &'static SignatureAlgorithm {
+        &rcgen::PKCS_ECDSA_P256_SHA256
     }
 }
 

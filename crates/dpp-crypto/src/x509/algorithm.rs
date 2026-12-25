@@ -36,6 +36,9 @@ const P_256: ObjectIdentifier = oid("1.2.840.10045.3.1.7");
 const P_384: ObjectIdentifier = oid("1.3.132.0.34");
 const P_521: ObjectIdentifier = oid("1.3.132.0.35");
 
+/// The first octet of an elliptic curve key with both coordinates (RFC 5480 §2.2).
+const UNCOMPRESSED: u8 = 4;
+
 /// In bits. Almost half of the services in the EU trusted lists had a key of this length in December
 /// 2026. By ETSI TS 119 312 V2.1.1, clause 8.4, no certificate for a key under 3,000 bits is issued
 /// after 2026-12-31, and the last ones end in 2028.
@@ -188,6 +191,12 @@ pub(crate) fn verify(
     let public = key.subject_public_key.raw_bytes();
     let curve = key.algorithm.parameters.as_ref();
     let curve = curve.and_then(|curve| curve.decode_as::<ObjectIdentifier>().ok());
+    // The compressed form need not be supported. With both, one key has two hashes, and an OCSP
+    // response names an issuer by the hash of its key: a revocation would count for one of them.
+    if key.algorithm.oid == EC_KEY && public.first() != Some(&UNCOMPRESSED) {
+        let what = "an elliptic curve key that is not uncompressed";
+        return Err(X509Error::Unsupported(what.to_owned()));
+    }
     let is_good = match (scheme, key.algorithm.oid, curve) {
         (Scheme::Rsa(_), RSA, _) => {
             let checked = rsa_key(public)?.verify(hash.pkcs1v15(), &digest, signature);

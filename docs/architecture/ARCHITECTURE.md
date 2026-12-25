@@ -265,12 +265,24 @@ validation evidence are supplied by the caller, and the module does not validate
 `time_stamp`, behind the feature `time-stamp`, says what an RFC 3161 token proves.
 `read_time_stamp_token(token, stamped)` checks everything that needs nothing from outside, and
 returns the time and the certificate of the service. Anybody can run such a service, so
-`find_path` follows that certificate to a trust anchor the caller gives (RFC 5280 §6.1). The feature
-is off by default: it brings RSA and the reading of certificates, and who signs needs neither.
+`judge(more, anchors, revocation, at)` follows that certificate to a trust anchor (RFC 5280 §6.1)
+and looks at revocation. The trust anchors, the revocation lists and OCSP responses, and the time to
+judge by are the caller's, and nothing is fetched. The feature is off by default: it brings RSA and
+the reading of certificates, and who signs needs neither.
 
-The path is checked here and not by a library. In December 2026 no crate was found that reads
-tokens, paths, revocation lists and OCSP responses without fetching anything. What is not supported,
-such as name constraints, ends the path as "not supported" and never as a refusal.
+Three choices, and what they cost:
+
+- **The answer has three values.** The token holds, it does not hold, or what was given does not
+  decide it. What is not supported, such as name constraints, is the third and never the second. A
+  caller that has to have a yes or a no treats the third as a no.
+- **A revoked service is judged by RFC 3161 §4.** Its older tokens hold if the stated reason is
+  harmless, and none holds after a stolen key or without a reason. ETSI EN 319 102-1 leaves both
+  open until something else proves how old the token is, so a validator that follows it can answer
+  "not decided" where this one answers.
+- **The path is checked here and not by a library.** In December 2026 no crate was found that reads
+  tokens, paths, revocation lists and OCSP responses without fetching anything. The price is code
+  that needs its own tests: other tools' tokens and certificates are fixtures, and two fuzz targets
+  read what an attacker can choose.
 
 ---
 
