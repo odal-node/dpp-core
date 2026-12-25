@@ -10,11 +10,12 @@ use super::error::{TimeStampTokenError, malformed};
 use super::signed_data::SignedData;
 use super::statement::TimeStampStatement;
 use crate::x509::algorithm::{Hash, verify};
-use crate::x509::certificate::{is_valid_at, may_sign_at};
+use crate::x509::certificate::{GivenCertificate, is_valid_at, may_sign_at};
 use crate::x509::der_elements::{Element, context, only, refuse_critical};
 
 /// `id-kp-timeStamping`.
-const TIME_STAMPING: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.8");
+pub(super) const TIME_STAMPING: ObjectIdentifier =
+    ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.8");
 
 /// Read a DER `TimeStampToken` and check that it is one for `stamped`.
 ///
@@ -24,8 +25,8 @@ const TIME_STAMPING: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.
 ///    there when the request asks for it (`certReq`).
 /// 2. The signature, over the signed attributes, and through them over the stated time.
 /// 3. The certificate: the signed part names it, by the attribute of RFC 2634 or the one of
-///    RFC 5816, it is for time-stamping alone (RFC 3161 §2.3), and its key is for signing if it
-///    says what the key is for.
+///    RFC 5816, it is for time-stamping alone (RFC 3161 §2.3), its key is for signing if it says
+///    what the key is for, and it has no critical extension that is not processed here.
 /// 4. The stated time lies in the validity of the certificate, and in the shorter period for
 ///    signing if the certificate states one.
 /// 5. The hash in the token is the one of `stamped`.
@@ -83,6 +84,7 @@ pub fn read_time_stamp_token(
         return Err(TimeStampTokenError::CertificateNotNamed);
     }
     check_purpose(&certificate)?;
+    GivenCertificate::read(raw)?.check_extensions()?;
     if !is_valid_at(&certificate, info.time) || !may_sign_at(&certificate, info.time)? {
         return Err(TimeStampTokenError::OutsideValidity);
     }

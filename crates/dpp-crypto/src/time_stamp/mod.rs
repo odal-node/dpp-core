@@ -2,17 +2,25 @@
 //!
 //! A time-stamping service signs the hash of some bytes together with the time. Whoever holds
 //! the bytes and the token can see later that the bytes existed by then.
-//! [`read_time_stamp_token`] checks everything about a token that needs no trust anchor, and
-//! returns what it states.
 //!
-//! # What it does not say
+//! 1. [`read_time_stamp_token`] checks everything about a token that needs nothing from
+//!    outside, and returns what it states.
+//! 2. [`TimeStampStatement::find_path`] follows the certificate of the service to a trust
+//!    anchor the caller gives. **It does not look at revocation.**
 //!
-//! **It does not say that the service can be trusted.** Anybody can run one, give it any name
-//! and set its clock to any day. A [`TimeStampStatement`] carries the certificate of the service,
-//! and it is worth what the caller knows about that certificate: that it is the one of a service
-//! the caller chose, or that a trusted list names it. The certificate is not followed to its
-//! issuer and is not looked up for revocation. That is ETSI EN 319 102-1, and it needs data from
-//! outside.
+//! **A statement alone is not a trusted time.** Anybody can run a service, give it any name and
+//! set its clock to any day.
+//!
+//! # What is not done
+//!
+//! - Nothing is fetched, and no trusted list is read. Which services count is the caller's to
+//!   decide, by the anchors.
+//! - A token is judged at one time, and every certificate has to be valid then. A token whose
+//!   service has ended since needs a proof that it existed before, which a later time-stamp
+//!   over it can give (ETSI EN 319 102-1 §5.6).
+//! - An anchor counts for as long as its own certificate does. A trusted list can end one earlier,
+//!   and the caller leaves that one out (the sunset date of ETSI EN 319 102-1 §5.2.6.4).
+//! - The accuracy a service states is not taken into account.
 //!
 //! # What was stamped
 //!
@@ -27,6 +35,7 @@ mod statement;
 mod tests;
 mod token;
 
+pub use crate::x509::path::{CertificatePath, CertificatePathError};
 pub use error::TimeStampTokenError;
 pub use statement::TimeStampStatement;
 pub use token::read_time_stamp_token;
