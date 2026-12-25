@@ -73,6 +73,27 @@ doc = false
 bench = false
 
 [[bin]]
+name = "signed_claims"
+path = "fuzz_targets/signed_claims.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sd_jwt_presentation"
+path = "fuzz_targets/sd_jwt_presentation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "public_view"
+path = "fuzz_targets/public_view.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cose_sign1_verify"
 path = "fuzz_targets/cose_sign1_verify.rs"
 test = false

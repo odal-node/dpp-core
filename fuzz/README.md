@@ -17,6 +17,9 @@ the property it checks; parser targets must refuse malformed input without panic
 | `jws_malleability` | Mutated compact and flattened JWS tokens signed under fixture keys; accepted parts must match the signed seed | A signed token |
 | `jades_restore` | Restore and restore-archived behavior for B-T, B-LT, and B-LTA signatures | A serialized signature |
 | `vc_verify` | Credential, presentation, COSE, SD-JWT, snapshot, and status-token verification under keys with unavailable private halves; envelope decoding is gated by a verified presentation | Credential and status-token inputs |
+| `signed_claims` | The same verifiers and the access-credential check, on claims the target signs with a fixture key, so the code after the signature runs; an accepted token must be in time and for this audience | An issuer with a genuine key and bad claims |
+| `sd_jwt_presentation` | `sd_jwt_vc::verify` on a genuine SD-JWT whose Disclosures were dropped, repeated, swapped, rewritten or added to; it is refused, or shows exactly the issuer's claims the holder revealed | A holder's presentation |
+| `public_view` | `redact_passport` and `filter_by_audience` on a rearranged passport of any product group and schema version; no audience is shown a value the schema keeps from it | A stored or fetched passport document |
 | `resolve_verification_key` | `resolve_verification_key` on a DID document and a compact token, then `verify_jws` under any key it resolves; the two are split at the first zero byte | A DID document and a token fetched from another operator |
 | `cose_sign1_verify` | `verify_sign1` on `COSE_Sign1` bytes, against a key nobody can sign for, so a message that verifies is a failure too; its unknown header parameters carry any CBOR value, which the target reaches | A credential or presentation secured with COSE |
 | `sd_jwt_parse` | `SdJwt::parse` and `Disclosure::parse` | A holder's selectively disclosed presentation |
