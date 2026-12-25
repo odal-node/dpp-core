@@ -238,6 +238,25 @@ assert!(still_listed("did:web:maker.example.com", "", "").is_err());
 `log` is the file at `did_webvh_log_url(did)`, or a copy that came with the passport. A copy can
 be old, so the answer is as of its last entry: `history.versions().last()` has the time.
 
+A maker writes that file with `DidWebvhLog`, which starts it and adds a new key, a new address or
+the end. The example [`did_webvh_history`](examples/did_webvh_history.rs) plays a maker's whole
+life:
+
+```bash
+cargo run -p dpp-vc --example did_webvh_history
+```
+
+```text
+1. Acme starts: did:webvh:<code>:acme.example
+   the first passport: signed by a listed key
+2. The computer broke. A new one signs passports, and the old key stays listed
+   the first passport: signed by a listed key
+3. Acme is called Volta now: did:webvh:<code>:volta.example
+   the first passport: signed by a listed key
+4. The company closes. Nobody can change the identity any more
+   the first passport: signed by a listed key
+```
+
 ## Any credential and presentation, as VC-JOSE-COSE
 
 ```rust

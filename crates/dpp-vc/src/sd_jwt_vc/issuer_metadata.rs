@@ -50,8 +50,8 @@ pub const WELL_KNOWN_PATH: &str = "/.well-known/jwt-vc-issuer";
 /// the archived keys without the current one would hide the fault, so the
 /// document fails closed, as the DID document does.
 pub fn build_issuer_metadata(store: &dyn KeyBackend, issuer: &str, key_id: &str) -> Option<Value> {
-    let current = store.public_key(key_id)?;
-    metadata_for_keys(issuer, &current, &store.archived_public_keys(key_id))
+    let (current, archived) = store.public_keys(key_id)?;
+    metadata_for_keys(issuer, &current, &archived)
 }
 
 /// The metadata document for a current key and its archived predecessors.

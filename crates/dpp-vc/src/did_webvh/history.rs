@@ -1,10 +1,12 @@
 //! Checking a whole log, and asking it for a key.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Duration, Utc};
 use dpp_crypto::jws::{PublicKey, extract_kid_from_jws, resolve_verification_key};
 use serde_json::Value;
 
-use super::entry::{Entry, key_hash};
+use super::entry::{Entry, key_hash, version_id};
 use super::identifier::scid;
 use super::parameters::Parameters;
 use super::proof;
@@ -22,7 +24,14 @@ const CLOCK_TOLERANCE: Duration = Duration::minutes(5);
 #[derive(Debug, Clone, PartialEq)]
 pub struct DidWebvhHistory {
     versions: Vec<DidWebvhVersion>,
+    /// The hash of every key that signed a change, for as long as each signed only one.
+    spent: BTreeSet<String>,
+    /// The hash of every key that was announced for a change, for as long as that was so.
+    announced: BTreeSet<String>,
+    /// Whether every key was announced, changed the log once, and was never announced again.
+    has_single_use_keys: bool,
     deactivated: bool,
+    finished: bool,
 }
 
 impl DidWebvhHistory {
@@ -49,12 +58,29 @@ impl DidWebvhHistory {
         }
         let mut versions: Vec<DidWebvhVersion> = Vec::new();
         let mut settings: Option<Parameters> = None;
+        let mut spent = BTreeSet::new();
+        let mut announced = BTreeSet::new();
+        let mut has_single_use_keys = true;
         for (index, line) in log.split('\n').enumerate() {
             let number = index + 1;
             let refused = |reason| DidWebvhError::Entry { number, reason };
             let entry = Entry::parse(line).map_err(refused)?;
             let before = settings.as_ref().zip(versions.last());
-            settings = Some(check(&entry, number, scid, before, now).map_err(refused)?);
+            let after = check(&entry, number, scid, before, now).map_err(refused)?;
+            let was_announced = settings
+                .as_ref()
+                .is_none_or(|s| !s.next_key_hashes.is_empty());
+            // What breaks this rule once cannot be changed here, so nothing more is collected.
+            if has_single_use_keys {
+                let is_new = match after.update_keys.as_slice() {
+                    [key] => was_announced && spent.insert(key_hash(key)),
+                    keys => keys.is_empty() && after.next_key_hashes.is_empty(),
+                };
+                let mut next = after.next_key_hashes.iter();
+                has_single_use_keys = is_new && !next.any(|hash| spent.contains(hash));
+                announced.extend(after.next_key_hashes.iter().cloned());
+            }
+            settings = Some(after);
             versions.push(DidWebvhVersion {
                 version_id: entry.version_id,
                 version_time: entry.version_time,
@@ -64,9 +90,16 @@ impl DidWebvhHistory {
         if !versions.iter().any(|version| version.did() == did) {
             return Err(DidWebvhError::OtherDid);
         }
+        let settings = settings.unwrap_or_default();
+        let is_open = !settings.next_key_hashes.is_empty();
+        let finished = settings.update_keys.is_empty() && !is_open;
         Ok(Self {
             versions,
-            deactivated: settings.is_some_and(|s| s.deactivated),
+            spent,
+            announced,
+            deactivated: settings.deactivated,
+            finished,
+            has_single_use_keys: has_single_use_keys && (is_open || finished),
         })
     }
 
@@ -76,10 +109,38 @@ impl DidWebvhHistory {
         &self.versions
     }
 
+    /// Whether every change was made as this library makes it: by one key that the entry
+    /// before announced, that made no other, and that is not announced again. The last two
+    /// entries of a finished log share one.
+    pub(super) fn has_single_use_keys(&self) -> bool {
+        self.has_single_use_keys
+    }
+
+    /// Whether `key` was ever used for a change, in a log with
+    /// [single-use keys](Self::has_single_use_keys).
+    pub(super) fn has_spent(&self, key: &PublicKey) -> bool {
+        self.spent.contains(&key_hash(&key.multikey()))
+    }
+
+    /// Whether `key` was ever used for a change or announced for one, in such a log.
+    pub(super) fn has_change_key(&self, key: &PublicKey) -> bool {
+        self.has_spent(key) || self.announced.contains(&key_hash(&key.multikey()))
+    }
+
     /// Whether the last entry deactivated the DID.
     #[must_use]
     pub fn is_deactivated(&self) -> bool {
         self.deactivated
+    }
+
+    /// Whether nothing can follow the last entry, because no key may sign one.
+    ///
+    /// Then this copy cannot be one whose end was cut off, as any other may be. It does not
+    /// say that there is no second log: whoever stole an announced change key can write
+    /// another entry after an earlier one, and finish that.
+    #[must_use]
+    pub fn is_finished(&self) -> bool {
+        self.finished || self.deactivated
     }
 
     /// The version that counts: the last one, or `None` when the DID is deactivated.
@@ -160,7 +221,7 @@ fn check(
         }
     }
     let version_before = before.map_or(scid, |(_, version)| &version.version_id);
-    if entry.version_id != entry.expected_version_id(number, version_before)? {
+    if entry.version_id != version_id(&entry.unsigned, number, version_before)? {
         return Err(LogEntryError::VersionId);
     }
     let is_later = before.is_none_or(|(_, version)| entry.version_time > version.version_time);
@@ -172,7 +233,8 @@ fn check(
 
     let announced = before.filter(|(settings, _)| !settings.next_key_hashes.is_empty());
     if let Some((settings_before, _)) = announced {
-        let is_announced = |key: &String| settings_before.next_key_hashes.contains(&key_hash(key));
+        let hashes: BTreeSet<&String> = settings_before.next_key_hashes.iter().collect();
+        let is_announced = |key: &String| hashes.contains(&key_hash(key));
         if !settings.update_keys.iter().all(is_announced) {
             return Err(LogEntryError::UnannouncedKey);
         }

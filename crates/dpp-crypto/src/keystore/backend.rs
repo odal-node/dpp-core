@@ -126,6 +126,29 @@ pub trait KeyBackend: Send + Sync {
         algorithm: Option<KeyAlgorithm>,
     ) -> Result<KeyEntry>;
 
+    /// The current key under `key_id` and its archived predecessors, oldest first, as they
+    /// were at one moment. `None` if there is no current key.
+    ///
+    /// Whoever publishes the keys asks for both here. A rotation can come between a call to
+    /// [`public_key`](Self::public_key) and one to
+    /// [`archived_public_keys`](Self::archived_public_keys). The two answers together would
+    /// then publish a key that has just been revoked, and leave out its successor.
+    ///
+    /// This asks again for as long as the current key changed in between, which every
+    /// rotation and every revocation does. A backend that can answer both from one read may do
+    /// that instead.
+    fn public_keys(&self, key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
+        let mut current = self.public_key(key_id)?;
+        loop {
+            let archived = self.archived_public_keys(key_id);
+            let now = self.public_key(key_id)?;
+            if now == current {
+                return Some((current, archived));
+            }
+            current = now;
+        }
+    }
+
     /// Whether a current key is recorded under `key_id`.
     fn has_key(&self, key_id: &str) -> bool {
         self.public_key(key_id).is_some()
@@ -212,6 +235,10 @@ impl<T: KeyBackend + ?Sized> KeyBackend for Arc<T> {
 
     // The provided methods are forwarded too, and not left to their defaults: a backend
     // may override any of them, and a call through an `Arc` must reach the override.
+    fn public_keys(&self, key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
+        (**self).public_keys(key_id)
+    }
+
     fn has_key(&self, key_id: &str) -> bool {
         (**self).has_key(key_id)
     }

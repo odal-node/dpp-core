@@ -7,11 +7,13 @@
 //! tokens with a genuine signature over a header or payload that `sign_credential`
 //! would never write, so that a refusal can only be the check it names.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use base64::Engine as _;
 use serde_json::{Value, json};
 
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
-use dpp_crypto::keystore::{KeyBackend, KeyEntry, KeyStore, PublicKeyInfo};
+use dpp_crypto::keystore::{KeyBackend, KeyEntry, KeyStore, MemoryKeyStore, PublicKeyInfo};
 
 use crate::jose::{KeyBindingRequirement, VerifyOptions};
 
@@ -103,6 +105,47 @@ impl KeyBackend for EditedRecords<'_> {
             }
         }
         keys
+    }
+
+    fn list(&self) -> anyhow::Result<Vec<(String, PublicKeyInfo)>> {
+        self.store.list()
+    }
+
+    fn generate_key_with(&self, key_id: &str, algorithm: KeyAlgorithm) -> anyhow::Result<KeyEntry> {
+        self.store.generate_key_with(key_id, algorithm)
+    }
+
+    fn rotate(
+        &self,
+        key_id: &str,
+        revoke_old: bool,
+        algorithm: Option<KeyAlgorithm>,
+    ) -> anyhow::Result<KeyEntry> {
+        self.store.rotate(key_id, revoke_old, algorithm)
+    }
+}
+
+/// A key backend whose current key is revoked and replaced while its archived keys are read for
+/// the first time, by whoever asks for the two one after the other.
+pub(crate) struct RevokedMeanwhile {
+    pub(crate) store: MemoryKeyStore,
+    pub(crate) done: AtomicBool,
+}
+
+impl KeyBackend for RevokedMeanwhile {
+    fn load_key(&self, key_id: &str) -> anyhow::Result<KeyEntry> {
+        self.store.load_key(key_id)
+    }
+
+    fn public_key(&self, key_id: &str) -> Option<PublicKeyInfo> {
+        self.store.public_key(key_id)
+    }
+
+    fn archived_public_keys(&self, key_id: &str) -> Vec<PublicKeyInfo> {
+        if !self.done.swap(true, Ordering::SeqCst) {
+            self.store.revoke_and_rotate(key_id).expect("a new key");
+        }
+        self.store.archived_public_keys(key_id)
     }
 
     fn list(&self) -> anyhow::Result<Vec<(String, PublicKeyInfo)>> {

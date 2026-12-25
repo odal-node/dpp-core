@@ -1,6 +1,7 @@
-# Histories made by other programs
+# Histories
 
-None of these was written by this crate, and each is unchanged but for its file name.
+`written-here.jsonl` was written by this crate, and read by two other programs
+(`written_text.rs`). None of the others was, and each is unchanged but for its file name.
 
 | Files | Made by |
 |---|---|
