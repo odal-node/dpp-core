@@ -88,7 +88,7 @@ jobs:
       # No `rust-cache`: `cargo-mutants` builds in a copy of the tree, so a cache of
       # this checkout's `target/` would be restored and never used.
       - name: Install cargo-mutants and cargo-nextest
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-mutants,cargo-nextest
 
