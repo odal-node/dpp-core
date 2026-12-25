@@ -118,7 +118,7 @@ pub use granularity::{Granularity, RegistrationLevel};
 pub use identifiers::{
     FacilityIdentifier, OperatorIdentifier, PRODUCT_SCHEME_BASIS, ProductIdentifier,
     ProductItemIdentifier, SCHEME_DID, SCHEME_GTIN, SCHEME_IDENTIFICATION_LINK,
-    ServiceProviderReference, UniqueRegistrationIdentifier,
+    UniqueRegistrationIdentifier, validate_service_provider,
 };
 pub use payload::{EuRegistryEnvelope, RegistrationPayload, SubmissionItem, SubmissionRequest};
 pub use product_groups::{

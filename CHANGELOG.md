@@ -15,6 +15,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **One type names the service provider of a back-up copy.** `dpp_registry::ServiceProviderReference`
+  is gone. `RegistrationPayload` holds the `ServiceProviderRef` that `RegistrationRequest` holds, so
+  nobody copies four fields from one to the other. The JSON is unchanged, and so is what is refused.
+  **Migration:** use `dpp_domain::ports::registry_sync::ServiceProviderRef`, and call
+  `dpp_registry::validate_service_provider(&provider)` where you called `provider.validate()`. (#924)
+
 - **A verification method that gives its key twice resolves to nothing.** With both a `publicKeyJwk`
   and a `publicKeyMultibase`, `resolve_verification_key` read the first and ignored the second, so two
   verifiers could take two keys from one document. Controlled Identifiers v1.0 §2.2.1 forbids it, also

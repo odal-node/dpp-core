@@ -30,7 +30,6 @@ use dpp_domain::{FibreEntry, Gtin, PassportStatus, ProductGroup, ProductGroupDat
 use dpp_registry::{
     FacilityIdentifier, Granularity, OperatorIdentifier, ProductIdentifier, ProductItemIdentifier,
     RegistrationLevel, RegistrationPayload, RegistrationSubmission, RegistryValidationError,
-    ServiceProviderReference,
 };
 use dpp_tests::fixtures;
 
@@ -187,15 +186,7 @@ fn payload_from(request: &RegistrationRequest) -> RegistrationPayload {
         jws_signature: request.jws_signature.clone(),
         commodity_code: request.commodity_code.clone(),
         backup_url: request.backup_url.clone(),
-        service_provider: request
-            .service_provider
-            .as_ref()
-            .map(|p| ServiceProviderReference {
-                name: p.name.clone(),
-                scheme: p.scheme.clone(),
-                value: p.value.clone(),
-                country: p.country.clone(),
-            }),
+        service_provider: request.service_provider.clone(),
     }
 }
 
@@ -257,9 +248,8 @@ fn a_passport_under_any_en_18219_scheme_reaches_a_valid_submission() {
 
 /// The Annex III(l) pairing, across the seam.
 ///
-/// The port request carries `ServiceProviderRef` and the registry payload
-/// carries `ServiceProviderReference` — two shapes for one party, on either side
-/// of a crate boundary. A back-up URL that loses its provider in the mapping
+/// The port request and the registry payload carry the same `ServiceProviderRef`, on
+/// either side of a crate boundary. A back-up URL that loses its provider in the mapping
 /// produces a payload the registry refuses, and this is where that would show.
 #[test]
 fn a_back_up_declared_on_the_port_request_carries_its_provider_through() {
