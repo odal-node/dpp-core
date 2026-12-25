@@ -3,6 +3,7 @@
 use dpp_rules::common::language::canonical_language_tag;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use crate::localized_text::marks_language_map;
 use crate::{Disclosure, PASSPORT_FIELD_DISCLOSURE};
@@ -574,12 +575,28 @@ impl ProductGroupAccessPolicy {
     /// `passport.schema_version` directly, and so consumers need no `semver`
     /// dependency of their own. An unparseable version yields `None`, the same
     /// as an unknown one — both fail closed.
+    ///
+    /// A policy is kept once it has been read out of its schema: a schema of this build does
+    /// not change while it runs, and reading a large one takes milliseconds, which every
+    /// served view would pay. Calls that ask for the same one before it is kept each read it,
+    /// and get the same. A pair that is unknown is not kept.
     #[must_use]
     pub fn for_schema_version(product_group_key: &str, version: &str) -> Option<Self> {
+        type Kept = HashMap<(String, String), Arc<ProductGroupAccessPolicy>>;
+        static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(Mutex::default);
+        let kept = || KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+
+        let pair = (product_group_key.to_owned(), version.to_owned());
+        let known = kept().get(&pair).cloned();
+        if let Some(policy) = known {
+            return Some((*policy).clone());
+        }
         let parsed: semver::Version = version.parse().ok()?;
         let registry = crate::schemas::VersionedSchemaRegistry::new();
         let json = registry.get(product_group_key, &parsed)?;
-        Self::from_schema(product_group_key, version, json)
+        let policy = Self::from_schema(product_group_key, version, json)?;
+        kept().insert(pair, Arc::new(policy.clone()));
+        Some(policy)
     }
 
     /// The policy for a **whole passport** at a given schema version: the

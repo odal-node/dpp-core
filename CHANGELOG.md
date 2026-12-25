@@ -1010,6 +1010,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   from the rename listed under Breaking, and none of the three exposes a cause. `dpp-registry`
   now depends on `thiserror` directly. (#830)
 
+- **A served view no longer reads the schema again.** `ProductGroupAccessPolicy::for_schema_version` read
+  the policy out of the schema on every call, and every view of a passport calls it. For a battery that is
+  a schema of 114 KB: the public view of a small battery passport took 4.0 ms and takes 0.06 ms. A
+  policy is now kept once it has been read. What a view shows is unchanged. (#919)
+
 ### Fixed
 
 - **A key revoked between two reads is no longer published.** `build_did_document` and
