@@ -59,9 +59,9 @@ examples:
 # - `let _ =` on a result: the error is handled, logged, or let go with a reason;
 # - a text cut at a byte position, which panics inside a character of several bytes.
 #
-# An exception is an `#[allow(..., reason = "...")]` at the place itself. Tests are not
-# held to these: they cut what they wrote.
-SHIPPED_LINTS := "-D unsafe_code -D clippy::undocumented_unsafe_blocks -D clippy::todo -D clippy::unimplemented -D clippy::mem_forget -D clippy::let_underscore_must_use -D clippy::string_slice"
+# An exception is an `#[allow(..., reason = "...")]` at the place itself, and one without a
+# reason is refused. Tests are not held to these: they cut what they wrote.
+SHIPPED_LINTS := "-D unsafe_code -D clippy::undocumented_unsafe_blocks -D clippy::todo -D clippy::unimplemented -D clippy::mem_forget -D clippy::let_underscore_must_use -D clippy::string_slice -D clippy::allow_attributes_without_reason"
 
 # Run clippy (all warnings are errors). --all-features for the reason above.
 #

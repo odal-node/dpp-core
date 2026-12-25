@@ -12,7 +12,10 @@
 //! - `register` — [`VocabularyRegister`] itself, plus the embedded records.
 //! - `verdict` — [`Verdict`], the answer the gate gives and the reason with it.
 
-#[allow(clippy::module_inception)]
+#[allow(
+    clippy::module_inception,
+    reason = "the submodule is named after the one type it holds"
+)]
 mod register;
 #[cfg(test)]
 mod test_support;

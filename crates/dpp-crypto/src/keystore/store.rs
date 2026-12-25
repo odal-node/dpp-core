@@ -966,8 +966,8 @@ thread_local! {
 }
 
 /// Remove a temp file that is no longer needed. What was to be done with it has been
-/// decided by then, so a failure is said and not returned: the file is a whole copy of the
-/// store, under the passphrase it had, and somebody has to remove it.
+/// decided by then, so a failure is said and not returned: the file is a copy of the store,
+/// whole or cut short, under the passphrase it had, and somebody has to remove it.
 pub(crate) fn remove_temp(tmp: &Path) {
     if let Err(e) = std::fs::remove_file(tmp)
         && e.kind() != ErrorKind::NotFound

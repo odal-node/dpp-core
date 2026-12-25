@@ -44,10 +44,12 @@ pub struct KeyEntry {
 }
 
 /// Where the private half is.
-// Not boxed: the in-memory variant is the one every file-store entry has, and boxing it
-// would add an allocation to each `load_key` to save a few hundred bytes on a value that
-// lives for one signature.
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "the in-memory variant is the one every file-store entry has, and boxing it would \
+              add an allocation to each `load_key` to save a few hundred bytes on a value that \
+              lives for one signature"
+)]
 enum Signer {
     /// In memory: the file store decrypted it, or the caller supplied it.
     Local(SigningMaterial),

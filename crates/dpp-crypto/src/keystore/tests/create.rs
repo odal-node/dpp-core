@@ -169,7 +169,7 @@ fn a_symlink_to_a_missing_target_is_neither_created_nor_opened() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A temporary file is a whole copy of the store, so one that stays is named in the log.
+/// A temporary file is a copy of the store, so one that stays is named in the log.
 /// One that is gone already is what was wanted.
 #[test]
 #[tracing_test::traced_test]
