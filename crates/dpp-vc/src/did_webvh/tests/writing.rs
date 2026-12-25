@@ -1,5 +1,6 @@
 //! Writing a log: a DID's whole life, who can change it, and what cannot be written.
 
+use chrono::Duration;
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
 use dpp_crypto::keystore::{KeyBackend, KeyEntry, MemoryKeyStore, SignError};
 use serde_json::json;
@@ -251,7 +252,9 @@ fn a_change_that_cannot_be_made_leaves_the_log_as_it_was() {
     let nowhere = log.move_to("localhost", &store, MAKER, &keys, days(100));
     let address = DidWebvhError::Address(DidWebUrlError::InvalidHost);
     assert_eq!(nowhere, Err(DidWebvhWriteError::Refused(address)));
-    let too_early = log.update_keys(&store, MAKER, &keys, days(0));
+    // A clock that is behind the last entry by as much as a reader allows, and no more.
+    let clock_behind = days(0) - Duration::minutes(5);
+    let too_early = log.update_keys(&store, MAKER, &keys, clock_behind);
     assert_eq!(too_early, Err(refused(2, LogEntryError::VersionTime)));
     let no_key = log.update_keys(&store, "somebody", &keys, days(100));
     assert!(matches!(no_key, Err(DidWebvhWriteError::DocumentKeys(_))));
@@ -267,6 +270,27 @@ fn a_change_that_cannot_be_made_leaves_the_log_as_it_was() {
     let is_revoked = matches!(answer, Err(DidWebvhWriteError::Sign(SignError::Revoked(_))));
     assert!(is_revoked, "{answer:?}");
     assert_eq!(log, before);
+}
+
+/// An entry states whole seconds, and each has to be later than the one before. A maker who
+/// changes a key and ends the log at once does not have to wait.
+#[test]
+fn changes_within_one_second_follow_each_other() {
+    let store = store();
+    let mut log = started(&store);
+    let in_ms = |ms| days(0) + Duration::milliseconds(ms);
+    store.rotate_key(MAKER).expect("a new key");
+    let keys = DidWebvhChangeKeys {
+        signer: &key("second"),
+        next: &[public("third")],
+    };
+    log.update_keys(&store, MAKER, &keys, in_ms(900))
+        .expect("a change");
+    log.finish(&store, MAKER, &key("third"), in_ms(950))
+        .expect("an end");
+    let versions = log.history().versions().iter();
+    let times: Vec<_> = versions.map(|version| version.version_time).collect();
+    assert_eq!(times, [0, 1000, 2000, 3000].map(in_ms));
 }
 
 #[test]

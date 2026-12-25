@@ -146,6 +146,10 @@ impl DidWebvhLog {
     /// listed key that `store` has no record of stays listed. If the backend before `store`
     /// had revoked one and that was never published, name it in [`withdraw`](Self::withdraw).
     ///
+    /// The entry is dated `now`, or one second after the entry before if that is later. So
+    /// after quick changes the last one can be dated a few seconds ahead. Publish it when that
+    /// time has come, since a verifier may refuse it until then.
+    ///
     /// # Errors
     ///
     /// [`DidWebvhWriteError`].
@@ -305,8 +309,8 @@ impl DidWebvhLog {
         passport_keys.has(key) || self.listed.iter().any(|listed| listed.has(key))
     }
 
-    /// This log with more entries, each with its settings, its document and its time. It is
-    /// read once they are all there.
+    /// This log with more entries, each with its settings, its document and its time, which
+    /// is put off until one second after the entry before. It is read once they are all there.
     fn with<const N: usize>(
         &self,
         entries: [(Value, Value, DateTime<Utc>); N],
@@ -317,8 +321,11 @@ impl DidWebvhLog {
         let mut before = self.last.version_id.clone();
         let mut did = self.did().to_owned();
         let mut number = self.history.versions().len();
+        let mut last_time = self.last.version_time;
         for (parameters, document, time) in entries {
             number += 1;
+            let time = time.max(last_time + Duration::seconds(1));
+            last_time = time;
             document["id"]
                 .as_str()
                 .unwrap_or_default()

@@ -261,7 +261,9 @@ passports are signed.
 one key for two things or twice, or list a withdrawn key again, and none of the assurances above holds for its log.
 
 **Every entry is read back before it is kept**, by the same check a verifier makes. An entry that
-breaks a rule is an error, and the log stays as it was.
+breaks a rule is an error, and the log stays as it was. Each entry is dated at least one second after
+the one before, so after quick changes the last one can be a few seconds ahead of the clock. The caller
+publishes it when that time has come, because a verifier may refuse it until then.
 
 **The caller stores the log before it publishes it**, and never loses it: an entry cannot be
 written a second time, because two different entries with one number are two histories. The keys
