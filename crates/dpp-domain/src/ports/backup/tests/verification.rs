@@ -116,3 +116,15 @@ async fn retrieve_nonexistent_returns_none() {
     let result = backup.retrieve(PassportId::new()).await.unwrap();
     assert!(result.is_none());
 }
+
+/// The receipt says how long the copy is kept, counted in years of 365 days from now.
+#[tokio::test]
+async fn a_copy_is_kept_for_the_years_it_was_given_for() {
+    let receipt = InMemoryBackup::new()
+        .store(&make_test_passport(), 10)
+        .await
+        .expect("stored");
+    let kept_for = receipt.retention_until - Utc::now();
+    assert!(kept_for <= chrono::Duration::days(3650), "{kept_for}");
+    assert!(kept_for > chrono::Duration::days(3649), "{kept_for}");
+}

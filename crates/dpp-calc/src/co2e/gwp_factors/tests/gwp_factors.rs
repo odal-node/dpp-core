@@ -63,6 +63,23 @@ fn hfc_and_pfc_spot_check() {
     assert_eq!(by_name("CF4"), Some(7_380.0));
 }
 
+/// Every name of a gas gives the one factor of that gas: IPCC AR6 WG-I Table 7.SM.7.
+#[test]
+fn each_name_of_a_gas_gives_its_factor() {
+    for (names, gwp) in [
+        (&["NF3", "nitrogen trifluoride"][..], 17_400.0),
+        (&["HFC-125", "pentafluoroethane"], 3_740.0),
+        (&["HFC-143a", "1,1,1-trifluoroethane"], 5_810.0),
+        (&["HFC-152a", "1,1-difluoroethane"], 164.0),
+        (&["HFC-227ea", "1,1,1,2,3,3,3-heptafluoropropane"], 3_600.0),
+        (&["PFC-116", "C2F6", "hexafluoroethane"], 12_400.0),
+    ] {
+        for name in names {
+            assert_eq!(by_name(name), Some(gwp), "{name}");
+        }
+    }
+}
+
 #[test]
 fn unknown_returns_none() {
     assert_eq!(by_name("unobtanium"), None);

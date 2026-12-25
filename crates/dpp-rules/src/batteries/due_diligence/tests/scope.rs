@@ -130,3 +130,18 @@ fn the_wire_spelling_round_trips_and_nothing_else_parses() {
         assert_eq!(OperatorScope::from_wire(bad), None, "{bad:?}");
     }
 }
+
+/// Only the two cases that one more fact would settle are undetermined.
+#[test]
+fn only_a_missing_fact_leaves_the_duty_undetermined() {
+    for (scope, undetermined) in [
+        (DueDiligenceScope::ExemptSecondLife, false),
+        (DueDiligenceScope::PlacingDateUnknown, true),
+        (DueDiligenceScope::NotYetBinding, false),
+        (DueDiligenceScope::OperatorScopeUndeclared, true),
+        (DueDiligenceScope::ExemptBelowTurnoverThreshold, false),
+        (DueDiligenceScope::Required, false),
+    ] {
+        assert_eq!(scope.is_undetermined(), undetermined, "{scope:?}");
+    }
+}

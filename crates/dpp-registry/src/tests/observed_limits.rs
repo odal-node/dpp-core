@@ -133,6 +133,13 @@ fn an_over_long_product_identifier_is_refused() {
     );
     let chars = payload.digital_link_url.chars().count();
 
+    // The longest one it takes, first.
+    let mut longest = payload.clone();
+    longest
+        .digital_link_url
+        .truncate(MAX_PRODUCT_IDENTIFIER_CHARS);
+    assert!(longest.validate().is_ok());
+
     assert_eq!(
         payload.validate(),
         Err(RegistryValidationError::ProductIdentifierTooLong {
@@ -205,6 +212,7 @@ fn the_identifier_must_be_an_https_url_on_the_default_port() {
         "https://id.example.com/01/09506000134352",
         "https://id.example.com:443/01/09506000134352",
         "https://[2001:db8::1]/01/09506000134352",
+        "https://[2001:db8::]/01/09506000134352",
         "https://id.example.com?x=1",
     ] {
         assert!(

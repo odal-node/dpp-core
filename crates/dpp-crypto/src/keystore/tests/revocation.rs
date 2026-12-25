@@ -395,3 +395,22 @@ fn the_closed_error_names_the_key_and_the_remedy() {
     assert!(message.contains("closed"), "{message}");
     assert!(message.contains("load the key again"), "{message}");
 }
+
+/// One key can be held by two records. Only when every one of them is revoked does an entry
+/// for it stop signing.
+#[test]
+fn a_key_is_revoked_once_every_record_that_holds_it_is() {
+    use super::super::revocation::{KeyState, RevocationRegistry};
+
+    for records in [
+        [("print", true), ("print", false)],
+        [("print", false), ("print", true)],
+    ] {
+        let registry = RevocationRegistry::keeping();
+        let cell = registry.cell("print", false);
+        registry.reconcile(records);
+        assert_eq!(cell.state(), KeyState::Live, "{records:?}");
+        registry.reconcile([("print", true), ("print", true)]);
+        assert_eq!(cell.state(), KeyState::Revoked);
+    }
+}

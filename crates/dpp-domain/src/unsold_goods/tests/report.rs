@@ -163,6 +163,10 @@ fn totals_aggregate_across_lines() {
     assert_eq!(r.total_units(), 2_400);
     assert_eq!(r.total_weight_kg(), 860);
     assert!(r.contains_estimates());
+
+    let mut measured = report();
+    measured.lines[0].weight_kg.estimated = false;
+    assert!(!measured.contains_estimates());
 }
 
 // ── Wire format ─────────────────────────────────────────────────────────────
@@ -229,6 +233,11 @@ fn a_non_euid_identifier_carries_its_scheme() {
         value: "5560000000".to_owned(),
     };
     assert_eq!(id.value(), "5560000000");
+    assert_eq!(id.scheme(), "SE-Bolagsverket");
+    let euid = LegalEntityIdentifier::Euid {
+        value: "LUB123456789".to_owned(),
+    };
+    assert_eq!(euid.scheme(), "EUID");
     let value = serde_json::to_value(&id).unwrap();
     assert_eq!(value["type"], json!("other"));
     assert_eq!(value["scheme"], json!("SE-Bolagsverket"));

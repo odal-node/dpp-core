@@ -36,8 +36,10 @@ fn parses_a_well_formed_iso_date() {
 fn rejects_anything_that_is_not_strict_iso() {
     for bad in [
         "",
-        "2031-8-18",   // unpadded month
-        "2031/08/18",  // wrong separator
+        "2031-8-18",  // unpadded month
+        "2031/08/18", // wrong separator
+        "2031/08-18", // one wrong separator
+        "2031-08/18",
         "31-08-2031",  // wrong order
         "2031-08-18T", // trailing content
         "2031-08-1",   // too short

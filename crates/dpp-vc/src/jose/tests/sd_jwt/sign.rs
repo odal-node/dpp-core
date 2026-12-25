@@ -318,6 +318,19 @@ fn a_null_step_over_an_element_that_lacks_the_rest_is_refused() {
     );
 }
 
+/// Every entry of an empty list is no entry, so nothing would be hidden and nobody told.
+#[test]
+fn a_null_step_over_an_empty_list_is_refused() {
+    let mut document = credential();
+    document["credentialSubject"]["phones"] = json!([]);
+    let segments = json!(["credentialSubject", "phones", null]);
+
+    assert_eq!(
+        sign(&document, &[path(&segments)]).map(|_| ()),
+        Err(not_found(&segments))
+    );
+}
+
 #[test]
 fn a_path_that_selects_nothing_refuses_the_whole_signing_whatever_else_it_holds() {
     let good = path(&json!(["credentialSubject", "name"]));

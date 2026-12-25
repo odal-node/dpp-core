@@ -30,6 +30,23 @@ fn envelope_round_trip() {
     assert_eq!(envelope.api_version, back.api_version);
 }
 
+/// An envelope is as valid as what it carries.
+#[test]
+fn an_envelope_with_a_refused_registration_is_refused() {
+    let mut envelope = EuRegistryEnvelope {
+        api_version: "1.0".into(),
+        request_id: Uuid::nil(),
+        timestamp: Utc::now(),
+        submission: RegistrationSubmission::single(sample_payload()),
+    };
+    assert_eq!(envelope.validate(), Ok(()));
+
+    let mut refused = sample_payload();
+    refused.schema_version.clear();
+    envelope.submission = RegistrationSubmission::single(refused);
+    assert!(envelope.validate().is_err());
+}
+
 #[test]
 fn response_with_rejection() {
     let response = EuRegistryResponse {

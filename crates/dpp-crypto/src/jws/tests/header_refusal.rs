@@ -214,3 +214,18 @@ fn verify_jws_returns_the_header_refusal() {
         }
     }
 }
+
+/// The allow-list, name by name: what may stand in a header's `alg` at all.
+#[test]
+fn only_the_listed_algorithms_are_allowed() {
+    use super::super::algorithm::is_allowed_alg;
+
+    for allowed in ["EdDSA", "Ed25519", "ES256", "ES384", "ES512"] {
+        assert!(is_allowed_alg(allowed), "{allowed}");
+    }
+    for refused in [
+        "none", "", "HS256", "RS256", "PS256", "ES256K", "eddsa", "Ed448",
+    ] {
+        assert!(!is_allowed_alg(refused), "{refused}");
+    }
+}

@@ -82,3 +82,55 @@ fn a_production_route_is_read_by_the_metal_that_has_it() {
         );
     }
 }
+
+/// What a group answers about itself is what its data states, and a question its act does
+/// not ask is answered with nothing, never with an empty value.
+#[test]
+fn every_group_answers_with_what_its_data_states() {
+    let mut with_substances = Vec::new();
+    for sample in fully_populated_samples() {
+        let group = sample.product_group();
+        let wire = serde_json::to_value(&sample).expect("a sample serialises");
+
+        let identifier = sample.product_identifier().map(|id| json!(id));
+        assert_eq!(
+            identifier.as_ref(),
+            wire.get("productIdentifier"),
+            "{group:?}"
+        );
+
+        let model = sample.model_identifier().map(|id| json!(id));
+        assert_eq!(model.as_ref(), wire.get("batteryModelId"), "{group:?}");
+
+        let substances = sample.svhc_substances().map(|list| json!(list));
+        assert_eq!(substances.as_ref(), wire.get("svhcSubstances"), "{group:?}");
+        if substances.is_some() {
+            with_substances.push(group);
+        }
+    }
+    assert!(!with_substances.is_empty());
+}
+
+/// The rule between the fields of one substance is run by each group that declares any.
+#[test]
+fn every_group_that_declares_substances_refuses_one_that_cannot_be_right() {
+    let mut asked = 0;
+    for sample in fully_populated_samples() {
+        let group = sample.product_group();
+        let mut wire = serde_json::to_value(&sample).expect("a sample serialises");
+        if wire.get("svhcSubstances").is_none() {
+            continue;
+        }
+        // A check digit that belongs to another number.
+        wire["svhcSubstances"][0]["casNumber"] = json!("117-81-8");
+        let data: ProductGroupData = serde_json::from_value(wire).expect("still the shape");
+        let fields: Vec<String> = data
+            .cross_field_errors()
+            .into_iter()
+            .map(|e| e.field)
+            .collect();
+        assert_eq!(fields, ["/svhcSubstances"], "{group:?}");
+        asked += 1;
+    }
+    assert!(asked > 0);
+}

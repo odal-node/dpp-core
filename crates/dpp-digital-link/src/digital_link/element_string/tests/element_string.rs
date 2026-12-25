@@ -28,6 +28,14 @@ fn reads_a_full_scan() {
     assert_eq!(parsed.batch.as_deref(), Some("BATCH01"));
 }
 
+/// The variant has a field of its own, and is not among what was left unmodelled.
+#[test]
+fn reads_the_consumer_product_variant() {
+    let parsed = ElementString::parse(&format!("01{GTIN}22V-2")).expect("parses");
+    assert_eq!(parsed.variant.as_deref(), Some("V-2"));
+    assert!(parsed.other.is_empty(), "{:?}", parsed.other);
+}
+
 /// The whole point of reading lengths from GS1's dictionary. `21` is
 /// variable, so its value runs to the separator; a parser that treated it as
 /// fixed would truncate the serial and read the remainder as an AI.
@@ -100,10 +108,11 @@ fn an_optional_part_is_there_whole_or_not_at_all() {
         let read = ElementString::parse(&format!("01{GTIN}{whole}"));
         assert!(read.is_ok(), "{whole}: {read:?}");
     }
-    for part in ["7007260101260", "42303605"] {
+    // The length named is that of the whole value: six digits and six, three and three.
+    for (part, whole) in [("7007260101260", 12), ("42303605", 6)] {
         let read = ElementString::parse(&format!("01{GTIN}{part}"));
         assert!(
-            matches!(read, Err(DigitalLinkError::ValueTooShort { .. })),
+            matches!(read, Err(DigitalLinkError::ValueTooShort { min_len, .. }) if min_len == whole),
             "{part}: {read:?}"
         );
     }
@@ -359,4 +368,14 @@ fn an_element_string_without_ai_01_still_names_the_missing_gtin() {
         .to_digital_link("https://id.example.com")
         .expect_err("no GTIN present");
     assert!(matches!(err, DigitalLinkError::MissingGtin), "got {err:?}");
+}
+
+/// AI 8030 is a digital signature in CSET 64: letters of both cases, digits, `-`, `_`, `=`.
+#[test]
+fn a_digital_signature_draws_from_the_sixty_four_character_set() {
+    let read = |signature: &str| ElementString::parse(&format!("01{GTIN}21A\u{1D}8030{signature}"));
+    assert!(read("Az09-_=").is_ok(), "{:?}", read("Az09-_="));
+    for outside in ["Az+", "Az/", "Az."] {
+        assert!(read(outside).is_err(), "{outside}");
+    }
 }

@@ -97,6 +97,9 @@ fn expands_ai_ranges() {
         expand_ai_field("3100-3105"),
         vec!["3100", "3101", "3102", "3103", "3104", "3105"]
     );
+    // A range of one, and one that runs backwards.
+    assert_eq!(expand_ai_field("3100-3100"), vec!["3100"]);
+    assert!(expand_ai_field("3105-3100").is_empty());
     let net_weight = ai_spec("3103").expect("3103 comes from a range");
     assert!(net_weight.predefined_length);
     assert_eq!((net_weight.min_len, net_weight.max_len), (6, 6));
@@ -280,4 +283,18 @@ fn only_the_pay_to_gln_requires_a_qualifier() {
         None,
         "a qualifier is no primary key"
     );
+}
+
+/// GS1 gives AI 01 the qualifiers `22,10,21|235`: three in this order, or the fourth alone.
+#[test]
+fn a_qualifier_has_its_place_in_the_sequence_it_belongs_to() {
+    for (qualifier, place) in [
+        ("22", Some((0, 1))),
+        ("10", Some((0, 2))),
+        ("21", Some((0, 3))),
+        ("235", Some((1, 1))),
+        ("17", None),
+    ] {
+        assert_eq!(qualifier_position("01", qualifier), place, "{qualifier}");
+    }
 }

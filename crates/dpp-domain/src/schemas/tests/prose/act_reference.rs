@@ -62,6 +62,11 @@ fn the_detectors_catch_what_they_are_for() {
         // trailing-separator guard treated a full stop as a version separator,
         // which made a correctly anchored schema look unanchored.
         ("Toy fields per Regulation (EU) 2025/2509.", "32025R2509"),
+        // No word says what it is, so its form does.
+        ("replacing 2011/65/EU", "32011L0065"),
+        ("as amended by 2015/863/EU and others", "32015L0863"),
+        // Four digits that are no year, so the year is the other number.
+        ("Regulation 1907/2006 applies", "32006R1907"),
     ] {
         assert_eq!(
             act_refs(prose).first().map(|a| a.celex.as_str()),
@@ -82,6 +87,18 @@ fn the_detectors_catch_what_they_are_for() {
         .collect::<Vec<_>>(),
         ["32024R1781", "32026D1736"],
     );
+
+    // The trailing form belongs to the reference, and to nothing else that follows a slash.
+    for (prose, text) in [
+        ("Directive 2011/65/EU applies", "2011/65/EU"),
+        ("see 2011/65/annex", "2011/65"),
+        ("see 2011/65/", "2011/65"),
+        ("see 2011/65", "2011/65"),
+    ] {
+        let found = act_refs(prose);
+        assert_eq!(found.len(), 1, "{prose}");
+        assert_eq!(found[0].text, text, "{prose}");
+    }
 
     // 🚨 A kind word must *start* a word. Matching inside one let "indecision"
     // name a Decision and "deregulation" name a Regulation, which does not fail
@@ -112,6 +129,12 @@ fn the_detectors_catch_what_they_are_for() {
         "placed on the market from 2031-08-18",
         "Annex VI Part A point 10",
         "ranked 1/2 in the working plan",
+        "draft-2023/1670",
+        "EN 2023/1670-1:2014",
+        "version 2023/1670.2",
+        "folder 2023/0",
+        "file 2023/12345",
+        "batch 12/1234",
     ] {
         assert!(
             act_refs(prose).is_empty(),

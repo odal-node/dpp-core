@@ -4,6 +4,7 @@ mod asset_export;
 mod battery;
 mod common;
 mod environment;
+mod generic_mapper;
 mod identity;
 mod mapper;
 mod model;

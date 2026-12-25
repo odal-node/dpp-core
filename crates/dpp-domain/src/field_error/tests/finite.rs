@@ -17,12 +17,16 @@ struct Everything {
     by_name: BTreeMap<String, f64>,
     by_number: BTreeMap<u8, f64>,
     pair: (f64, u8),
+    wrapped: Wrapped,
     #[serde(flatten)]
     flattened: Inner,
     variants: Vec<Variant>,
     whole: u64,
     text: &'static str,
 }
+
+#[derive(Serialize)]
+struct Wrapped(f64);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +53,7 @@ fn everything(number: f64) -> Everything {
         by_name: BTreeMap::from([("a/b~c".to_owned(), number)]),
         by_number: BTreeMap::from([(7, number)]),
         pair: (number, 1),
+        wrapped: Wrapped(number),
         flattened: Inner { deep: number },
         variants: vec![
             Variant::Unit,
@@ -66,7 +71,7 @@ fn everything(number: f64) -> Everything {
 fn every_number_is_found_where_json_has_it() {
     let json = serde_json::to_value(everything(1.5)).expect("serialises");
     let found = numbers(&everything(1.5), &|_| true);
-    assert_eq!(found.len(), 13, "{found:?}");
+    assert_eq!(found.len(), 14, "{found:?}");
     for pointer in &found {
         let there = json.pointer(pointer).unwrap_or_else(|| panic!("{pointer}"));
         assert_eq!(there.as_f64(), Some(1.5), "{pointer}");
@@ -82,7 +87,7 @@ fn only_a_number_json_cannot_state_is_refused() {
     assert!(refused(f64::from(f32::MAX)).is_empty());
     for number in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let errors = refused(number);
-        assert_eq!(errors.len(), 13, "{number}");
+        assert_eq!(errors.len(), 14, "{number}");
         assert_eq!(errors[0].field, "/plain");
         assert!(errors.iter().any(|e| e.field == "/byName/a~1b~0c"));
     }

@@ -212,6 +212,18 @@ fn only_required_reports_an_obligation() {
     assert!(PassportScope::Required.is_required());
 }
 
+/// Only the case that one more fact would settle is undetermined.
+#[test]
+fn only_an_unknown_capacity_is_undetermined() {
+    for scope in PassportScope::ALL {
+        assert_eq!(
+            scope.is_undetermined(),
+            scope == PassportScope::CapacityUnknown,
+            "{scope:?}"
+        );
+    }
+}
+
 /// `ALL` names every outcome once. The match below has no wildcard, so a variant
 /// added to the enum is a compile error here until it is added to `ALL` too.
 #[test]
