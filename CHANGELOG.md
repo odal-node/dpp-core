@@ -1025,10 +1025,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A temporary copy of the key store that cannot be removed is named in the log.** A save
   writes the store to a file beside it first. When that file could not be removed again,
-  nothing said so, and a whole copy of the store stayed, under the passphrase it had. (#931)
+  nothing said so, and a whole copy of the store stayed, under the passphrase it had. (#932)
 
 - **`GhostSeal` answers a payload hash of any text.** It cut the first eight bytes off and
-  panicked when that fell inside a character of several bytes. (#931)
+  panicked when that fell inside a character of several bytes. (#932)
 
 - **A key revoked between two reads is no longer published.** `build_did_document` and
   `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A
