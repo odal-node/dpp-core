@@ -20,7 +20,7 @@ p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 p521 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 dpp-aas = { path = "../crates/dpp-aas" }
-dpp-crypto = { path = "../crates/dpp-crypto" }
+dpp-crypto = { path = "../crates/dpp-crypto", features = ["time-stamp"] }
 dpp-digital-link = { path = "../crates/dpp-digital-link" }
 dpp-domain = { path = "../crates/dpp-domain" }
 dpp-tests = { path = "../crates/dpp-tests" }
@@ -218,3 +218,10 @@ doc = false
 bench = false
 
 [workspace]
+
+[[bin]]
+name = "time_stamp_token"
+path = "fuzz_targets/time_stamp_token.rs"
+test = false
+doc = false
+bench = false
