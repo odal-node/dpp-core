@@ -41,6 +41,9 @@ jobs:
           - ruleset_bundle
           - link_negotiation
           - transfer_chain
+          - aas_export
+          - registry_projection
+          - registry_reply
           - cose_sign1_verify
           - sd_jwt_parse
           - status_list_decode

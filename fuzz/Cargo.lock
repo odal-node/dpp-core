@@ -436,23 +436,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "dpp-aas"
+version = "0.25.0"
+dependencies = [
+ "chrono",
+ "dpp-domain",
+ "dpp-vocab",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dpp-core-fuzz"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
  "base64",
  "chrono",
+ "dpp-aas",
  "dpp-crypto",
  "dpp-digital-link",
  "dpp-domain",
  "dpp-plugin-traits",
+ "dpp-registry",
  "dpp-rules",
  "dpp-tests",
  "dpp-vc",
+ "jsonschema",
  "libfuzzer-sys",
  "p256",
  "p384",
  "p521",
+ "serde",
  "serde_json",
  "url",
 ]
@@ -520,6 +535,19 @@ dependencies = [
  "semver",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "dpp-registry"
+version = "0.25.0"
+dependencies = [
+ "chrono",
+ "dpp-domain",
+ "dpp-rules",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
 ]
 
 [[package]]
