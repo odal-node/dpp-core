@@ -46,7 +46,7 @@ just check
 | `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds and runs (`run-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
 | `just test` | `cargo nextest run --workspace --all-features` (no doctests) |
 | `just test-doc` | Doctests, including the crate READMEs |
-| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
+| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings`, then the published crates alone against `SHIPPED_LINTS` (in the `justfile`) |
 | `just fmt` | `cargo fmt --all` |
 | `just build-plugins` | Build every product group plugin as a WebAssembly component |
 | `just run-plugins` | Build every plugin, then run each compiled component as a host does, with nothing granted |

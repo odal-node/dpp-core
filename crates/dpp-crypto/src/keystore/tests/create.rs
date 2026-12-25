@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::super::store::write_new;
+use super::super::store::{remove_temp, write_new};
 use super::common::temp_path;
 use crate::keystore::{KeyBackend, KeyStore, KeyStoreMissing};
 
@@ -166,5 +166,26 @@ fn a_symlink_to_a_missing_target_is_neither_created_nor_opened() {
         missing(KeyStore::open(&link, PASSPHRASE)).path,
         resolved(&link)
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A temporary file is a copy of the store, so one that stays is named in the log.
+/// One that is gone already is what was wanted.
+#[test]
+#[tracing_test::traced_test]
+fn a_temporary_copy_that_cannot_be_removed_is_named_in_the_log() {
+    let dir = crate::test_support::temp_dir("remove-temp");
+    std::fs::create_dir_all(&dir).expect("make the directory");
+    remove_temp(&dir.join("gone"));
+    assert!(!logs_contain("could not remove"));
+
+    // A directory is not removed as a file is.
+    let stays = dir.join(".keys.json.tmp.1");
+    std::fs::create_dir(&stays).expect("a directory in its place");
+    remove_temp(&stays);
+    assert!(logs_contain(
+        "could not remove a temporary copy of the key store"
+    ));
+    assert!(logs_contain(".keys.json.tmp.1"));
     let _ = std::fs::remove_dir_all(&dir);
 }

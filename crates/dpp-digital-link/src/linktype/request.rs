@@ -36,6 +36,10 @@ impl ResolutionRequest {
 
 /// The parts of `text` between the separators that stand outside quotes. A parameter's value
 /// may be a quoted string (RFC 9110 §5.6.4), in which a backslash escapes the next character.
+#[allow(
+    clippy::string_slice,
+    reason = "each cut is where `char_indices` found a separator, or right behind it"
+)]
 fn split_unquoted(text: &str, separator: char) -> Vec<&str> {
     let (mut parts, mut start) = (Vec::new(), 0);
     let (mut quoted, mut escaped) = (false, false);

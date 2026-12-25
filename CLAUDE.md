@@ -214,7 +214,7 @@ just build          # Release build for all workspace crates
 just build-plugins  # Compile the product group plugins to Wasm components
 just test           # cargo nextest run --workspace (does NOT run doctests)
 just test-doc       # cargo test --doc --workspace — compiles each crate's README
-just lint           # cargo clippy --workspace --all-targets -- -D warnings
+just lint           # clippy over everything, then the published crates against SHIPPED_LINTS
 just fmt            # cargo fmt --all
 just clean          # cargo clean
 ```

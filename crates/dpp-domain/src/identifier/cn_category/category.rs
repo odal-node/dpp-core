@@ -70,7 +70,8 @@ impl CnCategory {
     #[must_use]
     pub fn chapter(&self) -> &str {
         let end = self.0.char_indices().nth(2);
-        end.map_or(&self.0, |(end, _)| &self.0[..end])
+        end.and_then(|(end, _)| self.0.get(..end))
+            .unwrap_or(&self.0)
     }
 
     /// Whether this is a 4-digit heading rather than a 2-digit chapter.

@@ -51,8 +51,7 @@ impl DigitalLink {
     /// primary key at all produces `MissingPrimaryKey`.
     pub fn parse(uri: &str) -> Result<Self, DigitalLinkError> {
         // Strip query string so `?linkType=…` never corrupts the last value.
-        let path_end = uri.find('?').unwrap_or(uri.len());
-        let uri_no_query = &uri[..path_end];
+        let uri_no_query = uri.split_once('?').map_or(uri, |(before, _)| before);
 
         let (scheme, host, path) = split_web_uri(uri_no_query)?;
 
