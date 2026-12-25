@@ -38,6 +38,9 @@ jobs:
           - signed_claims
           - sd_jwt_presentation
           - public_view
+          - ruleset_bundle
+          - link_negotiation
+          - transfer_chain
           - cose_sign1_verify
           - sd_jwt_parse
           - status_list_decode
