@@ -5,7 +5,7 @@ what they found, and what each one cannot see. Property tests are here too: they
 structure-aware half of the same correctness work, run on every pull request rather than
 nightly. The results describe one revision; they are not a claim of complete standards
 conformance. Names are those of that revision: `plugin_abi_envelope` is `plugin_contract`
-today, and two targets were added since. The benchmark sweeps are recorded separately in
+today, and others were added since. The benchmark sweeps are recorded separately in
 [BENCH-STUDIES.md](BENCH-STUDIES.md).
 
 ## Revision and conditions
@@ -83,12 +83,15 @@ thousands of generated files, and the artifact already carries it.
 | `jws_verify` | Compact JWS verification and `kid` extraction take arbitrary input and never verify under a key nobody can sign for. | Mutations of a valid signature (that is `jws_malleability`). |
 | `passport_from_stored` | Reading a stored passport, through its direct shape and the lens chain, never panics. | A storage adapter, or the regulatory validity of what it reads. |
 | `plugin_contract` | `check_contract` accepts a plugin only when it imports nothing and exports the contract in a supported version, and neither it nor `SchemaVersionRange::contains` panics on any text. Replaced `plugin_abi_envelope` after the campaign above, when the JSON envelopes that target decoded were removed, so it has no row there. | What a host does after the check, or the runtime that reads the names from the file. |
+| `public_view` | No view of a rearranged passport, typed or JSON, shows an audience a value that the schema's own `x-disclosure` marks, or the envelope's table, keep from it. A passport of a version nobody classified shows its group and nothing else. | Whether a field is marked as the law intends. A language map inside a passport is one value here, so its entries are not looked at. Added after the campaign above, so it has no row there. |
 | `resolve_verification_key` | Resolving a key from a DID document and a compact token never leads to a verification under a key nobody can sign for. | Network fetching, or a key the fuzzer could sign for. |
 | `schema_validate` | Any JSON can be validated against every current product-group schema without a panic. | Whether the schemas encode the regulation as intended. |
 | `sd_jwt_parse` | SD-JWT and Disclosure parsing takes arbitrary input without panicking. | Issuer signatures or the claims a credential carries. |
+| `sd_jwt_presentation` | A genuine SD-JWT VC whose Disclosures were dropped, repeated, swapped, rewritten or added to is refused, or shows exactly the issuer's claims that its Disclosures reveal. | Key Binding, and SD-JWTs of other shapes than the one the target issues. Added after the campaign above, so it has no row there. |
+| `signed_claims` | Claims the target signs with a fixture key: a credential or presentation verifier (JOSE, COSE, SD-JWT, SD-JWT VC), the status token, the snapshot and the access credential return what was signed, and accept nothing outside its `exp` and `nbf` or meant for another audience. | The CWT claims in a COSE header, which carry a COSE message's time and audience. Whether the refusal names the right reason. Added after the campaign above, so it has no row there. |
 | `status_list_decode` | Encoded bitstring lists, through the default and a 1 KiB bounded decoder, parse and answer `get` without panicking; a list the bounded decoder accepts is within its budget. | The issuer's authenticity or the list's signature. |
 | `token_status_list_decode` | Token Status List decoding at each width, `get`, `set`, and status-claim parsing take arbitrary bytes. | The authenticity of a status-list token. |
-| `vc_verify` | Credential and presentation verifiers (JOSE, COSE, SD-JWT, SD-JWT VC, snapshot-bound, status token) refuse everything under keys nobody can sign for. | Anything after a successful verification. Nothing verifies under these keys, so the code that runs on a verified credential, such as decoding the credentials enveloped in a verified presentation, is never reached. |
+| `vc_verify` | Credential and presentation verifiers (JOSE, COSE, SD-JWT, SD-JWT VC, snapshot-bound, status token) refuse everything under keys nobody can sign for. | Anything after a successful verification. Nothing verifies under these keys, so the code that runs on a verified credential, such as decoding the credentials enveloped in a verified presentation, is never reached. That is `signed_claims`. |
 
 ## Property results
 

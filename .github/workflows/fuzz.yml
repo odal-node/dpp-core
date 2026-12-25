@@ -35,6 +35,9 @@ jobs:
           - jws_malleability
           - jades_restore
           - vc_verify
+          - signed_claims
+          - sd_jwt_presentation
+          - public_view
           - cose_sign1_verify
           - sd_jwt_parse
           - status_list_decode
