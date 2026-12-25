@@ -5,6 +5,7 @@ pub mod algorithm;
 pub mod canonical;
 mod error;
 mod header_refusal;
+mod multikey;
 pub mod public_key;
 pub mod signer;
 #[cfg(test)]

@@ -319,6 +319,15 @@ Builds `did:web` documents from a `KeyBackend`, commonly the local `KeyStore`:
   method specification's resolution rule, refusing a DID the method does not allow
   (`DidWebUrlError`). It does no I/O; the fetch contract is in [IDENTITY.md](IDENTITY.md).
 
+### Other DID methods
+
+For checking who signed, without I/O. [IDENTITY.md](IDENTITY.md) says how they compare.
+
+- `did_key`: `did_key_for(key)` and `did_key_document(did)`, a DID that is nothing but a key.
+- `did_webvh`: `did_webvh_log_url(did)`, and `DidWebvhHistory::read(did, log, now)`, which
+  checks a signed history of an address's keys, fetched or copied, and finds the key a token
+  names in it.
+
 ### LocalIdentityService
 
 An implementation of `dpp_domain::ports::IdentityPort` backed by a `KeyBackend`, commonly

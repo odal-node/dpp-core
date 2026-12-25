@@ -1,8 +1,9 @@
 //! `dpp-vc` — the trust layer: who may read a passport, and how that is proven.
 //!
-//! W3C Verifiable Credentials, `did:web` documents, Bitstring Status List
-//! revocation, the IETF Token Status List an SD-JWT VC points at, and the JSON-LD
-//! context those are expressed in.
+//! W3C Verifiable Credentials, `did:web` documents, the `did:key` and `did:webvh`
+//! DIDs a passport can also be signed under, Bitstring Status List revocation, the
+//! IETF Token Status List an SD-JWT VC points at, and the JSON-LD context those are
+//! expressed in.
 //!
 //! Pure (no I/O, no network). Not a `wasm32-unknown-unknown` target: it depends
 //! on [`dpp_crypto`], whose RNG requires a platform entropy source.
@@ -27,6 +28,8 @@
 mod common;
 pub mod credential;
 pub mod did_builder;
+pub mod did_key;
+pub mod did_webvh;
 pub mod jose;
 pub mod jsonld;
 pub mod local_service;
@@ -49,6 +52,10 @@ pub use credential::{
     verify_credential_with_revocation, verify_credential_with_revocation_and_trust,
 };
 pub use did_builder::{DidWebUrlError, build_did_document, did_for, did_web_document_url};
+pub use did_key::{did_key_document, did_key_for};
+pub use did_webvh::{
+    DidWebvhError, DidWebvhHistory, DidWebvhVersion, LogEntryError, did_webvh_log_url,
+};
 pub use jsonld::{REMOTE_CONTEXTS, context_value, frame_passport, passport_context, strip_context};
 pub use local_service::LocalIdentityService;
 pub use passport_credential::{PassportCredential, PassportCredentialSubject, passport_iri};

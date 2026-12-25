@@ -15,6 +15,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A verification method that gives its key twice resolves to nothing.** With both a `publicKeyJwk`
+  and a `publicKeyMultibase`, `resolve_verification_key` read the first and ignored the second, so two
+  verifiers could take two keys from one document. Controlled Identifiers v1.0 §2.2.1 forbids it, also
+  when the two agree. **Migration:** publish one of them. `build_did_document` always has. (#906)
+
 - **What a plausibility lint reports is in `dpp_domain::plausibility`.** `LintResult`, `LintFinding`
   and `LintSeverity` were in `lint`, the module that reads a passport's data and judges it, so the
   passport imported that module to hold its own `lint_result`. The values have a module of their own
@@ -620,6 +625,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `expectedLifetimeYears` before a first publish. (#884)
 
 ### Added
+
+- **A signature under a `did:webvh` can be checked.** The DID is a web address with a code, and its file
+  is a signed history of the keys, so it outlives a new key, a move to another address, and the address
+  itself. `dpp_vc::DidWebvhHistory::read` checks a whole history, fetched or copied, and
+  `resolve_verification_key` finds the key a token names in it, also for a token signed before a move.
+  `did_webvh_log_url` gives the URL. No I/O. A history that uses witnesses is refused, and none is
+  written. A copy can be old: the answer is as of its last entry. (#906)
+
+- **A `did:key` can be made and read.** `dpp_vc::did_key_for` writes a public key as a DID, and
+  `did_key_document` gives the DID document it stands for, for all four key algorithms. It needs no
+  website, and says nothing about who holds the key. (#906)
+
+- **A key written as a Multikey is read.** `PublicKey::from_multikey` and `multikey`, for Ed25519, P-256,
+  P-384 and P-521, and `resolve_verification_key` takes a method's `publicKeyMultibase`. Until now a
+  document that wrote its keys that way, as many tools do, gave no key at all. (#906)
 
 - **`just demo` shows one passport of every product group going the whole way**: assessed by its
   compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed

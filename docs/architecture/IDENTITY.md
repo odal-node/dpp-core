@@ -1,8 +1,8 @@
-# Identity: `did:web`, signing and key management
+# Identity: DIDs, signing and key management
 
 Identity spans two crates: the cryptographic primitives in `dpp-crypto` (key
 management, JWS and COSE signing, and JAdES construction) and the trust layer in
-`dpp-vc` (`did:web` documents, Verifiable Credentials, status lists). This document
+`dpp-vc` (DID documents, Verifiable Credentials, status lists). This document
 also covers the trust model that binds a physical product to its passport.
 
 The split is deliberate: signing bytes is a different job from deciding whose signature
@@ -138,6 +138,76 @@ repository's.
    it does not treat the missing key as an unavailable document. It reports the passport as
    not verified. To make such a passport verify again, the issuer publishes a new version of
    it, signed with a key the document lists.
+
+### The other two methods
+
+A passport signed under a `did:key` or a `did:webvh` DID is checked the same way: get the
+keys the DID stands for, find the one the token names, verify. What differs is where the
+keys come from, and what a good signature then says.
+
+| | `did:web` | `did:key` | `did:webvh` |
+|---|---|---|---|
+| The DID is | an address | the key itself | a code and an address |
+| The keys come from | a document at the address | the DID | a signed history at the address, or a copy of it |
+| Needs a fetch | yes | no | no, if a copy is at hand |
+| After a key change | the same DID | another DID | the same DID |
+| After a move to another address | another DID | nothing to move | the same code |
+| A new owner of the address | speaks for the maker | nothing to take over | cannot continue the history |
+| A stolen key can be withdrawn | yes | no | yes |
+
+```rust
+// did:key: no fetch.
+let document = dpp_vc::did_key_document(did).ok_or("not a did:key this library reads")?;
+let key = resolve_verification_key(&document, jws);
+
+// did:webvh: fetch the log, or take the copy that came with the passport.
+let url = dpp_vc::did_webvh_log_url(did)?;
+let history = dpp_vc::DidWebvhHistory::read(did, &log, now)?;
+let key = history.resolve_verification_key(jws);
+```
+
+**Neither says who the maker is.** Anybody makes a `did:key` in a moment, and anybody starts
+a `did:webvh` history that names any address in its first entry. A verifier shows the DID or
+the address it confirmed, never "the manufacturer", unless something else ties the two. For a
+`did:webvh` that is the address the log was fetched from, and not an earlier one that the log or
+the token names.
+
+The fetch contract above holds for a `did:webvh` log too, with these differences:
+
+- The URL is the one `did_webvh_log_url` returns, and the file is `did.jsonl`.
+- `DidWebvhHistory::read` takes the place of the `id` check in rule 4. It checks every entry:
+  its hash and its place, its time, that a key signed it that was allowed to, and that its
+  document belongs to the same code.
+- **A log is an answer as of its last entry, fetched or copied.** A log whose newest entries
+  are cut off is still valid. Whoever supplies a copy can supply one from before a key was
+  withdrawn, and so can an address that was restored from a backup, or that the maker no
+  longer holds. Rule 5 bounds the age of the response and not of the log in it. So the verifier
+  states the date of the last entry, and keeps, for each code, the `versionId` of the newest
+  entry it has accepted. A log without that entry is an older one, and a failed fetch. A
+  verifier that has never seen the newer entry cannot tell, and nothing in the log tells it.
+- **A deactivated DID is an answer, and not a failed fetch.** The verifier keeps the entry that
+  says so as the newest one, like any other, and reports the passport as not verified.
+- **Rule 2 has one exception: a DID that has moved.** The rule is there because another host can
+  write any `id`. It cannot write this history, whose code is the hash of its first entry and
+  whose changes are signed, and the specification prefers a redirect from the old address to the
+  new one. A verifier may follow one redirect, with rules 1 and 3 applied to the new URL, and use the
+  log it finds only if `read` accepts it for the DID that was asked for, and the URL is the one
+  `did_webvh_log_url` gives for the DID of its last entry, `history.versions().last()`. An older
+  log, served from somewhere else, fails the second check. `current()` is not for this: it is
+  `None` once the DID is deactivated.
+- **When the old address is gone, only a copy says where the maker is now.** A passport names the
+  address it was signed under. The last entry of a copy names a later one, and the verifier
+  fetches there. Without the old address and without a copy, a passport signed before the move
+  can no longer be verified. A maker who moves therefore lets the log travel with the passport,
+  and keeps the old address, with the whole log or a redirect, for the passports that went out
+  without it.
+
+`DidWebvhHistory::resolve_verification_key` looks a key up in the newest version, as rule 6
+asks. A DID that moved keeps its code, so a passport signed under the old address finds its
+key in the document of the new one.
+
+A log that uses witnesses is refused: their proofs are in a second file, which this library
+does not read. It writes no `did:webvh` log either.
 
 ---
 

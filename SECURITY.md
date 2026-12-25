@@ -31,7 +31,7 @@ This policy covers every crate published from this repository.
 | Crate | Security-relevant surface |
 |---|---|
 | `dpp-crypto` | Ed25519 and ECDSA keys, JWS and COSE signing/verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure |
-| `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, status lists |
+| `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, `did:key` and `did:webvh` keys, status lists |
 | `dpp-domain` | Disclosure classes and redaction, schema validation, transfer-chain integrity |
 | `dpp-digital-link` | GS1 Digital Link parsing (untrusted input) |
 | `dpp-aas` | Audience filtering of the AAS projection |

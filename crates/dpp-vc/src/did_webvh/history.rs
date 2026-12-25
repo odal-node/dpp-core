@@ -1,0 +1,217 @@
+//! Checking a whole log, and asking it for a key.
+
+use chrono::{DateTime, Duration, Utc};
+use dpp_crypto::jws::{PublicKey, extract_kid_from_jws, resolve_verification_key};
+use serde_json::Value;
+
+use super::entry::{Entry, key_hash};
+use super::identifier::scid;
+use super::parameters::Parameters;
+use super::proof;
+use super::{DidWebvhError, DidWebvhVersion, LogEntryError};
+
+/// How far ahead of the reader's clock an entry's time may be. The method recommends no
+/// more than five minutes.
+const CLOCK_TOLERANCE: Duration = Duration::minutes(5);
+
+/// The checked history of a `did:webvh` DID.
+///
+/// The only way to one is [`Self::read`], so whoever holds it knows that every entry
+/// checked out. What that proves, and what it does not, is in the
+/// [module documentation](super).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DidWebvhHistory {
+    versions: Vec<DidWebvhVersion>,
+    deactivated: bool,
+}
+
+impl DidWebvhHistory {
+    /// Check `log`, the content of a `did.jsonl` file, as the history of `did`.
+    ///
+    /// Every entry is checked, in order: its place and its hash, its time, its settings,
+    /// that a key signed it that was allowed to, and that its document belongs to the same
+    /// code. One bad entry refuses the whole log, also when the entries before it are good.
+    ///
+    /// `did` has to be the DID of one of the entries. A DID that moved is found under its
+    /// old address as well as under the new one.
+    ///
+    /// `now` is a parameter and not a call to the clock, so a caller decides whose time
+    /// counts. Bound the size of `log` before you call this: the work grows with it.
+    ///
+    /// # Errors
+    ///
+    /// [`DidWebvhError`], which names the entry and the rule it breaks.
+    pub fn read(did: &str, log: &str, now: DateTime<Utc>) -> Result<Self, DidWebvhError> {
+        let scid = scid(did)?;
+        let log = log.strip_suffix('\n').unwrap_or(log);
+        if log.is_empty() {
+            return Err(DidWebvhError::EmptyLog);
+        }
+        let mut versions: Vec<DidWebvhVersion> = Vec::new();
+        let mut settings: Option<Parameters> = None;
+        for (index, line) in log.split('\n').enumerate() {
+            let number = index + 1;
+            let refused = |reason| DidWebvhError::Entry { number, reason };
+            let entry = Entry::parse(line).map_err(refused)?;
+            let before = settings.as_ref().zip(versions.last());
+            settings = Some(check(&entry, number, scid, before, now).map_err(refused)?);
+            versions.push(DidWebvhVersion {
+                version_id: entry.version_id,
+                version_time: entry.version_time,
+                document: entry.document,
+            });
+        }
+        if !versions.iter().any(|version| version.did() == did) {
+            return Err(DidWebvhError::OtherDid);
+        }
+        Ok(Self {
+            versions,
+            deactivated: settings.is_some_and(|s| s.deactivated),
+        })
+    }
+
+    /// Every version, the oldest first. There is at least one.
+    #[must_use]
+    pub fn versions(&self) -> &[DidWebvhVersion] {
+        &self.versions
+    }
+
+    /// Whether the last entry deactivated the DID.
+    #[must_use]
+    pub fn is_deactivated(&self) -> bool {
+        self.deactivated
+    }
+
+    /// The version that counts: the last one, or `None` when the DID is deactivated.
+    #[must_use]
+    pub fn current(&self) -> Option<&DidWebvhVersion> {
+        self.versions.last().filter(|_| !self.deactivated)
+    }
+
+    /// The public key a JWS names, if the current version still lists it.
+    ///
+    /// This is [`resolve_verification_key`] over the current document, and one thing more: a
+    /// token signed before the DID moved names the key under the old address, and the current
+    /// document lists it under the new one. The code in both is the same, so they are one
+    /// DID, and the key is looked up under the name the token uses. Only an address this
+    /// history has had counts, and only a key the current document lists under its own address.
+    ///
+    /// **Do not show a reader the address in the token.** An earlier address is only what
+    /// the history claims, and anybody can start one with somebody else's address. The
+    /// address to show is the one the log was fetched from.
+    ///
+    /// `None` for a key the maker has withdrawn, whenever the token was signed. When it was
+    /// signed is not in the token, so an old signature cannot be told here from one a thief
+    /// makes today with an old key.
+    #[must_use]
+    pub fn resolve_verification_key(&self, jws: &str) -> Option<PublicKey> {
+        let current = self.current()?;
+        let kid = extract_kid_from_jws(jws)?;
+        let (named, _) = kid.split_once('#')?;
+        if !self.versions.iter().any(|version| version.did() == named) {
+            return None;
+        }
+        let document = exchanged(&current.document, current.did(), named);
+        resolve_verification_key(&document, jws)
+    }
+}
+
+/// `value` with the DIDs `a` and `b` in each other's place, alone or before a `#`.
+///
+/// Both ways, so that what was different stays different. A document can still have a key
+/// under the old address, for another use, and writing only the new address as the old one
+/// would make the two one key.
+fn exchanged(value: &Value, a: &str, b: &str) -> Value {
+    let is_end = |rest: &&str| rest.is_empty() || rest.starts_with('#');
+    match value {
+        Value::String(text) => {
+            let after = |did| text.strip_prefix(did).filter(is_end);
+            match (after(a), after(b)) {
+                (Some(rest), _) => Value::String(format!("{b}{rest}")),
+                (_, Some(rest)) => Value::String(format!("{a}{rest}")),
+                _ => value.clone(),
+            }
+        }
+        Value::Array(items) => items.iter().map(|v| exchanged(v, a, b)).collect(),
+        Value::Object(members) => members
+            .iter()
+            .map(|(name, v)| (name.clone(), exchanged(v, a, b)))
+            .collect(),
+        _ => value.clone(),
+    }
+}
+
+/// Check one entry against the one before it, and return the settings after it.
+fn check(
+    entry: &Entry,
+    number: usize,
+    scid: &str,
+    before: Option<(&Parameters, &DidWebvhVersion)>,
+    now: DateTime<Utc>,
+) -> Result<Parameters, LogEntryError> {
+    if before.is_some_and(|(settings, _)| settings.deactivated) {
+        return Err(LogEntryError::AfterDeactivation);
+    }
+    let settings = Parameters::after(before.map(|(settings, _)| settings), &entry.parameters)?;
+    if before.is_none() {
+        let claimed = entry.parameters.get("scid").and_then(Value::as_str);
+        if claimed != Some(scid) || entry.expected_scid(scid).as_deref() != Some(scid) {
+            return Err(LogEntryError::Scid);
+        }
+    }
+    let version_before = before.map_or(scid, |(_, version)| &version.version_id);
+    if entry.version_id != entry.expected_version_id(number, version_before)? {
+        return Err(LogEntryError::VersionId);
+    }
+    let is_later = before.is_none_or(|(_, version)| entry.version_time > version.version_time);
+    if !is_later || entry.version_time > now + CLOCK_TOLERANCE {
+        return Err(LogEntryError::VersionTime);
+    }
+
+    check_document_id(entry, scid, &settings, before.map(|(_, version)| version))?;
+
+    let announced = before.filter(|(settings, _)| !settings.next_key_hashes.is_empty());
+    if let Some((settings_before, _)) = announced {
+        let is_announced = |key: &String| settings_before.next_key_hashes.contains(&key_hash(key));
+        if !settings.update_keys.iter().all(is_announced) {
+            return Err(LogEntryError::UnannouncedKey);
+        }
+    }
+    // The first entry, and one that brings announced keys, is signed by its own keys. Any
+    // other is signed by a key of the entry before.
+    let authorized = match (before, announced) {
+        (Some((settings_before, _)), None) => &settings_before.update_keys,
+        _ => &settings.update_keys,
+    };
+    if entry.proofs.is_empty() {
+        return Err(LogEntryError::Proof);
+    }
+    for proof in &entry.proofs {
+        proof::check(proof, &entry.unsigned, authorized)?;
+    }
+    Ok(settings)
+}
+
+/// The document's `id` carries the code of the log, and the address of the entry before
+/// unless this entry moves the DID in the way the method allows.
+fn check_document_id(
+    entry: &Entry,
+    expected_scid: &str,
+    settings: &Parameters,
+    before: Option<&DidWebvhVersion>,
+) -> Result<(), LogEntryError> {
+    let id = entry.document.get("id").and_then(Value::as_str);
+    let id = id.ok_or(LogEntryError::DocumentId)?;
+    if scid(id) != Ok(expected_scid) {
+        return Err(LogEntryError::DocumentId);
+    }
+    let Some(old) = before.map(DidWebvhVersion::did).filter(|old| *old != id) else {
+        return Ok(());
+    };
+    let aliases = entry.document.get("alsoKnownAs").and_then(Value::as_array);
+    if settings.portable && aliases.is_some_and(|a| a.iter().any(|alias| alias == old)) {
+        Ok(())
+    } else {
+        Err(LogEntryError::Move)
+    }
+}

@@ -116,6 +116,9 @@ async-trait  = "0.1.88"
 # Identity & cryptography
 base64       = "0.23"
 hex          = "0.4.3"
+# base58btc: how a Multikey, a `did:key` and a `did:webvh` history write their bytes.
+# Default features are off, which leaves no dependency of its own (`tinyvec` is optional).
+bs58         = { version = "0.5.1", default-features = false, features = ["alloc"] }
 sha2         = "0.11.0"
 ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
 p256         = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
