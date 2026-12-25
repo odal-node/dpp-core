@@ -192,7 +192,6 @@ fn main() {
     println!("Status: {}", passport.status);
 
     // 3. Validate product group data against the embedded JSON schema
-    #[cfg(not(target_arch = "wasm32"))]
     {
         use dpp_domain::validate_product_group_data;
 

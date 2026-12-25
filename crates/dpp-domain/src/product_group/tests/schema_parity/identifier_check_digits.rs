@@ -1,8 +1,6 @@
 //! The GS1 identifier paths of the current schemas, and the envelope's actor identifiers, keep the
 //! schema, the stored read and the publish gate in parity.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use std::collections::BTreeSet;
 
 use serde_json::Value;

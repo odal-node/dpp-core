@@ -6,8 +6,6 @@
 //! document that validates and then fails to read, which is the failure the typed date fields
 //! once had.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::{Value, json};
 
 use crate::document::{DocumentList, DocumentReference};

@@ -6,8 +6,6 @@
 //! side, which is the safe direction: a document that validates is one the type reads. The
 //! one value only the type refuses is pinned by its own test.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};

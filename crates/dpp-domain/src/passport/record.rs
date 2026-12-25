@@ -666,7 +666,6 @@ pub const RETENTION_MUTABLE_FIELDS: &[&str] = &[
 
 /// The embedded schema registry, built once and shared: a stored read may need it
 /// for every row it reads, and the first-publish schema gate for every passport.
-#[cfg(not(target_arch = "wasm32"))]
 fn schema_registry() -> &'static crate::schemas::VersionedSchemaRegistry {
     static REGISTRY: std::sync::OnceLock<crate::schemas::VersionedSchemaRegistry> =
         std::sync::OnceLock::new();
@@ -676,7 +675,6 @@ fn schema_registry() -> &'static crate::schemas::VersionedSchemaRegistry {
 /// Whether the schema version a stored document records accepts its product-group
 /// payload, which is what lets [`Passport::from_stored`] keep a payload it cannot
 /// read as [`ProductGroupData::Unread`].
-#[cfg(not(target_arch = "wasm32"))]
 fn recorded_schema_accepts(
     product_group_key: &str,
     recorded: &str,
@@ -685,18 +683,6 @@ fn recorded_schema_accepts(
     schema_registry()
         .validate_strict(product_group_key, recorded, instance)
         .is_ok()
-}
-
-/// A wasm32 build carries no schema validator, so it cannot establish that the
-/// recorded schema accepts the payload. It answers no, and the stored read refuses
-/// the document as it did before the fallback existed: never `Unread` unchecked.
-#[cfg(target_arch = "wasm32")]
-fn recorded_schema_accepts(
-    _product_group_key: &str,
-    _recorded: &str,
-    _instance: &serde_json::Value,
-) -> bool {
-    false
 }
 
 /// The catalog product group key and recorded schema version a stored document's
@@ -963,10 +949,8 @@ impl Passport {
     ///
     /// **This does not validate `product_group_data` against its JSON Schema**,
     /// and does not run the cross-field regulatory rules. That pass needs the
-    /// versioned schema registry — and through it `jsonschema` and a blocking
-    /// HTTP client — which an aggregate stating its own invariants must not
-    /// depend on. It is why this method is the same on every target, `wasm32`
-    /// included.
+    /// versioned schema registry, which an aggregate stating its own invariants
+    /// must not depend on.
     ///
     /// **For both halves, call [`crate::validation::validate_passport`]**, which
     /// runs this and then [`crate::validation::validate_product_group_data`].
@@ -1091,11 +1075,9 @@ impl Passport {
         );
 
         // Schema conformance is deliberately NOT checked here. It needs the
-        // versioned schema registry, which drags `jsonschema` and through it a
-        // blocking HTTP client, and an aggregate that cannot state its own
-        // invariants without a network stack in the tree is the wrong shape.
-        // `validation::validate_passport` runs both halves; this method is the
-        // invariants alone, and is the same on every target.
+        // versioned schema registry, and an aggregate that cannot state its own
+        // invariants without one is the wrong shape. `validation::validate_passport`
+        // runs both halves; this method is the invariants alone.
         if errors.is_empty() {
             Ok(())
         } else {
@@ -1400,7 +1382,7 @@ impl Passport {
     /// On the first `Draft → Published` transition this method also:
     /// - Refuses a `productGroup` that is not the one its `productGroupData` states.
     /// - Refuses `productGroupData` that does not conform to the declared `schema_version`
-    ///   ([`check_declared_schema`](Self::check_declared_schema); not on `wasm32`).
+    ///   ([`check_declared_schema`](Self::check_declared_schema)).
     /// - Refuses a compliance determination not bound to the current `productGroupData`.
     /// - Sets `retention_locked = true` (ESPR retention obligation).
     /// - Sets `published_at` to the current timestamp.
@@ -1449,7 +1431,6 @@ impl Passport {
                     },
                 ));
             }
-            #[cfg(not(target_arch = "wasm32"))]
             self.check_declared_schema()?;
             self.check_mandatory_content()?;
             self.check_compliance_binding()?;
@@ -1573,14 +1554,10 @@ impl Passport {
     /// registry holds a schema for its key and declared version, because its own validators
     /// live outside this crate.
     ///
-    /// Not available on `wasm32`, where the schema registry is not: a build for that target
-    /// does not run it, and `transition_to` skips it there.
-    ///
     /// # Errors
     ///
     /// [`DppError::Validation`](crate::error::dpp::DppError::Validation) naming `/schemaVersion` and
     /// every schema failure.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn check_declared_schema(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
 

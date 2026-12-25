@@ -144,7 +144,6 @@ fn descriptor_round_trips_camel_case() {
 // Drift guard: every key in a product group's disclosure manifest must correspond to
 // a real JSON field in that product group's current schema. A key that doesn't match any
 // schema property silently fails to gate any field — the redaction is a no-op.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn disclosure_keys_match_schema_properties() {
     use crate::schemas::VersionedSchemaRegistry;
@@ -200,7 +199,6 @@ fn disclosure_keys_match_schema_properties() {
 
 // The key enforcement: catalog ↔ schema registry must agree, so the
 // "four spellings of a product group" problem cannot silently reappear.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn catalog_agrees_with_schema_registry() {
     use crate::schemas::VersionedSchemaRegistry;

@@ -207,8 +207,8 @@ with `include_str!()` (inside the crate, so they publish with it). It provides:
 - `validate(product_group, version, data)`: validate data against a schema
 - `list()`: every available (product group, version) pair
 
-Schema validation is gated behind `#[cfg(not(target_arch = "wasm32"))]`, because the
-`jsonschema` crate does not support `wasm32`.
+Validation is the same on every target, `wasm32` included. The workspace builds `jsonschema`
+without its HTTP client.
 
 ---
 

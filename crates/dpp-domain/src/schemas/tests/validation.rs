@@ -4,7 +4,6 @@
 use super::super::*;
 use semver::Version;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_valid_battery_data() {
     let reg = VersionedSchemaRegistry::new();
@@ -20,7 +19,6 @@ fn validate_valid_battery_data() {
     assert!(reg.validate("battery", &v1, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_invalid_battery_data() {
     let reg = VersionedSchemaRegistry::new();
@@ -32,7 +30,6 @@ fn validate_invalid_battery_data() {
     assert!(reg.validate("battery", &v1, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_if_present_enforces_existing_schema_and_skips_absent() {
     let reg = VersionedSchemaRegistry::new();
@@ -67,7 +64,6 @@ fn validate_if_present_enforces_existing_schema_and_skips_absent() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_strict_is_fail_closed_unlike_validate_if_present() {
     // The publish path uses `validate_strict`, not `validate_if_present`,
@@ -104,7 +100,6 @@ fn validate_strict_is_fail_closed_unlike_validate_if_present() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_textile_v1_1_with_new_fields() {
     let reg = VersionedSchemaRegistry::new();
@@ -136,7 +131,6 @@ fn validate_textile_v1_1_with_new_fields() {
     assert!(reg.validate("textile", &v11, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_textile_v1_1_rejects_invalid_fibre_country() {
     let reg = VersionedSchemaRegistry::new();
@@ -152,7 +146,6 @@ fn validate_textile_v1_1_rejects_invalid_fibre_country() {
     assert!(reg.validate("textile", &v11, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_runtime_registered_schema() {
     let mut reg = VersionedSchemaRegistry::new();
@@ -229,7 +222,6 @@ fn carbon_footprint_class_bound_matches_the_schema() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn schema_rejects_a_state_of_health_mixing_both_annex_vii_lists() {
     // Annex VII Part A gives EV batteries exactly one parameter. serde ignores

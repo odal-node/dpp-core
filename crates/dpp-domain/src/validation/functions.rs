@@ -222,15 +222,11 @@ pub(super) fn product_group_data_instance(
 ///
 /// [`Passport::validate`] is the aggregate stating what must be true of itself —
 /// a non-empty product name, a well-formed schema version, a repairability score
-/// inside its range. It needs nothing but the record, so it runs on every target
-/// and never fails for a reason outside the passport.
+/// inside its range. It needs nothing but the record, so it never fails for a
+/// reason outside the passport.
 ///
-/// Schema conformance needs the versioned registry, which reaches `jsonschema`
-/// and through it a blocking HTTP client. An aggregate that cannot state its own
-/// invariants without a network stack in its dependency tree is the wrong shape,
-/// and the `#[cfg(not(target_arch = "wasm32"))]` that used to sit inside
-/// `validate` was that fact showing through as a conditional rather than as a
-/// boundary.
+/// Schema conformance needs the versioned registry. An aggregate that cannot
+/// state its own invariants without one is the wrong shape.
 ///
 /// Callers wanting both — the publish path — want this. Callers wanting only the
 /// record's own consistency want [`Passport::validate`].
