@@ -367,3 +367,33 @@ fn parse_class(token: &str) -> Option<Disclosure> {
         _ => None,
     }
 }
+
+/// A policy is kept after it is first read. The one kept is the one read, for its own product
+/// group and version, and a pair that is unknown stays unknown.
+#[test]
+fn a_kept_policy_is_the_one_its_schema_gives() {
+    let registry = crate::schemas::VersionedSchemaRegistry::new();
+    let read = |group: &str, version: &str| {
+        let json = registry
+            .get(group, &version.parse().expect("a version"))
+            .expect("a schema");
+        ProductGroupAccessPolicy::from_schema(group, version, json).expect("a policy")
+    };
+    for _ in 0..2 {
+        for (group, version) in [
+            ("battery", "2.0.0"),
+            ("battery", "2.7.0"),
+            ("textile", "1.0.0"),
+        ] {
+            let kept =
+                ProductGroupAccessPolicy::for_schema_version(group, version).expect("a known pair");
+            assert_eq!(
+                serde_json::to_value(&kept).expect("JSON"),
+                serde_json::to_value(read(group, version)).expect("JSON"),
+                "{group} {version}"
+            );
+        }
+        assert!(ProductGroupAccessPolicy::for_schema_version("battery", "99.0.0").is_none());
+        assert!(ProductGroupAccessPolicy::for_schema_version("no-such-group", "1.0.0").is_none());
+    }
+}
