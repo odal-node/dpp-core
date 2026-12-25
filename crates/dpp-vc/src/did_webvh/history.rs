@@ -26,6 +26,8 @@ pub struct DidWebvhHistory {
     versions: Vec<DidWebvhVersion>,
     /// Every key that was ever allowed to sign a change, as a Multikey.
     change_keys: BTreeSet<String>,
+    /// The hash of every key that was ever announced for a change.
+    announced: BTreeSet<String>,
     deactivated: bool,
     finished: bool,
 }
@@ -55,6 +57,7 @@ impl DidWebvhHistory {
         let mut versions: Vec<DidWebvhVersion> = Vec::new();
         let mut settings: Option<Parameters> = None;
         let mut change_keys = BTreeSet::new();
+        let mut announced = BTreeSet::new();
         for (index, line) in log.split('\n').enumerate() {
             let number = index + 1;
             let refused = |reason| DidWebvhError::Entry { number, reason };
@@ -62,6 +65,7 @@ impl DidWebvhHistory {
             let before = settings.as_ref().zip(versions.last());
             let after = check(&entry, number, scid, before, now).map_err(refused)?;
             change_keys.extend(after.update_keys.iter().cloned());
+            announced.extend(after.next_key_hashes.iter().cloned());
             settings = Some(after);
             versions.push(DidWebvhVersion {
                 version_id: entry.version_id,
@@ -76,6 +80,7 @@ impl DidWebvhHistory {
         Ok(Self {
             versions,
             change_keys,
+            announced,
             deactivated: settings.deactivated,
             finished: settings.update_keys.is_empty() && settings.next_key_hashes.is_empty(),
         })
@@ -87,9 +92,14 @@ impl DidWebvhHistory {
         &self.versions
     }
 
-    /// Whether an entry ever named `key` as one that may sign a change.
-    pub(super) fn has_change_key(&self, key: &PublicKey) -> bool {
+    /// Whether `key` was ever used for a change.
+    pub(super) fn has_spent(&self, key: &PublicKey) -> bool {
         self.change_keys.contains(&key.multikey())
+    }
+
+    /// Whether `key` was ever used for a change or announced for one.
+    pub(super) fn has_change_key(&self, key: &PublicKey) -> bool {
+        self.has_spent(key) || self.announced.contains(&key_hash(&key.multikey()))
     }
 
     /// Whether the last entry deactivated the DID.
@@ -147,7 +157,7 @@ impl DidWebvhHistory {
 /// Both ways, so that what was different stays different. A document can still have a key
 /// under the old address, for another use, and writing only the new address as the old one
 /// would make the two one key.
-pub(super) fn exchanged(value: &Value, a: &str, b: &str) -> Value {
+fn exchanged(value: &Value, a: &str, b: &str) -> Value {
     let is_end = |rest: &&str| rest.is_empty() || rest.starts_with('#');
     match value {
         Value::String(text) => {

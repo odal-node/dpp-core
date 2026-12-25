@@ -134,8 +134,9 @@ pub trait KeyBackend: Send + Sync {
     /// [`archived_public_keys`](Self::archived_public_keys). The two answers together would
     /// then publish a key that has just been revoked, and leave out its successor.
     ///
-    /// This asks again for as long as the current key changed in between. A backend that can
-    /// answer both from one read does so instead, as the stores of this crate do.
+    /// This asks again for as long as the current key changed in between, which every
+    /// rotation and every revocation does. A backend that can answer both from one read may do
+    /// that instead.
     fn public_keys(&self, key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
         let mut current = self.public_key(key_id)?;
         loop {
@@ -299,10 +300,6 @@ impl KeyBackend for KeyStore {
         algorithm: Option<KeyAlgorithm>,
     ) -> Result<KeyEntry> {
         self.rotate_inner(key_id, revoke_old, algorithm)
-    }
-
-    fn public_keys(&self, key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
-        self.current_and_archived(key_id)
     }
 
     fn has_key(&self, key_id: &str) -> bool {

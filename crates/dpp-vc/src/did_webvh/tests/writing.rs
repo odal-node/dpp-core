@@ -69,29 +69,35 @@ fn a_thief_without_an_announced_key_changes_nothing() {
     let passport_key = store.load_key(MAKER).expect("the key");
     let makers = [passport_key.public_key()];
     for (who, signer, expected) in [
-        ("a spent change key", &key("first"), None),
-        ("a key of their own", &key("thief"), None),
+        (
+            "a spent change key",
+            &key("first"),
+            refused(2, LogEntryError::UnannouncedKey),
+        ),
+        (
+            "a key of their own",
+            &key("thief"),
+            refused(2, LogEntryError::UnannouncedKey),
+        ),
         (
             "the passport key",
             &passport_key,
-            Some(DidWebvhWriteError::KeyInUse),
+            DidWebvhWriteError::KeyInUse,
         ),
     ] {
         let keys = DidWebvhChangeKeys {
             signer,
             next: &[public("theirs")],
         };
-        let unannounced = refused(2, LogEntryError::UnannouncedKey);
-        let expected = Err(expected.unwrap_or(unannounced.clone()));
+        let expected = Err(expected);
         let answer = log.update_keys(&theirs, MAKER, &keys, days(100));
+        assert_eq!(answer, expected, "{who}");
+        let answer = log.withdraw(&makers, &theirs, MAKER, &keys, days(100));
         assert_eq!(answer, expected, "{who}");
         let answer = log.move_to("thief.example", &theirs, MAKER, &keys, days(100));
         assert_eq!(answer, expected, "{who}");
         let answer = log.finish(&theirs, MAKER, signer, days(100));
         assert_eq!(answer, expected, "{who}");
-        // With the maker's own key out of the document, only the announcement is in the way.
-        let answer = log.withdraw(&makers, &theirs, MAKER, &keys, days(100));
-        assert_eq!(answer, Err(unannounced), "{who}");
         assert_eq!(log, before, "{who}");
     }
 }

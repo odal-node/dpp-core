@@ -715,23 +715,9 @@ impl KeyStore {
     /// timestamp order as [`Self::load_archived_keys`], without decrypting any
     /// private key material.
     pub fn archived_public_keys(&self, key_id: &str) -> Vec<PublicKeyInfo> {
-        let map = self.records.read().expect("key store read lock poisoned");
-        Self::archived_in(&map, key_id)
-    }
-
-    /// The current public key under `key_id` and the archived ones, from one read of the
-    /// records, so that no rotation comes in between.
-    pub(super) fn current_and_archived(
-        &self,
-        key_id: &str,
-    ) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
-        let map = self.records.read().expect("key store read lock poisoned");
-        let current = map.get(key_id).map(PublicKeyInfo::from)?;
-        Some((current, Self::archived_in(&map, key_id)))
-    }
-
-    fn archived_in(map: &HashMap<String, KeyRecord>, key_id: &str) -> Vec<PublicKeyInfo> {
         let prefix = format!("{key_id}{ARCHIVE_MARKER}");
+        let map = self.records.read().expect("key store read lock poisoned");
+
         let mut entries: Vec<(&str, &KeyRecord)> = map
             .iter()
             .filter(|(k, _)| k.starts_with(&prefix))

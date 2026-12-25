@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::entry::{SCID_PLACEHOLDER, version_id, with_scid};
 use super::identifier::PREFIX;
-use super::passport_keys::{PassportKeys, lists};
+use super::passport_keys::{Listed, PassportKeys};
 use super::{DidWebvhError, DidWebvhHistory, DidWebvhVersion, DidWebvhWriteError, LogEntryError};
 use super::{change_keys::DidWebvhChangeKeys, proof};
 
@@ -44,6 +44,8 @@ pub struct DidWebvhLog {
     history: DidWebvhHistory,
     /// The last version in `history`.
     last: DidWebvhVersion,
+    /// The keys for passports that each version lists.
+    listed: Vec<Listed>,
 }
 
 impl DidWebvhLog {
@@ -67,9 +69,8 @@ impl DidWebvhLog {
     ) -> Result<Self, DidWebvhWriteError> {
         let did = format!("{PREFIX}{SCID_PLACEHOLDER}:{address}");
         let passport_keys = PassportKeys::read(store, key_id)?;
-        let document = passport_keys.document(&did)?;
-        let was_used = |key: &PublicKey| passport_keys.revoked(key).is_some();
-        let mut parameters = keys.parameters(&document, was_used)?;
+        let mut parameters = keys.parameters(|key| passport_keys.has(key), |_| false)?;
+        let document = passport_keys.first().document(&did, Vec::new());
         parameters.insert("method".to_owned(), json!("did:webvh:1.0"));
         parameters.insert("scid".to_owned(), json!(SCID_PLACEHOLDER));
         parameters.insert("portable".to_owned(), json!(true));
@@ -85,13 +86,24 @@ impl DidWebvhLog {
 
     /// Take up a log that was stored, to change it. It is checked as a verifier would.
     ///
+    /// Only a log that this library wrote is taken up. Another program can say more about a
+    /// key than is said here, or use one key for passports and for changes, and the next
+    /// entry would lose the one or rely on the other. [`DidWebvhHistory::read`] reads any log.
+    ///
     /// # Errors
     ///
-    /// [`DidWebvhError`].
-    pub fn open(did: &str, text: &str, now: DateTime<Utc>) -> Result<Self, DidWebvhError> {
+    /// [`DidWebvhWriteError::Refused`] or [`DidWebvhWriteError::AnotherProgram`].
+    pub fn open(did: &str, text: &str, now: DateTime<Utc>) -> Result<Self, DidWebvhWriteError> {
         let history = DidWebvhHistory::read(did, text, now)?;
         let last = history.versions().last().cloned();
         let last = last.ok_or(DidWebvhError::EmptyLog)?;
+        let listed = history.versions().iter().map(Listed::in_version);
+        let listed = listed.collect::<Option<Vec<_>>>();
+        let listed = listed.ok_or(DidWebvhWriteError::AnotherProgram)?;
+        let is_shared = |key: &PublicKey| history.has_change_key(key);
+        if listed.iter().any(|listed| listed.keys().any(is_shared)) {
+            return Err(DidWebvhWriteError::AnotherProgram);
+        }
         let mut text = text.to_owned();
         if !text.ends_with('\n') {
             text.push('\n');
@@ -100,6 +112,7 @@ impl DidWebvhLog {
             text,
             history,
             last,
+            listed,
         })
     }
 
@@ -195,7 +208,8 @@ impl DidWebvhLog {
     /// For a maker who stops. The last document is in line with `store`, as after
     /// [`update_keys`](Self::update_keys), so a key that was revoked and not yet withdrawn
     /// here is not listed for ever. **Destroy the keys that sign passports before you publish
-    /// this**: one that is stolen later can never be withdrawn.
+    /// this**: one that is stolen later can never be withdrawn. If one has to be revoked
+    /// before that, throw this log away, take up the stored one, and finish that.
     ///
     /// A verifier sees that nothing can follow
     /// ([`is_finished`](DidWebvhHistory::is_finished)). The method's other way to end a DID,
@@ -217,9 +231,9 @@ impl DidWebvhLog {
         now: DateTime<Utc>,
     ) -> Result<(), DidWebvhWriteError> {
         let passport_keys = PassportKeys::read(store, key_id)?;
-        let document = passport_keys.document_after(&self.last, self.did(), &[])?;
+        let document = self.document(self.did(), &passport_keys, &[])?;
         let last_key = signer.public_key();
-        if lists(&document, &last_key) {
+        if self.is_for_passports(&passport_keys, &last_key) {
             return Err(DidWebvhWriteError::KeyInUse);
         }
         let last_key = change_key(&last_key)?;
@@ -243,16 +257,38 @@ impl DidWebvhLog {
         now: DateTime<Utc>,
     ) -> Result<(), DidWebvhWriteError> {
         let passport_keys = PassportKeys::read(store, key_id)?;
-        let document = passport_keys.document_after(&self.last, did, withdrawn)?;
-        let was_used = |key: &PublicKey| {
-            let mut documents = self.history.versions().iter().map(|v| &v.document);
-            passport_keys.revoked(key).is_some()
-                || self.history.has_change_key(key)
-                || documents.any(|document| lists(document, key))
-        };
-        let parameters = Value::Object(keys.parameters(&document, was_used)?);
-        *self = self.with(parameters, document, keys.signer, now)?;
+        let document = self.document(did, &passport_keys, withdrawn)?;
+        let parameters = keys.parameters(
+            |key| self.is_for_passports(&passport_keys, key),
+            |key| self.history.has_spent(key),
+        )?;
+        *self = self.with(Value::Object(parameters), document, keys.signer, now)?;
         Ok(())
+    }
+
+    /// The document of `did` in the next entry.
+    fn document(
+        &self,
+        did: &str,
+        passport_keys: &PassportKeys,
+        withdrawn: &[PublicKey],
+    ) -> Result<Value, DidWebvhWriteError> {
+        let listed = passport_keys.after(&self.listed, withdrawn)?;
+        if listed.keys().any(|key| self.history.has_change_key(key)) {
+            return Err(DidWebvhWriteError::KeyInUse);
+        }
+        // Every address it had, and not the one it has.
+        let aliases = self.last.document.get("alsoKnownAs");
+        let aliases = aliases.and_then(Value::as_array).cloned();
+        let mut aliases = aliases.unwrap_or_default();
+        aliases.push(json!(self.did()));
+        aliases.retain(|alias| alias != did);
+        Ok(listed.document(did, aliases))
+    }
+
+    /// Whether `key` is or was one for passports, by this log or by the key backend.
+    fn is_for_passports(&self, passport_keys: &PassportKeys, key: &PublicKey) -> bool {
+        passport_keys.has(key) || self.listed.iter().any(|listed| listed.has(key))
     }
 
     /// This log with one more entry.
@@ -311,7 +347,7 @@ fn append(
     entry.insert("proof".to_owned(), json!([proof]));
     text.push_str(&Value::Object(entry).to_string());
     text.push('\n');
-    Ok(DidWebvhLog::open(did, &text, now)?)
+    DidWebvhLog::open(did, &text, now)
 }
 
 /// `key` as a log writes it, if it may sign one.

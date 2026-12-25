@@ -66,7 +66,7 @@ fn a_rotation_between_two_reads_is_noticed() {
 
 /// Every backend gives the same answer to the one question as to the two.
 #[test]
-fn both_stores_answer_for_the_current_and_the_archived_keys_at_once() {
+fn both_stores_give_the_current_and_the_archived_keys() {
     let (_dir, file) = file_store();
     let memory = MemoryKeyStore::new();
     for backend in [&file as &dyn KeyBackend, &memory] {

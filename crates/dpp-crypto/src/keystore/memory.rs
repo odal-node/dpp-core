@@ -131,21 +131,6 @@ impl MemoryKeyStore {
     }
 }
 
-/// The archived keys of `key_id` in `map`, the oldest first.
-fn archived_in(map: &HashMap<String, Record>, key_id: &str) -> Vec<PublicKeyInfo> {
-    let prefix = format!("{key_id}{ARCHIVE_MARKER}");
-    let mut archived: Vec<(&String, &Record)> = map
-        .iter()
-        .filter(|(name, _)| name.starts_with(&prefix))
-        .collect();
-    // The names end in a time-ordered UUID, so name order is rotation order.
-    archived.sort_by(|a, b| a.0.cmp(b.0));
-    archived
-        .into_iter()
-        .map(|(_, record)| record.info())
-        .collect()
-}
-
 impl KeyBackend for MemoryKeyStore {
     fn load_key(&self, key_id: &str) -> Result<KeyEntry> {
         let map = self.read();
@@ -160,13 +145,18 @@ impl KeyBackend for MemoryKeyStore {
     }
 
     fn archived_public_keys(&self, key_id: &str) -> Vec<PublicKeyInfo> {
-        archived_in(&self.read(), key_id)
-    }
-
-    fn public_keys(&self, key_id: &str) -> Option<(PublicKeyInfo, Vec<PublicKeyInfo>)> {
+        let prefix = format!("{key_id}{ARCHIVE_MARKER}");
         let map = self.read();
-        let current = map.get(key_id).map(Record::info)?;
-        Some((current, archived_in(&map, key_id)))
+        let mut archived: Vec<(&String, &Record)> = map
+            .iter()
+            .filter(|(name, _)| name.starts_with(&prefix))
+            .collect();
+        // The names end in a time-ordered UUID, so name order is rotation order.
+        archived.sort_by(|a, b| a.0.cmp(b.0));
+        archived
+            .into_iter()
+            .map(|(_, record)| record.info())
+            .collect()
     }
 
     fn list(&self) -> Result<Vec<(String, PublicKeyInfo)>> {

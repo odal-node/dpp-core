@@ -637,9 +637,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `DidWebvhHistory` reads: `start`, `update_keys` after a rotation or a revocation, `move_to` another address,
   and `finish`, after which nobody can change it and every passport signed by a key it still lists stays
   valid. A key it lists stays listed until the key backend has it revoked, or `withdraw` names it, so a
-  maker whose computer broke loses no passport. Each change is signed by a key the one before announced,
-  and the end by the key of the change before it. `DidWebvhChangeKeys` refuses a change key that is or was
-  a passport key, so a thief on the machine that signs cannot take over the DID. Two keys can be announced,
+  maker whose computer broke loses no passport. Only a log written here can be changed. Each change is signed by a key the one before announced,
+  and the end by the key of the change before it. No key can be a change key and a
+  passport key, so a thief on the machine that signs cannot take over the DID. Two keys can be announced,
   and either is enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished`
   tells a verifier that a copy has not been cut off. (#908)
 
@@ -652,8 +652,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   document that wrote its keys that way, as many tools do, gave no key at all. (#906)
 
 - **The keys to publish are read at one moment.** `KeyBackend::public_keys` gives the current key and the
-  archived ones together, and both stores answer it from one read. A backend of your own needs no change:
-  the provided method asks again when a rotation came in between. `PublicKeyInfo` can be compared, cloned
+  archived ones together. It is a provided method, so a backend of your own needs no change: it asks again
+  when a rotation came in between. `PublicKeyInfo` can be compared, cloned
   and printed. (#908)
 
 - **`just demo` shows one passport of every product group going the whole way**: assessed by its
@@ -1012,7 +1012,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
-- **A key revoked while a document is made is no longer published in it.** `build_did_document` and
+- **A key revoked between two reads is no longer published.** `build_did_document` and
   `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A
   revocation between the two gave a document that listed the revoked key and not its successor, until it was
   made again. (#908)

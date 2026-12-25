@@ -2,7 +2,8 @@
 
 use serde_json::{Map, Value, json};
 
-use dpp_crypto::keystore::{KeyBackend, PublicKeyInfo};
+use dpp_crypto::jws::PublicKey;
+use dpp_crypto::keystore::KeyBackend;
 
 /// The DID of the issuer whose documents are served from `base_url`.
 ///
@@ -64,28 +65,20 @@ pub fn build_did_document(
     let (current, archived) = store
         .public_keys(key_id)
         .ok_or_else(|| anyhow::anyhow!("no key found for {key_id}"))?;
-    document_of(did_for(base_url), &current, &archived)
+    let archived = archived.iter().filter(|key| !key.revoked);
+    let archived = archived.map(|key| key.public_key());
+    let archived = archived.collect::<anyhow::Result<Vec<_>>>()?;
+    let current = (!current.revoked).then(|| current.public_key());
+    let current = current.transpose()?;
+    Ok(document_of(&did_for(base_url), current.as_ref(), &archived))
 }
 
-/// The document [`build_did_document`] describes, for a DID of any method that has one.
-pub(crate) fn document_of(
-    did: String,
-    current: &PublicKeyInfo,
-    archived: &[PublicKeyInfo],
-) -> anyhow::Result<Value> {
-    let mut verification_methods = Vec::new();
-    let mut authentication = None;
-    if !current.revoked {
-        let primary = verification_method(&did, current)?;
-        authentication = Some(primary["id"].clone());
-        verification_methods.push(primary);
-    }
-
-    // Revoked keys are excluded entirely — neither a verification method nor an
-    // assertionMethod — so signatures they produced no longer verify.
-    for archived_key in archived.iter().filter(|k| !k.revoked) {
-        verification_methods.push(verification_method(&did, archived_key)?);
-    }
+/// The document [`build_did_document`] describes, for a DID of any method that has one, and
+/// the keys that are not revoked.
+pub(crate) fn document_of(did: &str, current: Option<&PublicKey>, archived: &[PublicKey]) -> Value {
+    let methods = current.into_iter().chain(archived);
+    let verification_methods: Vec<Value> =
+        methods.map(|key| verification_method(did, key)).collect();
 
     let mut doc = Map::new();
     doc.insert(
@@ -95,8 +88,9 @@ pub(crate) fn document_of(
             "https://www.w3.org/ns/cid/v1"
         ]),
     );
-    doc.insert("id".to_owned(), Value::String(did));
-    if let Some(primary) = authentication {
+    doc.insert("id".to_owned(), Value::String(did.to_owned()));
+    if let Some(primary) = current {
+        let primary = verification_method(did, primary)["id"].clone();
         doc.insert("authentication".to_owned(), json!([primary]));
     }
     if !verification_methods.is_empty() {
@@ -114,13 +108,12 @@ pub(crate) fn document_of(
         );
     }
 
-    Ok(Value::Object(doc))
+    Value::Object(doc)
 }
 
 /// One verification method: a `JsonWebKey` identified by its own thumbprint.
-fn verification_method(did: &str, key: &PublicKeyInfo) -> anyhow::Result<Value> {
-    let public_key = key.public_key()?;
-    Ok(json!({
+fn verification_method(did: &str, public_key: &PublicKey) -> Value {
+    json!({
         "id": format!("{did}#{}", public_key.thumbprint_uri()),
         "type": "JsonWebKey",
         "controller": did,
@@ -130,5 +123,5 @@ fn verification_method(did: &str, key: &PublicKeyInfo) -> anyhow::Result<Value> 
         // Per key, so a rotation across algorithms produces a document carrying
         // both shapes rather than one mislabelled.
         "publicKeyJwk": public_key.published_jwk()
-    }))
+    })
 }

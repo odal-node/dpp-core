@@ -1,164 +1,132 @@
-//! The keys for passports: those a document lists, and those the next one will.
+//! The keys for passports: those a key backend has, and those the next entry lists.
 
 use dpp_crypto::jws::PublicKey;
-use dpp_crypto::keystore::{KeyBackend, PublicKeyInfo};
-use serde_json::{Map, Value, json};
+use dpp_crypto::keystore::KeyBackend;
+use serde_json::Value;
 
-use super::history::exchanged;
 use super::{DidWebvhVersion, DidWebvhWriteError};
 use crate::did_builder::document_of;
 
-/// The members of a document that this module writes.
-const OWN_MEMBERS: [&str; 6] = [
-    "@context",
-    "id",
-    "verificationMethod",
-    "assertionMethod",
-    "authentication",
-    "alsoKnownAs",
-];
-
 /// The keys a key backend has under one id, all of them read at one moment.
+#[derive(Default)]
 pub(super) struct PassportKeys {
-    current: PublicKeyInfo,
-    archived: Vec<PublicKeyInfo>,
+    /// The key that signs now, unless it is revoked.
+    current: Option<PublicKey>,
+    /// The ones before it that are not revoked, the oldest first.
+    archived: Vec<PublicKey>,
+    revoked: Vec<PublicKey>,
 }
 
 impl PassportKeys {
     pub(super) fn read(store: &dyn KeyBackend, key_id: &str) -> Result<Self, DidWebvhWriteError> {
+        let failed = DidWebvhWriteError::DocumentKeys;
         let keys = store.public_keys(key_id);
-        let missing = || DidWebvhWriteError::DocumentKeys(format!("no key found for {key_id}"));
-        let (current, archived) = keys.ok_or_else(missing)?;
-        Ok(Self { current, archived })
+        let (current, archived) =
+            keys.ok_or_else(|| failed(format!("no key found for {key_id}")))?;
+        let mut read = Self::default();
+        for (is_current, record) in
+            std::iter::once((true, &current)).chain(archived.iter().map(|record| (false, record)))
+        {
+            let key = record.public_key().map_err(|e| failed(e.to_string()))?;
+            match (record.revoked, is_current) {
+                (true, _) => read.revoked.push(key),
+                (false, true) => read.current = Some(key),
+                (false, false) => read.archived.push(key),
+            }
+        }
+        Ok(read)
     }
 
-    /// The document that lists these keys under `did`, and no others.
-    pub(super) fn document(&self, did: &str) -> Result<Value, DidWebvhWriteError> {
-        let document = document_of(did.to_owned(), &self.current, &self.archived);
-        document.map_err(|e| DidWebvhWriteError::DocumentKeys(e.to_string()))
+    fn has_valid(&self, key: &PublicKey) -> bool {
+        self.current.as_ref() == Some(key) || self.archived.contains(key)
     }
 
-    /// Whether the backend has `key`: `Some(true)` as a revoked one.
-    pub(super) fn revoked(&self, key: &PublicKey) -> Option<bool> {
-        let mut records = std::iter::once(&self.current).chain(&self.archived);
-        let record = records.find(|record| record.public_key().ok().as_ref() == Some(key));
-        record.map(|record| record.revoked)
+    /// Whether the backend has `key`, revoked or not.
+    pub(super) fn has(&self, key: &PublicKey) -> bool {
+        self.has_valid(key) || self.revoked.contains(key)
     }
 
-    /// The document under `did` that follows the one in `last`.
+    /// These keys, as the first entry lists them.
+    pub(super) fn first(self) -> Listed {
+        Listed {
+            current: self.current,
+            others: self.archived,
+        }
+    }
+
+    /// What the next entry lists, after those that list `before`.
     ///
-    /// It lists the keys of the backend, and every key `last` lists unless the backend has it
-    /// revoked or it is in `withdrawn`. So a key is not lost with the backend that held it.
-    pub(super) fn document_after(
+    /// The keys of the backend, and every key the last entry lists, unless the backend has it
+    /// revoked or it is in `withdrawn`. So a key is not lost with the backend that held it. A
+    /// key an earlier entry withdrew does not come back with an old copy of a backend.
+    pub(super) fn after(
         &self,
-        last: &DidWebvhVersion,
-        did: &str,
+        before: &[Listed],
         withdrawn: &[PublicKey],
-    ) -> Result<Value, DidWebvhWriteError> {
-        refuse_unknown_members(&last.document)?;
-        let can_withdraw =
-            |key: &PublicKey| lists(&last.document, key) && self.revoked(key) != Some(false);
-        if !withdrawn.iter().all(can_withdraw) {
+    ) -> Result<Listed, DidWebvhWriteError> {
+        let is_listed = |key: &PublicKey| before.last().is_some_and(|last| last.has(key));
+        if !withdrawn
+            .iter()
+            .all(|key| is_listed(key) && !self.has_valid(key))
+        {
             return Err(DidWebvhWriteError::CannotWithdraw);
         }
-        let old = exchanged(&last.document, last.did(), did);
-        let mut document = self.document(did)?;
+        let was_withdrawn =
+            |key: &PublicKey| !is_listed(key) && before.iter().any(|listed| listed.has(key));
+        if self.current.as_ref().is_some_and(was_withdrawn) {
+            return Err(DidWebvhWriteError::KeyWithdrawn);
+        }
+        let valid = self.archived.iter().filter(|key| !was_withdrawn(key));
+        let unknown = before.last().into_iter().flat_map(Listed::keys);
+        let unknown = unknown.filter(|key| !self.has(key) && !withdrawn.contains(key));
+        Ok(Listed {
+            current: self.current.clone(),
+            others: valid.chain(unknown).cloned().collect(),
+        })
+    }
+}
 
-        let (mut methods, mut signers) = (
-            items(&document, "verificationMethod").to_vec(),
-            items(&document, "assertionMethod").to_vec(),
-        );
-        let is_signer = |id: &Value| {
-            let signers = items(&old, "assertionMethod").iter();
-            let mut signers = signers.map(|signer| absolute(signer, did));
-            signers.any(|signer| signer == absolute(id, did))
+/// The keys one entry lists.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Listed {
+    /// The one that signed passports then, if it was not revoked.
+    current: Option<PublicKey>,
+    others: Vec<PublicKey>,
+}
+
+impl Listed {
+    /// The keys `version` lists, if this library would write its document.
+    pub(super) fn in_version(version: &DidWebvhVersion) -> Option<Self> {
+        let document = &version.document;
+        let methods = document.get("verificationMethod").and_then(Value::as_array);
+        let methods = methods.into_iter().flatten();
+        let mut keys = methods.map(|method| PublicKey::from_jwk(method.get("publicKeyJwk")?));
+        // The current key comes first, and `authentication` is there for it alone.
+        let current = match document.get("authentication") {
+            Some(_) => Some(keys.next()??),
+            None => None,
         };
-        for method in items(&old, "verificationMethod") {
-            let key = key_in(method);
-            let is_gone =
-                |key: &PublicKey| withdrawn.contains(key) || self.revoked(key) == Some(true);
-            if key.as_ref().is_some_and(is_gone) {
-                continue;
-            }
-            // The method as it was, which can say more about the key than this module writes.
-            match methods.iter_mut().find(|own| own["id"] == method["id"]) {
-                Some(own) if key == key_in(own) => *own = method.clone(),
-                Some(_) => {}
-                None => {
-                    if is_signer(&method["id"]) {
-                        signers.push(method["id"].clone());
-                    }
-                    methods.push(method.clone());
-                }
-            }
-        }
-        for (name, list) in [
-            ("verificationMethod", methods),
-            ("assertionMethod", signers),
-        ] {
-            if !list.is_empty() {
-                document[name] = Value::Array(list);
-            }
-        }
+        let others = keys.collect::<Option<Vec<_>>>()?;
+        let listed = Self { current, others };
+        let aliases = document.get("alsoKnownAs").and_then(Value::as_array);
+        let own = listed.document(version.did(), aliases.cloned().unwrap_or_default());
+        (own == *document).then_some(listed)
+    }
 
-        // What another program wrote about a method can need its own context.
-        if let Some(contexts) = document["@context"].as_array_mut() {
-            for context in items(&old, "@context") {
-                if !contexts.contains(context) {
-                    contexts.push(context.clone());
-                }
-            }
-        }
+    pub(super) fn keys(&self) -> impl Iterator<Item = &PublicKey> {
+        self.current.iter().chain(&self.others)
+    }
 
-        // Every address it had, and not the one it has.
-        let mut aliases = items(&last.document, "alsoKnownAs").to_vec();
-        aliases.push(json!(last.did()));
-        aliases.retain(|alias| alias != did);
+    pub(super) fn has(&self, key: &PublicKey) -> bool {
+        self.keys().any(|listed| listed == key)
+    }
+
+    /// The document of `did` that lists these keys.
+    pub(super) fn document(&self, did: &str, aliases: Vec<Value>) -> Value {
+        let mut document = document_of(did, self.current.as_ref(), &self.others);
         if !aliases.is_empty() {
             document["alsoKnownAs"] = Value::Array(aliases);
         }
-        Ok(document)
-    }
-}
-
-/// Refuse a document with something in it that the next one would not have.
-fn refuse_unknown_members(document: &Value) -> Result<(), DidWebvhWriteError> {
-    let mut members = document.as_object().into_iter().flat_map(Map::keys);
-    if let Some(name) = members.find(|name| !OWN_MEMBERS.contains(&name.as_str())) {
-        return Err(DidWebvhWriteError::UnknownMember(name.clone()));
-    }
-    for name in ["assertionMethod", "authentication"] {
-        // A method can stand in one of these lists itself, and for this use alone.
-        if items(document, name).iter().any(|item| !item.is_string()) {
-            return Err(DidWebvhWriteError::UnknownMember(name.to_owned()));
-        }
-    }
-    Ok(())
-}
-
-/// Whether `document` lists `key`, whatever it may be used for.
-pub(super) fn lists(document: &Value, key: &PublicKey) -> bool {
-    let methods = items(document, "verificationMethod").iter();
-    methods.filter_map(key_in).any(|listed| listed == *key)
-}
-
-fn key_in(method: &Value) -> Option<PublicKey> {
-    match method.get("publicKeyMultibase") {
-        Some(multikey) => PublicKey::from_multikey(multikey.as_str()?),
-        None => PublicKey::from_jwk(method.get("publicKeyJwk")?),
-    }
-}
-
-fn items<'a>(document: &'a Value, name: &str) -> &'a [Value] {
-    document[name].as_array().map_or(&[], Vec::as_slice)
-}
-
-/// An identifier with the DID in front, which may be left out in a document.
-fn absolute(id: &Value, did: &str) -> String {
-    let id = id.as_str().unwrap_or_default();
-    if id.starts_with('#') {
-        format!("{did}{id}")
-    } else {
-        id.to_owned()
+        document
     }
 }

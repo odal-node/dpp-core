@@ -97,12 +97,16 @@ pub enum DidWebvhWriteError {
     /// No key is announced for the next change, so there could never be one.
     #[error("announce at least one key for the next change")]
     NoNextKey,
-    /// A key announced for the next change signs this one, was a change key before, or has
-    /// ever been a key for passports. Or the key that signs this change is also one for
-    /// passports. Whoever stole that key from the machine that signs could then take over the
-    /// DID, which announcing keys is there to prevent.
-    #[error("a key for the next change must be a new one, and none may also sign passports")]
+    /// A key has two uses. One for changes is or was one for passports, one for passports was
+    /// one for changes or is announced as one, or one announced for the next change has
+    /// signed a change already. Whoever stole that key from the machine that signs could
+    /// then take over the DID, which announcing keys is there to prevent.
+    #[error("a key for changes must be a new one, and none may ever sign passports")]
     KeyInUse,
+    /// The key backend signs with a key that an earlier entry withdrew, as one restored from
+    /// an old copy does. Revoke it there.
+    #[error("the key backend signs with a key that was withdrawn")]
+    KeyWithdrawn,
     /// The key to withdraw is not listed, or the key backend has it as a valid key and would
     /// list it again. Revoke it there instead.
     #[error("the key to withdraw is not listed, or has to be revoked in the key backend")]
@@ -110,9 +114,10 @@ pub enum DidWebvhWriteError {
     /// The DID is at that address already.
     #[error("the DID is already at that address")]
     SameAddress,
-    /// The document has a member this library does not write, and would lose it.
-    #[error("the document has {0:?}, which would be lost")]
-    UnknownMember(String),
+    /// The log has an entry that this library would not have written. It can be read, and it
+    /// is changed with the program that made it.
+    #[error("the log was written by another program, and can only be read here")]
+    AnotherProgram,
     /// The keys for the document could not be read from the key backend.
     #[error("the keys for the document: {0}")]
     DocumentKeys(String),

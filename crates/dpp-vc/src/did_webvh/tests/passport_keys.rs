@@ -1,12 +1,15 @@
 //! Which keys for passports the next entry lists, whoever listed them before.
 
-use dpp_crypto::jws::{PublicKey, signer::sign_typed_with};
+use dpp_crypto::jws::PublicKey;
 use dpp_crypto::keystore::{KeyBackend, KeyEntry, MemoryKeyStore};
 use serde_json::{Value, json};
 
 use super::super::{DidWebvhChangeKeys, DidWebvhLog, DidWebvhWriteError};
-use super::common::{Log, document, key, multikey, now};
-use super::maker::{MAKER, days, passport, public, started, store, verifies};
+use super::common::{Log, document, key, multihash, multikey, now};
+use super::maker::{
+    FixedKeys, MAKER, days, passport, passport_by, public, started, store, verifies,
+};
+use crate::did_builder::document_of;
 
 #[test]
 fn a_stolen_passport_key_is_withdrawn() {
@@ -132,145 +135,143 @@ fn a_former_passport_key_is_no_change_key() {
     assert_eq!(change(&next, &other, &public("fourth"), 200), Ok(()));
 }
 
-/// Another program can have written the log. What it says about a key is carried on, and what
-/// has no place in the next document is not dropped without a word.
+/// A computer restored from an old copy still has the key that was withdrawn.
 #[test]
-fn a_log_of_another_program_is_carried_on() {
-    let foreign = Log::start_with(|draft| {
-        draft.document["@context"] = json!(["https://www.w3.org/ns/did/v1", "https://a.example"]);
-        draft.document["verificationMethod"][0]["comment"] = json!("the old press");
-    });
-    let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
+fn a_withdrawn_key_does_not_come_back_with_an_old_copy() {
+    let mut log = DidWebvhLog::start(
+        "acme.example",
+        &FixedKeys(vec!["stolen"]),
+        MAKER,
+        &DidWebvhChangeKeys {
+            signer: &key("first"),
+            next: &[public("second")],
+        },
+        days(0),
+    )
+    .expect("a log");
+    let new = FixedKeys(vec!["new"]);
     let keys = DidWebvhChangeKeys {
-        signer: &key("update"),
-        next: &[public("next")],
+        signer: &key("second"),
+        next: &[public("third")],
     };
-    let store = store();
-    log.move_to("volta.example", &store, MAKER, &keys, now())
-        .expect("a move");
-    let kid = format!("{}#first", foreign.did);
-    let old = sign_typed_with(&key("first"), &json!({}), &kid, None, None).expect("a token");
-    assert!(verifies(&log, &old) && verifies(&log, &passport(&log, &store)));
-    let document = &log.history().current().expect("a version").document;
-    let kept = &document["verificationMethod"][1];
-    assert_eq!(kept["id"], json!(format!("{}#first", log.did())));
-    assert_eq!(kept["comment"], json!("the old press"));
-    let contexts = document["@context"].as_array().expect("a list");
-    assert!(contexts.contains(&json!("https://a.example")));
-    assert_eq!(document["authentication"].as_array().map(Vec::len), Some(1));
-    // A log that announced no key takes up doing so.
-    let last = log.text().lines().last().expect("an entry");
-    let last: Value = serde_json::from_str(last).expect("JSON");
-    let announced = last["parameters"]["nextKeyHashes"].as_array();
-    assert_eq!(announced.map(Vec::len), Some(1));
-}
-
-/// The log and the store both have a key under its thumbprint. What the log says about it
-/// stays, unless it is another key that only stands under that name.
-#[test]
-fn a_key_that_both_know_is_listed_once_and_as_it_was() {
-    let store = store();
-    let own = store.load_key(MAKER).expect("the key").public_key();
-    for (why, listed, comment) in [
-        ("the same key", own.clone(), json!("the old press")),
-        ("another key", public("other"), json!(null)),
-    ] {
-        let id = format!("#{}", own.thumbprint_uri());
-        let foreign = Log::start_with(|draft| {
-            let did = draft.document["id"].as_str().expect("a DID").to_owned();
-            let id = format!("{did}{id}");
-            draft.document["assertionMethod"] = json!([id]);
-            draft.document["verificationMethod"] = json!([{
-                "id": id,
-                "type": "JsonWebKey",
-                "controller": did,
-                "publicKeyJwk": listed.published_jwk(),
-                "comment": "the old press",
-            }]);
-        });
-        let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
-        let keys = DidWebvhChangeKeys {
-            signer: &key("update"),
-            next: &[public("next")],
-        };
-        log.update_keys(&store, MAKER, &keys, now())
-            .expect("a change");
-        assert!(verifies(&log, &passport(&log, &store)), "{why}");
-        let document = &log.history().current().expect("a version").document;
-        let methods = document["verificationMethod"].as_array().expect("a list");
-        assert_eq!(methods.len(), 1, "{why}");
-        assert_eq!(methods[0]["comment"], comment, "{why}");
-        assert_eq!(
-            document["assertionMethod"].as_array().map(Vec::len),
-            Some(1),
-            "{why}"
-        );
-    }
-}
-
-/// A method that may not sign passports does not start to.
-#[test]
-fn a_key_for_another_use_stays_one() {
-    let foreign = Log::start_with(|draft| {
-        let mut other = draft.document["verificationMethod"][0].clone();
-        other["id"] = json!("#other");
-        other["publicKeyMultibase"] = json!(multikey("other"));
-        let methods = draft.document["verificationMethod"].as_array_mut();
-        methods.expect("a list").push(other);
-        draft.document["assertionMethod"] = json!(["#first"]);
-        draft.document["authentication"] = json!(["#other"]);
-    });
-    let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
-    let keys = DidWebvhChangeKeys {
-        signer: &key("update"),
-        next: &[public("next")],
-    };
-    log.update_keys(&store(), MAKER, &keys, now())
+    let stolen = [public("stolen")];
+    log.withdraw(&stolen, &new, MAKER, &keys, days(100))
         .expect("a change");
-    let token = |name: &str| {
-        let kid = format!("{}#{name}", log.did());
-        sign_typed_with(&key(name), &json!({}), &kid, None, None).expect("a token")
-    };
-    assert!(verifies(&log, &token("first")));
-    assert!(!verifies(&log, &token("other")));
-}
 
-#[test]
-fn a_member_that_would_be_lost_is_an_error() {
-    let service = json!([{"id": "#shop", "type": "Shop"}]);
-    let embedded = json!([{"id": "#embedded", "type": "Multikey"}]);
-    for (name, value) in [
-        ("service", &service),
-        ("assertionMethod", &embedded),
-        ("authentication", &embedded),
-    ] {
-        let foreign = Log::start_with(|draft| draft.document[name] = value.clone());
-        let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
-        let keys = DidWebvhChangeKeys {
-            signer: &key("update"),
-            next: &[public("next")],
-        };
-        let lost = Err(DidWebvhWriteError::UnknownMember(name.to_owned()));
-        assert_eq!(log.update_keys(&store(), MAKER, &keys, now()), lost);
-        assert_eq!(log.finish(&store(), MAKER, &key("update"), now()), lost);
+    let restored = FixedKeys(vec!["stolen"]);
+    let keys = DidWebvhChangeKeys {
+        signer: &key("third"),
+        next: &[public("fourth")],
+    };
+    let withdrawn = Err(DidWebvhWriteError::KeyWithdrawn);
+    assert_eq!(
+        log.update_keys(&restored, MAKER, &keys, days(200)),
+        withdrawn
+    );
+    assert_eq!(
+        log.finish(&restored, MAKER, &key("third"), days(200)),
+        withdrawn
+    );
+
+    // As an older key of the backend, it is only left out.
+    let rotated = FixedKeys(vec!["newer", "stolen"]);
+    log.update_keys(&rotated, MAKER, &keys, days(200))
+        .expect("a change");
+    for (name, is_good) in [("stolen", false), ("new", true), ("newer", true)] {
+        assert_eq!(verifies(&log, &passport_by(&log, name)), is_good, "{name}");
     }
 }
 
-/// Other programs may use one key for passports and for changes. It can be withdrawn from
-/// the passports, and does not end the log before that.
+/// The other way round: a key that signs changes, or waits for one, is no passport key.
 #[test]
-fn a_key_for_both_uses_is_separated_first() {
-    let did = "did:webvh:{SCID}:acme.example";
-    let foreign = Log::start_with(|draft| draft.document = document(did, "update"));
-    let mut log = DidWebvhLog::open(&foreign.did, &foreign.text(), now()).expect("a log");
-    let store = store();
+fn a_change_key_is_no_passport_key() {
+    let mut log = started(&FixedKeys(vec!["old"]));
     let keys = DidWebvhChangeKeys {
-        signer: &key("update"),
-        next: &[public("next")],
+        signer: &key("second"),
+        next: &[public("third")],
     };
     let in_use = Err(DidWebvhWriteError::KeyInUse);
-    assert_eq!(log.finish(&store, MAKER, &key("update"), now()), in_use);
-    assert_eq!(log.update_keys(&store, MAKER, &keys, now()), in_use);
-    let shared = [public("update")];
-    assert_eq!(log.withdraw(&shared, &store, MAKER, &keys, now()), Ok(()));
+    for backend in [
+        vec!["first"],
+        vec!["new", "first"],
+        vec!["spare"],
+        vec!["second"],
+        vec!["third"],
+    ] {
+        let store = FixedKeys(backend.clone());
+        let answer = log.update_keys(&store, MAKER, &keys, days(100));
+        assert_eq!(answer, in_use, "{backend:?}");
+        if backend != ["third"] {
+            let answer = log.finish(&store, MAKER, &key("second"), days(100));
+            assert_eq!(answer, in_use, "{backend:?}");
+        }
+    }
+    let store = FixedKeys(vec!["new", "old"]);
+    assert_eq!(log.update_keys(&store, MAKER, &keys, days(100)), Ok(()));
+}
+
+/// It can say more than this library would carry on, or use one key for two things.
+#[test]
+fn a_log_of_another_program_is_read_and_not_changed() {
+    let did = "did:webvh:{SCID}:acme.example";
+    let ours = |name: &str| document_of(did, Some(&public(name)), &[]);
+    let with = |change: fn(&mut Value)| {
+        let mut document = ours("first");
+        change(&mut document);
+        document
+    };
+    let is_ours = |document: Value, announced: Value| {
+        let log = Log::start_with(|draft| {
+            draft.document = document;
+            draft.parameters["nextKeyHashes"] = announced;
+        });
+        assert!(log.read().is_ok());
+        match DidWebvhLog::open(&log.did, &log.text(), now()) {
+            Ok(_) => true,
+            Err(error) => {
+                assert_eq!(error, DidWebvhWriteError::AnotherProgram);
+                false
+            }
+        }
+    };
+    let hash = |name: &str| json!([multihash(multikey(name).as_bytes())]);
+    assert!(is_ours(ours("first"), hash("next")), "the control");
+    assert!(
+        is_ours(document_of(did, None, &[]), hash("next")),
+        "no key at all"
+    );
+    for (what, document) in [
+        ("another kind of method", document(did, "first")),
+        ("one more member", with(|d| d["service"] = json!([]))),
+        (
+            "one more context",
+            with(|d| d["@context"] = json!(["https://a.example"])),
+        ),
+        (
+            "a word about a key",
+            with(|d| d["verificationMethod"][0]["comment"] = json!("old")),
+        ),
+        (
+            "a key that may not sign",
+            with(|d| d["assertionMethod"] = json!([])),
+        ),
+        (
+            "a use without a key",
+            with(|d| d["verificationMethod"] = json!([])),
+        ),
+        (
+            "no key and a use",
+            with(|d| *d = json!({"id": d["id"], "authentication": []})),
+        ),
+    ] {
+        assert!(!is_ours(document, hash("next")), "{what}");
+    }
+    assert!(
+        !is_ours(ours("update"), hash("next")),
+        "a passport key signs changes"
+    );
+    assert!(
+        !is_ours(ours("first"), hash("first")),
+        "a passport key is announced"
+    );
 }

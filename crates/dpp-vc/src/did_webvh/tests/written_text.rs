@@ -4,43 +4,9 @@
 //! programs were asked to read: `didwebvh-rs` 0.11.1 and `didwebvh-ts` 3.2.1 accept it. If
 //! this fails, the text has changed, and they have to be asked again before the file is.
 
-use dpp_crypto::jws::KeyAlgorithm;
-use dpp_crypto::keystore::{KeyBackend, KeyEntry, PublicKeyInfo};
-
 use super::super::{DidWebvhChangeKeys, DidWebvhLog};
 use super::common::key;
-
-/// The passport keys called by these names: the current one, then the archived ones.
-struct FixedKeys(Vec<&'static str>);
-
-impl KeyBackend for FixedKeys {
-    fn public_key(&self, _: &str) -> Option<PublicKeyInfo> {
-        let current = key(self.0[0]).public_key();
-        Some(PublicKeyInfo::new(&current, false))
-    }
-
-    fn archived_public_keys(&self, _: &str) -> Vec<PublicKeyInfo> {
-        let archived = self.0[1..].iter();
-        let info = |name: &&str| PublicKeyInfo::new(&key(name).public_key(), false);
-        archived.map(info).collect()
-    }
-
-    fn load_key(&self, _: &str) -> anyhow::Result<KeyEntry> {
-        anyhow::bail!("only public keys are asked for")
-    }
-
-    fn list(&self) -> anyhow::Result<Vec<(String, PublicKeyInfo)>> {
-        anyhow::bail!("only public keys are asked for")
-    }
-
-    fn generate_key_with(&self, _: &str, _: KeyAlgorithm) -> anyhow::Result<KeyEntry> {
-        anyhow::bail!("only public keys are asked for")
-    }
-
-    fn rotate(&self, _: &str, _: bool, _: Option<KeyAlgorithm>) -> anyhow::Result<KeyEntry> {
-        anyhow::bail!("only public keys are asked for")
-    }
-}
+use super::maker::FixedKeys;
 
 /// A start, a new passport key, a move and the end.
 pub(super) fn whole_life() -> DidWebvhLog {
