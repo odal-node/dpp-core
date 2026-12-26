@@ -52,9 +52,23 @@ examples:
     fi
     echo "Ran $ran examples."
 
+# What a published crate or a plugin may not hold, beyond what Clippy refuses by itself.
+#
+# - `unsafe`, unless the place allows it and a SAFETY comment says why it is sound;
+# - `todo!` and `unimplemented!`, which panic, and `mem::forget`, which keeps a key in memory;
+# - `let _ =` on a result: the error is handled, logged, or let go with a reason;
+# - a text cut at a byte position, which panics inside a character of several bytes.
+#
+# An exception is an `#[allow(..., reason = "...")]` at the place itself, and one without a
+# reason is refused. Tests are not held to these: they cut what they wrote.
+SHIPPED_LINTS := "-D unsafe_code -D clippy::undocumented_unsafe_blocks -D clippy::todo -D clippy::unimplemented -D clippy::mem_forget -D clippy::let_underscore_must_use -D clippy::string_slice -D clippy::allow_attributes_without_reason"
+
 # Run clippy (all warnings are errors). --all-features for the reason above.
+#
+# The second command holds the published crates, and no test, to SHIPPED_LINTS.
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --workspace --exclude dpp-tests --exclude dpp-benches --lib --all-features -- -D warnings {{SHIPPED_LINTS}}
 
 # Format all code
 fmt:
@@ -304,6 +318,7 @@ lint-plugins prefix=PLUGIN_PREFIX:
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Linting $plugin..."
         (cd "$plugin" && cargo clippy --all-targets -- -D warnings)
+        (cd "$plugin" && cargo clippy --lib -- -D warnings {{SHIPPED_LINTS}})
         ran=$((ran + 1))
     done
     [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/{{prefix}}-*"; exit 1; }

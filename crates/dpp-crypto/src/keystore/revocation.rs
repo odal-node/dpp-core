@@ -62,6 +62,10 @@ impl RevocationCell {
 
     /// Move a live cell to `next`. Any other state is left as it is.
     fn leave_live(&self, next: u8) {
+        #[allow(
+            clippy::let_underscore_must_use,
+            reason = "it fails when the cell is no longer live, which is what is wanted"
+        )]
         let _ = self
             .0
             .compare_exchange(LIVE, next, Ordering::AcqRel, Ordering::Acquire);

@@ -38,7 +38,7 @@ impl SealPort for GhostSeal {
             format: req.sig_format,
             seal_value: format!(
                 "GHOST-SEAL-{}",
-                &req.payload_hash[..8.min(req.payload_hash.len())]
+                req.payload_hash.chars().take(8).collect::<String>()
             ),
             signing_cert_ref: None,
             // Echoed for the same reason `format` is: the ghost exists to catch

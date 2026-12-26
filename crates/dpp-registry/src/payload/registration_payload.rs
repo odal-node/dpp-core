@@ -204,6 +204,10 @@ pub(super) fn check_product_identifier(url: &str) -> Result<(), RegistryValidati
 /// Checks the characters, the scheme and the authority only. Anything a structural check
 /// cannot see — a disallowed domain, a redirect the registry will not follow — is the
 /// registry's to report when it fetches the URL.
+#[allow(
+    clippy::string_slice,
+    reason = "each cut is beside a `]` or a `:` that was found, one byte each"
+)]
 fn upi_url_defect(url: &str) -> Option<&'static str> {
     // No URL holds these. A parser drops or rewrites them, so what is registered and what
     // is fetched would be two addresses.
