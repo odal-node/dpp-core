@@ -35,6 +35,7 @@ protocols. The library implements:
 - IDTA Asset Administration Shell: AAS-shaped output for Industry 4.0 tooling
 - CEN/CENELEC JTC 24: the EU passport data model, tracked as it evolves
 - `did:web`: manufacturer identity over DNS and HTTPS
+- `did:key` and `did:webvh`: a signer without a website, and one whose keys have a signed history
 
 This list does not record which revision of each is cited, its status, or the evidence
 behind the implementation. That is recorded once, in

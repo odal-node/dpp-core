@@ -54,8 +54,11 @@ Before running `cargo release`:
 4. **No `TODO` or `FIXME` in public API docs:** `grep -rn 'TODO\|FIXME' crates/` returns
    nothing in public doc comments.
 5. **Doctests pass:** `just test-doc` (`cargo test --doc --workspace --all-features`).
-6. **READMEs are accurate:** the root README and each crate README match the current API
-   and features.
+6. **The documents are accurate:** every README, `CONTRIBUTING.md`, `SECURITY.md`, `CLAUDE.md`
+   and every page under `docs/` is read against what the release changes, and corrected before
+   the release pull request. `document_references.rs` finds a name, a path or a link that no
+   longer exists. It cannot see a sentence that has become wrong, or a new behaviour that no
+   page mentions.
 7. **Dependencies reviewed:** no new dependency brings a problematic licence. Every
    dependency must be compatible with Apache-2.0.
 8. **Standards re-read.** Re-read every row of

@@ -73,7 +73,7 @@ dpp-core/
       schemas/          versioned JSON Schemas, embedded with include_str!
     dpp-rules/          no_std, zero-dependency cross-field regulatory rules
     dpp-crypto/         Ed25519/ECDSA, AES-GCM, JWS, COSE, JAdES, SD-JWT, encrypted keystore
-    dpp-vc/             W3C VCs, did:web, status lists, LocalIdentityService, JSON-LD
+    dpp-vc/             W3C VCs, did:web, did:key, did:webvh, status lists, LocalIdentityService, JSON-LD
     dpp-digital-link/   GS1 Digital Link parser, link-type negotiation
     dpp-aas/            Asset Administration Shell shells and submodels
     dpp-calc/           EU-methodology calculators (CO2e, repairability)
@@ -182,9 +182,12 @@ output.
 
 ### Lints and formatting
 
-Code passes `cargo clippy --workspace --all-targets --all-features -- -D warnings` and
-`cargo fmt --all --check`. Library code prints nothing: the workspace lints refuse
-`println!`, `eprintln!` and `dbg!` outside tests and examples.
+Code passes `just lint` and `cargo fmt --all --check`. Library code prints nothing: the
+workspace lints refuse `println!`, `eprintln!` and `dbg!` outside tests and examples.
+
+Published crates and plugins are held to more, in `SHIPPED_LINTS` in the `justfile`: no
+`unsafe`, no `todo!`, no error dropped with `let _ =`, no text cut at a byte position. An
+exception is an `#[allow(..., reason = "...")]` at the place itself. Tests are not held to these.
 
 ## 5. Tests
 
@@ -282,7 +285,7 @@ to the change that made it true.
 ## 9. Security practices
 
 - **No hard-coded secrets**, including in tests. Use temporary files with random names.
-- **No `unsafe` code** without a recorded architecture decision.
+- **No `unsafe` code** without a recorded architecture decision. `just lint` refuses it.
 - **No `unwrap()` or `expect()` on library code paths.** Tests and examples may use them.
 - **`cargo audit` passes** in CI.
 

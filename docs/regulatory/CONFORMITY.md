@@ -276,6 +276,9 @@ every served view are your application's job, through the port.
 - **AES-256-GCM:** encryption of private keys at rest, with an Argon2id-derived key.
 - **did:web:** the DID method for operator identification, with a DID document builder
   following W3C DID Core v1.0.
+- **did:key and did:webvh:** a signature made under either can be checked, and a `did:webvh`
+  history can be written. Neither proves who the signer is
+  ([IDENTITY.md](../architecture/IDENTITY.md#the-other-two-methods)), and neither is a W3C standard.
 - **JWS (RFC 7515):** compact serialisation for passport and transfer signatures. Flattened
   JWS JSON Serialization is verified through `verify_jws_with_payload`, which returns the
   authenticated payload; `verify_jws` accepts compact serialisation only.
@@ -320,8 +323,9 @@ oracle suites in their own workflows.
 1. **DID resolution.** `dpp_crypto::jws` verifies a JWS signature under its supported
    algorithm against a public key the caller supplies. Fetching a `did:web` document to
    obtain that key needs an HTTP client, which the library does not have, so your
-   application does it. `dpp_vc::did_web_document_url` gives the URL, and the rules for
-   the fetch are in [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
+   application does it. `dpp_vc::did_web_document_url` gives the URL, `did_webvh_log_url` that
+   of a `did:webvh` history, and the rules for the fetch are in
+   [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,
    failing closed on an index the list cannot answer. A Token Status List, which an SD-JWT VC

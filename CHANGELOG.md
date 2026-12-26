@@ -691,8 +691,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   a submission and carries the task identifier. `RegistryTask` is a task as listed or in
   detail, with `TaskOutcome`, `SubmissionTaskData` and `ProcessingInfo`; `RegistryTaskItem` is
   the evidence for one item, with `ItemOutcome` and `SubmissionItemData`; `Page` is one page of
-  either list. `RegistryTask::succeeded` answers from the business result, not the status, and
-  is `None` where the reply carries none. (#867)
+  either list. `RegistryTask::succeeded` answers from the business result, which a `COMPLETED`
+  status alone does not give, and is `None` where the reply carries none or where the two
+  contradict each other. (#867)
 
 - **`dpp-registry` builds the published submission request.** `SubmissionRequest` is the body
   that registers passports and that corrects registered ones, with `SubmissionItem`,

@@ -30,6 +30,8 @@ connectivity). That belongs to your application.
 | Asset Administration Shell | IDTA | Metamodel 3.0 | `dpp-aas`: submodel mapping |
 | W3C Verifiable Credentials | W3C | Data Model v2.0 | `dpp-vc`: credential issuance and verification |
 | `did:web` | W3C CCG | did:web method specification | `dpp-vc`: DID document builder |
+| `did:key` | W3C CCG | v0.9, a draft | `dpp-vc`: checking who signed |
+| `did:webvh` | Decentralized Identity Foundation | v1.0 | `dpp-vc`: checking who signed, and writing the history of the keys |
 | JSON Schema | json-schema.org | Draft-07 | `dpp-domain`: passport data validation |
 | CEN/CENELEC JTC 24 | CEN/CENELEC | Six EN 182xx:2026 standards cited in the Official Journal; two still drafts | A conformance target, not a source of terms. No clause text is reproduced here |
 

@@ -106,8 +106,10 @@ heading. The scope is a functional area, never `core` or `dpp-core`.
 - Library error types derive with `thiserror`. A few functions in `dpp-crypto` and `dpp-vc`
   still return `anyhow::Result`; new library code uses typed errors.
 - No `unwrap()` or `expect()` on library code paths; propagate `Result`.
-- No `unsafe` unless necessary. Where it is, it needs a recorded architecture decision and
-  a `// SAFETY:` comment stating the invariant.
+- No `unsafe` unless necessary: `just lint` refuses it. An exception needs a recorded
+  architecture decision, an `#[allow(unsafe_code, reason = "...")]` at the place, and a
+  `// SAFETY:` comment stating the invariant.
+- No error dropped with `let _ =`: handle it, log it, or allow it at the place with a reason.
 
 ## Adding a schema
 

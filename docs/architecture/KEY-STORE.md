@@ -24,7 +24,9 @@ systems it takes the permissions of its directory. Beside it lies `<store file>.
 is empty. Leave it there.
 
 A save writes a second file, syncs it and renames it over the first, so a crash leaves the
-old store or the new one and never half of one.
+old store or the new one and never half of one. When the second file has
+served and cannot be removed, the log names it ("could not remove a temporary copy of the key
+store"). Delete that file: it is a copy of your keys, under the passphrase it was written with.
 
 ---
 
