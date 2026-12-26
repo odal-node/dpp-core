@@ -634,6 +634,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Added
 
+- **`dpp_crypto::time_stamp::read_time_stamp_token` says what an RFC 3161 token proves.** It checks the
+  signature, that the certificate is named by what was signed, is for time-stamping alone, with a key
+  for signing, and was valid at the stated time, and that the token is for the given bytes. It returns
+  the time, the policy and the certificate. It does not say that the service can be trusted: that is
+  the caller's to decide, by the certificate. The module is behind a new feature, `time-stamp`, which is
+  off by default and brings `der`, `x509-cert`, `rsa` and `sha1`. (#923, #928)
 - **A battery is asked about a remaining capacity that does not fit its other values.** The lint pack is
   1.3.0. `battery.remaining_capacity_fade_mismatch` compares what is left with what is lost, which
   Annex IV of Regulation (EU) 2023/1542 defines as shares of one amount.

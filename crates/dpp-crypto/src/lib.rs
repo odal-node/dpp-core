@@ -1,10 +1,11 @@
 //! `dpp-crypto` — cryptographic primitives: Ed25519 and ECDSA signing, JWS
-//! compact and flattened verification, `COSE_Sign1`, JAdES construction, and
-//! the encrypted keystore.
+//! compact and flattened verification, `COSE_Sign1`, JAdES construction, RFC 3161
+//! time-stamp tokens, and the encrypted keystore.
 //!
 //! Signing APIs make no network calls. The encrypted [`keystore`] performs local
 //! file I/O, and JAdES timestamp-authority traits are ports for application-owned
-//! implementations. This crate requires OS entropy and does not build for
+//! implementations. Reading time-stamp tokens, in `time_stamp`, is behind the
+//! `time-stamp` feature, which is off by default. This crate requires OS entropy and does not build for
 //! `wasm32-unknown-unknown`.
 //!
 //! Verifiable Credentials, `did:web` documents and status lists are
@@ -21,6 +22,10 @@ pub mod jades;
 pub mod jws;
 pub mod keystore;
 pub mod sd_jwt;
+#[cfg(feature = "time-stamp")]
+pub mod time_stamp;
+#[cfg(feature = "time-stamp")]
+mod x509;
 
 #[cfg(test)]
 mod test_support;

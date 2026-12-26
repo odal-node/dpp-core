@@ -130,7 +130,7 @@ cargo run -p dpp-registry --example registry_identifiers   # EU registry identif
 | Crate | What it does |
 |---|---|
 | [`dpp-domain`](crates/dpp-domain) | Passport data model, port traits, the instrument catalog (which act applies to which product group, from when), per-field disclosure policy, and the versioned JSON Schemas |
-| [`dpp-crypto`](crates/dpp-crypto) | Ed25519 and P-256/P-384/P-521 key management, JWS, COSE_Sign1, JCS, JAdES B-B/B-T/B-LT/B-LTA construction, SD-JWT selective disclosure, and an AES-256-GCM keystore with Argon2id key derivation |
+| [`dpp-crypto`](crates/dpp-crypto) | Ed25519 and P-256/P-384/P-521 key management, JWS, COSE_Sign1, JCS, JAdES B-B/B-T/B-LT/B-LTA construction, RFC 3161 time-stamp tokens, SD-JWT selective disclosure, and an AES-256-GCM keystore with Argon2id key derivation |
 | [`dpp-vc`](crates/dpp-vc) | W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or COSE), SD-JWT VC, `did:web`, `did:key` and `did:webvh` DIDs, Bitstring Status List and Token Status List revocation, and the JSON-LD context |
 | [`dpp-digital-link`](crates/dpp-digital-link) | GS1 Digital Link parsing and building, and link-type negotiation |
 | [`dpp-aas`](crates/dpp-aas) | Asset Administration Shell projection of a passport: shells and per-product-group submodels |

@@ -37,6 +37,7 @@ the property it checks; parser targets must refuse malformed input without panic
 | `element_string_parse` | `ElementString::parse` on scanner bytes, then `to_digital_link`, `build` and `DigitalLink::parse`: the GTIN, batch and serial must survive the round trip | A scanned GS1-128 or DataMatrix symbol |
 | `did_web_url` | `did_web_document_url`, its URL read back by the `url` crate: HTTPS, a domain host, and the host, port and path the DID names | A DID a verifier is asked to resolve |
 | `did_webvh_log` | `DidWebvhHistory::read` and its `resolve_verification_key`, on a DID, a token and a log split at the first two line breaks | A maker's signed history, fetched or copied into a file with a passport |
+| `time_stamp_token` | `read_time_stamp_token` on DER bytes; for the certificates of the seeds, whose keys are not kept, no other time may come out | A time-stamp that comes with a signature or a file |
 
 Every `[[bin]]` in `Cargo.toml` is also listed in the matrix in
 `.github/workflows/fuzz.yml`, which is the only place the targets run.
