@@ -26,10 +26,9 @@ pub(super) struct DataUrl<'a> {
 /// case-sensitive, and an empty media type means `text/plain`. Only the part
 /// before the comma is read.
 pub(super) fn split_data_url(id: &str) -> Option<DataUrl<'_>> {
-    let rest = id
-        .get(..5)
-        .filter(|scheme| scheme.eq_ignore_ascii_case("data:"))
-        .map(|_| &id[5..])?;
+    let (_, rest) = id
+        .split_at_checked("data:".len())
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("data:"))?;
     let (meta, data) = rest.split_once(',')?;
     let mut parameters = meta.split(';');
     let media_type = parameters.next().unwrap_or_default();

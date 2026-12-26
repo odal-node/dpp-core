@@ -24,8 +24,11 @@ pub(crate) fn refuse_non_finite(
 /// The JSON pointer of each `f64` and `f32` in `value` that `wanted` accepts.
 pub(crate) fn numbers(value: &impl Serialize, wanted: &dyn Fn(f64) -> bool) -> Vec<String> {
     let mut found = Vec::new();
-    // The walk refuses nothing. An error is the type's own refusal to be written, which
-    // whoever writes it meets.
+    #[allow(
+        clippy::let_underscore_must_use,
+        reason = "the walk refuses nothing; an error is the type's own refusal to be written, \
+                  which whoever writes it meets"
+    )]
     let _ = value.serialize(Walk {
         at: String::new(),
         wanted,

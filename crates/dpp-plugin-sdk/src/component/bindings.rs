@@ -2,7 +2,13 @@
 //!
 //! Public only because the code `export_plugin!` writes into a plugin's own crate
 //! refers to it. Nothing here is part of this crate's interface.
-#![allow(missing_docs, clippy::all, clippy::pedantic)]
+#![allow(
+    missing_docs,
+    clippy::all,
+    clippy::pedantic,
+    clippy::mem_forget,
+    reason = "`wit_bindgen` writes this code, and forgets memory that goes over to the other side"
+)]
 
 wit_bindgen::generate!({
     path: "wit",
