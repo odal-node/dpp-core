@@ -19,7 +19,7 @@ key. One product group, one plugin, many product categories. See
 |---|---|
 | `product-groups/` | The plugins, one for each product group |
 | `conformance/` | A small host that runs every compiled plugin, with nothing granted, on real documents: `just run-plugins`. It has a workspace of its own, because it needs a WebAssembly runtime and no plugin may depend on one |
-| `examples/` | Example plugins. There is none yet |
+| `examples/` | [Example plugins](examples/README.md), each a complete folder to copy |
 
 ## Build
 
@@ -34,6 +34,9 @@ workspace because they compile to WebAssembly components. Cargo writes the artif
 loads them is up to that host; check its documentation for the file name it expects.
 
 ## Write a plugin
+
+The shortest way is to copy [`examples/example-furniture`](examples/example-furniture), a complete
+plugin with a rule of its own, and to run it with `just try-plugin`.
 
 A plugin implements `DppProductGroupPlugin` from `dpp-plugin-traits` and calls
 `export_plugin!` once, which makes the crate a component that exports the contract. You

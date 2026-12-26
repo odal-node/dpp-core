@@ -24,6 +24,7 @@ updates:
     directories:
       - "/"
       - "/plugins/product-groups/*"
+      - "/plugins/examples/*"
       - "/plugins/conformance"
       - "/fuzz"
     schedule:
