@@ -14,7 +14,7 @@ use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 /// Bindings to the contract, generated from the interface file itself.
 pub mod bindings {
     wasmtime::component::bindgen!({
-        path: "../crates/dpp-plugin-traits/wit",
+        path: "../../crates/dpp-plugin-traits/wit",
         world: "product-group-plugin",
     });
 }
@@ -39,15 +39,15 @@ pub const ANSWER: usize = 256 * 1024;
 
 /// The repository root.
 pub fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The product groups that have a plugin directory, in order.
 pub fn product_groups() -> Vec<String> {
-    let dir = repository().join("plugins");
+    let dir = repository().join("plugins/product-groups");
     let mut groups: Vec<String> = std::fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("reading {}: {e}", dir.display()))
-        .map(|entry| entry.expect("reading an entry of plugins/"))
+        .map(|entry| entry.expect("reading an entry of plugins/product-groups/"))
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
             name.strip_prefix("product-group-").map(str::to_owned)

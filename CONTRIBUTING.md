@@ -82,8 +82,10 @@ dpp-core/
     dpp-vocab/          external vocabulary register, one file per authority
     dpp-tests/          cross-crate integration tests and structural checks (not published)
   benches/              Criterion benchmarks
-  plugins/              11 product group plugins (Wasm components, outside the workspace)
-  plugin-conformance/   runs the compiled plugins as a host does (outside the workspace)
+  plugins/              Wasm plugins, outside the workspace
+    product-groups/     11 product group plugins (Wasm components)
+    conformance/        runs the compiled plugins as a host does (a workspace of its own)
+    examples/           example plugins, none yet
   docs/                 architecture, regulatory and governance documents
 ```
 

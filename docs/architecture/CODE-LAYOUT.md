@@ -175,7 +175,7 @@ is no baseline and no exception: a `src/endpoint.rs` is `src/endpoint/mod.rs` pl
 ### Rule 7: a test lives in a directory named `tests`, and nowhere else
 
 - A test that uses only the crate's public API may live in the crate's own `tests/`
-  directory (`crates/<crate>/tests/`, `plugins/<plugin>/tests/`).
+  directory (`crates/<crate>/tests/`, `plugins/product-groups/<plugin>/tests/`).
 - A test that needs a private item lives in the `tests/` directory of the module it
   tests, `src/<module>/tests/`. The module declares it once, `#[cfg(test)] mod tests;`;
   for `lib.rs` or `main.rs` the crate root's tests are `src/tests/`. `tests/mod.rs` is a
@@ -495,9 +495,9 @@ go red, revert. A check nobody has watched fail may not be wired up at all.
 
 ## 6. Scope
 
-§2's rules govern `crates/*/src/` and `plugins/*/src/`. §1's tiers are those of `dpp-domain`,
+§2's rules govern `crates/*/src/` and the `src/` of every crate below `plugins/`. §1's tiers are those of `dpp-domain`,
 the crate that grew a cycle. Rule 13 reaches further, because it is about directory
-names rather than code: it also governs `crates/`, `plugins/` and the data directories
+names rather than code: it also governs `crates/`, `plugins/` with what is in it, and the data directories
 beside them. Rule 7's naming check reaches the crate-level `tests/` directories as well,
 since a `_tests` file is as redundant there as under `src/`; rule 4 does not.
 

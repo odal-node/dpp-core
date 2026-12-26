@@ -174,7 +174,7 @@ repository and assert in a test that it equals `dpp_plugin_traits::WIT`. Give th
 nothing to link: a plugin that needs something then fails to start, even if the check above
 was forgotten.
 
-[`plugin-conformance/`](../../plugin-conformance) is such a host, as small as the contract
+[`plugins/conformance/`](../../plugins/conformance) is such a host, as small as the contract
 allows.
 
 ---
@@ -230,8 +230,8 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
 
 ## 5. Writing a new plugin
 
-1. Create `plugins/product-group-<name>/` with a copy of
-   `plugins/product-group-battery/Cargo.toml` (it inherits version, edition, licence and
+1. Create `plugins/product-groups/product-group-<name>/` with a copy of
+   `plugins/product-groups/product-group-battery/Cargo.toml` (it inherits version, edition, licence and
    dependencies from the plugin workspace), and add the directory to `members` in
    `plugins/Cargo.toml`.
 2. Define a unit struct, implement `DppProductGroupPlugin` (`plugin_identity`,

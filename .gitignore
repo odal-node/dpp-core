@@ -26,11 +26,9 @@ secrets/
 # The product-group plugins are excluded from the main workspace (different toolchain
 # target) and form their own workspace at plugins/Cargo.toml, with its own
 # shared target dir. /target/ above only anchors to the repo root, so it's
-# listed explicitly; the second pattern catches any pre-restructuring
-# per-member target dirs left over locally.
+# listed explicitly, and so is the one of the program that runs the plugins.
 plugins/target/
-plugins/*/target/
-plugin-conformance/target/
+plugins/conformance/target/
 **/*.rs.bak
 
 # `Cargo.lock` is deliberately NOT ignored. The old "libraries don't commit a
@@ -49,14 +47,7 @@ plugin-conformance/target/
 # rather than happening implicitly on every build.
 #
 # Four lockfiles are tracked, one per workspace: the root, `plugins/` (the
-# product-group crates share a workspace), `fuzz/` and `plugin-conformance/`.
-#
-# The per-plugin `plugins/*/Cargo.lock` files are **not** among them. They are
-# leftovers from before those crates shared a workspace and no longer govern
-# anything — `plugins/Cargo.lock` does. They are left on disk rather than
-# deleted here, since removing them is not this change's business, but
-# committing them would enshrine ten dead files as though they were policy.
-plugins/*/Cargo.lock
+# product-group crates share a workspace), `fuzz/` and `plugins/conformance/`.
 
 # -----------------------------------------------------------------------------
 # EDITOR & OS

@@ -13,19 +13,19 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-dpp-plugin-traits = { path = "../crates/dpp-plugin-traits" }
+dpp-plugin-traits = { path = "../../crates/dpp-plugin-traits" }
 # The long-term line, which gets security fixes for two years. Any other gets them for two
 # months. Every twelfth version is one: 48 until August 2028, and 60 from August 2027.
 wasmtime = { version = "48.0.12", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
 
 [dev-dependencies]
 # The check a first publish has to pass, which the battery plugin speaks about.
-dpp-domain = { path = "../crates/dpp-domain" }
+dpp-domain = { path = "../../crates/dpp-domain" }
 # What the example does with a passport after a plugin assessed it: a label, a signature and
 # an export. The feature is the key store that writes nothing.
-dpp-aas = { path = "../crates/dpp-aas" }
-dpp-crypto = { path = "../crates/dpp-crypto", features = ["test-utils"] }
-dpp-digital-link = { path = "../crates/dpp-digital-link" }
+dpp-aas = { path = "../../crates/dpp-aas" }
+dpp-crypto = { path = "../../crates/dpp-crypto", features = ["test-utils"] }
+dpp-digital-link = { path = "../../crates/dpp-digital-link" }
 serde_json = "1.0.157"
 
 # The runtime compiles every plugin, which is slow in an unoptimised build.

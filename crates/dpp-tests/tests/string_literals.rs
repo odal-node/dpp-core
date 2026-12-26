@@ -40,7 +40,12 @@ fn workspace_root() -> PathBuf {
 fn scanned_dirs() -> Vec<PathBuf> {
     let root = workspace_root();
     let mut dirs = Vec::new();
-    for (group, subdirs) in [("crates", &["src", "tests"][..]), ("plugins", &["src"][..])] {
+    for (group, subdirs) in [
+        ("crates", &["src", "tests"][..]),
+        ("plugins", &["src"][..]),
+        ("plugins/product-groups", &["src"][..]),
+        ("plugins/examples", &["src"][..]),
+    ] {
         let Ok(entries) = fs::read_dir(root.join(group)) else {
             continue;
         };

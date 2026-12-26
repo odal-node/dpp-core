@@ -63,7 +63,12 @@ fn workspace_root() -> PathBuf {
 fn governed_src_dirs() -> Vec<PathBuf> {
     let root = workspace_root();
     let mut dirs = Vec::new();
-    for group in ["crates", "plugins"] {
+    for group in [
+        "crates",
+        "plugins",
+        "plugins/product-groups",
+        "plugins/examples",
+    ] {
         let Ok(entries) = fs::read_dir(root.join(group)) else {
             continue;
         };
@@ -511,7 +516,12 @@ fn tests_dirs() -> Vec<PathBuf> {
 
     let root = workspace_root();
     let mut dirs = Vec::new();
-    for group in ["crates", "plugins"] {
+    for group in [
+        "crates",
+        "plugins",
+        "plugins/product-groups",
+        "plugins/examples",
+    ] {
         let Ok(entries) = fs::read_dir(root.join(group)) else {
             continue;
         };
@@ -942,7 +952,12 @@ fn misplaced_hyphens() -> Found {
         }
     }
 
-    for group in ["crates", "plugins"] {
+    for group in [
+        "crates",
+        "plugins",
+        "plugins/product-groups",
+        "plugins/examples",
+    ] {
         let Ok(entries) = fs::read_dir(root.join(group)) else {
             continue;
         };

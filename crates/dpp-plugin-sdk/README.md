@@ -104,7 +104,7 @@ applies the same check to the scheme 1 branch. An unrecognised scheme is refused
 because an unmapped scheme string is where an invented identifier would otherwise pass
 unexamined.
 
-[`plugins/product-group-battery`](https://github.com/odal-node/dpp-core/tree/main/plugins/product-group-battery)
+[`plugins/product-groups/product-group-battery`](https://github.com/odal-node/dpp-core/tree/main/plugins/product-groups/product-group-battery)
 is the reference implementation. Read it before you write a new plugin.
 
 ## Relationship to other crates

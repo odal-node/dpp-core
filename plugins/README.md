@@ -13,6 +13,14 @@ data inside the product group that a plugin may branch on; it is **never** a dis
 key. One product group, one plugin, many product categories. See
 `docs/architecture/DATA-MODEL.md` §3.4.
 
+## What is where
+
+| Directory | Holds |
+|---|---|
+| `product-groups/` | The plugins, one for each product group |
+| `conformance/` | A small host that runs every compiled plugin, with nothing granted, on real documents: `just run-plugins`. It has a workspace of its own, because it needs a WebAssembly runtime and no plugin may depend on one |
+| `examples/` | Example plugins. There is none yet |
+
 ## Build
 
 ```bash
@@ -57,7 +65,7 @@ figure no law limits, a law that applies later, or an exemption the data does no
 person should look at is then a warning. Data that cannot be true is refused in `validate_input`
 and is no verdict.
 
-**Inside this repository:** add `plugins/product-group-<name>/`, copy
+**Inside this repository:** add `plugins/product-groups/product-group-<name>/`, copy
 `product-group-battery/Cargo.toml` (it inherits version, edition, licence and
 dependencies from the plugin workspace), and add the directory to `members` in
 `plugins/Cargo.toml`. If the product group is new, add its manifest and its first schema

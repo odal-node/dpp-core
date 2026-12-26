@@ -25,11 +25,11 @@
 //!
 //! The upper bound is held here. The lower bound has to be a version that exists;
 //! whether the plugin accepts that version is a question only running it answers, which
-//! `plugin-conformance/` does.
+//! `plugins/conformance/` does.
 //!
 //! # Why the source is read as text
 //!
-//! `plugins/*` are excluded from the workspace — `exclude = ["plugins/*"]` —
+//! The plugins are excluded from the workspace — `exclude = ["plugins/*"]` —
 //! so this crate cannot call `schema_version_range()`. It reads the literal out
 //! of the source instead, the same way `gtin_enforcement.rs` reads payload
 //! field declarations.
@@ -120,14 +120,14 @@ fn fmt(v: (u64, u64, u64)) -> String {
 #[test]
 fn every_plugin_declares_the_schema_versions_its_group_ships() {
     let root = workspace_root();
-    let plugins_dir = root.join("plugins");
+    let plugins_dir = root.join("plugins/product-groups");
 
     let mut checked = 0usize;
     let mut problems: Vec<String> = Vec::new();
 
-    let entries = fs::read_dir(&plugins_dir).expect("plugins/ must be readable");
+    let entries = fs::read_dir(&plugins_dir).expect("plugins/product-groups/ must be readable");
     let mut dirs: Vec<PathBuf> = entries
-        .map(|e| e.expect("reading an entry of plugins/"))
+        .map(|e| e.expect("reading an entry of plugins/product-groups/"))
         .map(|e| e.path())
         .filter(|p| {
             p.is_dir()
@@ -223,9 +223,9 @@ fn a_product_group_without_a_plugin_is_one_someone_chose() {
         .filter_map(|e| e.file_name().to_str().map(str::to_owned))
         .collect();
 
-    let plugin_groups: BTreeSet<String> = fs::read_dir(root.join("plugins"))
-        .expect("plugins/ must be readable")
-        .map(|e| e.expect("reading an entry of plugins/"))
+    let plugin_groups: BTreeSet<String> = fs::read_dir(root.join("plugins/product-groups"))
+        .expect("plugins/product-groups/ must be readable")
+        .map(|e| e.expect("reading an entry of plugins/product-groups/"))
         .filter(|e| e.path().is_dir())
         .filter_map(|e| {
             e.file_name()

@@ -204,7 +204,7 @@ dpp-calc          — EU-methodology calculators (CO2e cradle-to-gate, EN 45554 
 dpp-tests         — cross-crate integration tests (textile E2E, transfer of responsibility, audience gatekeeping, schema conformity)
 ```
 
-Product group plugins (`plugins/product-group-*`) are standalone Rust crates compiled to WebAssembly components (`wasm32-unknown-unknown`, linked with `wasm-component-ld`), excluded from the workspace. A plugin imports nothing. Each implements `DppProductGroupPlugin` and calls `export_plugin!` once; **`product-group-battery` is the reference implementation**. A host runs `check_contract` on the component before any of its code runs. See `docs/architecture/PLUGIN-HOST.md`.
+Product group plugins (`plugins/product-groups/product-group-*`) are standalone Rust crates compiled to WebAssembly components (`wasm32-unknown-unknown`, linked with `wasm-component-ld`), excluded from the workspace. A plugin imports nothing. Each implements `DppProductGroupPlugin` and calls `export_plugin!` once; **`product-group-battery` is the reference implementation**. A host runs `check_contract` on the component before any of its code runs. See `docs/architecture/PLUGIN-HOST.md`.
 
 ## Build and Development Commands
 

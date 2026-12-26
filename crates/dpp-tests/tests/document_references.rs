@@ -49,7 +49,6 @@ const TOP_LEVEL: &[&str] = &[
     "crates/",
     "docs/",
     "fuzz/",
-    "plugin-conformance/",
     "plugins/",
     "scripts/",
 ];

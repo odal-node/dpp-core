@@ -2,20 +2,23 @@
 # parent dpp-core workspace (excluded there via `exclude = ["plugins/*"]`)
 # because these compile to WebAssembly components via
 # `just build-plugins` / `just build-plugin <name>`.
+#
+# `conformance/` is in this directory and is no member. It runs the compiled
+# plugins, and the WebAssembly runtime it needs is nothing a plugin may depend on.
 [workspace]
 resolver = "2"
 members = [
-    "product-group-aluminium",
-    "product-group-battery",
-    "product-group-construction",
-    "product-group-detergent",
-    "product-group-electronics",
-    "product-group-furniture",
-    "product-group-mattress",
-    "product-group-steel",
-    "product-group-textile",
-    "product-group-toy",
-    "product-group-tyre",
+    "product-groups/product-group-aluminium",
+    "product-groups/product-group-battery",
+    "product-groups/product-group-construction",
+    "product-groups/product-group-detergent",
+    "product-groups/product-group-electronics",
+    "product-groups/product-group-furniture",
+    "product-groups/product-group-mattress",
+    "product-groups/product-group-steel",
+    "product-groups/product-group-textile",
+    "product-groups/product-group-toy",
+    "product-groups/product-group-tyre",
 ]
 
 [workspace.package]

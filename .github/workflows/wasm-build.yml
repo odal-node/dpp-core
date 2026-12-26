@@ -23,7 +23,6 @@ on:
       - "crates/dpp-aas/**"
       - "crates/dpp-vocab/**"
       - "plugins/**"
-      - "plugin-conformance/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".cargo/**"
@@ -98,7 +97,7 @@ jobs:
           key: wasm-plugins
           workspaces: |
             plugins
-            plugin-conformance
+            plugins/conformance
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Discovered rather than listed. The ten steps that used to stand here
@@ -109,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           built=0
-          for plugin in plugins/product-group-*; do
+          for plugin in plugins/product-groups/product-group-*; do
             [ -f "$plugin/Cargo.toml" ] || continue
             echo "::group::$plugin"
             bash scripts/build-plugin.sh "$plugin"
@@ -118,13 +117,13 @@ jobs:
           done
           # A glob that matches nothing would leave this job green having built
           # nothing at all, which is the failure this step replaced.
-          [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-group-*"; exit 1; }
+          [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/product-group-*"; exit 1; }
           echo "Built $built plugins."
 
       # The plugins' own tests call their Rust code. This runs what is shipped: each
       # component, in a runtime, with nothing granted.
       - name: Run every compiled plugin
-        working-directory: plugin-conformance
+        working-directory: plugins/conformance
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
