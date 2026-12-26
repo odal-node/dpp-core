@@ -8,6 +8,7 @@ pub(crate) const SEQUENCE: u8 = 0x30;
 pub(crate) const SET: u8 = 0x31;
 pub(crate) const OCTETS: u8 = 0x04;
 pub(crate) const INTEGER: u8 = 0x02;
+pub(crate) const BITS: u8 = 0x03;
 
 pub(crate) const SHA_256: &str = "2.16.840.1.101.3.4.2.1";
 pub(crate) const ECDSA_SHA_256: &str = "1.2.840.10045.4.3.2";

@@ -32,7 +32,8 @@ pub(super) const TIME_STAMPING: ObjectIdentifier =
 /// 5. The hash in the token is the one of `stamped`.
 ///
 /// SHA-256, SHA-384 and SHA-512 are supported, with RSA (PKCS #1 v1.5 and PSS) and ECDSA on
-/// P-256, P-384 and P-521. The accuracy a service states is not returned.
+/// P-256, P-384 and P-521, whose keys have to be uncompressed. The accuracy a service states is not
+/// returned.
 ///
 /// **A statement is not a trusted time.** See the [module](super).
 ///

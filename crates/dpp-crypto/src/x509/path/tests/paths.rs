@@ -70,6 +70,19 @@ fn what_is_in_a_token_takes_no_try_from_the_caller() {
     assert!(search_in(&service, &[], &more, &[&top]).is_ok());
 }
 
+/// A caller who puts several trusted lists together can have one certificate many times. It is
+/// tried once, and does not take the place of the next.
+#[test]
+fn an_anchor_that_is_named_often_is_one_anchor() {
+    let top = root("Top", |_| {});
+    let namesake = root("Top", |_| {});
+    let service = top.service(|_| {});
+    let mut anchors = vec![&namesake; 100];
+    anchors.push(&top);
+    let path = search(&service, &[], &anchors).expect("a path");
+    assert_eq!(path.certificates()[1], top.certificate);
+}
+
 #[test]
 fn an_issuer_may_state_a_limit_that_fits() {
     let top = root("Top", |params| {

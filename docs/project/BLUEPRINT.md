@@ -32,6 +32,7 @@ protocols. The library implements:
   a decentralised identifier (DID), with GS1 Digital Link parsing and QR resolution
 - W3C Verifiable Credentials: access control and manufacturer identity
 - ETSI TS 119 182-1 JAdES baseline signature construction (B-B, B-T, B-LT and B-LTA)
+- RFC 3161 time-stamp tokens: whether the time in one holds
 - IDTA Asset Administration Shell: AAS-shaped output for Industry 4.0 tooling
 - CEN/CENELEC JTC 24: the EU passport data model, tracked as it evolves
 - `did:web`: manufacturer identity over DNS and HTTPS

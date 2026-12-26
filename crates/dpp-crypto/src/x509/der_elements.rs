@@ -82,6 +82,14 @@ impl<'a> Element<'a> {
         let parts = self.inside(Tag::Sequence, WHAT)?;
         parts.first().ok_or_else(|| malformed(WHAT))?.read()
     }
+
+    /// The octets of a `BIT STRING` that has no loose bits.
+    pub(crate) fn whole_bits(&self, what: &str) -> Result<&'a [u8], X509Error> {
+        match (self.tag, self.value) {
+            (Tag::BitString, [0, octets @ ..]) => Ok(octets),
+            _ => Err(malformed(what)),
+        }
+    }
 }
 
 /// Refuse a list of extensions with one that is critical. Nothing that calls this knows any.

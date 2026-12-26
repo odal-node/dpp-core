@@ -5,6 +5,7 @@ pub(crate) mod certificate;
 pub(crate) mod der_elements;
 mod error;
 pub(crate) mod path;
+pub(crate) mod revocation;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]

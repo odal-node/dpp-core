@@ -273,8 +273,9 @@ every served view are your application's job, through the port.
 - **JAdES construction:** the crate assembles ETSI TS 119 182-1 B-B, B-T, B-LT and B-LTA
   signatures. TSA access and validation evidence are caller supplied; DSS recognition of
   a baseline level does not establish trust, qualification or complete validation.
-- **Time-stamps (RFC 3161):** `dpp_crypto::time_stamp` says what a token proves, up to the
-  certificate of the service. It does not say whether the service is qualified.
+- **Time-stamps (RFC 3161):** `dpp_crypto::time_stamp` says whether the time in a token holds,
+  with trust anchors and revocation data from the caller. It does not say whether the service is
+  qualified, and it reads no trusted list.
 - **AES-256-GCM:** encryption of private keys at rest, with an Argon2id-derived key.
 - **did:web:** the DID method for operator identification, with a DID document builder
   following W3C DID Core v1.0.

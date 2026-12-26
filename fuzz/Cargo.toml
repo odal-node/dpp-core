@@ -225,3 +225,10 @@ path = "fuzz_targets/time_stamp_token.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "time_stamp_revocation"
+path = "fuzz_targets/time_stamp_revocation.rs"
+test = false
+doc = false
+bench = false

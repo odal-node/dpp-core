@@ -136,6 +136,17 @@ impl<'a> GivenCertificate<'a> {
         self.read.tbs_certificate().issuer()
     }
 
+    pub(crate) fn has_extension(&self, id: ObjectIdentifier) -> bool {
+        let mut extensions = self.extensions().iter();
+        extensions.any(|extension| extension.extn_id == id)
+    }
+
+    /// Whether it says that it may issue certificates.
+    pub(crate) fn is_for_issuing(&self) -> Result<bool, X509Error> {
+        let constraints = self.extension::<BasicConstraints>()?;
+        Ok(constraints.is_some_and(|constraints| constraints.ca))
+    }
+
     pub(crate) fn extension<'e, T>(&'e self) -> Result<Option<T>, X509Error>
     where
         T: Decode<'e, Error = der::Error> + AssociatedOid,
