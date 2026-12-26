@@ -16,8 +16,8 @@ Pure Rust, with no I/O beyond the keystore file. It does not build for
 
 **This crate has no workspace dependencies.** Verifiable Credentials, `did:web`
 documents and status lists are in [`dpp-vc`](../dpp-vc); the per-field disclosure
-policy is `dpp_domain::access`. What remains here is primitives, and none of them needs
-a domain type.
+policy is `dpp_domain::access`. What remains here signs and checks what was signed, and none of
+it needs a domain type.
 
 ## When to use this crate
 
@@ -42,6 +42,11 @@ a domain type.
   imprint. Callers can select clear-JSON incorporation, which canonicalizes each component
   with RFC 8785. The builder performs no I/O and does not decide whether evidence is complete
   or trusted.
+- You need to know what an RFC 3161 time-stamp token proves. `time_stamp::read_time_stamp_token`
+  checks its signature, the purpose and validity of its certificate, and that it is for your
+  bytes, and returns the time and the certificate. Whether to trust that service is yours to
+  decide. The module is behind the `time-stamp` feature, which is off by default and brings
+  `der`, `x509-cert`, `rsa` and `sha1`.
 - You need **selective disclosure** over a JSON payload: claim values replaced with
   salted hashes, so a holder can reveal a subset later. The `sd_jwt` module implements
   the mechanism of IETF RFC 9901. Which claims are sensitive is `dpp-domain`'s question,
@@ -102,7 +107,7 @@ checks it: that a `sigTst` was issued before the signing certificate expired or 
 certificate and status value needed to validate the signature, its counter-signatures and
 earlier time-stamps is in the signature before an `arcTst` is added (m).
 
-The crate does not parse or validate certificates, select trust anchors, check revocation
+`jades` does not parse or validate certificates, select trust anchors, check revocation
 status, or establish that supplied B-LT evidence is complete. DSS tests recognize expected
 baseline levels, including renewed B-LTA, and reject selected corrupted timestamp inputs, but
 self-signed fixtures do not establish trust, qualified status, or complete AdES validation.
