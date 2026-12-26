@@ -67,6 +67,10 @@ impl ElementString {
     ///   `req=` rule from the dictionary is not satisfied.
     /// - [`DigitalLinkError::MutuallyExclusiveApplicationIdentifiers`] when an
     ///   `ex=` rule from the dictionary is broken.
+    #[allow(
+        clippy::string_slice,
+        reason = "the AI starts the text it is cut from, and the length of its value is one that `find` or `byte_len_of_chars` gave"
+    )]
     pub fn parse(input: &str) -> Result<Self, DigitalLinkError> {
         let (symbology, mut rest) = split_symbology(input);
         let mut out = ElementString {
@@ -239,10 +243,9 @@ fn byte_len_of_chars(text: &str, chars: usize) -> Option<usize> {
 
 /// Split a leading symbology identifier (`]` plus two characters) from the data.
 fn split_symbology(input: &str) -> (Option<&str>, &str) {
-    if input.starts_with(']') && input.len() >= 3 && input.is_char_boundary(3) {
-        (Some(&input[..3]), &input[3..])
-    } else {
-        (None, input)
+    match input.split_at_checked(3) {
+        Some((symbology, data)) if symbology.starts_with(']') => (Some(symbology), data),
+        _ => (None, input),
     }
 }
 
