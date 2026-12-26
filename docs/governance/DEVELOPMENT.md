@@ -58,7 +58,7 @@ Individual steps:
 | Command | What it does |
 |---|---|
 | `just fmt` | Format all code with `rustfmt` |
-| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
+| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings`, then the published crates alone against `SHIPPED_LINTS` (in the `justfile`) |
 | `just test` | `cargo nextest run --workspace --all-features` |
 | `just audit` | Check dependencies for known vulnerabilities |
 

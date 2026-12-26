@@ -159,6 +159,27 @@ fn what_the_method_allows_is_accepted() {
     }
 }
 
+#[test]
+fn host_length_accepts_253_octets_and_rejects_254() {
+    let host = format!(
+        "{}.{}.{}.{}",
+        "a".repeat(63),
+        "b".repeat(63),
+        "c".repeat(63),
+        "d".repeat(61)
+    );
+    assert_eq!(host.len(), 253);
+
+    assert_eq!(
+        did_web_document_url(&format!("did:web:{host}")),
+        Ok(format!("https://{host}/.well-known/did.json"))
+    );
+    assert_eq!(
+        refused(&format!("did:web:{host}e")),
+        DidWebUrlError::InvalidHost
+    );
+}
+
 fn refused(did: &str) -> DidWebUrlError {
     did_web_document_url(did).expect_err(did)
 }

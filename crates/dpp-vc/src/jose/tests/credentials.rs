@@ -127,6 +127,23 @@ fn every_envelope_is_listed_with_its_index_media_type_and_kid() {
     );
 }
 
+#[test]
+fn unverified_envelope_debug_shows_safe_metadata_without_credential_data() {
+    let (holder, issuer) = (holder(), issuer());
+    let token = sign_credential(&credential(), &issuer, KID, &[]).expect("signs");
+    let verified = present(&holder, vec![envelope(&token)]).expect("verifies presentation");
+    let debug = format!("{:?}", verified.envelopes()[0]);
+
+    assert!(debug.contains("UnverifiedEnvelope"));
+    assert!(debug.contains("index: 0"));
+    assert!(debug.contains("media_type: \"application/vc+jwt\""));
+    assert!(debug.contains(&format!("kid: Some(\"{KID}\")")));
+    assert!(
+        !debug.contains(&token),
+        "Debug must not expose the credential token"
+    );
+}
+
 /// `verify_presentation` checks the shape of an envelope and nothing inside it, so a
 /// credential that would fail is listed, and fails only when it is verified.
 #[test]

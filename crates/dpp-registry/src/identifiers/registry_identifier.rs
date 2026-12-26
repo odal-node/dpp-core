@@ -360,8 +360,8 @@ fn has_country_prefix(s: &str, max_body: usize) -> bool {
         && b[0].is_ascii_uppercase()
         && b[1].is_ascii_uppercase()
         && (s.len() - 2) <= max_body
-        && s[2..]
-            .bytes()
+        && b[2..]
+            .iter()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
