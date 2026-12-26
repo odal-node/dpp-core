@@ -50,6 +50,7 @@ just check
 | `just fmt` | `cargo fmt --all` |
 | `just build-plugins` | Build every product group plugin as a WebAssembly component |
 | `just run-plugins` | Build every plugin, then run each compiled component as a host does, with nothing granted |
+| `just try-plugin <plugin> <data>` | Run one compiled plugin on the data of one product and show what it answers |
 | `just demo [group]` | Take one passport of every product group, or of the one named, from its data to a signed public view, and show each step |
 | `just wasm-build` | Cross-compile the crates that must stay wasm-safe |
 | `just schema-changes` | Regenerate `docs/architecture/SCHEMA-CHANGES.md` from the schemas |
@@ -85,7 +86,7 @@ dpp-core/
   plugins/              Wasm plugins, outside the workspace
     product-groups/     11 product group plugins (Wasm components)
     conformance/        runs the compiled plugins as a host does (a workspace of its own)
-    examples/           example plugins, none yet
+    examples/           example plugins to copy
   docs/                 architecture, regulatory and governance documents
 ```
 

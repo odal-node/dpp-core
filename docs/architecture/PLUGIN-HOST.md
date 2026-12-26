@@ -230,6 +230,9 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
 
 ## 5. Writing a new plugin
 
+[`plugins/examples/example-furniture`](../../plugins/examples/example-furniture) is a complete plugin
+to copy, and its README says what to change. For a plugin in this repository:
+
 1. Create `plugins/product-groups/product-group-<name>/` with a copy of
    `plugins/product-groups/product-group-battery/Cargo.toml` (it inherits version, edition, licence and
    dependencies from the plugin workspace), and add the directory to `members` in
@@ -248,6 +251,12 @@ profile strips symbols and optimises for size; aim for under 2 MB per plugin.
    and gives it the frozen documents of every schema version, and one that states every field.
    A plugin that asks for something, serves another product group than its name says, declares
    versions it does not accept, or misreads an optional field fails there.
+
+To see what one compiled plugin answers, yours included, give it the data of a product:
+
+```bash
+just try-plugin <plugin.wasm> <data.json> [YYYY-MM-DD]
+```
 
 The plugin receives the product group data parsed from JSON, validates the regulatory
 fields, runs the compliance calculations, and returns a `PluginResult`. It is deterministic:

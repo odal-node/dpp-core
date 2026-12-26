@@ -120,6 +120,15 @@ jobs:
           [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/product-group-*"; exit 1; }
           echo "Built $built plugins."
 
+      # A step of its own, so that an example never counts as one of the plugins above.
+      # Without a match, the first command fails on the pattern itself.
+      - name: Build the example plugins
+        run: |
+          set -euo pipefail
+          for plugin in plugins/examples/example-*; do
+            bash scripts/build-plugin.sh "$plugin"
+          done
+
       # The plugins' own tests call their Rust code. This runs what is shipped: each
       # component, in a runtime, with nothing granted.
       - name: Run every compiled plugin
@@ -130,3 +139,6 @@ jobs:
           cargo test --locked
           # Mirrors `just run-plugins`: `just demo` has to keep working.
           cargo run --locked --quiet --example every_product_group > /dev/null
+          cargo run --locked --quiet --example one_plugin -- \
+            ../target/wasm32-unknown-unknown/release/example_furniture.wasm \
+            ../examples/example-furniture/chair.json > /dev/null

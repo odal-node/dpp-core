@@ -1,7 +1,12 @@
 # Example plugins
 
-There is none yet. This directory is for plugins that show how to write one, and that no
-host runs in earnest.
+Each folder is a complete plugin that shows one thing and can be copied. No host runs them in
+earnest. They are built, tested and run with the other plugins, so they keep working.
 
-Until then, read [`product-group-battery`](../product-groups/product-group-battery), the
-reference implementation, and "Write a plugin" in [the README of this workspace](../README.md).
+| Example | Shows |
+|---|---|
+| [`example-furniture`](example-furniture) | A first plugin: who it is, what it refuses, and a rule of your own |
+
+The folder of an example starts with `example-`, and so does its crate. A new one goes into
+`members` in [`plugins/Cargo.toml`](../Cargo.toml), and gets a test in
+[`plugins/conformance/tests/example_plugins.rs`](../conformance/tests/example_plugins.rs).

@@ -263,7 +263,7 @@ test-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/product-groups/{{prefix}}-*; do
+    for plugin in plugins/*/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Testing $plugin..."
         (cd "$plugin" && cargo test --quiet)
@@ -274,7 +274,7 @@ test-plugins prefix=PLUGIN_PREFIX:
     # is not hypothetical: these directories were once `plugins/sector-*`, and
     # the CI job that globbed them went silently green at the rename. That job
     # gained this guard; this recipe, which is what `just check` runs, did not.
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/*/{{prefix}}-*"; exit 1; }
     echo "All $ran plugin test suites passed."
 
 # Formatting and lint for the product-group plugins.
@@ -288,25 +288,25 @@ fmt-check-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/product-groups/{{prefix}}-*; do
+    for plugin in plugins/*/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         (cd "$plugin" && cargo fmt --check)
         ran=$((ran + 1))
     done
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/*/{{prefix}}-*"; exit 1; }
     echo "$ran plugin crates formatted correctly."
 
 lint-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
     ran=0
-    for plugin in plugins/product-groups/{{prefix}}-*; do
+    for plugin in plugins/*/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Linting $plugin..."
         (cd "$plugin" && cargo clippy --all-targets -- -D warnings)
         ran=$((ran + 1))
     done
-    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
+    [ "$ran" -gt 0 ] || { echo "ERROR: no plugins matched plugins/*/{{prefix}}-*"; exit 1; }
     echo "$ran plugin crates linted clean."
 
 # Format the plugins in place — the counterpart to `just fmt` for the crates
@@ -314,7 +314,7 @@ lint-plugins prefix=PLUGIN_PREFIX:
 fmt-plugins prefix=PLUGIN_PREFIX:
     #!/usr/bin/env bash
     set -euo pipefail
-    for plugin in plugins/product-groups/{{prefix}}-*; do
+    for plugin in plugins/*/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         (cd "$plugin" && cargo fmt)
     done
@@ -469,7 +469,7 @@ jades-oracle:
 # The private-material scan is deliberately absent: it was removed pending a
 # redesign, so nothing here checks for a leak into this public repository.
 # `check-tree` runs last so it only records the tree when every other gate passed.
-check: fmt-check lint fmt-check-plugins lint-plugins test test-doc examples test-plugins plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
+check: fmt-check lint fmt-check-plugins (fmt-check-plugins "example") lint-plugins (lint-plugins "example") test test-doc examples test-plugins (test-plugins "example") plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
 
 # `check` is a subset of CI: it never cross-compiles, so the two WASM jobs and
 # the orphaned-tests guard can fail in CI on a change that passed locally. That
@@ -540,13 +540,13 @@ build-plugins prefix=PLUGIN_PREFIX:
     # eleventh plugin would have been tested and linted here and never built,
     # which is the drift a hand-maintained list always ends in.
     built=0
-    for plugin in plugins/product-groups/{{prefix}}-*; do
+    for plugin in plugins/*/{{prefix}}-*; do
         [ -f "$plugin/Cargo.toml" ] || continue
         echo "Building $plugin..."
         bash scripts/build-plugin.sh "$plugin"
         built=$((built + 1))
     done
-    [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/{{prefix}}-*"; exit 1; }
+    [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/*/{{prefix}}-*"; exit 1; }
     echo "All $built plugins built."
 
 # Run every compiled plugin the way a host does: in a WebAssembly runtime, with nothing
@@ -555,11 +555,18 @@ build-plugins prefix=PLUGIN_PREFIX:
 # `test-plugins` calls the Rust code on this machine. Nothing else runs what is shipped,
 # the component. Not part of `check`, because a cold build of the runtime takes minutes;
 # `ci` and the plugin job in CI run it.
-run-plugins: build-plugins
+run-plugins: build-plugins (build-plugins "example")
     cd plugins/conformance && cargo fmt --check
     cd plugins/conformance && cargo clippy --locked --all-targets -- -D warnings
     cd plugins/conformance && cargo test --locked
     cd plugins/conformance && cargo run --locked --quiet --example every_product_group > /dev/null
+    just try-plugin plugins/target/wasm32-unknown-unknown/release/example_furniture.wasm plugins/examples/example-furniture/chair.json > /dev/null
+
+# Run one compiled plugin on the data of one product and show what it answers. The plugin can
+# be yours, from any folder. The date is the day the product was placed on the market.
+# Usage: just try-plugin <plugin.wasm> <data.json> [YYYY-MM-DD]
+try-plugin FILE DATA PLACED="":
+    @cargo run --locked --quiet --manifest-path plugins/conformance/Cargo.toml --example one_plugin -- {{quote(FILE)}} {{quote(DATA)}} {{quote(PLACED)}}
 
 # Take one passport of every product group the whole way and show it: assessed by its
 # compiled plugin, labelled, published, signed and exported. Ends in an error at the first

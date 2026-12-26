@@ -1,0 +1,4 @@
+# The linker that writes a WebAssembly component. It comes with Rust. Without it the result
+# is a plain module, which no host loads.
+[target.wasm32-unknown-unknown]
+linker = "wasm-component-ld"
