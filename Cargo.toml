@@ -15,8 +15,9 @@ members = [
     "crates/dpp-tests",
     "benches",
 ]
+# A folder, with everything below it. Cargo takes no `*` here, and says nothing about one.
 exclude = [
-    "plugins/*",
+    "plugins",
 ]
 
 [workspace.package]

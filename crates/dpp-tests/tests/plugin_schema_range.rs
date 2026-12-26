@@ -29,7 +29,7 @@
 //!
 //! # Why the source is read as text
 //!
-//! The plugins are excluded from the workspace — `exclude = ["plugins/*"]` —
+//! The plugins are excluded from the workspace — `exclude = ["plugins"]` —
 //! so this crate cannot call `schema_version_range()`. It reads the literal out
 //! of the source instead, the same way `gtin_enforcement.rs` reads payload
 //! field declarations.

@@ -1,5 +1,5 @@
 # Shared workspace for the 11 product-group plugins and the examples. Deliberately
-# separate from the parent dpp-core workspace (excluded there via `exclude = ["plugins/*"]`)
+# separate from the parent dpp-core workspace (excluded there via `exclude = ["plugins"]`)
 # because these compile to WebAssembly components via
 # `just build-plugins` / `just build-plugin <name>`.
 #
