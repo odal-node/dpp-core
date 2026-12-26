@@ -21,7 +21,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   shared secret. `RegistryEndpoint` loses `mtls_required`: `production()` set it, and no published
   document asks for mutual TLS. `MAX_SUBMISSION_BYTES` is 10 MB, the limit of the API, where it was the
   1 GB of the web interface's file upload, and `fits_file_limit` is `fits_body_limit`. **Migration:**
-  leave the field out and use the new name. A stored endpoint that has the member is still read. (#855)
+  leave the field out and use the new name. A stored endpoint that has the member is still read. (#943)
 
 - **One type names the service provider of a back-up copy.** `dpp_registry::ServiceProviderReference`
   is gone. `RegistrationPayload` holds the `ServiceProviderRef` that `RegistrationRequest` holds, so
@@ -1034,7 +1034,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A task item keeps its granularity under the older name.** The registry's dashboard API renamed
   `granularityLevel` to `granularity` in 2.0.0, and the Commission's API Integration Guide v1.1 still
-  shows the older one, which `SubmissionItemData` dropped without a word. It reads both now. (#855)
+  shows the older one, which `SubmissionItemData` dropped without a word. It reads both now. (#943)
 
 - **A temporary copy of the key store that cannot be removed is named in the log.** A save
   writes the store to a file beside it first. When that file could not be removed again,
