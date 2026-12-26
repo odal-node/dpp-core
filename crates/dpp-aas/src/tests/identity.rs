@@ -134,9 +134,15 @@ fn a_caller_chosen_key_longer_than_aas_allows_is_refused() {
         .validate()
     };
     assert!(named(64, 2000).is_ok());
-    for refused in [named(65, 2000), named(64, 2001)] {
-        assert!(matches!(refused, Err(AasError::UnusableAssetIdentity(_))));
-    }
+    assert!(matches!(
+        named(65, 2000),
+        Err(AasError::UnusableAssetIdentity(_))
+    ));
+    // The same error as for every other value that is too long.
+    assert!(matches!(
+        named(64, 2001),
+        Err(AasError::ValueTooLong { length: 2001, .. })
+    ));
 }
 
 /// `validate` lets a blank serial and a blank batch through, and an AAS value has at least

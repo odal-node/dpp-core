@@ -84,6 +84,8 @@ fn a_global_asset_id_is_held_to_the_same_length() {
     for (chars, expected) in [
         (1978, None),
         (1979, Some(("globalAssetId".to_owned(), 2001))),
+        // The key itself, before anything is built from it.
+        (2001, Some(("assetKey".to_owned(), 2001))),
     ] {
         let value = "v".repeat(chars);
         let identity = AssetIdentity::Named {

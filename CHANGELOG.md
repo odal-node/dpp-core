@@ -1051,10 +1051,11 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **An AAS export with a value longer than AAS allows is refused.** AAS takes at most 2000 characters in
   an identifier, in the key of a reference and in the value of an asset identifier (revisions 3.1 and 3.2
   take 2048). A passport can hold a longer web address, link, DID, serial or batch, and the export wrote
-  it out: a document that the 3.0 schema refuses. So did a `globalAssetId` or an id built from a long
-  asset value. `build_aas_environment`, `build_aas_from_passport` and `build_unsold_goods_environment` now
-  answer `AasError::ValueTooLong` with the name of the element and the length. Nothing is cut, and the
-  passport stays valid. (#935)
+  it out: a document that the 3.0 schema refuses. So did a `globalAssetId` or an id that passes the limit
+  only with what is put around the asset value. `build_aas_environment`, `build_aas_from_passport` and
+  `build_unsold_goods_environment` now answer `AasError::ValueTooLong` with the name of the element and the
+  length, and `AssetIdentity::validate` does for a value that is too long by itself. Nothing is cut, and
+  the passport stays valid. (#935)
 
 - **The AAS export writes no reference to a blank web address.** An empty `didWebUrl`, or an empty
   repair, due diligence or disassembly address, became a `ReferenceElement` with an empty key, which

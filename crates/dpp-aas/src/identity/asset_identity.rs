@@ -155,23 +155,27 @@ impl<'a> AssetIdentity<'a> {
     /// # Errors
     ///
     /// [`AasError::ReservedAssetIdName`] if the name is one the shell gives itself,
-    /// and [`AasError::UnusableAssetIdentity`] if the value cannot appear in a URI, or
-    /// if either is longer than a `SpecificAssetId` holds.
+    /// [`AasError::UnusableAssetIdentity`] if the value cannot appear in a URI or the name
+    /// is longer than a `SpecificAssetId` holds, and [`AasError::ValueTooLong`] if the value
+    /// is.
     pub fn validate(&self) -> Result<(), AasError> {
         self.asset_id_name()?;
         let Self::Named { name, value } = self else {
             return Ok(());
         };
-        for (what, text, max) in [
-            ("name", name, MAX_NAME_CHARS),
-            ("value", value, MAX_VALUE_CHARS),
-        ] {
-            let chars = text.chars().count();
-            if chars > max {
-                return Err(AasError::UnusableAssetIdentity(format!(
-                    "the {what} of the asset identity has {chars} characters, and AAS allows {max}"
-                )));
-            }
+        let chars = name.chars().count();
+        if chars > MAX_NAME_CHARS {
+            return Err(AasError::UnusableAssetIdentity(format!(
+                "the name of the asset identity has {chars} characters, and AAS allows \
+                 {MAX_NAME_CHARS}"
+            )));
+        }
+        let length = value.chars().count();
+        if length > MAX_VALUE_CHARS {
+            return Err(AasError::ValueTooLong {
+                id_short: (*name).to_owned(),
+                length,
+            });
         }
         if value.trim().is_empty() {
             return Err(AasError::UnusableAssetIdentity(String::from(
