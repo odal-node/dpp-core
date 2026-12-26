@@ -7,7 +7,9 @@
 use crate::disclosure::Audience;
 use crate::passport::tests::common::make_passport;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport};
-use crate::product_group::{BatteryData, ProductGroup, ProductGroupData};
+use crate::product_group::{
+    BatteryData, DynamicPerformance, ProductGroup, ProductGroupData, StateOfHealth,
+};
 
 fn battery_passport_with_due_diligence() -> Passport {
     let mut p = make_passport();
@@ -204,6 +206,56 @@ fn public_view_omits_every_non_public_passport_field() {
                 "'{field}' should be visible to an authority; absence above would be vacuous"
             );
         }
+    }
+}
+
+/// Authorities may read what the lints ask, and may not see the measured values of one battery
+/// (Regulation (EU) 2023/1542, Annex XIII, point 4). So a question must not repeat them.
+#[test]
+fn a_question_about_one_battery_shows_an_authority_no_value() {
+    let mut passport = battery_passport_with_due_diligence();
+    let Some(ProductGroupData::Battery(battery)) = &mut passport.product_group_data else {
+        panic!("a battery");
+    };
+    battery.state_of_health = Some(Box::new(StateOfHealth::StationaryOrLmt {
+        remaining_capacity_pct: 94.3,
+        remaining_capacity_ah: Some(6.17),
+        remaining_power_capability_pct: None,
+        remaining_power_capability_w: None,
+        remaining_round_trip_efficiency_pct: None,
+        self_discharge_rate_pct_per_month: 1.0,
+        self_discharge_rate_series: None,
+        ohmic_resistance_mohm: None,
+    }));
+    battery.dynamic_performance = Some(Box::new(DynamicPerformance {
+        capacity_fade_pct: Some(38.7),
+        rated_capacity_ah: Some(10.09),
+        ..DynamicPerformance::default()
+    }));
+    let data = passport.product_group_data.as_ref().expect("a battery");
+    passport.lint_result = Some(crate::lint::run_lint_pack(data));
+
+    // The two parts that could repeat a value. The rest states times to the nanosecond, and those
+    // contain the digits of one now and then.
+    let seen_by = |audience| {
+        let view = crate::access::redact_passport(&passport, audience).into_value();
+        let findings = &view["lintResult"]["findings"];
+        format!("{findings} {}", view["productGroupData"])
+    };
+    let (authority, repairer) = (
+        seen_by(Audience::Authority),
+        seen_by(Audience::LegitimateInterest),
+    );
+    for question in ["remaining_capacity_fade", "remaining_capacity_ah"] {
+        assert!(authority.contains(question), "{question}: {authority}");
+    }
+    // Each value, and the sum of two. 6.17 Ah is 61.1% of 10.09 Ah.
+    for value in ["94.3", "6.17", "38.7", "10.09"] {
+        assert!(repairer.contains(value), "{value}: {repairer}");
+        assert!(!authority.contains(value), "{value}: {authority}");
+    }
+    for computed in ["133.0", "61.1"] {
+        assert!(!authority.contains(computed), "{computed}: {authority}");
     }
 }
 

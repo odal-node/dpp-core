@@ -20,9 +20,11 @@ pub enum LintSeverity {
 pub struct LintFinding {
     /// Stable machine-readable code, e.g. `"battery.energy_capacity_mismatch"`.
     pub code: &'static str,
-    /// camelCase field locator this finding is primarily about.
+    /// camelCase field locator this finding is primarily about, with a dot before a member of
+    /// another field.
     pub field: &'static str,
     pub severity: LintSeverity,
-    /// Human-readable finding, phrased as a question.
+    /// Human-readable finding, phrased as a question. It repeats no value that fewer people may
+    /// see than the finding itself.
     pub message: String,
 }

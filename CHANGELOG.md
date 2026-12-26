@@ -20,6 +20,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   nobody copies four fields from one to the other. The JSON is unchanged, and so is what is refused.
   **Migration:** use `dpp_domain::ports::registry_sync::ServiceProviderRef`, and call
   `dpp_registry::validate_service_provider(&provider)` where you called `provider.validate()`. (#924)
+- **`BatteryLintInput` has four more fields**, for the remaining capacity and what it is compared with.
+  **Migration:** a struct literal adds `remaining_capacity_pct`, `remaining_capacity_ah`,
+  `capacity_fade_pct` and `rated_capacity_ah`, each `None` where it is not stated. (#922)
 
 - **A verification method that gives its key twice resolves to nothing.** With both a `publicKeyJwk`
   and a `publicKeyMultibase`, `resolve_verification_key` read the first and ignored the second, so two
@@ -630,6 +633,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `expectedLifetimeYears` before a first publish. (#884)
 
 ### Added
+
+- **A battery is asked about a remaining capacity that does not fit its other values.** The lint pack is
+  1.3.0. `battery.remaining_capacity_fade_mismatch` compares what is left with what is lost, which
+  Annex IV of Regulation (EU) 2023/1542 defines as shares of one amount.
+  `battery.remaining_capacity_ah_mismatch` compares the percentage with the ampere-hours, where the
+  rated capacity is stated, and does not ask where that was measured on the battery as it is now.
+  Both are a `Notice`, and the 5 points they allow are our own choice. They name the fields and repeat
+  no value, since authorities may read a finding and may not see these values.
+  `battery.energy_capacity_mismatch` reads `ratedCapacityKwh` where `ratedEnergyWh` is
+  absent. It and `battery.rated_capacity_kwh_wh_mismatch` no longer ask about a value that is exactly at
+  the edge of what they allow, and only a rounding error puts it over. (#922)
 
 - **A signature under a `did:webvh` can be checked.** The DID is a web address with a code, and its file
   is a signed history of the keys, so it outlives a new key, a move to another address, and the address

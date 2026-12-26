@@ -13,4 +13,9 @@
 /// that read one discard rather than a whole disclosure, and a financial-year
 /// ordering lint to [`unsold_goods::lint_unsold_goods`](super::unsold_goods::lint_unsold_goods). A line with no
 /// derogation no longer reads as a point (h) claim.
-pub const LINT_PACK_VERSION: &str = "1.2.0";
+///
+/// 1.3.0 adds [`remaining_capacity_fade_mismatch`](super::battery::remaining_capacity_fade_mismatch)
+/// and [`remaining_capacity_ah_mismatch`](super::battery::remaining_capacity_ah_mismatch), and
+/// [`energy_capacity_mismatch`](super::battery::energy_capacity_mismatch) reads `ratedCapacityKwh`
+/// where `ratedEnergyWh` is absent.
+pub const LINT_PACK_VERSION: &str = "1.3.0";

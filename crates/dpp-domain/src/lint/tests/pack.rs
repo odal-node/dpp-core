@@ -2,8 +2,7 @@
 
 use super::super::*;
 use crate::plausibility::{LintResult, LintSeverity};
-use crate::product_group::BatteryData;
-use crate::product_group::ProductGroupData;
+use crate::product_group::{BatteryData, DynamicPerformance, ProductGroupData, StateOfHealth};
 use crate::unsold_goods::{CnCategory, DiscardReason};
 use chrono::Utc;
 
@@ -33,6 +32,41 @@ fn battery_energy_mismatch_surfaces_as_domain_finding() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].code, "battery.energy_capacity_mismatch");
     assert_eq!(findings[0].severity, LintSeverity::Notice);
+}
+
+/// The two halves are in two parts of the data: the state of health, and the measured
+/// performance.
+#[test]
+fn a_remaining_capacity_is_compared_with_what_was_measured() {
+    let with = |left: f64| {
+        let mut b = battery();
+        b.state_of_health = Some(Box::new(StateOfHealth::StationaryOrLmt {
+            remaining_capacity_pct: left,
+            remaining_capacity_ah: Some(7.1),
+            remaining_power_capability_pct: None,
+            remaining_power_capability_w: None,
+            remaining_round_trip_efficiency_pct: None,
+            self_discharge_rate_pct_per_month: 1.0,
+            self_discharge_rate_series: None,
+            ohmic_resistance_mohm: None,
+        }));
+        b.dynamic_performance = Some(Box::new(DynamicPerformance {
+            capacity_fade_pct: Some(29.0),
+            rated_capacity_ah: Some(10.0),
+            ..DynamicPerformance::default()
+        }));
+        let data = ProductGroupData::Battery(Box::new(b));
+        let findings = lint_product_group_data(&data, Utc::now());
+        findings.into_iter().map(|f| f.code).collect::<Vec<_>>()
+    };
+    assert_eq!(with(71.0), Vec::<String>::new());
+    assert_eq!(
+        with(94.0),
+        [
+            "battery.remaining_capacity_fade_mismatch",
+            "battery.remaining_capacity_ah_mismatch"
+        ]
+    );
 }
 
 #[test]

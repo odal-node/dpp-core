@@ -9,6 +9,10 @@ fn base_input() -> BatteryLintInput<'static> {
         nominal_capacity_ah: 10.0,
         rated_energy_wh: Some(37.0),
         rated_capacity_kwh: Some(0.037),
+        remaining_capacity_pct: Some(71.0),
+        remaining_capacity_ah: Some(7.1),
+        capacity_fade_pct: Some(29.0),
+        rated_capacity_ah: Some(10.0),
         operating_temp_min_c: Some(-20.0),
         operating_temp_max_c: Some(60.0),
         manufacturing_date_unix: Some(1_000),
@@ -35,6 +39,30 @@ fn energy_capacity_far_off_triggers() {
     assert_eq!(finding.severity, LintSeverity::Notice);
 }
 
+/// A battery that states its energy in kilowatt-hours alone is compared as well.
+#[test]
+fn energy_in_kwh_alone_is_compared_with_voltage_and_charge() {
+    let mut input = base_input();
+    input.rated_energy_wh = None;
+    assert!(energy_capacity_mismatch(&input).is_none());
+    input.rated_capacity_kwh = Some(0.074); // twice the 37 Wh of 3.7 V × 10 Ah
+    let finding = energy_capacity_mismatch(&input).unwrap();
+    assert_eq!(finding.field, "ratedCapacityKwh");
+    assert!(finding.message.contains("74.0 Wh"), "{}", finding.message);
+    input.rated_capacity_kwh = None;
+    assert!(energy_capacity_mismatch(&input).is_none());
+}
+
+/// Where both energies are stated, one wrong value gives one finding per comparison, and
+/// the kilowatt-hours are not compared with the voltage a second time.
+#[test]
+fn the_watt_hours_come_first() {
+    let mut input = base_input();
+    input.rated_capacity_kwh = Some(0.074);
+    assert!(energy_capacity_mismatch(&input).is_none());
+    assert_eq!(lint_battery(&input).len(), 1);
+}
+
 // ── rated_capacity_kwh_wh_mismatch ──────────────────────────────────────
 
 #[test]
@@ -49,6 +77,95 @@ fn capacity_unit_mismatch_triggers() {
     let finding = rated_capacity_kwh_wh_mismatch(&input).unwrap();
     assert_eq!(finding.code, "battery.rated_capacity_kwh_wh_mismatch");
     assert_eq!(finding.severity, LintSeverity::Warning);
+}
+
+// ── remaining capacity ──────────────────────────────────────────────────
+
+#[test]
+fn a_remaining_capacity_that_fits_raises_nothing() {
+    let mut input = base_input();
+    assert!(lint_battery(&input).is_empty());
+    // The edge of the tolerance is still inside it.
+    input.remaining_capacity_pct = Some(76.0);
+    assert!(lint_battery(&input).is_empty());
+    // So it is where the share cannot be computed exactly: 7.02 of 10 Ah is 70.2%, and the
+    // difference comes out as 5.000000000000014.
+    input.remaining_capacity_ah = Some(7.02);
+    input.remaining_capacity_pct = Some(75.2);
+    assert!(remaining_capacity_ah_mismatch(&input).is_none());
+    input.remaining_capacity_pct = Some(75.3);
+    assert!(remaining_capacity_ah_mismatch(&input).is_some());
+}
+
+/// A used battery whose rated capacity was measured on the same day: 7.1 Ah are all it has.
+#[test]
+fn a_rated_capacity_measured_now_raises_nothing() {
+    let mut input = base_input();
+    input.rated_capacity_ah = Some(7.1);
+    assert!(lint_battery(&input).is_empty());
+    input.remaining_capacity_ah = Some(7.4);
+    assert!(lint_battery(&input).is_empty());
+    // It is neither 71% nor all of it.
+    input.remaining_capacity_ah = Some(6.0);
+    let finding = remaining_capacity_ah_mismatch(&input).unwrap();
+    assert_eq!(finding.field, "stateOfHealth.remainingCapacityPct");
+}
+
+#[test]
+fn a_remaining_capacity_typed_over_contradicts_both() {
+    let mut input = base_input();
+    input.remaining_capacity_pct = Some(94.0);
+    let fade = remaining_capacity_fade_mismatch(&input).unwrap();
+    assert_eq!(fade.code, "battery.remaining_capacity_fade_mismatch");
+    assert_eq!(fade.severity, LintSeverity::Notice);
+    assert!(
+        fade.message
+            .contains("remainingCapacityPct and capacityFadePct")
+    );
+    let charge = remaining_capacity_ah_mismatch(&input).unwrap();
+    assert_eq!(charge.code, "battery.remaining_capacity_ah_mismatch");
+    assert_eq!(charge.severity, LintSeverity::Notice);
+    assert!(charge.message.contains("ratedCapacityAh"));
+    assert_eq!(lint_battery(&input).len(), 2);
+    // The values are of one battery, and more people may read a finding.
+    for finding in [fade, charge] {
+        let without_the_whole = finding.message.replace("100%", "");
+        let mut rest = without_the_whole.chars();
+        assert!(!rest.any(|one| one.is_ascii_digit()), "{}", finding.message);
+    }
+}
+
+/// A nominal capacity is another amount, and no act says what share of it is left.
+#[test]
+fn the_nominal_capacity_does_not_stand_in_for_the_rated_one() {
+    let mut input = base_input();
+    input.rated_capacity_ah = Some(7.6); // 7.1 Ah is 93% of it, and 71% of the nominal 10 Ah
+    input.remaining_capacity_pct = Some(93.0);
+    assert!(remaining_capacity_ah_mismatch(&input).is_none());
+    input.remaining_capacity_pct = Some(71.0);
+    assert!(remaining_capacity_ah_mismatch(&input).is_some());
+    input.rated_capacity_ah = None;
+    input.remaining_capacity_pct = Some(93.0);
+    assert!(remaining_capacity_ah_mismatch(&input).is_none());
+}
+
+/// Neither value is owed by every battery, and what is not stated contradicts nothing.
+#[test]
+fn a_value_that_is_not_stated_raises_nothing() {
+    let changes: [fn(&mut BatteryLintInput<'_>); 3] = [
+        |input| input.remaining_capacity_pct = None,
+        |input| (input.capacity_fade_pct, input.remaining_capacity_ah) = (None, None),
+        |input| (input.capacity_fade_pct, input.remaining_capacity_ah) = (Some(f64::NAN), None),
+    ];
+    for change in changes {
+        let mut input = base_input();
+        input.remaining_capacity_pct = Some(94.0);
+        change(&mut input);
+        assert!(lint_battery(&input).is_empty());
+    }
+    let mut input = base_input();
+    input.rated_capacity_ah = Some(0.0);
+    assert!(remaining_capacity_ah_mismatch(&input).is_none());
 }
 
 // ── material_composition_sums ───────────────────────────────────────────
@@ -174,6 +291,25 @@ fn a_capacity_in_kilowatt_hours_may_be_a_twentieth_away_from_the_watt_hours() {
             flagged,
             "{declared}"
         );
+    }
+}
+
+/// A deviation of exactly the tolerance is inside it, although it comes out as
+/// 20.000000000000007% of 3.6 V times 5 Ah, and as 5.000000000000004% of 1 Wh.
+#[test]
+fn a_rounding_error_at_the_edge_of_a_tolerance_is_no_reason_to_ask() {
+    let mut input = base_input();
+    input.nominal_voltage_v = 3.6;
+    input.nominal_capacity_ah = 5.0;
+    for (wh, kwh) in [(Some(21.6), None), (None, Some(0.0216))] {
+        input.rated_energy_wh = wh;
+        input.rated_capacity_kwh = kwh;
+        assert!(energy_capacity_mismatch(&input).is_none(), "{wh:?} {kwh:?}");
+    }
+    input.rated_capacity_kwh = Some(0.001);
+    for wh in [1.05, 0.95] {
+        input.rated_energy_wh = Some(wh);
+        assert!(rated_capacity_kwh_wh_mismatch(&input).is_none(), "{wh}");
     }
 }
 
