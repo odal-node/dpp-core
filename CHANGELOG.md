@@ -246,9 +246,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   draft would have published with those keys missing from what readers receive. A declared
   version the registry has no schema for is refused, not skipped; an untyped product group is
   checked only where the registry holds a schema for it. Nothing is upgraded or rewritten, and
-  a republish is not judged again. The check is not available on `wasm32`, where the registry is
-  not. **Migration:** declare the schema version the data was written for before publishing a
-  draft. (#835)
+  a republish is not judged again. **Migration:** declare the schema version the data was
+  written for before publishing a draft. (#835)
 
 - **The mandatory-content gate treats text that is only whitespace as absent.**
   `Passport::check_category_content`, which a first publish runs, and the battery plugin's
@@ -1022,6 +1021,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   policy is now kept once it has been read. What a view shows is unchanged. (#919)
 
 ### Fixed
+
+- **A browser build checks schemas as every other build does.** On `wasm32`, `dpp-domain` had no schema
+  check. `dpp_domain::validation` did not exist, `VersionedSchemaRegistry::register` took a schema that
+  does not compile, and `Passport::from_stored` refused a payload that other builds keep as
+  `ProductGroupData::Unread`. All three are now the same everywhere, and so is the check at a first
+  publish. The switch was there for an HTTP client that `jsonschema` no longer brings. A build for
+  `wasm32-unknown-unknown` that publishes, validates or calls `Passport::from_stored` carries the
+  validator, which is about 0.8 MB with `gzip`. `jsonschema` moves to 0.67, which no longer overflows
+  the stack on deeply nested items. (#921)
 
 - **A key revoked between two reads is no longer published.** `build_did_document` and
   `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A

@@ -121,7 +121,6 @@ pub use crate::{
 pub use error::DppError;
 pub use field_error::{FieldError, ValidationErrors};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use validation::{
     BatchValidationItem, ProductGroupValidator, ProductGroupValidatorRegistry, batch_errors,
     check_personal_data, personal_data_marks, validate_passport, validate_product_group_data,

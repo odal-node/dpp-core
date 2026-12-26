@@ -5,7 +5,6 @@
 use super::super::super::*;
 use semver::Version;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_steel_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -21,7 +20,6 @@ fn conformance_steel_v1_valid() {
     assert!(reg.validate("steel", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_steel_v1_invalid_production_route_enum() {
     let reg = VersionedSchemaRegistry::new();
@@ -38,7 +36,6 @@ fn conformance_steel_v1_invalid_production_route_enum() {
     assert!(reg.validate("steel", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_electronics_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -52,7 +49,6 @@ fn conformance_electronics_v1_valid() {
     assert!(reg.validate("electronics", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_electronics_v1_invalid_efficiency_class_enum() {
     let reg = VersionedSchemaRegistry::new();
@@ -67,7 +63,6 @@ fn conformance_electronics_v1_invalid_efficiency_class_enum() {
     assert!(reg.validate("electronics", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_construction_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -82,7 +77,6 @@ fn conformance_construction_v1_valid() {
     assert!(reg.validate("construction", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_construction_v1_invalid_missing_functional_unit() {
     let reg = VersionedSchemaRegistry::new();
@@ -97,7 +91,6 @@ fn conformance_construction_v1_invalid_missing_functional_unit() {
     assert!(reg.validate("construction", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_tyre_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -112,7 +105,6 @@ fn conformance_tyre_v1_valid() {
     assert!(reg.validate("tyre", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_tyre_v1_invalid_old_scale_class() {
     let reg = VersionedSchemaRegistry::new();
@@ -128,7 +120,6 @@ fn conformance_tyre_v1_invalid_old_scale_class() {
     assert!(reg.validate("tyre", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_toy_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -143,7 +134,6 @@ fn conformance_toy_v1_valid() {
     assert!(reg.validate("toy", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_toy_v1_invalid_missing_age_group() {
     let reg = VersionedSchemaRegistry::new();
@@ -158,7 +148,6 @@ fn conformance_toy_v1_invalid_missing_age_group() {
     assert!(reg.validate("toy", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_aluminium_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -174,7 +163,6 @@ fn conformance_aluminium_v1_valid() {
     assert!(reg.validate("aluminium", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_aluminium_v1_invalid_production_route_enum() {
     let reg = VersionedSchemaRegistry::new();
@@ -191,7 +179,6 @@ fn conformance_aluminium_v1_invalid_production_route_enum() {
     assert!(reg.validate("aluminium", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_furniture_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -205,7 +192,6 @@ fn conformance_furniture_v1_valid() {
     assert!(reg.validate("furniture", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_furniture_v1_invalid_product_type_enum() {
     let reg = VersionedSchemaRegistry::new();
@@ -220,7 +206,6 @@ fn conformance_furniture_v1_invalid_product_type_enum() {
     assert!(reg.validate("furniture", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_detergent_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -237,7 +222,6 @@ fn conformance_detergent_v1_valid() {
     assert!(reg.validate("detergent", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_detergent_v1_invalid_empty_surfactants() {
     let reg = VersionedSchemaRegistry::new();

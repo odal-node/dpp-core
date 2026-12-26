@@ -5,7 +5,6 @@
 use super::super::super::*;
 use semver::Version;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_battery_v2_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -21,7 +20,6 @@ fn conformance_battery_v2_valid() {
     assert!(reg.validate("battery", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_battery_v2_invalid_negative_co2e() {
     let reg = VersionedSchemaRegistry::new();
@@ -38,7 +36,6 @@ fn conformance_battery_v2_invalid_negative_co2e() {
     assert!(reg.validate("battery", &v, &data).is_err());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_textile_v1_valid() {
     let reg = VersionedSchemaRegistry::new();
@@ -53,7 +50,6 @@ fn conformance_textile_v1_valid() {
     assert!(reg.validate("textile", &v, &data).is_ok());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn conformance_textile_v1_invalid_country_pattern() {
     let reg = VersionedSchemaRegistry::new();

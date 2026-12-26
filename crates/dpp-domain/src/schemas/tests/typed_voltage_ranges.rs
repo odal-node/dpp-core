@@ -3,8 +3,6 @@
 //!
 //! Each case is judged twice, by the current battery schema and by the type that reads it.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};

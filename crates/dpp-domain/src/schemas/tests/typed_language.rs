@@ -10,8 +10,6 @@
 //! shape that is not assigned is therefore accepted by the schema and refused by the type,
 //! which is the one direction the schema is the lenient side, and the cases below pin it.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::json;
 
 use super::typed_values::{battery_with, schema_accepts};

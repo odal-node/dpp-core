@@ -206,7 +206,6 @@ fn default_version_is_one_and_skipped_when_none_optional_fields_absent() {
 
 /// A passport whose fibre percentages sum to 50% — a cross-field rule violation
 /// that only the schema/rules pass can see.
-#[cfg(not(target_arch = "wasm32"))]
 fn passport_with_bad_fibre_sum() -> Passport {
     use crate::product_group::{FibreEntry, TextileData};
     let mut p = make_passport();
@@ -224,7 +223,6 @@ fn passport_with_bad_fibre_sum() -> Passport {
     p
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn validate_passport_wires_product_group_data_validation() {
     let err = crate::validation::validate_passport(&passport_with_bad_fibre_sum())
@@ -239,10 +237,8 @@ fn validate_passport_wires_product_group_data_validation() {
 /// The other half of the same decision, and the reason the split exists.
 ///
 /// `Passport::validate` is the aggregate's own invariants. Schema conformance
-/// needs the versioned registry — `jsonschema`, and through it a blocking HTTP
-/// client — so it lives in the policy tier and the aggregate stays buildable on
-/// every target. If this test ever fails, the dependency has crept back in.
-#[cfg(not(target_arch = "wasm32"))]
+/// needs the versioned registry, so it lives in the policy tier. If this test
+/// ever fails, the dependency has crept back in.
 #[test]
 fn validate_alone_does_not_reach_the_schema_registry() {
     assert!(

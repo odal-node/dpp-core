@@ -5,8 +5,6 @@
 //! and the two must give one answer, except where a figure is refused by the schema and read
 //! by the type, which is the safe direction.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use serde_json::{Value, json};
 
 use super::typed_values::{battery_with, schema_accepts};

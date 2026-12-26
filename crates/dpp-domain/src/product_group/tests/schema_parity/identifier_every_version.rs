@@ -1,8 +1,6 @@
 //! Every shipped schema version's GS1 identifier paths, judged by the version's schema, by a stored
 //! read, and by the publish gate.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use std::collections::BTreeSet;
 
 use serde_json::Value;

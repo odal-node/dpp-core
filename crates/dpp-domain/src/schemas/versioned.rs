@@ -34,7 +34,6 @@ pub struct VersionedSchemaRegistry {
     /// Lazily-populated cache of compiled schemas, keyed by `(product group, version)`.
     /// Interior mutability keeps [`Self::validate`] `&self` and thread-safe; the
     /// `&mut self` mutators evict the affected key.
-    #[cfg(not(target_arch = "wasm32"))]
     compiled: std::sync::RwLock<
         std::collections::HashMap<
             String,
@@ -50,7 +49,6 @@ impl VersionedSchemaRegistry {
         let entries = super::embedded::initial_entries();
         Self {
             entries,
-            #[cfg(not(target_arch = "wasm32"))]
             compiled: std::sync::RwLock::new(std::collections::HashMap::new()),
         }
     }
@@ -66,28 +64,21 @@ impl VersionedSchemaRegistry {
     pub fn from_entries(entries: Vec<SchemaEntry>) -> Self {
         Self {
             entries,
-            #[cfg(not(target_arch = "wasm32"))]
             compiled: std::sync::RwLock::new(std::collections::HashMap::new()),
         }
     }
 
     /// Validate that `json` is not just valid JSON but a compilable JSON Schema.
-    ///
-    /// On `wasm32` (no `jsonschema`), only the JSON parse is checked.
     fn check_compilable(json: &str) -> Result<(), SchemaRegistrationError> {
         let value: serde_json::Value = serde_json::from_str(json)
             .map_err(|e| SchemaRegistrationError::InvalidJson(e.to_string()))?;
-        #[cfg(not(target_arch = "wasm32"))]
         jsonschema::validator_for(&value).map_err(|e| {
             SchemaRegistrationError::InvalidJson(format!("schema does not compile: {e}"))
         })?;
-        #[cfg(target_arch = "wasm32")]
-        let _ = value;
         Ok(())
     }
 
     /// Drop the cached compiled schema for a `(product group, version)`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn evict(&mut self, product_group: &str, version: &Version) {
         if let Some(inner) = self
             .compiled
@@ -98,8 +89,6 @@ impl VersionedSchemaRegistry {
             inner.remove(version);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    fn evict(&mut self, _product_group: &str, _version: &Version) {}
 
     /// Register a new schema at runtime.
     ///
@@ -271,7 +260,6 @@ impl VersionedSchemaRegistry {
     /// Use this on write paths where silently skipping validation is not acceptable.
     /// For optional validation that skips when no schema is registered, use
     /// [`Self::validate_if_present`].
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_strict(
         &self,
         product_group: &str,
@@ -297,7 +285,6 @@ impl VersionedSchemaRegistry {
     /// when one actually exists for the product group/version, without depending on
     /// `semver` themselves. ProductGroups with no embedded schema fall through to the
     /// caller's typed validation.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_if_present(
         &self,
         product_group: &str,
@@ -317,7 +304,6 @@ impl VersionedSchemaRegistry {
     ///
     /// The compiled schema is cached per `(product group, version)` on first use, so
     /// repeated validations do not recompile. `&self` and thread-safe.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(
         &self,
         product_group: &str,
@@ -359,7 +345,6 @@ impl VersionedSchemaRegistry {
 
     /// Get the compiled schema for `(product group, version)`, compiling and caching it
     /// on first use. Returns `None` if no such schema is registered.
-    #[cfg(not(target_arch = "wasm32"))]
     fn compiled_schema(
         &self,
         product_group: &str,
