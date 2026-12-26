@@ -27,7 +27,9 @@ network call.
 | 11 | Lodge the back-up copy | `BackupCopyPort` | The shipped `GhostBackup` stores nothing and says so |
 
 Steps 4 and 5 come before step 6 because publishing fixes the content, and the signatures
-cover it.
+cover it. For the same reason, a host that hands passports out as an Asset Administration Shell
+builds one before step 6: a passport can hold a text that
+[no AAS document can](../../crates/dpp-aas/README.md#when-an-export-is-refused).
 
 ---
 

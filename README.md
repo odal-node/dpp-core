@@ -143,8 +143,9 @@ cargo run -p dpp-registry --example registry_identifiers   # EU registry identif
 | `dpp-tests` | Cross-crate integration tests and structural checks (not published) |
 
 [`plugins/`](plugins) holds eleven product group plugins, built separately as
-WebAssembly components. `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas`
-also build for `wasm32-unknown-unknown`.
+WebAssembly components, and an [example](plugins/examples/example-furniture) to copy.
+`dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas` also build for
+`wasm32-unknown-unknown`.
 
 ## How it fits together
 

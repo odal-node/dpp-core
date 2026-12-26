@@ -33,7 +33,7 @@ running.
         ^             |
         | depends on  |
 +-------------------+ |
-|      dpp-vc       | |  W3C VCs, did:web,
+|      dpp-vc       | |  W3C VCs, DIDs,
 |  credentials,     | |  status lists,
 |  LocalIdentitySvc | |  JSON-LD context
 +-------------------+ |
@@ -293,9 +293,9 @@ HTTP client and these types.
 
 Who may read a passport, and how that is proven: W3C Verifiable Credentials and
 presentations secured as VC-JOSE-COSE (`jose`: JWT, SD-JWT or COSE), SD-JWT VCs
-(`sd_jwt_vc`), `did:web` documents, revocation through a Bitstring Status List or a Token
-Status List (`token_status_list`), `LocalIdentityService` (the `IdentityPort`
-implementation), and the JSON-LD context these are expressed in. Depends on
+(`sd_jwt_vc`), `did:web`, `did:key` and `did:webvh` DIDs, revocation through a Bitstring
+Status List or a Token Status List (`token_status_list`), `LocalIdentityService` (the
+`IdentityPort` implementation), and the JSON-LD context these are expressed in. Depends on
 `dpp-crypto` for JWS, COSE, SD-JWT and key-backend interfaces; JAdES construction remains
 a separate API in `dpp-crypto`.
 
@@ -379,6 +379,10 @@ product group gains a typed mapper.
 authority's published source, and a test enforces this. The crate emits no third-party
 identifiers today, so no conformance to a published submodel template is claimed. What is
 claimed is the shape of the Environment, in the scope [STANDARDS.md](STANDARDS.md) states.
+
+**Refused, not cut.** A text that no AAS document can hold, because of its length or a character
+in it, refuses the whole export
+([the cases](../../crates/dpp-aas/README.md#when-an-export-is-refused)).
 
 ---
 

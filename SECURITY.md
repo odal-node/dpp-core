@@ -79,7 +79,8 @@ On every push and pull request:
 
 - `cargo audit` against the [RustSec Advisory Database](https://rustsec.org/), and again
   daily on a schedule.
-- `cargo clippy` with warnings as errors.
+- `cargo clippy` with warnings as errors. In the published crates and the plugins it also refuses
+  `unsafe` code and a dropped error.
 - The full test suite, including RFC vectors for Ed25519 (RFC 8032), JOSE/JWA and ECDSA
   (RFC 7515/7518 and Wycheproof), COSE (RFC 9052), JCS (RFC 8785) and Argon2 (RFC 9106).
 

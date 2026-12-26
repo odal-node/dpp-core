@@ -75,7 +75,7 @@ restricted field in it would be served.
 |---|---|
 | `dpp-rules` | Regulatory rules and identifier syntax this crate applies; required |
 | `dpp-crypto` | JWS signing and the keystore; no dependency in either direction |
-| `dpp-vc` | Credentials, `did:web` and status lists; depends on this crate |
+| `dpp-vc` | Credentials, DIDs (`did:web`, `did:key`, `did:webvh`) and status lists; depends on this crate |
 | `dpp-digital-link` | GS1 Digital Link parsing; depends on this crate |
 | `dpp-aas` | AAS submodel mapping; depends on this crate |
 | `dpp-registry` | EU registry types; depends on this crate |
