@@ -4,16 +4,15 @@
 //! ESPR Article 13. It provides request/response envelopes, error types, and
 //! identifier structures.
 //!
-//! ⚠️ **Authentication is the least known part, and two things must not be
-//! confused in it.** A token in front of the API fits the act: IR (EU)
-//! 2026/1778 Art. 2(3) defines an *authentication token* for sessions and
-//! delegated access between applications and the registry. Identity is
-//! something else — the verified status of Art. 4, proved by qualified
-//! electronic seal or qualified electronic attestation of attributes — and a
-//! token proves none of it. The Commission's published OpenAPI documents require
-//! a bearer token and do not say how one is obtained, so
-//! [`RegistryEndpoint::token_endpoint`] and any exchange performed against it
-//! are ours. **Do not treat them as an implementation target.**
+//! ⚠️ **Two things must not be confused in authentication.** A token in front of
+//! the API fits the act: IR (EU) 2026/1778 Art. 2(3) defines an *authentication
+//! token* for sessions and delegated access between applications and the
+//! registry. Identity is something else — the verified status of Art. 4, proved
+//! by qualified electronic seal or qualified electronic attestation of
+//! attributes — and a token proves none of it. A token is obtained at
+//! [`RegistryEndpoint::token_endpoint`], for a JWT that a service account signs
+//! with its own key. This crate gives the address; signing and asking are the
+//! caller's part.
 //!
 //! Routes, headers and the submission request follow the OpenAPI documents the
 //! Commission published on 18 December 2026, and [`endpoint`] says for each route
@@ -132,7 +131,7 @@ pub use submission::{
     MAX_SUBMISSION_BYTES, Page, PassportOutcome, PassportResult, ProcessingInfo,
     REGISTRATION_ERROR_CODES, RegistrationSubmission, RegistryTask, RegistryTaskItem,
     SubmissionItemData, SubmissionOperation, SubmissionOutcome, SubmissionReceipt,
-    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType, fits_file_limit,
+    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType, fits_body_limit,
 };
 pub use transfer::TransferNotification;
 

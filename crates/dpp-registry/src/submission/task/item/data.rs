@@ -37,7 +37,14 @@ pub struct SubmissionItemData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub product_sub_group: Option<String>,
     /// The granularity, as the registry determined it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ///
+    /// Read under `granularityLevel` too. The dashboard API 2.0.0 renamed the
+    /// member, and the API Integration Guide v1.1 still shows the older name.
+    #[serde(
+        default,
+        alias = "granularityLevel",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub granularity: Option<String>,
     /// The batch identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]

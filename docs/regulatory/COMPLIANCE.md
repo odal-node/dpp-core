@@ -244,6 +244,17 @@ statuses.
 task identifier, a key reused with different content is an answer of its own that says
 nothing was created, and a task that failed technically is reported apart from a refusal.
 
+**Authentication** has two layers that must not be confused. A token in front of the API
+fits the act: **Art. 2(3)** defines an *authentication token* for sessions and delegated
+access between applications and the registry, and **Art. 18(1)(b)** stores tokens as user
+credentials. Identity is the verified status of **Arts. 4 and 5**, proved by qualified
+electronic seal or attestation, and a token proves none of it. How a token is obtained is
+in the *DPP Registry Service Account Technical Integration Guide* v1.1, published with the
+API documents: a service account of a verified organisation signs a short-lived JWT with its
+own P-384 or P-521 key (`private_key_jwt`) and sends it to the token endpoint, which
+`RegistryEndpoint::token_endpoint` names. The *API Integration Guide* v1.1 gives the limit
+of 10 MB on a request body.
+
 ### Still open
 
 - **Other reply bodies.** The replies of the product-group routes and the data of the
@@ -252,14 +263,9 @@ nothing was created, and a task that failed technically is reported apart from a
 - **The submission request holds less than the registration data.** The published body has
   no field for the facility and operator identifiers, the commodity code or the back-up
   data that `RegistrationPayload` carries, so `SubmissionRequest` does not send them.
-- **Authentication** has two layers that must not be confused. A token in front of the
-  API fits the act: **Art. 2(3)** defines an *authentication token* for sessions and
-  delegated access between applications and the registry, and **Art. 18(1)(b)** stores
-  tokens as user credentials. Identity is the verified status of **Arts. 4 and 5**, proved
-  by qualified electronic seal or attestation, and a token proves none of it. The API
-  documents require a bearer token and give no token URL, so
-  `RegistryEndpoint::token_endpoint` and any exchange performed against it are our own
-  construction. This is the largest remaining gap.
+- **The claims of the tokens.** The JWT a service account signs is not modelled. Neither is
+  the token under which the registry, and later an authority, reads a passport at its own
+  address, which the *Self-Hosting Authentication Guide* v1.1 describes.
 - **Transfer:** no route is published, so the transfer route remains our own.
 - **Proof of registration** (Art. 9): `ProofOfRegistration` models the Art. 9(2) content
   and the Art. 9(4) ninety days, which is how long the registry keeps a proof available,

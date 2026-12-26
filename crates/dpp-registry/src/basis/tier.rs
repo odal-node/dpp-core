@@ -17,7 +17,7 @@ use serde::Serialize;
 #[non_exhaustive]
 pub enum RegistryBasis {
     /// 📄 Stated by the OpenAPI documents the Commission published for the
-    /// registry.
+    /// registry, or by a technical guide it published beside them.
     ///
     /// The contract a caller is entitled to build against. It can still be
     /// republished, so the date says which publication this is.
