@@ -44,9 +44,9 @@ it needs a domain type.
   or trusted.
 - You need to know what an RFC 3161 time-stamp token proves. `time_stamp::read_time_stamp_token`
   checks its signature, the purpose and validity of its certificate, and that it is for your
-  bytes, and returns the time and the certificate. Whether to trust that service is yours to
-  decide. The module is behind the `time-stamp` feature, which is off by default and brings
-  `der`, `x509-cert`, `rsa` and `sha1`.
+  bytes, and returns the time and the certificate. `find_path` follows that certificate to one
+  of the trust anchors you give. The module is behind the `time-stamp` feature, which is off by
+  default and brings `der`, `x509-cert`, `rsa` and `sha1`.
 - You need **selective disclosure** over a JSON payload: claim values replaced with
   salted hashes, so a holder can reveal a subset later. The `sd_jwt` module implements
   the mechanism of IETF RFC 9901. Which claims are sensitive is `dpp-domain`'s question,
