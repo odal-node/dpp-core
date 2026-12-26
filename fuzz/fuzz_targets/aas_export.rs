@@ -267,6 +267,7 @@ fuzz_target!(|input: Input| {
         Err(
             AasError::LanguageTextTooLong { .. }
             | AasError::UnwritableCharacter { .. }
+            | AasError::ValueTooLong { .. }
             | AasError::UnusableAssetIdentity(_),
         ) => {}
         Err(error) => panic!("a valid passport has no shell: {error}"),

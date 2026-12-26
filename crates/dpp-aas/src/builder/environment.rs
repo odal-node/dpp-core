@@ -7,7 +7,8 @@ use dpp_domain::{Audience, Passport};
 use super::refuse_unwritable;
 use crate::identity::AssetIdentity;
 use crate::model::{
-    AasEnvironment, AasSemId, AasShell, AasSubmodel, AssetInformation, SpecificAssetId,
+    AasEnvironment, AasSemId, AasShell, AasSubmodel, AasSubmodelElement, AssetInformation,
+    SpecificAssetId,
 };
 use crate::product_groups;
 
@@ -66,6 +67,21 @@ pub enum AasError {
         /// The first such character.
         character: char,
     },
+    /// A value is longer than an AAS document can hold.
+    ///
+    /// The AAS metamodel holds an identifier, the key of a reference and the value of an asset
+    /// identifier to 2000 characters in revision 3.0, the shortest limit of the published ones.
+    /// A passport can hold a longer web address, link, DID, serial or batch. The whole export
+    /// is refused, as for [`LanguageTextTooLong`](Self::LanguageTextTooLong), and the value is
+    /// not cut.
+    ValueTooLong {
+        /// The `idShort` of the element the value belongs to, the name of the asset
+        /// identifier, or `globalAssetId`. For the `id` of the shell or of a submodel, the
+        /// `idShort` of that shell or submodel.
+        id_short: String,
+        /// The value's length, in characters.
+        length: usize,
+    },
 }
 
 impl std::fmt::Display for AasError {
@@ -97,6 +113,12 @@ impl std::fmt::Display for AasError {
                 f,
                 "the text of '{id_short}' holds U+{:04X}, which no AAS document can hold",
                 u32::from(*character)
+            ),
+            Self::ValueTooLong { id_short, length } => write!(
+                f,
+                "'{id_short}' holds a value of {length} characters, and AAS takes at most {} \
+                 there",
+                crate::model::MAX_VALUE_CHARS
             ),
         }
     }
@@ -130,6 +152,9 @@ impl std::error::Error for AasError {}
 /// optional on its typed struct, so a redacted document still deserialises with
 /// those fields absent and the mappers simply do not emit them.
 ///
+/// A web address that is blank is no reference: a `didWebUrl`, a repair, due diligence or
+/// disassembly address that says nothing has no element.
+///
 /// A product group the catalog does not describe has **no** field classified, so the
 /// filter alone would pass its whole payload through. Such a product group is reduced
 /// to its `product_group` discriminant instead, before any mapper runs, for **every**
@@ -156,6 +181,9 @@ impl std::error::Error for AasError {}
 ///
 /// [`AasError::UnwritableCharacter`] if a text that would be exported holds a character no AAS
 /// document can, such as a control character. It refuses the whole result in the same way.
+///
+/// [`AasError::ValueTooLong`] if a web address, a serial, a batch or an asset identifier that
+/// would be exported is longer than AAS takes there. It refuses the whole result too.
 pub fn build_aas_from_passport(
     passport: &Passport,
     identity: AssetIdentity<'_>,
@@ -210,6 +238,11 @@ pub fn build_aas_from_passport(
             sd,
             &passport_id,
         )?);
+    }
+    // Once every mapper has run: one that writes the members it has no element for would
+    // otherwise write a left-out address again, as a text.
+    for submodel in &mut submodels {
+        drop_blank_references(&mut submodel.submodel_elements);
     }
 
     let shell = AasShell {
@@ -307,6 +340,19 @@ pub fn build_aas_environment(
 /// Whether a text says anything.
 pub(crate) fn stated(text: &str) -> bool {
     !text.trim().is_empty()
+}
+
+/// Leave out each reference to a blank address: it points nowhere, and the key of a reference
+/// holds at least one character. A blank serial or batch is no element either.
+fn drop_blank_references(elements: &mut Vec<AasSubmodelElement>) {
+    elements.retain_mut(|element| match element {
+        AasSubmodelElement::ReferenceElement(r) => r.value.keys.iter().all(|k| stated(&k.value)),
+        AasSubmodelElement::SubmodelElementCollection(c) => {
+            drop_blank_references(&mut c.value);
+            true
+        }
+        _ => true,
+    });
 }
 
 /// The AAS `assetKind` a passport's registration level implies.
