@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The most characters IDTA AAS Part 1 allows an `Identifier`, the value of a `Key` and the
+/// value of a `SpecificAssetId`: 2000 in revision 3.0, and 2048 in 3.1 and 3.2.
+pub(crate) const MAX_VALUE_CHARS: usize = 2000;
+
 // ─── Semantic ID reference ────────────────────────────────────────────────────
 
 /// IDTA AAS Part 1 §5.3.11 Key — one segment of a semantic identifier reference.

@@ -1040,6 +1040,19 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   answer `AasError::UnwritableCharacter` with the name of the element and the character. The passport
   stays valid. (#914)
 
+- **An AAS export with a value longer than AAS allows is refused.** AAS takes at most 2000 characters in
+  an identifier, in the key of a reference and in the value of an asset identifier (revisions 3.1 and 3.2
+  take 2048). A passport can hold a longer web address, link, DID, serial or batch, and the export wrote
+  it out: a document that the 3.0 schema refuses. So did a `globalAssetId` or an id built from a long
+  asset value. `build_aas_environment`, `build_aas_from_passport` and `build_unsold_goods_environment` now
+  answer `AasError::ValueTooLong` with the name of the element and the length. Nothing is cut, and the
+  passport stays valid. (#935)
+
+- **The AAS export writes no reference to a blank web address.** An empty `didWebUrl`, or an empty
+  repair, due diligence or disassembly address, became a `ReferenceElement` with an empty key, which
+  every published AAS schema refuses. A blank address now has no element, as a blank serial or batch has
+  none. (#935)
+
 - **The warming factor of HFC-245fa is that of the IPCC's sixth report.** `gwp_factors::by_name` gave
   858, which is the figure of the fifth report, beside figures that are all of the sixth. Table 7.SM.7
   gives 962. Nothing in this workspace calls the function; a footprint a caller computed from it for

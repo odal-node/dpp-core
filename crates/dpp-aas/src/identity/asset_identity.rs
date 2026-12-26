@@ -38,6 +38,7 @@
 use dpp_domain::identifier::ProductIdentifier;
 
 use crate::builder::AasError;
+use crate::model::MAX_VALUE_CHARS;
 
 /// The `specificAssetId` names a shell gives itself, which a caller-chosen one may
 /// therefore not use: the three an [`AssetIdentity::Product`] derives, and those of the
@@ -57,10 +58,8 @@ pub const RESERVED_ASSET_ID_NAMES: [&str; 6] = [
     "batchId",
 ];
 
-/// The most characters IDTA AAS Part 1 allows the name and the value of a
-/// `SpecificAssetId`.
+/// The most characters IDTA AAS Part 1 allows the name of a `SpecificAssetId`.
 const MAX_NAME_CHARS: usize = 64;
-const MAX_VALUE_CHARS: usize = 2000;
 
 /// What the shell's `globalAssetId` and `specificAssetIds` describe.
 #[derive(Debug, Clone, Copy)]
