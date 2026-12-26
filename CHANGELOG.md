@@ -640,6 +640,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   the time, the policy and the certificate. It does not say that the service can be trusted: that is
   the caller's to decide, by the certificate. The module is behind a new feature, `time-stamp`, which is
   off by default and brings `der`, `x509-cert`, `rsa` and `sha1`. (#923, #928)
+- **`TimeStampStatement::find_path` follows the certificate of a time-stamping service to a trust anchor.**
+  RFC 5280 §6.1, from the certificate in the token to one the caller trusts, with the issuers the token
+  brings or the caller has. A critical extension that is not processed ends the path, and so do name
+  and policy constraints, critical or not. An issuer that states extended key usages, and neither
+  time-stamping nor any purpose, is refused, which is stricter than RFC 5280. It does not look at
+  revocation. (#923, #929)
 - **A battery is asked about a remaining capacity that does not fit its other values.** The lint pack is
   1.3.0. `battery.remaining_capacity_fade_mismatch` compares what is left with what is lost, which
   Annex IV of Regulation (EU) 2023/1542 defines as shares of one amount.

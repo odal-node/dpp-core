@@ -264,9 +264,13 @@ validation evidence are supplied by the caller, and the module does not validate
 
 `time_stamp`, behind the feature `time-stamp`, says what an RFC 3161 token proves.
 `read_time_stamp_token(token, stamped)` checks everything that needs nothing from outside, and
-returns the time and the certificate of the service. Anybody can run such a service, so whether to
-trust that certificate is for the caller. The feature is off by default: it brings RSA and the
-reading of certificates, and who signs needs neither.
+returns the time and the certificate of the service. Anybody can run such a service, so
+`find_path` follows that certificate to a trust anchor the caller gives (RFC 5280 §6.1). The feature
+is off by default: it brings RSA and the reading of certificates, and who signs needs neither.
+
+The path is checked here and not by a library. In December 2026 no crate was found that reads
+tokens, paths, revocation lists and OCSP responses without fetching anything. What is not supported,
+such as name constraints, ends the path as "not supported" and never as a refusal.
 
 ---
 

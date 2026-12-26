@@ -4,6 +4,7 @@ pub(crate) mod algorithm;
 pub(crate) mod certificate;
 pub(crate) mod der_elements;
 mod error;
+pub(crate) mod path;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]

@@ -2,6 +2,9 @@
 
 use chrono::{DateTime, Utc};
 
+use super::token::TIME_STAMPING;
+use crate::x509::path::{CertificatePath, CertificatePathError, Given, find_path};
+
 /// What a time-stamping service signed: these bytes existed at [`time`](Self::time).
 ///
 /// **It is a claim of whoever holds the key of [`certificate`](Self::certificate).** Compare the
@@ -41,5 +44,37 @@ impl TimeStampStatement {
     #[must_use]
     pub fn other_certificates(&self) -> &[Vec<u8>] {
         &self.other_certificates
+    }
+
+    /// Follow the certificate of the service to one of `anchors` (RFC 5280 §6.1).
+    ///
+    /// `anchors` are the certificates, in DER, that the caller trusts for time-stamping: those of
+    /// issuers, or of the service itself, as a trusted list names it. `more` are certificates
+    /// that may lie between, next to the ones in the token. Neither those nor `more` are trusted.
+    ///
+    /// Every certificate of the path, with the anchor, is valid at `at`, which is now for a token
+    /// that is judged now. A certificate that has ended since is refused, although the token may
+    /// have been good. Names are compared as they are written.
+    ///
+    /// **Revocation is not looked at.** A path says that the service had its certificate from
+    /// somebody the caller trusts, and not that it still has it.
+    ///
+    /// # Errors
+    ///
+    /// [`CertificatePathError`], if no path was found. That does not say that the token is false.
+    pub fn find_path(
+        &self,
+        more: &[Vec<u8>],
+        anchors: &[Vec<u8>],
+        at: DateTime<Utc>,
+    ) -> Result<CertificatePath, CertificatePathError> {
+        find_path(&Given {
+            certificate: &self.certificate,
+            more,
+            in_token: &self.other_certificates,
+            anchors,
+            usage: TIME_STAMPING,
+            at,
+        })
     }
 }
