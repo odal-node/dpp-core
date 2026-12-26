@@ -5,7 +5,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
 use super::super::{
-    CertificatePathError, TimeStampStatement, TimeStampTokenError, read_time_stamp_token,
+    CertificatePathError, RevocationData, TimeStampStatement, TimeStampTokenError,
+    TimeStampVerdict, Undetermined, read_time_stamp_token,
 };
 
 use crate::x509::test_support::root;
@@ -175,9 +176,41 @@ fn what_a_token_is_filled_with_does_not_hide_what_the_caller_has() {
     let mut statement = read(&bytes(OPENSSL_ISSUERS)).expect("a time-stamp");
     let at = "2026-12-26T00:00:00Z".parse().expect("a time");
     let namesake = root("An example issuer", |_| {}).certificate;
-    let issuer = std::mem::replace(&mut statement.other_certificates, vec![namesake; 101]);
+    // The same one again and again would count once.
+    let namesakes = (0..101).map(|number| {
+        let mut namesake = namesake.clone();
+        *namesake.last_mut().expect("a signature") = number;
+        namesake
+    });
+    let issuer = std::mem::replace(&mut statement.other_certificates, namesakes.collect());
     let anchors = [bytes(OPENSSL_ISSUERS_ROOT)];
     let without = statement.find_path(&[], &anchors, at);
     assert_eq!(without, Err(CertificatePathError::TooMany));
     assert!(statement.find_path(&issuer, &anchors, at).is_ok());
+}
+
+/// Lists of the two issuers, signed with RSASSA-PSS and on P-521.
+#[test]
+fn a_token_holds_with_the_lists_of_its_issuers() {
+    let statement = read(&bytes(OPENSSL_ISSUERS)).expect("a time-stamp");
+    let anchors = [bytes(OPENSSL_ISSUERS_ROOT)];
+    let judge = |lists: &[Vec<u8>]| {
+        let at = "2026-12-26T00:00:00Z".parse().expect("a time");
+        let data = RevocationData {
+            lists,
+            ..RevocationData::default()
+        };
+        statement.judge(&[], &anchors, &data, at)
+    };
+    let lists = [
+        bytes(include_str!("../fixtures/openssl-issuers-list.txt")),
+        bytes(include_str!("../fixtures/openssl-issuers-root-list.txt")),
+    ];
+    let verdict = judge(&lists);
+    assert!(matches!(verdict, TimeStampVerdict::Holds(_)), "{verdict:?}");
+    for one in &lists {
+        let verdict = judge(std::slice::from_ref(one));
+        let missing = TimeStampVerdict::Undetermined(Undetermined::NoRevocationData);
+        assert_eq!(verdict, missing);
+    }
 }

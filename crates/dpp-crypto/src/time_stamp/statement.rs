@@ -57,7 +57,8 @@ impl TimeStampStatement {
     /// have been good. Names are compared as they are written.
     ///
     /// **Revocation is not looked at.** A path says that the service had its certificate from
-    /// somebody the caller trusts, and not that it still has it.
+    /// somebody the caller trusts, and not that it still has it. [`judge`](Self::judge) looks at
+    /// both.
     ///
     /// # Errors
     ///
@@ -68,13 +69,22 @@ impl TimeStampStatement {
         anchors: &[Vec<u8>],
         at: DateTime<Utc>,
     ) -> Result<CertificatePath, CertificatePathError> {
-        find_path(&Given {
+        find_path(&self.given(more, anchors, at))
+    }
+
+    pub(super) fn given<'a>(
+        &'a self,
+        more: &'a [Vec<u8>],
+        anchors: &'a [Vec<u8>],
+        at: DateTime<Utc>,
+    ) -> Given<'a> {
+        Given {
             certificate: &self.certificate,
             more,
             in_token: &self.other_certificates,
             anchors,
             usage: TIME_STAMPING,
             at,
-        })
+        }
     }
 }

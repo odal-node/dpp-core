@@ -5,8 +5,9 @@
 //!
 //! 1. [`read_time_stamp_token`] checks everything about a token that needs nothing from
 //!    outside, and returns what it states.
-//! 2. [`TimeStampStatement::find_path`] follows the certificate of the service to a trust
-//!    anchor the caller gives. **It does not look at revocation.**
+//! 2. [`TimeStampStatement::judge`] says whether that holds, with the trust anchors and the
+//!    revocation data the caller gives. [`TimeStampStatement::find_path`] is the part of it
+//!    without revocation.
 //!
 //! **A statement alone is not a trusted time.** Anybody can run a service, give it any name and
 //! set its clock to any day.
@@ -34,8 +35,11 @@ mod statement;
 #[cfg(test)]
 mod tests;
 mod token;
+mod verdict;
 
 pub use crate::x509::path::{CertificatePath, CertificatePathError};
+pub use crate::x509::revocation::{Revocation, RevocationData, RevocationReason};
 pub use error::TimeStampTokenError;
 pub use statement::TimeStampStatement;
 pub use token::read_time_stamp_token;
+pub use verdict::{TimeStampVerdict, Undetermined};

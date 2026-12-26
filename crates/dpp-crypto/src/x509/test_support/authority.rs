@@ -5,7 +5,7 @@ use der::Encode;
 use der::asn1::ObjectIdentifier;
 use rcgen::{
     BasicConstraints, CertificateParams, CustomExtension, DnType, IsCa, Issuer, KeyPair,
-    KeyUsagePurpose, date_time_ymd,
+    KeyUsagePurpose, SigningKey, date_time_ymd,
 };
 
 pub(crate) const TIME_STAMPING: ObjectIdentifier =
@@ -101,6 +101,10 @@ impl Authority {
 
     pub(crate) fn copy_of_key(&self) -> KeyPair {
         KeyPair::try_from(self.key.serialize_der()).expect("a key")
+    }
+
+    pub(crate) fn sign(&self, bytes: &[u8]) -> Vec<u8> {
+        self.key.sign(bytes).expect("a signature")
     }
 }
 

@@ -1,5 +1,7 @@
 //! The search for a path, from the certificate upwards.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use der::asn1::ObjectIdentifier;
 
@@ -16,13 +18,18 @@ const MOST_TRIES: usize = 100;
 
 /// The certificates from one that was asked about to a trust anchor.
 ///
-/// Only the search makes one, so having it means that the path was checked.
+/// It is made of a path the search has found, so having it means that the path was checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CertificatePath {
     certificates: Vec<Vec<u8>>,
 }
 
 impl CertificatePath {
+    pub(crate) fn of(path: &[&GivenCertificate<'_>]) -> Self {
+        let certificates = path.iter().map(|one| one.raw.to_vec()).collect();
+        Self { certificates }
+    }
+
     /// Each certificate in DER, and each issued by the one after it. The first is the one that
     /// was asked about, and the last is the anchor. They are the same if it is an anchor itself.
     #[must_use]
@@ -45,9 +52,33 @@ pub(crate) struct Given<'a> {
 }
 
 pub(crate) fn find_path(given: &Given<'_>) -> Result<CertificatePath, CertificatePathError> {
+    find_path_that(given, |_| true)
+}
+
+/// Find a path that `is_wanted` takes. It sees each path that reaches an anchor, and the search
+/// goes on with the others after each that it does not take. What is above an anchor is not looked
+/// at.
+///
+/// It can see a path twice. [`CertificatePathError::TooMany`] says that there may be more paths
+/// than it saw. Any other error is of the paths that reached no anchor, and says nothing about
+/// those not taken.
+pub(crate) fn find_path_that<'a>(
+    given: &Given<'a>,
+    mut is_wanted: impl FnMut(&[&GivenCertificate<'_>]) -> bool,
+) -> Result<CertificatePath, CertificatePathError> {
     let own = GivenCertificate::read(given.certificate)?;
     let anchors = given.anchors.iter().map(|raw| GivenCertificate::read(raw));
     let anchors = anchors.collect::<Result<Vec<_>, _>>()?;
+    // One that is there twice, or is an anchor as well, would give every path through it again.
+    let mut seen: BTreeSet<_> = given.anchors.iter().map(Vec::as_slice).collect();
+    let mut readable = |certificates: &'a [Vec<u8>]| {
+        let new = certificates
+            .iter()
+            .filter(|raw| seen.insert(raw.as_slice()));
+        // One that cannot be read is of no help, and does not spoil the ones that can.
+        let new = new.filter_map(|raw| GivenCertificate::read(raw).ok());
+        new.collect::<Vec<_>>()
+    };
     let mut others = readable(given.more);
     let of_caller = others.len();
     others.extend(readable(given.in_token));
@@ -57,6 +88,7 @@ pub(crate) fn find_path(given: &Given<'_>) -> Result<CertificatePath, Certificat
         others: &[],
         usage: given.usage,
         at: given.at,
+        is_wanted: &mut is_wanted,
         tries_left: 0,
         is_given_up: false,
         nearest: (0, CertificatePathError::NoIssuer),
@@ -66,12 +98,11 @@ pub(crate) fn find_path(given: &Given<'_>) -> Result<CertificatePath, Certificat
     let is_anchor = anchors.iter().any(|anchor| anchor.raw == own.raw);
     // The certificates in the token could take up every try. So those of the caller have a round
     // of their own before.
-    let is_found = is_anchor
+    let is_found = (is_anchor && (search.is_wanted)(&path))
         || search.go_round(&others[..of_caller], &mut path)
         || (of_caller < others.len() && search.go_round(&others, &mut path));
     if is_found {
-        let certificates = path.iter().map(|one| one.raw.to_vec()).collect();
-        return Ok(CertificatePath { certificates });
+        return Ok(CertificatePath::of(&path));
     }
     if search.is_given_up {
         return Err(CertificatePathError::TooMany);
@@ -79,18 +110,12 @@ pub(crate) fn find_path(given: &Given<'_>) -> Result<CertificatePath, Certificat
     Err(search.nearest.1)
 }
 
-/// One that cannot be read is of no help, and does not spoil the ones that can.
-fn readable(certificates: &[Vec<u8>]) -> Vec<GivenCertificate<'_>> {
-    let certificates = certificates.iter();
-    let certificates = certificates.filter_map(|raw| GivenCertificate::read(raw).ok());
-    certificates.collect()
-}
-
-struct Search<'s, 'a> {
+struct Search<'s, 'a, W> {
     anchors: &'s [GivenCertificate<'a>],
     others: &'s [GivenCertificate<'a>],
     usage: ObjectIdentifier,
     at: DateTime<Utc>,
+    is_wanted: &'s mut W,
     tries_left: usize,
     /// Whether a round ended with more to try.
     is_given_up: bool,
@@ -98,8 +123,8 @@ struct Search<'s, 'a> {
     nearest: (usize, CertificatePathError),
 }
 
-impl<'s, 'a> Search<'s, 'a> {
-    /// Search with the anchors and `others`. True if `path` ends at an anchor now.
+impl<'s, 'a, W: FnMut(&[&GivenCertificate<'_>]) -> bool> Search<'s, 'a, W> {
+    /// Search with the anchors and `others`. True if `path` is one that is wanted now.
     fn go_round(
         &mut self,
         others: &'s [GivenCertificate<'a>],
@@ -110,7 +135,7 @@ impl<'s, 'a> Search<'s, 'a> {
         self.climb(path)
     }
 
-    /// Go on from the last certificate of `path`. True if `path` ends at an anchor now.
+    /// Go on from the last certificate of `path`. True if `path` is one that is wanted now.
     fn climb(&mut self, path: &mut Vec<&'s GivenCertificate<'a>>) -> bool {
         self.note(path.len(), CertificatePathError::NoIssuer);
         let below = path[path.len() - 1];
@@ -135,7 +160,12 @@ impl<'s, 'a> Search<'s, 'a> {
                 continue;
             }
             path.push(issuer);
-            if is_anchor || self.climb(path) {
+            let is_found = if is_anchor {
+                (self.is_wanted)(path)
+            } else {
+                self.climb(path)
+            };
+            if is_found {
                 return true;
             }
             path.pop();
