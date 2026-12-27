@@ -1,0 +1,55 @@
+# Runs the did:webvh method's own test suite against `dpp-vc`: every log its programs
+# wrote, the logs with a mistake in them, and the addresses its DIDs stand for.
+#
+# Its own workflow rather than a job in `ci.yml`, for the same reason the W3C suites have
+# theirs: it needs a checkout of somebody else's repository, and the main gate needs none.
+# Nothing of the suite is executed here. It is read as data by a test of ours,
+# `crates/dpp-tests/tests/did_webvh_suite.rs`.
+#
+# Deliberately **not** path-filtered, for the reason `did-oracle.yml` gives.
+name: did:webvh test suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# See ci.yml for why `push` is main-only and `pull_request` carries no branch
+# filter (a filter excludes stacked PRs from CI entirely).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # The suite, pinned to a commit: it publishes no releases, and its `main` moves when a
+  # program's logs are written anew. Dependabot does not watch this line. A scenario that
+  # is new at a later commit fails the test until it is run or listed there.
+  SUITE_COMMIT: 435139032d93903859fc090cbf2ee2100a2e45ff
+
+jobs:
+  suite:
+    name: did:webvh logs get the suite's verdicts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the did:webvh test suite
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: decentralized-identity/didwebvh-test-suite
+          ref: ${{ env.SUITE_COMMIT }}
+          path: target/didwebvh-test-suite
+          persist-credentials: false
+
+      # No Rust toolchain action, as in `did-oracle.yml`: `rust-toolchain.toml` pins the
+      # channel, and invoking cargo selects it.
+      - name: Read every log and every DID of the suite
+        env:
+          DIDWEBVH_TEST_SUITE: target/didwebvh-test-suite
+        run: cargo test --locked -p dpp-tests --test did_webvh_suite -- --ignored
