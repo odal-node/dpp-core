@@ -412,3 +412,50 @@ fn a_method_that_gives_its_key_twice_does_not_resolve() {
     let doc = document(&[vm]);
     assert_eq!(resolve_verification_key(&doc, &naming(&vm_id(&key))), None);
 }
+
+/// A key is used for what its JWK says it is for. One that is marked for encryption, or
+/// whose operations leave out `verify`, verifies nothing, however sound the signature. A
+/// member that is not what RFC 7517 §4.2 and §4.3 define is not taken for an allowance.
+#[test]
+fn a_key_marked_for_another_purpose_resolves_to_nothing() {
+    let key = public_key();
+    let id = format!("{DID}#key-1");
+    let resolved = |purpose: serde_json::Value| {
+        let mut jwk = json!({"kty": "OKP", "crv": "Ed25519", "x": x(&key)});
+        for (name, value) in purpose.as_object().expect("members") {
+            jwk[name] = value.clone();
+        }
+        let document = document(&[json!({
+            "id": id,
+            "type": "JsonWebKey",
+            "controller": DID,
+            "publicKeyJwk": jwk,
+        })]);
+        resolve_verification_key(&document, &naming(&id))
+    };
+
+    for allowed in [
+        json!({}),
+        json!({"use": "sig"}),
+        json!({"key_ops": ["verify"]}),
+        json!({"key_ops": ["sign", "verify"]}),
+        json!({"use": "sig", "key_ops": ["verify"]}),
+    ] {
+        assert_eq!(resolved(allowed.clone()), Some(pk(&key)), "{allowed}");
+    }
+    for refused in [
+        json!({"use": "enc"}),
+        json!({"use": "SIG"}),
+        json!({"use": ""}),
+        json!({"use": null}),
+        json!({"use": ["sig"]}),
+        json!({"key_ops": ["encrypt"]}),
+        json!({"key_ops": ["sign"]}),
+        json!({"key_ops": []}),
+        json!({"key_ops": "verify"}),
+        json!({"use": "enc", "key_ops": ["verify"]}),
+        json!({"use": "sig", "key_ops": ["encrypt"]}),
+    ] {
+        assert_eq!(resolved(refused.clone()), None, "{refused}");
+    }
+}

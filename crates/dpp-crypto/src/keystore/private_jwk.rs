@@ -77,7 +77,9 @@ impl KeyEntry {
     /// algorithm: `OKP` with `Ed25519` is Ed25519, and `EC` with `P-256`, `P-384` or
     /// `P-521` is ES256, ES384 or ES512. A declared `alg` must name that algorithm,
     /// where `EdDSA` and `Ed25519` both name Ed25519. `kid`, `use` and `key_ops` are
-    /// not read.
+    /// not read: the key is the caller's own, and importing it to sign says what it is
+    /// for. [`PublicKey::from_jwk`] does read the last two, since there the key is someone
+    /// else's.
     ///
     /// A private JWK carries its public members too (RFC 7518 §6.2.2 for EC,
     /// RFC 8037 §2 for OKP), and they must be the public key that `d` derives.
@@ -111,7 +113,8 @@ impl KeyEntry {
         if !jwk.get("alg").is_none_or(names_it) {
             return Err(PrivateJwkError::AlgorithmMismatch);
         }
-        let public = PublicKey::from_jwk(jwk).ok_or(PrivateJwkError::PublicKeyInvalid)?;
+        let public =
+            PublicKey::from_jwk_for_any_use(jwk).ok_or(PrivateJwkError::PublicKeyInvalid)?;
 
         let secret = decode_private(d, algorithm)?;
         let material = SigningMaterial::from_secret(algorithm, &secret)
