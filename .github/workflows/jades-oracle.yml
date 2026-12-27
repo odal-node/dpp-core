@@ -85,13 +85,14 @@ jobs:
           EMIT_JADES_ARTIFACT: "1"
         run: cargo test -p dpp-crypto --test jades_oracle_artifact -- --nocapture
 
-      - name: Record what is actually being run
-        working-directory: .github/oracle/jades
-        run: mvn -q -B org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate -Dexpression=dss.version -DforceStdout && echo
-
       - name: Build the oracle
         working-directory: .github/oracle/jades
         run: mvn -q -B package
+
+      # From the jar that judges. Asking Maven downloads a plugin only to print the version, and
+      # that download failed a run when Maven Central answered "too many requests".
+      - name: Record what is actually being run
+        run: unzip -p .github/oracle/jades/target/jades-oracle.jar META-INF/maven/eu.europa.ec.joinup.sd-dss/dss-jades/pom.properties
 
       - name: Ask DSS to recognise all baseline levels
         run: bash .github/oracle/jades/check-artefacts.sh
