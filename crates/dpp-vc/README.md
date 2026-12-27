@@ -238,6 +238,10 @@ assert!(still_listed("did:web:maker.example.com", "", "").is_err());
 `log` is the file at `did_webvh_log_url(did)`, or a copy that came with the passport. A copy can
 be old, so the answer is as of its last entry: `history.versions().last()` has the time.
 
+A maker can name witnesses, who approve each change to the log. `read` refuses such a log with
+`LogEntryError::Witnesses`. Fetch the file at `did_webvh_witness_url(did)` too, and give both to
+`DidWebvhHistory::read_witnessed(did, log, witness_file, now)`.
+
 A maker writes that file with `DidWebvhLog`, which starts it and adds a new key, a new address or
 the end. The example [`did_webvh_history`](examples/did_webvh_history.rs) plays a maker's whole
 life:
