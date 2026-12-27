@@ -40,11 +40,14 @@ import copy
 import json
 import pathlib
 import sys
+from importlib.metadata import version
 
 import aas_core3.jsonization
 import aas_core3.verification
 import aas_core3_1.jsonization
 import aas_core3_1.verification
+
+from oracle_verdicts import Verdicts
 
 ENVIRONMENTS = (
     pathlib.Path(__file__).resolve().parents[2]
@@ -107,17 +110,29 @@ def renamed(environment: dict, id_short: str) -> dict:
     return changed
 
 
-def controls(sample: dict) -> list[str]:
+def controls(verdicts: dict[str, Verdicts], sample: dict) -> list[str]:
     """Return what a judge let through, or refused, against its own metamodel."""
-    return [
-        f"{judge} {'refuses' if judge != owner else 'accepts'} the name {name!r}"
-        for judge, (package, _) in JUDGES.items()
-        for owner, (_, name) in JUDGES.items()
-        if bool(check(package, renamed(sample, name))) != (judge == owner)
-    ]
+    wrong = []
+    for judge, (package, _) in JUDGES.items():
+        for owner, (_, name) in JUDGES.items():
+            accepts = not check(package, renamed(sample, name))
+            expected = judge != owner
+            problem = f"{judge} {'accepts' if accepts else 'refuses'} the name {name!r}"
+            problems = [problem] if accepts != expected else []
+            verdicts[judge].row("control", f"an element called {name}", expected, problems)
+            wrong += problems
+    return wrong
 
 
 def main() -> int:
+    with (
+        Verdicts("aas-core3.0", "aas-core3.0", version("aas-core3.0")) as first,
+        Verdicts("aas-core3.1", "aas-core3.1", version("aas-core3.1")) as second,
+    ):
+        return judge({"aas-core3.0": first, "aas-core3.1": second})
+
+
+def judge(verdicts: dict[str, Verdicts]) -> int:
     if not ENVIRONMENTS.is_dir():
         print(f"error: no Environment fixtures at {ENVIRONMENTS}", file=sys.stderr)
         return 1
@@ -128,16 +143,16 @@ def main() -> int:
     for path in documents:
         raw = json.loads(path.read_text(encoding="utf-8"))
         if path == documents[0]:
-            wrong = controls(raw)
+            wrong = controls(verdicts, raw)
             if wrong:
                 print(f"error: control failed: {'; '.join(wrong)}", file=sys.stderr)
                 return 1
             print("controls: each judge refuses the name that only the other allows\n")
-        failures = [
-            f"{judge}: {failure}"
-            for judge, (package, _) in JUDGES.items()
-            for failure in check(package, raw)
-        ]
+        failures = []
+        for name, (package, _) in JUDGES.items():
+            found = check(package, raw)
+            verdicts[name].row("document", path.name, True, found)
+            failures += [f"{name}: {failure}" for failure in found]
         if failures:
             failed += 1
             print(f"FAIL  {path.name}")

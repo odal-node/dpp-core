@@ -39,6 +39,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { keepVerdicts, verdictOf } from "../../scripts/verdicts.mjs";
 import {
   ALGORITHMS,
   VC_JWT_PREFIX,
@@ -127,7 +128,13 @@ function envelopesOf(document) {
 // ── negative controls ────────────────────────────────────────────────────────
 
 const failures = [];
-const fail = (message) => failures.push(message);
+const verdicts = keepVerdicts("jose", "jose", libraryVersion);
+/** `id` is the document it is about, if it is about one. */
+const fail = (message, id) => {
+  failures.push(message);
+  if (id) verdicts.problem(id, message);
+};
+const passed = (results) => verdictOf(results.every((r) => r.ok));
 
 const { keys: suite, published } = suiteKeys();
 const credentialDocument = { "@context": ["https://www.w3.org/ns/credentials/v2"], type: ["VerifiableCredential"] };
@@ -138,10 +145,11 @@ async function controls() {
     const { results } = await judgeToken(token, kind, published, document);
     const failed = results.filter((r) => !r.ok).map((r) => r.check);
     run += 1;
+    verdicts.row("control", label, verdictOf(expectedChecks.length === 0), passed(results));
     for (const check of expectedChecks) {
-      if (!failed.includes(check)) fail(`control "${label}" was not refused at ${check}; failed: [${failed}]`);
+      if (!failed.includes(check)) fail(`control "${label}" was not refused at ${check}; failed: [${failed}]`, label);
     }
-    if (expectedChecks.length === 0 && failed.length > 0) fail(`control "${label}" must pass; failed: [${failed}]`);
+    if (expectedChecks.length === 0 && failed.length > 0) fail(`control "${label}" must pass; failed: [${failed}]`, label);
   };
 
   for (const [alg, k] of Object.entries(suite)) {
@@ -193,16 +201,17 @@ const count = (check, alg, ok) => {
 const tokens = { outer: 0, enveloped: 0, skipped: 0 };
 
 function record(id, role, result, alg) {
+  verdicts.row(role === "outer" ? "document" : "part", id, "accept", passed(result.results));
   for (const { check, ok, detail } of result.results) {
     count(check, alg, ok);
-    if (!ok) fail(`${id} (${role}): ${check}: ${detail}`);
+    if (!ok) fail(`${id} (${role}): ${check}: ${detail}`, id);
   }
 }
 
 async function judgeCorpus() {
   for (const c of corpus.cases) {
     const outer = await judgeToken(c.token, c.kind, corpus.keys, c.document);
-    if (outer.header?.alg !== c.alg) fail(`${c.id}: the corpus says ${c.alg}, the header says ${outer.header?.alg}`);
+    if (outer.header?.alg !== c.alg) fail(`${c.id}: the corpus says ${c.alg}, the header says ${outer.header?.alg}`, c.id);
     tokens.outer += 1;
     record(c.id, "outer", outer, c.alg);
 
@@ -216,7 +225,8 @@ async function judgeCorpus() {
         const result = await judgeToken(token, "vc", corpus.keys, undefined);
         const unreadable = result.results.some((r) => r.check === "compact" && !r.ok);
         count("suite-malformed", c.alg, unreadable);
-        if (!unreadable) fail(`${label}: the suite's malformed envelope was read by the library`);
+        verdicts.row("part", label, "refuse", verdictOf(!unreadable));
+        if (!unreadable) fail(`${label}: the suite's malformed envelope was read by the library`, label);
         continue;
       }
       const alg = headerOf(token).alg;

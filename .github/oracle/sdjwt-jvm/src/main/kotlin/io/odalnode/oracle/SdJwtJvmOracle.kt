@@ -188,6 +188,7 @@ fun main(args: Array<String>) {
     val cases = corpus.getValue("cases").jsonArray.map { it.jsonObject }
     val ed25519 = ed25519(OctetKeyPair.parse(corpus.getValue("issuerJwk").toString()))
     val es256 = ECDSAVerifier(ECKey.parse(RFC_ISSUER_KEY))
+    val verdicts = Verdicts(path)
 
     println("independent implementation: eudi-lib-jvm-sdjwt-kt (Nimbus JOSE), signature: Nimbus Ed25519 (Tink) / Nimbus ES256")
     println("java ${System.getProperty("java.version")} (${System.getProperty("java.vendor")}), ${cases.size} cases in $path")
@@ -199,24 +200,23 @@ fun main(args: Array<String>) {
         .map { it.getValue("token").jsonPrimitive.content }
         .first { it.substringAfterLast('~').isEmpty() && judge(it, ed25519) is Outcome.Accepted }
     val problems = mutableListOf<String>()
-    if (judge(valid, ed25519) !is Outcome.Accepted) problems += "control/valid is refused"
+    problems += verdicts.control("a sound token", true, judge(valid, ed25519))
     val (jwt, rest) = valid.substringBefore('~') to valid.substringAfter('~')
     val parts = jwt.split('.')
     val flipped = listOf(parts[0], parts[1], (if (parts[2][0] == 'A') "B" else "A") + parts[2].drop(1)).joinToString(".") + "~" + rest
-    if (judge(flipped, ed25519) is Outcome.Accepted) problems += "a changed signature was accepted"
+    problems += verdicts.control("a changed signature", false, judge(flipped, ed25519))
     // A real key that did not sign it: arbitrary bytes need not be a point on the curve.
     val stranger = ed25519(OctetKeyPairGenerator(Curve.Ed25519).generate())
-    if (judge(valid, stranger) is Outcome.Accepted) problems += "a stranger's key was accepted"
+    problems += verdicts.control("a stranger's key", false, judge(valid, stranger))
     // Key Binding has to be able to fail too: a bound token this crate accepts, another nonce.
     cases.firstOrNull {
         it["challenge"] != null && it.getValue("ours").jsonObject.getValue("accepts").jsonPrimitive.boolean
     }?.let { case ->
         val token = case.getValue("token").jsonPrimitive.content
         val ch = challengeOf(case)
-        if (judgeBound(token, ed25519, ch) !is Outcome.Accepted) problems += "a bound control is refused"
-        if (judgeBound(token, ed25519, ch.copy(nonce = "another nonce")) is Outcome.Accepted) {
-            problems += "a Key Binding JWT was accepted for a nonce it does not carry"
-        }
+        problems += verdicts.control("a sound bound token", true, judgeBound(token, ed25519, ch))
+        val replayed = judgeBound(token, ed25519, ch.copy(nonce = "another nonce"))
+        problems += verdicts.control("a bound token for a nonce it does not carry", false, replayed)
     }
     if (problems.isNotEmpty()) {
         System.err.println("NEGATIVE CONTROLS FAILED: $problems")
@@ -235,6 +235,7 @@ fun main(args: Array<String>) {
         val group = case["group"]?.jsonPrimitive?.content ?: "credential"
         val token = case.getValue("token").jsonPrimitive.content
         counts.merge(group, 1, Int::plus)
+        val (failuresBefore, disagreementsBefore) = failures.size to disagreements.size
         // A credential meant to be refused is a bound token handed to a reader that
         // asks for no Key Binding.
         val expectingNone = case["intended"]?.jsonPrimitive?.content == "refuse"
@@ -310,6 +311,12 @@ fun main(args: Array<String>) {
                 }
             }
         }
+        val expected = when (group) {
+            "adversarial", "bound" -> case.getValue("ours").jsonObject.getValue("accepts").jsonPrimitive.boolean
+            else -> !expectingNone
+        }
+        val problemsHere = failures.drop(failuresBefore) + disagreements.drop(disagreementsBefore)
+        verdicts.row("document", id, expected, outcome is Outcome.Accepted, KNOWN[id]?.reason, problemsHere)
     }
 
     for (id in KNOWN.keys) {

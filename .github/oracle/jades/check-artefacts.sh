@@ -11,6 +11,9 @@
 # correct answer, and the line that matters is a *valid* time-stamp reading
 # INDETERMINATE and a corrupted one reading FAILED: the first shows DSS reconstructed the
 # imprint this crate time-stamped, the second that it notices when it does not.
+#
+# Every artefact is judged, also after one that fails, and what DSS said about each is kept in
+# `target/oracle-verdicts/dss.json`. `scripts/oracle-verdicts.sh` describes the form.
 set -euo pipefail
 
 oracle="${1:-.github/oracle/jades/target/jades-oracle.jar}"
@@ -20,8 +23,23 @@ untrusted=INDETERMINATE
 chain=NO_CERTIFICATE_CHAIN_FOUND
 valid="INDETERMINATE/$chain"
 
+kept="target/oracle-verdicts/dss.json"
+mkdir -p "$(dirname "$kept")"
+version="$(unzip -p "$oracle" META-INF/maven/eu.europa.ec.joinup.sd-dss/dss-jades/pom.properties | sed -n 's/^version=//p')"
+rows="$(mktemp)"
+trap 'jq -s --arg version "$version" "{judge: {name: \"DSS\", version: \$version}, rows: .}" "$rows" > "$kept"; rm -f "$rows"' EXIT
+failed=0
+
 expect() {
-    java -jar "$oracle" "$dir/$1" "${@:2}"
+    local report problems='[]'
+    if ! report="$(java -jar "$oracle" "$dir/$1" "${@:2}" 2>&1)"; then
+        failed=$((failed + 1))
+        problems="$(grep -E '^(FAIL|DSS does|DSS found|expected exactly|no artefact)' <<< "$report" | jq -R . | jq -s 'if . == [] then ["DSS did not finish"] else . end')"
+    fi
+    printf '%s\n' "$report"
+    jq -n --arg id "$1" --arg expected "$2 $3/$4 $5" --argjson problems "$problems" \
+        --arg actual "$(sed -n 's/^verdict: //p' <<< "$report")" \
+        '{id: $id, kind: "document", expected: $expected, actual: (if $actual == "" then "no verdict" else $actual end), problems: $problems}' >> "$rows"
 }
 
 for artefact in signature-b-b signature-es256 signature-es384 signature-es512; do
@@ -55,3 +73,8 @@ expect signature-es256-invalid-archive-imprint.jws JAdES_BASELINE_LTA "$untruste
 # That input is covered by unit tests alone and is not claimed.
 expect signature-clear-json-b-t.jws JAdES_BASELINE_T "$untrusted" "$chain" "$valid"
 expect signature-clear-json-b-lt.jws JAdES_BASELINE_LT "$untrusted" "$chain" "$valid"
+
+if [ "$failed" -gt 0 ]; then
+    echo "$failed artefact(s) are not what they must be." >&2
+    exit 1
+fi

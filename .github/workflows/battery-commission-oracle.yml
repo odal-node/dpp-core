@@ -131,12 +131,23 @@ jobs:
           --battery-schemas crates/dpp-domain/schemas/battery
           --out target/battery-commission/results
 
-      # Kept so a failure can be read without re-running locally: every outcome with the detail
-      # behind it, which the expected file does not hold.
-      - name: Upload the results
-        if: always()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          oracle=.github/oracle/battery-commission
+          bash "$oracle/verdicts.sh" target/battery-commission/results/results.json "$oracle/expected.json" "$oracle/jars.sha256"
+          documents="$(jq '.observations | keys | map(select(test("/(positive|negative|vacuous)/") | not)) | length' "$oracle/expected.json")"
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/battery-commission.json "$documents" target/jsonld-oracle/corpus.json
+
+      # `results.json` holds the detail behind each verdict, which the shared form does not.
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: battery-commission-results
-          path: target/battery-commission/results/
+          path: |
+            target/oracle-verdicts
+            target/battery-commission/results
           if-no-files-found: warn

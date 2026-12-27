@@ -53,6 +53,8 @@ public final class JsonLdJvmOracle {
     private static final Pattern LANGUAGE_TAG = Pattern.compile("^[A-Za-z]{2}-[A-Za-z]{2}$");
     private static final Pattern ABSOLUTE_IRI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:.*");
     private static final DocumentLoader LOADER = JsonLdJvmOracle::loadDocument;
+    /** One for each document judged. {@code scripts/oracle-verdicts.sh} describes the form. */
+    private static final JsonArrayBuilder ROWS = Json.createArrayBuilder();
 
     private JsonLdJvmOracle() {}
 
@@ -125,9 +127,13 @@ public final class JsonLdJvmOracle {
             }
         } catch (Exception error) {
             System.err.println("error: " + describe(error));
+            keepVerdicts();
             System.exit(1);
         }
 
+        if (!keepVerdicts()) {
+            System.exit(1);
+        }
         if (failures != 0) {
             System.err.println("error: " + failures + " failure(s)");
             System.exit(1);
@@ -140,6 +146,35 @@ public final class JsonLdJvmOracle {
     private static String judge() {
         String file = JsonLd.class.getProtectionDomain().getCodeSource().getLocation().getPath();
         return Path.of(file).getFileName().toString().replaceFirst("\\.jar$", "");
+    }
+
+    private static void row(String kind, String id, boolean expected, List<String> problems) {
+        boolean accepts = expected == problems.isEmpty();
+        ROWS.add(Json.createObjectBuilder()
+                .add("id", id)
+                .add("kind", kind)
+                .add("expected", expected ? "accept" : "refuse")
+                .add("actual", accepts ? "accept" : "refuse")
+                .add("problems", Json.createArrayBuilder(problems)));
+    }
+
+    private static boolean keepVerdicts() {
+        String judge = judge();
+        int version = judge.lastIndexOf('-') + 1;
+        JsonObject verdicts = Json.createObjectBuilder()
+                .add("judge", Json.createObjectBuilder()
+                        .add("name", judge.substring(0, version - 1))
+                        .add("version", judge.substring(version)))
+                .add("rows", ROWS)
+                .build();
+        try {
+            Path folder = Files.createDirectories(ROOT.resolve("target/oracle-verdicts"));
+            Files.writeString(folder.resolve("titanium.json"), verdicts.toString());
+            return true;
+        } catch (IOException error) {
+            System.err.println("error: cannot keep the verdicts: " + describe(error));
+            return false;
+        }
     }
 
     private static Collection<?> expand(JsonObject document) throws JsonLdException {
@@ -412,15 +447,19 @@ public final class JsonLdJvmOracle {
                 .add("@id", "a-bare-uuid")
                 .add("dpp:x", "y")
                 .build();
+        List<String> problems = new ArrayList<>();
         try {
             List<String> identifiers = new ArrayList<>();
             relativeIds(expand(relative), "", identifiers);
             if (identifiers.stream().noneMatch(value -> value.contains("a-bare-uuid"))) {
-                System.err.println("FAIL  control relative identifier was not reported");
-                failures++;
+                problems.add("was not reported");
             }
         } catch (Exception error) {
-            System.err.println("FAIL  control relative identifier: " + describe(error));
+            problems.add(describe(error));
+        }
+        row("control", "relative identifier", false, problems);
+        if (!problems.isEmpty()) {
+            System.err.println("FAIL  control relative identifier: " + problems.getFirst());
             failures++;
         }
         if (failures == 0) {
@@ -430,19 +469,22 @@ public final class JsonLdJvmOracle {
     }
 
     private static int expectRejected(String label, JsonObject document, ErrorCode expectedCode) {
+        List<String> problems = new ArrayList<>();
         try {
             expand(document);
-            System.err.println("FAIL  control " + label + " was accepted");
-            return 1;
+            problems.add("was accepted");
         } catch (JsonLdException error) {
             if (error.code() != expectedCode) {
-                System.err.println("FAIL  control " + label + " failed with " + describe(error)
-                        + ", expected " + expectedCode);
-                return 1;
+                problems.add("failed with " + describe(error) + ", expected " + expectedCode);
             }
-            System.out.println("ok    control " + label + " rejected");
-            return 0;
         }
+        row("control", label, false, problems);
+        if (!problems.isEmpty()) {
+            System.err.println("FAIL  control " + label + " " + problems.getFirst());
+            return 1;
+        }
+        System.out.println("ok    control " + label + " rejected");
+        return 0;
     }
 
     private static void relativeIds(Object node, String path, List<String> problems) {
@@ -464,6 +506,7 @@ public final class JsonLdJvmOracle {
     }
 
     private static int report(String kind, String label, List<String> problems) {
+        row("document", kind.strip() + " " + label, true, problems);
         if (problems.isEmpty()) {
             System.out.println("ok    " + kind + " " + label);
             return 0;
