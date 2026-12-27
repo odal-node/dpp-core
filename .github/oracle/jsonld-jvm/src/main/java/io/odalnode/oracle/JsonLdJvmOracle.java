@@ -8,8 +8,7 @@ import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.web.media.MediaType;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -77,7 +76,7 @@ public final class JsonLdJvmOracle {
             contextCount = corpus.getJsonArray("contexts").size();
             documentCount = corpus.getJsonArray("documents").size();
 
-            System.out.println("Titanium JSON-LD 2.0.0-M2, processing mode json-ld-1.1");
+            System.out.println(judge() + ", processing mode json-ld-1.1");
             failures += controls();
             for (JsonValue entry : corpus.getJsonArray("contexts")) {
                 JsonObject contextEntry = entry.asJsonObject();
@@ -137,29 +136,32 @@ public final class JsonLdJvmOracle {
                 contextCount, documentCount);
     }
 
+    /** The library and its version, by the name of the file it was loaded from. */
+    private static String judge() {
+        String file = JsonLd.class.getProtectionDomain().getCodeSource().getLocation().getPath();
+        return Path.of(file).getFileName().toString().replaceFirst("\\.jar$", "");
+    }
+
     private static Collection<?> expand(JsonObject document) throws JsonLdException {
         return JsonLd.expand(nativeDocument(document), options());
     }
 
     private static Options options() {
-        return Options.newOptions()
+        return Options.with(LOADER)
                 .mode(Version.V1_1)
                 .base((URI) null)
-                .loader(LOADER)
-                .undefinedTermsPolicy(ProcessingPolicy.Fail);
+                .undefinedTerms(ProcessingPolicy.Fail);
     }
 
     private static Map<String, ?> compact(Collection<?> expanded, JsonValue context) throws JsonLdException {
-        TreeIO expandedTree = new TreeIO(expanded, NativeAdapter.instance());
-        TreeIO contextTree = new TreeIO(nativeValue(normalizedContext(context)), NativeAdapter.instance());
-        return JsonLd.compact(expandedTree, contextTree, options());
+        return JsonLd.compact(expanded, (Collection<?>) nativeValue(normalizedContext(context)), options());
     }
 
     private static List<String> lostRoots(JsonObject original, Collection<?> expanded) throws JsonLdException {
         Map<String, Object> originalTree = nativeObject(original);
         Map<String, ?> compacted = compact(expanded, original.get("@context"));
         Set<String> lost = paths(originalTree);
-        lost.removeAll(paths(nativeTree(compacted)));
+        lost.removeAll(paths(compacted));
         return lost.stream()
                 .filter(path -> lost.stream().noneMatch(parent -> !parent.equals(path) && path.startsWith(parent + "/")))
                 .sorted()
@@ -194,21 +196,6 @@ public final class JsonLdJvmOracle {
      */
     private static String languageKeyAsExpanded(String key) {
         return LANGUAGE_TAG.matcher(key).matches() ? key.toLowerCase(java.util.Locale.ROOT) : key;
-    }
-
-    private static Object nativeTree(Object node) {
-        if (node instanceof TreeIO tree) {
-            return nativeTree(NativeAdapter.adapt(tree.node(), tree.adapter()));
-        }
-        if (node instanceof Map<?, ?> object) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            object.forEach((key, value) -> result.put(key.toString(), nativeTree(value)));
-            return result;
-        }
-        if (node instanceof Collection<?> values) {
-            return values.stream().map(JsonLdJvmOracle::nativeTree).toList();
-        }
-        return node;
     }
 
     private static Map<String, Object> nativeDocument(JsonObject document) {
@@ -264,10 +251,10 @@ public final class JsonLdJvmOracle {
 
     private record TermDefinition(JsonValue value, boolean protectedTerm) {}
 
-    private static Document loadDocument(URI url, DocumentLoader.Options options) throws JsonLdException {
+    private static Document loadDocument(URI url, DocumentLoader.Options options) throws LoaderException {
         VendoredContext context = VENDORED.get(url.toString());
         if (context == null) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED,
+            throw new LoaderException(LoaderException.ErrorCode.BLOCKED_URI, url,
                     "The oracle has no vendored copy of " + url + "; network loading is disabled.");
         }
         try (InputStream input = Files.newInputStream(VENDORED_DIR.resolve(context.file()))) {
@@ -275,10 +262,9 @@ public final class JsonLdJvmOracle {
             try (JsonReader reader = Json.createReader(input)) {
                 json = reader.readObject();
             }
-            TreeIO document = new TreeIO(nativeObject(json), NativeAdapter.instance());
-            return Document.of(document, MediaType.JSON_LD, url);
+            return new Document(url, nativeObject(json), MediaType.JSON_LD, null, null);
         } catch (IOException error) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, error);
+            throw new LoaderException(url, error);
         }
     }
 
