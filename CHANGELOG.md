@@ -13,6 +13,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-27
+
 ### Breaking
 
 - **`dpp-registry` follows the Commission's guides on registry access.** Published on 18 December 2026
