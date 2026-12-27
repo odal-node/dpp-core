@@ -20,7 +20,7 @@ macro_rules! suite {
 }
 
 /// The logs of the method's own test suite, with the `versionId` its expected result has.
-/// Two more use witnesses.
+/// Two more use witnesses, see below.
 #[test]
 fn the_official_vectors_read_as_their_suite_says() {
     for ((name, log), version_id) in [
@@ -87,6 +87,34 @@ fn a_log_with_witnesses_is_refused_and_not_read_without_them() {
             reason: LogEntryError::Witnesses,
         };
         assert_eq!(refusal, Err(expected), "{name}");
+    }
+}
+
+/// The two with witnesses, each with the file of their proofs. In the second, an entry asks
+/// for one witness where there were two, and it is the two who approve that entry.
+#[test]
+fn the_official_vectors_with_witnesses_read_with_their_proofs() {
+    for ((name, log), file, version_id) in [
+        (
+            suite!("witness-threshold"),
+            include_str!("fixtures/didwebvh-test-suite/witness-threshold.witness.json"),
+            "1-QmW1kazgpSeCNX4kZghibxLU2ye8nr6dqADhQiTz3qPD1C",
+        ),
+        (
+            suite!("witness-update"),
+            include_str!("fixtures/didwebvh-test-suite/witness-update.witness.json"),
+            "2-QmT9zq4vRpeRfFxB5T3E93rCa4K3hGxvXGsQPFNx8Dzmka",
+        ),
+    ] {
+        let read = |file| DidWebvhHistory::read_witnessed(&did_of(log), log, file, now());
+        let history = read(file).unwrap_or_else(|refusal| panic!("{name}: {refusal}"));
+        let last = history.versions().last().expect("a version");
+        assert_eq!(last.version_id, version_id, "{name}");
+        let refusal = DidWebvhError::Entry {
+            number: 1,
+            reason: LogEntryError::Unwitnessed,
+        };
+        assert_eq!(read("[]"), Err(refusal), "{name}: without a proof");
     }
 }
 

@@ -10,17 +10,17 @@ use super::LogEntryError;
 /// The most characters 64 bytes have in base58btc, and the `z` before them.
 const MAX_PROOF_VALUE_LEN: usize = 89;
 
-/// Check that `proof` is a signature over `unsigned`, the entry without its proofs, by one
-/// of the keys in `authorized`.
+/// Check that `proof` is a signature over `unsigned` by one of the keys in `authorized`, and
+/// return that key. For an entry, `unsigned` is the entry without its proofs.
 ///
 /// The proof names its key as `did:key:<key>#<key>`. The key is taken from there, and has
 /// to be in `authorized` letter for letter. The method allows one cryptosuite, so one that
 /// names another is refused whatever its signature.
-pub(super) fn check(
+pub(super) fn check<'a>(
     proof: &Value,
     unsigned: &Map<String, Value>,
-    authorized: &[String],
-) -> Result<(), LogEntryError> {
+    authorized: &'a [String],
+) -> Result<&'a str, LogEntryError> {
     let mut options = proof.as_object().ok_or(LogEntryError::Proof)?.clone();
     let signature = options.remove("proofValue").ok_or(LogEntryError::Proof)?;
     let is = |name: &str, value: &str| options.get(name).is_some_and(|v| v == value);
@@ -38,9 +38,8 @@ pub(super) fn check(
         .and_then(|url| url.strip_prefix("did:key:")?.split_once('#'))
         .filter(|(key, fragment)| key == fragment);
     let (multikey, _) = named.ok_or(LogEntryError::Proof)?;
-    if !authorized.iter().any(|key| key == multikey) {
-        return Err(LogEntryError::UnauthorizedKey);
-    }
+    let authorized = authorized.iter().find(|key| *key == multikey);
+    let authorized = authorized.ok_or(LogEntryError::UnauthorizedKey)?;
     let key = PublicKey::from_multikey(multikey)
         .filter(|key| key.algorithm() == KeyAlgorithm::Ed25519)
         .ok_or(LogEntryError::Proof)?;
@@ -52,7 +51,7 @@ pub(super) fn check(
         .ok_or(LogEntryError::Proof)?;
     let signed = signed_bytes(&options, unsigned).ok_or(LogEntryError::Proof)?;
     if key.verify(&signed, &signature) {
-        Ok(())
+        Ok(authorized)
     } else {
         Err(LogEntryError::Proof)
     }

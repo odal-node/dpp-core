@@ -1,6 +1,6 @@
 //! The URL of a log.
 
-use super::super::{DidWebvhError, did_webvh_log_url};
+use super::super::{DidWebvhError, did_webvh_log_url, did_webvh_witness_url};
 use crate::did_builder::DidWebUrlError;
 
 const SCID: &str = "QmdmPkUdYzbr9txmx8gM2rsHPgr5L6m3gHjJGAf4vUFoGE";
@@ -34,6 +34,8 @@ fn the_url_is_that_of_the_specification() {
     ] {
         let did = format!("did:webvh:{SCID}:{address}");
         assert_eq!(did_webvh_log_url(&did).as_deref(), Ok(url));
+        let beside_it = url.replace("did.jsonl", "did-witness.json");
+        assert_eq!(did_webvh_witness_url(&did), Ok(beside_it));
     }
 }
 

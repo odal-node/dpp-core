@@ -10,6 +10,7 @@ use super::entry::{Entry, key_hash, version_id};
 use super::identifier::scid;
 use super::parameters::Parameters;
 use super::proof;
+use super::witness::Duties;
 use super::{DidWebvhError, DidWebvhVersion, LogEntryError};
 
 /// How far ahead of the reader's clock an entry's time may be. The method recommends no
@@ -49,8 +50,42 @@ impl DidWebvhHistory {
     ///
     /// # Errors
     ///
-    /// [`DidWebvhError`], which names the entry and the rule it breaks.
+    /// [`DidWebvhError`], which names the entry and the rule it breaks. A log whose changes
+    /// witnesses approve is refused with [`LogEntryError::Witnesses`] when nothing else is
+    /// wrong with it. Then get the file with their proofs, and call [`Self::read_witnessed`].
     pub fn read(did: &str, log: &str, now: DateTime<Utc>) -> Result<Self, DidWebvhError> {
+        Self::checked(did, log, None, now)
+    }
+
+    /// Check `log` as [`Self::read`] does, and that its witnesses approved it.
+    ///
+    /// `witness_file` is the content of `did-witness.json`, which is at
+    /// [`did_webvh_witness_url`](super::did_webvh_witness_url). Every entry that has
+    /// witnesses needs the proofs of as many as the log asks for, each for that entry or for
+    /// a later one. A log without witnesses is read as if there were no file.
+    ///
+    /// The maker names the witnesses, and can name keys of their own. So this says that the
+    /// log keeps its own rule, and not that anybody independent watched it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::read`], [`DidWebvhError::WitnessFile`], and
+    /// [`LogEntryError::Unwitnessed`] for the first entry that too few approved.
+    pub fn read_witnessed(
+        did: &str,
+        log: &str,
+        witness_file: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Self, DidWebvhError> {
+        Self::checked(did, log, Some(witness_file), now)
+    }
+
+    fn checked(
+        did: &str,
+        log: &str,
+        witness_file: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> Result<Self, DidWebvhError> {
         let scid = scid(did)?;
         let log = log.strip_suffix('\n').unwrap_or(log);
         if log.is_empty() {
@@ -58,6 +93,7 @@ impl DidWebvhHistory {
         }
         let mut versions: Vec<DidWebvhVersion> = Vec::new();
         let mut settings: Option<Parameters> = None;
+        let mut duties = Duties::default();
         let mut spent = BTreeSet::new();
         let mut announced = BTreeSet::new();
         let mut has_single_use_keys = true;
@@ -70,6 +106,12 @@ impl DidWebvhHistory {
             let was_announced = settings
                 .as_ref()
                 .is_none_or(|s| !s.next_key_hashes.is_empty());
+            // A list of witnesses counts from the entry after the one that brings it, and at
+            // once where there was none.
+            let witnesses = settings.as_ref().and_then(|s| s.witnesses.as_ref());
+            if let Some(witnesses) = witnesses.or(after.witnesses.as_ref()) {
+                duties.add(witnesses, number);
+            }
             // What breaks this rule once cannot be changed here, so nothing more is collected.
             if has_single_use_keys {
                 let is_new = match after.update_keys.as_slice() {
@@ -90,6 +132,7 @@ impl DidWebvhHistory {
         if !versions.iter().any(|version| version.did() == did) {
             return Err(DidWebvhError::OtherDid);
         }
+        duties.check(&versions, witness_file)?;
         let settings = settings.unwrap_or_default();
         let is_open = !settings.next_key_hashes.is_empty();
         let finished = settings.update_keys.is_empty() && !is_open;

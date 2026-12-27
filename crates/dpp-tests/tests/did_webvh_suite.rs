@@ -22,10 +22,6 @@ use std::path::{Path, PathBuf};
 use dpp_vc::{DidWebvhError, DidWebvhHistory, LogEntryError, did_webvh_log_url};
 use serde_json::Value;
 
-/// The sound scenarios whose logs use witnesses. Their proofs are in a second file, which
-/// `dpp-vc` does not read, so it refuses the logs and says that this is why.
-const WITH_WITNESSES: [&str; 2] = ["witness-threshold", "witness-update"];
-
 /// The probes that are refused here on purpose. The suite requires no outcome of a probe.
 /// This one writes a host name in another script with escapes, where the name's `xn--`
 /// form is the only one taken.
@@ -39,7 +35,6 @@ const NUMBERED_RESULTS_OF_THE_LAST: [&str; 1] = ["multi-update/python"];
 /// What each log with a mistake is refused for. Where the first and the last entry name
 /// different DIDs, the log is read as that of each, and has a refusal for each.
 ///
-/// The four that need witnesses are refused for that, and not for the mistake in them.
 /// `negative-scid-mismatch-genesis` and the second DID of `negative-portable-scid-swap`
 /// have a code that no hash can be, so the DID is refused before its log is read.
 fn refusals() -> BTreeMap<&'static str, Vec<DidWebvhError>> {
@@ -48,7 +43,7 @@ fn refusals() -> BTreeMap<&'static str, Vec<DidWebvhError>> {
     BTreeMap::from([
         (
             "negative-cross-did-witness-replay",
-            entry(1, LogEntryError::Witnesses),
+            entry(2, LogEntryError::Unwitnessed),
         ),
         (
             "negative-did-key-body-fragment-mismatch",
@@ -56,7 +51,7 @@ fn refusals() -> BTreeMap<&'static str, Vec<DidWebvhError>> {
         ),
         (
             "negative-duplicate-witness-ids",
-            entry(1, LogEntryError::Witnesses),
+            entry(1, parameter("witness")),
         ),
         (
             "negative-portable-scid-swap",
@@ -88,12 +83,12 @@ fn refusals() -> BTreeMap<&'static str, Vec<DidWebvhError>> {
         ),
         (
             "negative-witness-update-threshold-not-met",
-            entry(1, LogEntryError::Witnesses),
+            entry(2, LogEntryError::Unwitnessed),
         ),
         ("negative-wrong-cryptosuite", entry(1, LogEntryError::Proof)),
         (
             "negative-zero-witness-threshold",
-            entry(1, LogEntryError::Witnesses),
+            entry(1, parameter("witness")),
         ),
     ])
 }
@@ -181,6 +176,16 @@ fn suite() -> Vec<Scenario> {
         .collect()
 }
 
+/// Read `log`, with the proofs of its witnesses where `folder` has them.
+fn history(did: &str, log: &str, folder: &Path) -> Result<DidWebvhHistory, DidWebvhError> {
+    let proofs = folder.join("did-witness.json");
+    if proofs.is_file() {
+        DidWebvhHistory::read_witnessed(did, log, &read(&proofs), chrono::Utc::now())
+    } else {
+        DidWebvhHistory::read(did, log, chrono::Utc::now())
+    }
+}
+
 /// The DID the document of a log's line names.
 fn did_in(line: &str) -> String {
     let entry: Value = serde_json::from_str(line).expect("a log entry is JSON");
@@ -213,15 +218,16 @@ fn every_sound_log_reads_as_the_suite_says() {
         }
         for (name, folder, log) in scenario.logs() {
             let did = did_in(log.lines().last().expect("an entry"));
-            let history = DidWebvhHistory::read(&did, &log, chrono::Utc::now());
-            if WITH_WITNESSES.contains(&scenario.name.as_str()) {
+            if folder.join("did-witness.json").is_file() {
+                // Without their proofs it is refused, and the refusal says what is missing.
+                let without = DidWebvhHistory::read(&did, &log, chrono::Utc::now());
                 let reason = LogEntryError::Witnesses;
                 let refusal = DidWebvhError::Entry { number: 1, reason };
-                assert_eq!(history.err(), Some(refusal), "{name}");
+                assert_eq!(without.err(), Some(refusal), "{name}");
                 with_witnesses += 1;
-                continue;
             }
-            let history = history.unwrap_or_else(|refusal| panic!("{name}: {refusal}"));
+            let history =
+                history(&did, &log, &folder).unwrap_or_else(|refusal| panic!("{name}: {refusal}"));
             let versions = history.versions();
             let mut expected = vec![("resolutionResult.json".to_owned(), versions.len())];
             for number in 1..=versions.len() {
@@ -248,7 +254,7 @@ fn every_sound_log_reads_as_the_suite_says() {
             read_logs += 1;
         }
     }
-    assert_eq!((read_logs, with_witnesses), (70, 12));
+    assert_eq!((read_logs, with_witnesses), (82, 12));
 }
 
 /// Every log with a mistake in it is refused, for the reason that is written down here.
@@ -261,7 +267,7 @@ fn every_log_with_a_mistake_is_refused_for_a_known_reason() {
         if !scenario.says("negative: true") {
             continue;
         }
-        for (name, _, log) in scenario.logs() {
+        for (name, folder, log) in scenario.logs() {
             let mut dids = vec![
                 did_in(log.lines().next().expect("an entry")),
                 did_in(log.lines().last().expect("an entry")),
@@ -270,7 +276,7 @@ fn every_log_with_a_mistake_is_refused_for_a_known_reason() {
             let refused: Vec<_> = dids
                 .iter()
                 .map(|did| {
-                    DidWebvhHistory::read(did, &log, chrono::Utc::now())
+                    history(did, &log, &folder)
                         .err()
                         .unwrap_or_else(|| panic!("{name}: a log with a mistake was accepted"))
                 })

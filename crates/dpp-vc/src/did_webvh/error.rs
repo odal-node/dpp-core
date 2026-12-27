@@ -33,6 +33,9 @@ pub enum DidWebvhError {
         /// What is wrong with it.
         reason: LogEntryError,
     },
+    /// The file with the proofs of the witnesses is not a JSON array.
+    #[error("the witness file is not a list of proofs")]
+    WitnessFile,
     /// The log is valid, and no entry of it is for the DID that was asked for.
     #[error("the log is of another DID")]
     OtherDid,
@@ -58,9 +61,13 @@ pub enum LogEntryError {
     /// not allowed in this entry.
     #[error("its parameter {0:?} is unknown, missing or not allowed here")]
     Parameter(String),
-    /// The log uses witnesses, whose proofs are in a file that is not read here.
-    #[error("it needs the proofs of witnesses, which are not supported")]
+    /// Witnesses have to approve it, and the file with their proofs was not given. Nothing
+    /// else is wrong with the log.
+    #[error("it needs the proofs of its witnesses, and none were given")]
     Witnesses,
+    /// Fewer witnesses approved it, or an entry after it, than the log asks for.
+    #[error("too few of its witnesses approved it")]
+    Unwitnessed,
     /// The code in the DID is not the hash of the first entry.
     #[error("the code in the DID is not the hash of the first entry")]
     Scid,
