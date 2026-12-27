@@ -9,7 +9,8 @@ use crate::basis::RegistryBasis;
 /// API* 2.0.0. The documents' own changelog dates the version a day earlier.
 ///
 /// One constant rather than a literal per entry, so that reading a later
-/// publication moves every value it restates together.
+/// publication moves every value it restates together. The guide that gives
+/// [`TOKEN_PATH`] has the same date.
 pub(crate) const PUBLISHED_ON: &str = "2026-12-18";
 
 /// DPP submission, relative to [`RegistryEndpoint::base_url`]: `POST` registers
@@ -126,12 +127,10 @@ pub const TRANSFER_PATH_TEMPLATE: &str = "/registrations/{id}/transfer";
 /// service's **host**, not to [`RegistryEndpoint::base_url`], which carries the
 /// `/api/v1` prefix the API sits under.
 ///
-/// ⚠️ **Invented.** IR (EU) 2026/1778 Art. 2(3) makes a token part of the access
-/// model, and the published OpenAPI documents require a bearer JWT on every
-/// call. Neither says where one is obtained or how. The host is the
-/// authentication service the registry's own web interface uses; the path is
-/// ours. Declared as a constant so that the route has a stated basis like every
-/// other one, and a stand-in serving it can say so.
+/// 📄 **Published** in the *DPP Registry Service Account Technical Integration
+/// Guide* v1.1, chapter 5.1, for both environments. The OpenAPI documents
+/// require a bearer JWT on every call and leave how one is obtained to that
+/// guide; see [`RegistryEndpoint::token_endpoint`].
 pub const TOKEN_PATH: &str = "/oauth2/token";
 
 /// The HTTP header carrying a write's idempotency key.
@@ -191,7 +190,7 @@ pub const ENDPOINT_BASIS: &[(&str, RegistryBasis)] = &[
     (TASK_PATH_TEMPLATE, PUBLISHED),
     (TASK_ITEMS_PATH_TEMPLATE, PUBLISHED),
     (TRANSFER_PATH_TEMPLATE, RegistryBasis::Assumed),
-    (TOKEN_PATH, RegistryBasis::Assumed),
+    (TOKEN_PATH, PUBLISHED),
     (IDEMPOTENCY_KEY_HEADER, PUBLISHED),
     (CORRELATION_ID_HEADER, PUBLISHED),
 ];
@@ -251,10 +250,13 @@ pub struct RegistryEndpoint {
     /// The version of the API this endpoint speaks. The published registry and
     /// dashboard documents are both `2.0.0`; the path prefix is `/api/v1`.
     pub api_version: String,
-    /// Whether mTLS is required. The published documents ask for a bearer token
-    /// and say nothing about mutual TLS, so this is ours.
-    pub mtls_required: bool,
     /// Where an authentication token for the API is obtained, if applicable.
+    ///
+    /// 📄 A service account of a verified organisation asks for one here with the
+    /// OAuth 2.0 client credentials grant and `private_key_jwt`: a short-lived JWT
+    /// that it signs with its own P-384 or P-521 key. The registry takes no shared
+    /// client secret. Signing that JWT and asking for the token are the caller's
+    /// part.
     ///
     /// ⚠️ **The token is the session, not the identity.** IR (EU) 2026/1778
     /// **Art. 2(3)** defines an *authentication token* as one used to prove
@@ -263,9 +265,7 @@ pub struct RegistryEndpoint {
     /// so a token in front of the API is consistent with the act. Identity is a
     /// separate thing: the verified status of **Art. 4**, proved by qualified
     /// electronic seal or attestation and lapsing after at most three years. A
-    /// token proves neither. The published documents require a bearer JWT and
-    /// give no token URL, so this one, and the client-credentials exchange an
-    /// adapter may perform against it, are ours.
+    /// token proves neither.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token_endpoint: Option<String>,
 }
@@ -282,9 +282,7 @@ impl RegistryEndpoint {
             dashboard_base_url: "https://reg.acc.product-passport.ec.europa.eu/dashboard/api/v1"
                 .into(),
             api_version: "2.0.0".into(),
-            mtls_required: false,
-            // The host is the authentication service the registry's web
-            // interface uses; the path is ours, see `TOKEN_PATH`.
+            // 📄 The acceptance token endpoint, see `TOKEN_PATH`.
             token_endpoint: Some(format!(
                 "https://auth.acc.product-passport.ec.europa.eu{TOKEN_PATH}"
             )),
@@ -293,17 +291,13 @@ impl RegistryEndpoint {
 
     /// Create a production endpoint.
     ///
-    /// 📄 The hosts are the production servers of the published documents.
-    /// `mtls_required` and the token URL are ours: the documents require a
-    /// bearer token and say nothing about how one is obtained (see
-    /// [`token_endpoint`](Self::token_endpoint)). A token is not identity
-    /// either: a verified operator proves identity by qualified electronic seal
-    /// or qualified electronic attestation of attributes (IR (EU) 2026/1778
-    /// Arts. 4–5).
+    /// 📄 The hosts are the production servers of the published documents. A
+    /// token is not identity: a verified operator proves identity by qualified
+    /// electronic seal or qualified electronic attestation of attributes (IR (EU)
+    /// 2026/1778 Arts. 4–5).
     ///
-    /// Do NOT point this at real products yet: how a token is obtained is this
-    /// crate's own construction, and no type here has been exercised against the
-    /// service.
+    /// Do NOT point this at real products yet: no type here has been exercised
+    /// against the service.
     pub fn production() -> Self {
         Self {
             authority: RegistryAuthority::EuCentral,
@@ -312,8 +306,7 @@ impl RegistryEndpoint {
             base_url: "https://reg.product-passport.ec.europa.eu/api/v1".into(),
             dashboard_base_url: "https://reg.product-passport.ec.europa.eu/dashboard/api/v1".into(),
             api_version: "2.0.0".into(),
-            mtls_required: true,
-            // Observed host, invented path, on the same terms as the sandbox's.
+            // 📄 The production token endpoint, as for the sandbox.
             token_endpoint: Some(format!(
                 "https://auth.product-passport.ec.europa.eu{TOKEN_PATH}"
             )),
@@ -339,7 +332,6 @@ impl RegistryEndpoint {
             base_url: format!("{origin}/api/v1"),
             dashboard_base_url: format!("{origin}/dashboard/api/v1"),
             api_version: "2.0.0".into(),
-            mtls_required: false,
             token_endpoint: Some(format!("{origin}{TOKEN_PATH}")),
         }
     }

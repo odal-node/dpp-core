@@ -6,7 +6,6 @@ use super::super::*;
 fn sandbox_endpoint() {
     let ep = RegistryEndpoint::sandbox();
     assert_eq!(ep.authority, RegistryAuthority::EuSandbox);
-    assert!(!ep.mtls_required);
     // The Commission's test environment is the `acc` sibling of the production
     // host, not a "sandbox"-named one. This asserted `contains("sandbox")` while
     // the URL was invented, which is precisely the shape of test that agrees
@@ -65,7 +64,38 @@ fn sandbox_and_production_are_different_hosts() {
 fn production_endpoint() {
     let ep = RegistryEndpoint::production();
     assert_eq!(ep.authority, RegistryAuthority::EuCentral);
-    assert!(ep.mtls_required);
+    assert_eq!(
+        ep.base_url,
+        "https://reg.product-passport.ec.europa.eu/api/v1"
+    );
+    assert_eq!(
+        ep.dashboard_base_url,
+        "https://reg.product-passport.ec.europa.eu/dashboard/api/v1"
+    );
+}
+
+/// The two token endpoints as the Service Account Technical Integration Guide v1.1
+/// writes them out in chapter 5.1.
+#[test]
+fn the_token_endpoints_are_the_published_ones() {
+    assert_eq!(
+        RegistryEndpoint::sandbox().token_endpoint.as_deref(),
+        Some("https://auth.acc.product-passport.ec.europa.eu/oauth2/token")
+    );
+    assert_eq!(
+        RegistryEndpoint::production().token_endpoint.as_deref(),
+        Some("https://auth.product-passport.ec.europa.eu/oauth2/token")
+    );
+}
+
+/// An endpoint stored by 0.25.0 has `mtlsRequired`, which the type no longer holds.
+#[test]
+fn an_endpoint_stored_with_the_removed_member_is_still_read() {
+    let mut stored = serde_json::to_value(RegistryEndpoint::production()).unwrap();
+    assert!(stored.get("mtlsRequired").is_none());
+    stored["mtlsRequired"] = true.into();
+    let read: RegistryEndpoint = serde_json::from_value(stored).unwrap();
+    assert_eq!(read, RegistryEndpoint::production());
 }
 
 /// Every endpoint's token URL is the declared route, so the basis the table

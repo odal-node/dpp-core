@@ -31,11 +31,13 @@ asynchronous validation. The Commission published the registry's OpenAPI documen
   `RegistryTask::succeeded` answers `None`, never success. `SubmissionReceipt` and
   `PassportResult` are not published bodies, and the replies of the product group routes are
   not modelled.
-- **Authentication** is the least known part. The documents require a bearer token and do
-  not say how one is obtained, so `RegistryEndpoint::token_endpoint` and any exchange
-  against it are this crate's own construction. Do not treat them as an implementation
-  target. A token also proves nothing about the verified status of Art. 4, which needs a
-  qualified electronic seal or a qualified electronic attestation of attributes.
+- **Authentication** is a bearer token. The Commission's *Service Account Technical
+  Integration Guide* of the same day says how one is obtained: a service account signs a
+  short-lived JWT with its own P-384 or P-521 key (`private_key_jwt`) and sends it to
+  `RegistryEndpoint::token_endpoint`. The registry takes no shared secret. This crate gives
+  the address, and signing and asking are the caller's part. A token proves nothing about
+  the verified status of Art. 4, which needs a qualified electronic seal or a qualified
+  electronic attestation of attributes.
 - **Transfer of a registration** has no published route.
 
 The item-by-item account, settled and open, is the EU Registry Readiness section of

@@ -240,9 +240,8 @@ fn upi_url_defect(url: &str) -> Option<&'static str> {
 
 /// Wrapper envelope for all requests to the EU registry.
 ///
-/// Includes authentication metadata and the payload. The actual authentication
-/// mechanism (OIDC, mTLS, etc.) is specified by the EU and handled by the HTTP client
-/// that sends it.
+/// Includes request metadata and the payload. Authentication is a bearer token in a
+/// header, which the HTTP client that sends the request obtains and adds.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EuRegistryEnvelope {

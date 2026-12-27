@@ -7,7 +7,7 @@ use super::super::*;
 #[test]
 fn the_submission_limits_are_recorded() {
     assert_eq!(MAX_PASSPORTS_PER_SUBMISSION, 100);
-    assert_eq!(MAX_SUBMISSION_BYTES, 1_073_741_824);
+    assert_eq!(MAX_SUBMISSION_BYTES, 10_000_000);
     assert_eq!(MAX_IDEMPOTENCY_KEY_CHARS, 128);
     assert_eq!(MAX_CORRELATION_ID_CHARS, 128);
 }
@@ -53,13 +53,14 @@ const PUBLISHED_CONSTANTS: &[&str] = &[
     TASKS_SORT_NEWEST_FIRST,
     TASK_PATH_TEMPLATE,
     TASK_ITEMS_PATH_TEMPLATE,
+    TOKEN_PATH,
     IDEMPOTENCY_KEY_HEADER,
     CORRELATION_ID_HEADER,
 ];
 
-/// The wire constants nothing backs. A transfer needs *a* route and a token has
-/// to come from somewhere, and naming one is not knowing it.
-const ASSUMED_CONSTANTS: &[&str] = &[TRANSFER_PATH_TEMPLATE, TOKEN_PATH];
+/// The wire constants nothing backs. A transfer needs *a* route, and naming one is
+/// not knowing it.
+const ASSUMED_CONSTANTS: &[&str] = &[TRANSFER_PATH_TEMPLATE];
 
 /// What is published is published, and what is not says so.
 ///

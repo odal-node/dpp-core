@@ -9,8 +9,10 @@
 //! and header they give is taken from them and marked
 //! [`Published`](crate::RegistryBasis::Published).
 //!
-//! They give no transfer route and no token endpoint. Those two constants are
-//! ours and marked [`Assumed`](crate::RegistryBasis::Assumed).
+//! They require a bearer token and leave how one is obtained to the *DPP
+//! Registry Service Account Technical Integration Guide*, published on the same
+//! day, which gives the token endpoint. No document gives a transfer route, so
+//! that constant is ours and marked [`Assumed`](crate::RegistryBasis::Assumed).
 //!
 //! The API sits under `/api/v1` and the dashboard under `/dashboard/api/v1` on
 //! `reg.product-passport.ec.europa.eu`, with `reg.acc.…` as the test
