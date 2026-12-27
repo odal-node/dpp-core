@@ -81,7 +81,7 @@ below means no schema can do this job.
 
 | | `aas-core3.0` and `aas-core3.1` | `aas-test-engines` |
 |---|---|---|
-| **From** | aas-core-works (Python) | IDTA's `admin-shell-io` organisation, "official test tooling for the Asset Administration Shell" (Python) |
+| **From** | aas-core-works, the Eclipse AAS Core Works project, at [`eclipse-aascw`](https://github.com/eclipse-aascw) on GitHub (Python) | IDTA's `admin-shell-io` organisation, "official test tooling for the Asset Administration Shell" (Python) |
 | **Pinned at** | `1.1.4` and `1.0.0` | `1.0.3` |
 | **Metamodel it implements** | AAS **3.0** and AAS **3.1** | AAS **3.0** (metamodel 3.0.1); its `supported_versions()` lists no other |
 | **Checks** | deserialisation, the specification's own constraint verification, and round-trip | the meta-model check (members, types, enums), then the constraints it implements |
