@@ -1,7 +1,7 @@
 """Check every committed AAS Environment with IDTA's own test tooling.
 
-`aas_loader_oracle.py` runs the Environments through `aas-core3.0`, an
-independent implementation written by the aas-core-works project. This is the
+`aas_loader_oracle.py` runs the Environments through `aas-core3.0` and
+`aas-core3.1`, written by the aas-core-works project. This is the
 second oracle over the same files, and it comes from the specification's owner:
 `aas-test-engines` is published by IDTA's `admin-shell-io` organisation as the
 "official test tooling for the Asset Administration Shell". Two implementations
@@ -30,7 +30,7 @@ point by accident.
 
 **Known gap in the tool, covered by the other oracle.** The tool's source marks
 `AASd-021` (one qualifier per `type`) and `AASd-077` (one extension per `name`)
-as not implemented. `aas-core3.0` verifies both.
+as not implemented. The aas-core packages verify both.
 
 **Passing this is not IDTA certification.** Nobody certifies an AAS file; this
 says IDTA's own checker accepts the document under the revision it implements.
