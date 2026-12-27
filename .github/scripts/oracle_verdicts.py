@@ -17,12 +17,12 @@ class Verdicts:
         self.judge = {"name": name, "version": version}
         self.rows = []
 
-    def row(self, kind: str, id: str, expected: bool, problems: list[str], actual=None):
+    def row(self, kind: str, what: str, expected: bool, problems: list[str], actual=None):
         """One document. Without `actual`, it got what it should if there is no problem."""
         accepts = expected == (not problems) if actual is None else actual
         self.rows.append(
             {
-                "id": id,
+                "id": what,
                 "kind": kind,
                 "expected": "accept" if expected else "refuse",
                 "actual": "accept" if accepts else "refuse",
