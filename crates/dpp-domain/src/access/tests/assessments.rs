@@ -305,3 +305,36 @@ fn a_note_about_a_hidden_property_named_by_a_number_is_hidden() {
     let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
     assert_eq!(codes(&view, "warnings"), [""]);
 }
+
+/// A property may also have an empty name, and `/` is the pointer to it. Only a note without a
+/// `field`, or with an empty one, is about no field.
+#[test]
+fn a_note_about_a_hidden_property_with_an_empty_name_is_hidden() {
+    let hidden = json!({"type": "string", "x-disclosure": "restricted"});
+    let schema = json!({"type": "object", "properties": {
+        "": hidden,
+        "parts": {"type": "object", "x-disclosure": "public", "properties": {"": hidden}},
+    }});
+    let policy = ProductGroupAccessPolicy::from_schema("custom", "1.0.0", &schema.to_string())
+        .expect("a policy");
+    let note = |field: &str| json!({"code": field, "field": field, "message": "secret"});
+    let document = json!({
+        "productGroupData": {"": "secret", "parts": {"": "secret"}},
+        "complianceResult": {"warnings": [
+            note("/"), note("/productGroupData/"), note("/parts/"), note("/productGroupData/parts/"),
+            note("/parts"), note("/productGroupData"), note(""), {"code": "none", "message": ""},
+        ]},
+    });
+    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    assert_eq!(
+        view["productGroupData"],
+        json!({"parts": {}}),
+        "the premise"
+    );
+    for kept in [view, without_revealing_details(&document, &policy)] {
+        assert_eq!(
+            codes(&kept, "warnings"),
+            ["/parts", "/productGroupData", "", "none"]
+        );
+    }
+}

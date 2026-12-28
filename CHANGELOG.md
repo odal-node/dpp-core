@@ -1043,7 +1043,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   every reader.
   `filter_by_audience` takes both out when it withholds product data itself, so a view that is already
   signed passes through it unchanged. A passport published before keeps what its signature covers, until a
-  new version replaces it. (#965)
+  new version replaces it: serve the view that was signed, because one made again from the stored passport
+  no longer matches its signature. The lint notice that a payload could not be read no longer repeats the
+  error, which can quote a value; `ProductGroupData::Unread` still holds it. (#965)
 
 - **An SD-JWT VC no longer carries the passport's signatures and seal.** `sd_jwt_vc::issue` concealed them
   as conformity evidence, which an authority may be shown. A signature contains the text it signs, so the

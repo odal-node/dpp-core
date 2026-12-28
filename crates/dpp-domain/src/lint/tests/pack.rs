@@ -112,7 +112,8 @@ fn unread_product_group_reports_that_lints_were_not_evaluated() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].code, "product_group_data.unread");
     assert!(findings[0].message.contains("not evaluated"));
-    assert!(findings[0].message.contains("GTIN check digit failed"));
+    // The reason can quote a value, and who may see this note may not see every field.
+    assert!(!findings[0].message.contains("GTIN check digit failed"));
 }
 
 #[test]

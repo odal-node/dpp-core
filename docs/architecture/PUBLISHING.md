@@ -147,7 +147,8 @@ later change of the requirements cannot strand it.
 A signature covers one exact view. Keep each view as it was signed, and serve that with its
 signature. Do not build the view again from the stored record: some fields may change after
 publication (`RETENTION_MUTABLE_FIELDS` lists them), and a view with one new value in it no
-longer matches its signature.
+longer matches its signature. The same goes for a view with something less in it, and a newer
+version of this library may leave out more than the one that made the signed view.
 
 | Signature | Covers | For |
 |---|---|---|

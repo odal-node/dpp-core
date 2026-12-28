@@ -68,13 +68,16 @@ pub(super) fn retain_notes(document: &mut Value, keep: impl Fn(&str, &[String]) 
 /// The steps from `productGroupData` to the field a note names.
 ///
 /// A note names it as a JSON pointer, a dotted path or a bare name, from the root of the product
-/// data or of the passport.
+/// data or of the passport. In a pointer every step counts, because a property may have an empty
+/// name: `/` names that one, and only an empty `field` names none.
 fn field_of(note: &Value) -> Vec<String> {
     let field = note.get("field").and_then(Value::as_str).unwrap_or("");
-    let mut steps: Vec<String> = field
+    let pointer = field.strip_prefix('/');
+    let mut steps: Vec<String> = pointer
+        .unwrap_or(field)
         .split('/')
         .flat_map(|step| step.split('.'))
-        .filter(|step| !step.is_empty())
+        .filter(|step| pointer.is_some() || !step.is_empty())
         .map(|step| step.replace("~1", "/").replace("~0", "~"))
         .collect();
     if steps.first().is_some_and(|step| step == PRODUCT_GROUP_DATA) {
