@@ -269,6 +269,19 @@ publishes it when that time has come, because a verifier may refuse it until the
 written a second time, because two different entries with one number are two histories. The keys
 for the next change are made and stored before the entry that announces them.
 
+**Before each change the caller fetches the log it published and compares it with the stored one.** If
+the published one goes on where the stored one ends, the stored one is an old copy, and the caller goes
+on from the published one. The library cannot see this: an old copy is a whole and valid log. If the
+key backend comes from the same old copy, it signs with a key that was withdrawn since, and after the
+next change every new reader accepts that key again.
+
+**The caller checks its clock as well.** Readers allow a few minutes at most (`dpp-vc` allows five). An
+entry dated further ahead makes them refuse the whole log, and with it every passport of the maker,
+until its time has nearly come. The way back is the log as it was before the change: the caller makes the
+change again on that one, with the same change key. Taking the last entry off is not enough after
+`finish`, which adds two. So the caller keeps the older log and that key until the published log has been
+read back.
+
 **`finish` ends a log, and every passport signed by a key it still lists keeps verifying.** After it no
 key may sign an entry, so a copy of that log cannot have been cut off
 (`DidWebvhHistory::is_finished`). It does not rule out a second log: whoever stole an announced
