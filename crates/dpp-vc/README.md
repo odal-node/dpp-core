@@ -86,7 +86,7 @@ with yes:
    issuer's DID document.
 2. **Do you trust that issuer for this audience?** Anybody with a domain can sign a
    credential. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
-3. **Is it valid now, for this product group, and not revoked?**
+3. **Is it valid now, for this product group and category, and not revoked?**
 
 `verify_credential_with_revocation_and_trust` answers 2 and 3. It does **not** check the
 signature, and neither does any other `verify_credential_*` function that takes a
@@ -94,7 +94,7 @@ signature, and neither does any other `verify_credential_*` function that takes 
 
 ```rust
 use chrono::{DateTime, Utc};
-use dpp_domain::Audience;
+use dpp_domain::{Audience, Passport, ProductGroupData};
 use dpp_vc::credential::{
     StaticTrustedIssuers, VerificationResult, authenticate_access_credential,
     verify_credential_with_revocation_and_trust,
@@ -102,10 +102,11 @@ use dpp_vc::credential::{
 use dpp_vc::status_list::StatusList;
 use serde_json::Value;
 
-/// What the holder of `token` may see of a battery passport.
+/// What the holder of `token` may see of `passport`.
 fn audience_of(
     token: &str,
     issuer_did_document: &Value,
+    passport: &Passport,
     trusted: &StaticTrustedIssuers,
     status_list: Option<&StatusList>,
     now: DateTime<Utc>,
@@ -113,10 +114,16 @@ fn audience_of(
     let Ok(credential) = authenticate_access_credential(token, issuer_did_document) else {
         return Audience::Public;
     };
+    let data = passport.product_group_data.as_ref();
+    let category = data.and_then(ProductGroupData::product_category);
+    // A credential for some categories does not cover a product that states none.
+    if category.is_none() && !credential.credential_subject.product_categories.is_empty() {
+        return Audience::Public;
+    }
     match verify_credential_with_revocation_and_trust(
         &credential,
-        Some("battery"),
-        None,
+        Some(passport.product_group.catalog_key()),
+        category,
         now,
         status_list,
         trusted,
@@ -126,6 +133,10 @@ fn audience_of(
     }
 }
 ```
+
+The group and the category are the passport's own. **`None` for either asks nothing about
+it**: a credential for the batteries of light means of transport alone would then open the
+passport of every battery.
 
 Your application fetches the DID document and the status list, and verifies the credential
 the list comes in. A credential that names a status list is refused when the list is missing

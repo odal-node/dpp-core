@@ -175,6 +175,14 @@ fn apply_revocation_check(
 
 /// Verify structural validity, scope, and **issuer trust** of a credential
 /// (no signature check — that is the JWS verifier's responsibility).
+///
+/// # `None` asks nothing about the scope
+///
+/// With `None` for the product group or the category, a credential that is limited to some of
+/// them is `Valid` for every product. Pass the passport's own. Its category is
+/// [`ProductGroupData::product_category`](dpp_domain::ProductGroupData::product_category), which
+/// is `None` for a product that has none, and a credential that names categories does not cover
+/// such a product: refuse it before you call this.
 pub fn verify_credential_claims_with_trust(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
@@ -211,6 +219,9 @@ pub fn verify_credential_claims_with_trust(
 
 /// Full credential verification including **revocation** and **issuer trust**,
 /// with a fail-closed policy.
+///
+/// `None` for the product group or the category asks nothing about it, as in
+/// [`verify_credential_claims_with_trust`].
 pub fn verify_credential_with_revocation_and_trust(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
