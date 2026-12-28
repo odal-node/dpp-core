@@ -19,7 +19,7 @@ fn the_annex_xiii_point_4_tier_is_withheld_through_the_real_catalog_policy() {
     // scanning the QR code.
     let policy = battery_policy();
     let data = json!({
-        "gtin": "09506000134352",
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "dynamicPerformance": { "ratedCapacityAh": 92.0, "capacityFadePct": 8.0 },
         "batteryStatus": "repurposed",
         "usageHistory": { "chargeDischargeCycles": 412 },
@@ -37,7 +37,7 @@ fn the_annex_xiii_point_4_tier_is_withheld_through_the_real_catalog_policy() {
             );
         }
         assert!(
-            view.filtered_data.get("gtin").is_some(),
+            view.filtered_data.get("productIdentifier").is_some(),
             "{audience:?} lost a public field"
         );
     }
@@ -112,7 +112,7 @@ fn individual_item_data_is_withheld_from_authorities() {
 fn points_two_three_and_four_each_reach_a_different_audience() {
     let policy = battery_policy();
     let data = json!({
-        "gtin": "09506000134352",
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "safetyMeasures": "Do not puncture",
         "testReportResults": "Report 42: pass",
         "batteryStatus": "original",

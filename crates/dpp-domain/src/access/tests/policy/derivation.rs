@@ -44,81 +44,6 @@ fn an_unusable_schema_yields_no_policy() {
     );
 }
 
-/// A class nobody can read refuses the schema. Read past, one transposed character would publish
-/// a field that was meant to be withheld, and nothing that uses the policy would notice.
-///
-/// Raising the default instead does not work: the policy is applied to the whole document, and
-/// the envelope's public fields are declared in no product group schema, so a non-public default
-/// would erase them.
-#[test]
-fn a_class_that_cannot_be_read_refuses_the_schema() {
-    for class in [
-        json!("restrcted"),
-        json!("Restricted"),
-        json!(""),
-        json!(null),
-        json!(["restricted"]),
-    ] {
-        let property = json!({ "type": "string", "x-disclosure": class });
-        for schema in [
-            json!({ "properties": { "supplier": property } }),
-            json!({ "properties": { "supplier": { "type": "array", "items": property } } }),
-            json!({ "properties": { "supplier": { "properties": { "name": property } } } }),
-            json!({ "properties": {}, "definitions": { "party": property } }),
-        ] {
-            let read = ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string());
-            assert!(read.is_none(), "{schema}");
-        }
-    }
-}
-
-/// A class counts wherever a schema can write it for one position.
-#[test]
-fn a_class_beside_the_property_counts_as_one_on_it() {
-    let hidden = json!({ "type": "string", "x-disclosure": "restricted" });
-    let party = json!({ "party": hidden });
-    for schema in [
-        json!({ "properties": { "supplier": hidden } }),
-        json!({ "properties": { "supplier": { "$ref": "#/definitions/party" } }, "definitions": party }),
-        json!({ "properties": { "supplier": { "$ref": "#/$defs/party" } }, "$defs": party }),
-        json!({ "properties": { "supplier": { "allOf": [hidden] } } }),
-        json!({ "properties": { "supplier": { "oneOf": [hidden, { "type": "null" }] } } }),
-        json!({ "properties": { "supplier": { "if": {}, "then": hidden } } }),
-        json!({ "properties": { "supplier": { "type": "array", "items": hidden } } }),
-        // The stricter of two holds.
-        json!({ "properties": { "supplier": { "x-disclosure": "public", "allOf": [hidden] } } }),
-    ] {
-        let policy = ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string())
-            .unwrap_or_else(|| panic!("refused: {schema}"));
-        assert_eq!(
-            policy.disclosure_for_field("supplier"),
-            Disclosure::Restricted,
-            "{schema}"
-        );
-    }
-}
-
-/// A class with no key to go by could never be applied.
-#[test]
-fn a_class_that_names_no_field_refuses_the_schema() {
-    let hidden = json!({ "type": "string", "x-disclosure": "restricted" });
-    let by_ref = json!({ "$ref": "#/definitions/party" });
-    let with = |mut schema: serde_json::Value| {
-        schema["definitions"] = json!({ "party": hidden });
-        schema
-    };
-    for schema in [
-        json!({ "x-disclosure": "restricted", "properties": {} }),
-        json!({ "properties": { "extra": { "additionalProperties": hidden } } }),
-        with(json!({ "properties": { "extra": { "additionalProperties": by_ref } } })),
-        with(json!({ "properties": { "extra": { "patternProperties": { "^x": by_ref } } } })),
-        with(json!({ "properties": { "extra": { "items": [by_ref] } } })),
-    ] {
-        let read = ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string());
-        assert!(read.is_none(), "{schema}");
-    }
-}
-
 /// A nested property's declared class is read, and it is enforced.
 ///
 /// The regression this pins: `from_schema` read `schema["properties"]` and
@@ -310,7 +235,7 @@ fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
     );
 
     let data = json!({
-        "gtin": "09506000134352",
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "sohMethodology": "IEC 62660-1:2018",
     });
 

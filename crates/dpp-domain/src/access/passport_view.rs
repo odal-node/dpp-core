@@ -137,7 +137,8 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         obj.remove("personalData");
         if audience != Audience::Public
             && resolved.is_some()
-            && let Some(visible) = visible_statements(passport, &policy, audience)
+            && let Some(visible) =
+                visible_statements(passport, &value["productGroupData"], &policy, audience)
         {
             obj.insert("personalData".to_owned(), visible);
         }
@@ -154,6 +155,19 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
     });
 
     PassportView(view)
+}
+
+/// Whether `field`, the dotted path a personal-data statement is about, leads to a member of
+/// `payload` that a view leaves out because nobody classified it.
+pub(super) fn is_about_a_field_left_out(
+    policy: &ProductGroupAccessPolicy,
+    payload: &serde_json::Value,
+    field: &str,
+) -> bool {
+    field
+        .split('.')
+        .next()
+        .is_some_and(|key| policy.leaves_out(payload, key))
 }
 
 /// Whether `audience` may see the product-group field at the dotted path `field`:
@@ -190,13 +204,17 @@ pub(super) fn may_see_payload_field(
 /// it describes would.
 fn visible_statements(
     passport: &Passport,
+    payload: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
 ) -> Option<serde_json::Value> {
     let visible: serde_json::Map<String, serde_json::Value> = passport
         .personal_data
         .iter()
-        .filter(|(field, _)| may_see_payload_field(policy, audience, field))
+        .filter(|(field, _)| {
+            may_see_payload_field(policy, audience, field)
+                && !is_about_a_field_left_out(policy, payload, field)
+        })
         .filter_map(|(field, statement)| {
             serde_json::to_value(statement)
                 .ok()

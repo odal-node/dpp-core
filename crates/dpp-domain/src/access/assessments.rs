@@ -16,6 +16,8 @@ use serde_json::Value;
 use crate::disclosure::{Audience, Disclosure};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
+use super::filter::PERSONAL_DATA;
+use super::passport_view::is_about_a_field_left_out;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
@@ -118,8 +120,7 @@ pub(super) fn may_see_noted_field(
             continue;
         }
         // The filter leaves out what nobody classified, so a note about it goes too.
-        let is_withheld =
-            keys.len() == 1 && payload.get(step).is_some() && !policy.accounts_for(step);
+        let is_withheld = keys.len() == 1 && policy.leaves_out(payload, step);
         keys.push(name);
         if is_withheld
             || !audience
@@ -153,6 +154,9 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
     if let Some(members) = document.as_object_mut() {
         for proof in PASSPORT_PROOF_FIELDS {
             members.remove(*proof);
+        }
+        if let Some(Value::Object(statements)) = members.get_mut(PERSONAL_DATA) {
+            statements.retain(|field, _| !is_about_a_field_left_out(policy, payload, field));
         }
         if let Some(Value::Object(data)) = members.get_mut(PRODUCT_GROUP_DATA) {
             data.retain(|key, _| policy.accounts_for(key));

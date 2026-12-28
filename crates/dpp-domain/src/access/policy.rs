@@ -291,6 +291,24 @@ fn conflicting(a: Disclosure, b: Disclosure) -> bool {
     )
 }
 
+/// Whether two rules that are one to the lookup, because it reads their names as the same, have
+/// conflicting classes.
+fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
+    let named = |wanted: Disclosure| -> BTreeSet<String> {
+        classes
+            .iter()
+            .filter(|(_, class)| **class == wanted)
+            .map(|(rule, _)| {
+                rule.chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || *c == '.')
+                    .map(|c| c.to_ascii_lowercase())
+                    .collect()
+            })
+            .collect()
+    };
+    !named(Disclosure::Conformity).is_disjoint(&named(Disclosure::Individual))
+}
+
 /// Subschema keywords [`collect_disclosures`] does not descend into, under both
 /// their draft-07 names (`dependencies`, `additionalItems`) and the later ones.
 const UNREAD_SUBSCHEMA_KEYWORDS: &[&str] = &[
@@ -317,16 +335,51 @@ fn contains_disclosure_annotation(node: &serde_json::Value) -> bool {
 }
 
 /// Whether `node` refers, at any depth, to a shared definition that states a class for itself.
+///
+/// The class of a property inside a definition is no matter here: it has a name to go by.
 fn refers_to_a_class(node: &serde_json::Value, root: &serde_json::Value) -> bool {
-    match node {
-        serde_json::Value::Object(map) => {
-            resolve_local_ref(map, root)
-                .is_some_and(|(target, _)| target.get("x-disclosure").is_some())
-                || map.values().any(|child| refers_to_a_class(child, root))
-        }
-        serde_json::Value::Array(items) => items.iter().any(|child| refers_to_a_class(child, root)),
-        _ => false,
+    /// Whether `node` states a class for the value it describes: on itself, on its `items`, in a
+    /// branch, or behind a reference that is not in `seen` yet.
+    fn states_a_class(
+        node: &serde_json::Value,
+        root: &serde_json::Value,
+        seen: &mut BTreeSet<String>,
+    ) -> bool {
+        let Some(map) = node.as_object() else {
+            return false;
+        };
+        map.contains_key("x-disclosure")
+            || resolve_local_ref(map, root).is_some_and(|(target, pointer)| {
+                seen.insert(pointer) && states_a_class(target, root, seen)
+            })
+            || ["items", "if", "then", "else"]
+                .into_iter()
+                .filter_map(|key| map.get(key))
+                .chain(
+                    ["allOf", "anyOf", "oneOf"]
+                        .into_iter()
+                        .filter_map(|key| map.get(key)?.as_array())
+                        .flatten(),
+                )
+                .any(|child| states_a_class(child, root, seen))
     }
+
+    fn search(
+        node: &serde_json::Value,
+        root: &serde_json::Value,
+        seen: &mut BTreeSet<String>,
+    ) -> bool {
+        match node {
+            serde_json::Value::Object(map) => {
+                (map.contains_key("$ref") && states_a_class(node, root, seen))
+                    || map.values().any(|child| search(child, root, seen))
+            }
+            serde_json::Value::Array(items) => items.iter().any(|child| search(child, root, seen)),
+            _ => false,
+        }
+    }
+
+    search(node, root, &mut BTreeSet::new())
 }
 
 /// Resolve a local `$ref` — `#/definitions/x`, `#/$defs/x` — against the schema
@@ -756,9 +809,10 @@ impl ProductGroupAccessPolicy {
     /// defect was that annotating one correctly would not have helped.
     ///
     /// Returns `None` if the schema is absent or is not a JSON object with
-    /// `properties`, and if it states a class this cannot read or that has no
-    /// field to go by. An unparseable schema must not silently produce an
-    /// all-public policy, and a misspelt class not a public field.
+    /// `properties`, if it states no class at all, and if it states one that this
+    /// cannot read, that has no field to go by or that contradicts another. An
+    /// unparseable schema must not silently produce an all-public policy, and a
+    /// misspelt class not a public field.
     #[must_use]
     pub fn from_schema(product_group_key: &str, version: &str, schema_json: &str) -> Option<Self> {
         let schema: serde_json::Value = serde_json::from_str(schema_json).ok()?;
@@ -779,8 +833,12 @@ impl ProductGroupAccessPolicy {
             Some(Unnamed::Nothing),
         );
         // A schema that cannot be read in full yields no policy. A partial one would
-        // leave the fields it missed to the Public default.
-        if collected.refused {
+        // leave the fields it missed to the Public default. Nor does one that classifies
+        // nothing: a policy without classes for the payload is one that knows no schema.
+        if collected.refused
+            || collected.classes.is_empty()
+            || conflicting_spellings(&collected.classes)
+        {
             return None;
         }
         let field_disclosure = collected.classes;
@@ -955,12 +1013,19 @@ impl ProductGroupAccessPolicy {
         }
 
         // The universal conformity fields are a floor. A product rule that names one
-        // of them more openly does not make it visible to a wider audience.
+        // of them more openly does not make it visible to a wider audience, nor to
+        // another one.
         let class = best.map_or(self.default_disclosure, |(_, class)| class);
         self.envelope_disclosure
             .iter()
             .filter(|(policy_key, _)| path_suffix_depth(policy_key, path).is_some())
-            .fold(class, |acc, (_, floor)| acc.most_restrictive(*floor))
+            .fold(class, |acc, (_, floor)| {
+                if conflicting(acc, *floor) {
+                    *floor
+                } else {
+                    acc.most_restrictive(*floor)
+                }
+            })
     }
 
     /// Whether anybody said who may see `key`, a member at the top of the product data.
@@ -970,8 +1035,8 @@ impl ProductGroupAccessPolicy {
     /// not more disclosable to a reader with a credential. The default cannot simply be another
     /// one: this policy also covers the envelope, whose public fields no schema declares.
     ///
-    /// Rules are matched as in [`Self::disclosure_for_path`], on their last segment. A class on
-    /// something inside the member says nothing about the member. Below the top nobody has to be
+    /// Only a rule of one segment names it. A class on something inside the member says nothing
+    /// about the member, not even where the two have one name. Below the top nobody has to be
     /// asked: a member there is visible only to who may see the field that holds it. The tag
     /// `productGroup` is no property of a schema and always counts, and so does everything in a
     /// policy without classes for the payload, which knows no schema.
@@ -984,7 +1049,16 @@ impl ProductGroupAccessPolicy {
                 .field_disclosure
                 .keys()
                 .chain(self.envelope_disclosure.keys())
-                .any(|rule| path_suffix_depth(rule, &[key]).is_some())
+                .any(|rule| !rule.contains('.') && keys_match_normalized(rule, key))
+    }
+
+    /// Whether a view of `payload`, the product data, leaves out its member `key` because nobody
+    /// classified it. What the document says about the member elsewhere goes with it.
+    ///
+    /// `false` for a member that is not there: a finished view says nothing about what was left
+    /// out of it, and has to stay as it was signed.
+    pub(super) fn leaves_out(&self, payload: &serde_json::Value, key: &str) -> bool {
+        payload.get(key).is_some() && !self.accounts_for(key)
     }
 
     /// Whether `value`, found at `path` below `productGroupData`, is a language map: one text,

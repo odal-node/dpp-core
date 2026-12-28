@@ -214,6 +214,11 @@ fn a_field_nobody_classified_is_in_no_view() {
             "unknown": "secret",
             "manufacturingPlace": { "unknown": "Leipzig" },
         },
+        "personalData": {
+            "unknown": { "held": "outside", "record": "rec-1" },
+            "unknown.name": { "held": "outside", "record": "rec-2" },
+            "absent": { "held": "nothing" },
+        },
         "complianceResult": { "warnings": [
             { "code": "a", "field": "/unknown", "message": "secret" },
             { "code": "b", "field": "/productGroupData/unknown", "message": "secret" },
@@ -224,6 +229,8 @@ fn a_field_nobody_classified_is_in_no_view() {
     let mut expected = document.clone();
     let data = expected["productGroupData"].as_object_mut().expect("data");
     data.remove("unknown");
+    // Nothing is said about a field that is not there, so a finished view keeps what it has.
+    expected["personalData"] = json!({ "absent": { "held": "nothing" } });
     let notes = expected["complianceResult"]["warnings"].as_array_mut();
     notes.expect("notes").drain(..2);
 
@@ -246,8 +253,8 @@ fn a_field_nobody_classified_is_in_no_view() {
 
     // Without a schema nobody can say which fields are known.
     let no_schema = ProductGroupAccessPolicy::passport_default();
-    let view = filter_by_audience(&document, &no_schema, Audience::Public).filtered_data;
-    assert_eq!(view, document);
+    let view = filter_by_audience(&document, &no_schema, Audience::LegitimateInterest);
+    assert_eq!(view.filtered_data, document);
 }
 
 /// One long name above many hidden fields would be repeated in the report for each of them, and
@@ -305,7 +312,12 @@ fn a_field_is_not_classified_by_what_is_in_it() {
         let schema = json!({ "properties": { "supplier": field } });
         ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string()).expect("a policy")
     };
-    let inner = json!({ "name": { "x-disclosure": "restricted" }, "code": {} });
+    // Also when something in it has the same name.
+    let inner = json!({
+        "name": { "x-disclosure": "restricted" },
+        "supplier": { "x-disclosure": "public" },
+        "code": {},
+    });
     let document = json!({ "supplier": { "name": "hidden", "code": "unclassified" } });
     let seen = |policy| filter_payload(&document, &policy, Audience::Public).filtered_data;
 

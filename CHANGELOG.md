@@ -17,16 +17,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A field that nobody classified is shown to nobody.** `filter_by_audience` and `sd_jwt_vc::issue` gave
   every reader a member of `productGroupData` that no rule of the policy names. Both leave it out now, for
-  every audience, as `redact_passport` already did. What stands below a classified field goes where that
-  field goes. No view of a valid passport changes, because every schema of this crate classifies all of its
-  fields. **Migration:** in a schema of your own, give every property at the top an `x-disclosure`. (#976)
+  every audience, as `redact_passport` already did, and with it what `personalData` states about the member.
+  A class on something inside a member is not one on the member. What stands below a classified field goes
+  where that field goes. No view of a valid passport changes, because every schema of this crate classifies
+  all of its fields. **Migration:** in a schema of your own, give every property at the top an
+  `x-disclosure`. (#976)
 
 - **A schema with a class that cannot be read is refused.** `ProductGroupAccessPolicy::from_schema` read past
   a misspelt `x-disclosure`, so one wrong letter made a restricted field public. It answers `None` now, as
-  for any schema it cannot read in full, and also for a class that has no field to go by. A class on a
-  property's `items`, on the target of its `$ref` or in a branch was ignored. It counts for the property,
-  and the strictest one holds. The policy of every schema of this crate is the same as before.
-  **Migration:** correct the class that the schema names. (#976)
+  for any schema it cannot read in full. So it does for a class that has no field to go by, for a schema that
+  states no class at all, and for two spellings of one name where one is `conformity` and the other
+  `individual`: which of them held was left to chance. A class on a property's `items`, on the target of its
+  `$ref` or in a branch was ignored. It counts for the property, and the strictest one holds. The policy of
+  every schema of this crate is the same as before. **Migration:** correct the classes of the
+  schema. (#976)
 
 - **`dpp-registry` follows the Commission's guides on registry access.** Published on 18 December 2026
   beside the OpenAPI documents, they say what those leave open. A token is obtained at `TOKEN_PATH`,
