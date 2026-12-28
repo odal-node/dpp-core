@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use dpp_domain::{PASSPORT_PROOF_FIELDS, ProductGroup};
 
-use super::super::{Issuance, PASSPORT_CLAIM, issue, vct_for};
+use super::super::{Issuance, PASSPORT_CLAIM, SdJwtVcError, issue, vct_for};
 use super::common::*;
 use crate::test_support::temp_store;
 
@@ -48,20 +48,37 @@ fn a_credential_carries_no_signature_of_the_passport() {
     assert_eq!(shown["productGroupData"], passport["productGroupData"]);
 }
 
+/// The document is refused as it was handed in, also when the member would have been left out.
+#[test]
+fn a_reserved_member_in_a_part_that_is_left_out_is_refused_too() {
+    let mut passport = payload();
+    passport["seal"] = json!({"_sd": ["x"]});
+    let store = temp_store("sd-jwt-vc-reserved", KEY_ID);
+    let vct = vct_for(ProductGroup::Battery, SCHEMA_VERSION);
+    let refused = issue(&store, KEY_ID, &passport, &policy(), &issuance(&vct));
+    assert_eq!(
+        refused.unwrap_err(),
+        SdJwtVcError::ReservedMember { name: "_sd" }
+    );
+}
+
 /// The passport as whoever holds every disclosure of its credential reads it.
 fn everything_in_a_credential_of(passport: &Value) -> Value {
     let store = temp_store("sd-jwt-vc-assessments", KEY_ID);
     let vct = vct_for(ProductGroup::Battery, SCHEMA_VERSION);
-    let issuance = Issuance {
+    let credential = issue(&store, KEY_ID, passport, &policy(), &issuance(&vct)).expect("issued");
+    let everything = credential.disclosed_payload().expect("a payload");
+    everything[PASSPORT_CLAIM].clone()
+}
+
+fn issuance(vct: &str) -> Issuance<'_> {
+    Issuance {
         issuer: ISSUER,
-        vct: &vct,
+        vct,
         issued_at: ISSUED_AT,
         expires_at: Some(EXPIRES_AT),
         not_before: None,
         holder_key: None,
         status: None,
-    };
-    let credential = issue(&store, KEY_ID, passport, &policy(), &issuance).expect("issued");
-    let everything = credential.disclosed_payload().expect("a payload");
-    everything[PASSPORT_CLAIM].clone()
+    }
 }

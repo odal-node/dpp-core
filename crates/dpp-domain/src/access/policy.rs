@@ -192,7 +192,7 @@ fn path_suffix_depth(policy_key: &str, path: &[&str]) -> Option<usize> {
 /// runs this once per policy key, per document key, at every recursion depth of
 /// [`super::filter::filter_by_audience`], so avoiding an allocation per
 /// comparison matters there.
-pub(super) fn keys_match_normalized(a: &str, b: &str) -> bool {
+fn keys_match_normalized(a: &str, b: &str) -> bool {
     let mut a_chars = a.chars().filter(char::is_ascii_alphanumeric);
     let mut b_chars = b.chars().filter(char::is_ascii_alphanumeric);
     loop {

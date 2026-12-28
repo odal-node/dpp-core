@@ -96,6 +96,9 @@ pub struct Issuance<'a> {
 ///   that is disclosed shows every field in that text. The credential has a signature of its own.
 /// - The hash over the product data in `complianceResult`, and each note about a field that not
 ///   everybody who sees the note may see: a reader could work a concealed value out from either.
+/// - The `inputHash` in a calculation's `receipt`, for the same reason. What a credential carries of
+///   the receipt says which rules were applied and is no evidence for an audit. Whoever audits the
+///   calculation takes the whole receipt from the view for an authority or from the stored passport.
 ///
 /// See [`without_revealing_details`].
 ///
@@ -137,13 +140,17 @@ pub fn issue(
     policy: &ProductGroupAccessPolicy,
     credential: &Issuance<'_>,
 ) -> Result<SdJwt, SdJwtVcError> {
+    // The document as it was handed in, before anything is left out of it.
+    if let Some(name) = payload
+        .as_object()
+        .and_then(crate::jose::document_reserved_member)
+    {
+        return Err(SdJwtVcError::ReservedMember { name });
+    }
     let payload = without_revealing_details(payload, policy);
     let Some(object) = payload.as_object() else {
         return Err(SdJwtVcError::PayloadNotAnObject);
     };
-    if let Some(name) = crate::jose::document_reserved_member(object) {
-        return Err(SdJwtVcError::ReservedMember { name });
-    }
     match credential.expires_at {
         // A credential that expires when it is issued, or before it starts, verifies
         // nowhere. That is a mistake of the Issuer's, and a Holder would find it at

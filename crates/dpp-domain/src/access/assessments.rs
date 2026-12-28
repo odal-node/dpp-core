@@ -16,10 +16,10 @@ use serde_json::Value;
 use crate::disclosure::{Audience, Disclosure};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
-use super::passport_view::may_see_payload_field;
-use super::policy::{DocumentScope, ProductGroupAccessPolicy, keys_match_normalized};
+use super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
+const PRODUCT_GROUP_DATA: &str = "productGroupData";
 
 /// The lists of notes in a passport: the member that holds each, and its name there.
 const NOTES: &[(&str, &str)] = &[
@@ -46,11 +46,10 @@ pub(super) fn drop_input_hashes(document: &mut Value, audience: Audience) {
 
 /// Keep the notes that `keep` allows.
 ///
-/// It is given the member that holds the note, and the dotted path below `productGroupData` of
-/// the field the note is about. The path is empty for a note about no single field. A list that
-/// ends up empty goes too, because a passport never writes an empty one: left behind, it would
+/// It is given the member that holds the note, and the steps from `productGroupData` to the field
+/// the note is about, none for a note about no single field. A list that ends up empty goes too, because a passport never writes an empty one: left behind, it would
 /// say that a note was taken out.
-pub(super) fn retain_notes(document: &mut Value, keep: impl Fn(&str, &str) -> bool) {
+pub(super) fn retain_notes(document: &mut Value, keep: impl Fn(&str, &[String]) -> bool) {
     for &(holder, list) in NOTES {
         let Some(holder_value) = document.get_mut(holder).and_then(Value::as_object_mut) else {
             continue;
@@ -66,38 +65,67 @@ pub(super) fn retain_notes(document: &mut Value, keep: impl Fn(&str, &str) -> bo
     }
 }
 
-/// The field a note names, as a dotted path below `productGroupData`.
+/// The steps from `productGroupData` to the field a note names.
 ///
-/// A note names it as a JSON pointer or as a bare name, from the root of the product data or of
-/// the passport. A step into a list is left out, since a class belongs to a field and not to
-/// one element.
-fn field_of(note: &Value) -> String {
+/// A note names it as a JSON pointer, a dotted path or a bare name, from the root of the product
+/// data or of the passport.
+fn field_of(note: &Value) -> Vec<String> {
     let field = note.get("field").and_then(Value::as_str).unwrap_or("");
     let mut steps: Vec<String> = field
         .split('/')
-        .filter(|step| !step.is_empty() && step.parse::<usize>().is_err())
+        .flat_map(|step| step.split('.'))
+        .filter(|step| !step.is_empty())
         .map(|step| step.replace("~1", "/").replace("~0", "~"))
         .collect();
-    if steps.first().is_some_and(|step| step == "productGroupData") {
+    if steps.first().is_some_and(|step| step == PRODUCT_GROUP_DATA) {
         steps.remove(0);
     }
-    steps.join(".")
+    steps
 }
 
-/// Whether `payload` states the field at `path`, in any element where a list is on the way.
-/// Names are compared as the policy compares them.
-pub(super) fn states(payload: &Value, path: &str) -> bool {
-    let (step, rest) = match path.split_once('.') {
-        Some((step, rest)) => (step, Some(rest)),
-        None => (path, None),
-    };
-    match payload {
-        Value::Array(items) => items.iter().any(|item| states(item, path)),
-        Value::Object(members) => members.iter().any(|(name, value)| {
-            keys_match_normalized(name, step) && rest.is_none_or(|rest| states(value, rest))
-        }),
-        _ => false,
+/// Whether `audience` may see the field that `steps` lead to in `payload`, the product data the
+/// note was written about. A note about no single field has no steps, and everybody may see it.
+///
+/// This is the walk the filter makes, on the way to one field: every key has to be visible, a
+/// place in a list has no class, and a text in several languages is one value, so a note about
+/// one of its languages goes where the text goes.
+pub(super) fn may_see_noted_field(
+    policy: &ProductGroupAccessPolicy,
+    audience: Audience,
+    payload: &Value,
+    steps: &[String],
+) -> bool {
+    let mut keys = vec![PRODUCT_GROUP_DATA];
+    if !steps.is_empty()
+        && !audience.may_see(policy.disclosure_for_path(&keys, DocumentScope::Envelope))
+    {
+        return false;
     }
+    let mut position: Vec<Option<&str>> = Vec::new();
+    let mut here = Some(payload);
+    for step in steps {
+        if here.is_some_and(|value| policy.is_language_map(&position, value)) {
+            return true;
+        }
+        let place = step.parse::<usize>().ok();
+        if let (Some(Value::Array(items)), Some(place)) = (here, place) {
+            position.push(None);
+            here = items.get(place);
+            continue;
+        }
+        keys.push(step);
+        if !audience.may_see(policy.disclosure_for_path(&keys, DocumentScope::ProductGroupData)) {
+            return false;
+        }
+        // Where the data does not say, a number can be a key or a place in a list. It was held to
+        // the class of the key, and what follows it is classified as in a list.
+        if place.is_some() && !here.is_some_and(Value::is_object) {
+            keys.pop();
+        }
+        position.push(Some(step));
+        here = here.and_then(|value| value.get(step));
+    }
+    true
 }
 
 /// `document`, a whole passport, for one text that readers of every audience will hold.
@@ -109,6 +137,7 @@ pub(super) fn states(payload: &Value, path: &str) -> bool {
 /// [`redact_passport`](super::redact_passport) does the same for one audience.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
+    let payload = document.get(PRODUCT_GROUP_DATA).unwrap_or(&Value::Null);
     let mut document = document.clone();
     if let Some(members) = document.as_object_mut() {
         for proof in PASSPORT_PROOF_FIELDS {
@@ -116,7 +145,7 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
         }
     }
     drop_input_hashes(&mut document, Audience::Public);
-    retain_notes(&mut document, |holder, field| {
+    retain_notes(&mut document, |holder, steps| {
         let class = policy.disclosure_for_path(&[holder], DocumentScope::Envelope);
         [
             Audience::Public,
@@ -125,7 +154,7 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
         ]
         .into_iter()
         .filter(|audience| audience.may_see(class))
-        .all(|audience| field.is_empty() || may_see_payload_field(policy, audience, field))
+        .all(|audience| may_see_noted_field(policy, audience, payload, steps))
     });
     document
 }

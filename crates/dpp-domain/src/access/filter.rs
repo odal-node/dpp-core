@@ -3,7 +3,7 @@
 use crate::Audience;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
-use super::assessments::{drop_input_hashes, retain_notes, states};
+use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
 use super::passport_view::may_see_payload_field;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
@@ -102,12 +102,8 @@ pub fn filter_by_audience_in_scope(
         };
         if redacted_fields.iter().any(withheld) {
             drop_input_hashes(&mut filtered_data, audience);
-        }
-        if let Some(payload) = data.get(PRODUCT_GROUP_DATA) {
-            retain_notes(&mut filtered_data, |_, field| {
-                field.is_empty()
-                    || may_see_payload_field(policy, audience, field)
-                    || !states(payload, field)
+            retain_notes(&mut filtered_data, |_, steps| {
+                may_see_noted_field(policy, audience, &data[PRODUCT_GROUP_DATA], steps)
             });
         }
     }

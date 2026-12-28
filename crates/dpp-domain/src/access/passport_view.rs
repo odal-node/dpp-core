@@ -17,7 +17,7 @@
 use crate::disclosure::Audience;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
-use super::assessments::{drop_input_hashes, retain_notes};
+use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
 use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 
 /// Return an audience-filtered JSON view of `passport`.
@@ -150,11 +150,11 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
     // Rule 5. Without a policy nobody can say who may see a field, so only a note
     // about no single field is left.
     drop_input_hashes(&mut view, audience);
-    retain_notes(&mut view, |_, field| {
-        field.is_empty()
-            || resolved
-                .as_ref()
-                .is_some_and(|policy| may_see_payload_field(policy, audience, field))
+    retain_notes(&mut view, |_, steps| {
+        steps.is_empty()
+            || resolved.as_ref().is_some_and(|policy| {
+                may_see_noted_field(policy, audience, &value["productGroupData"], steps)
+            })
     });
 
     PassportView(view)
@@ -162,8 +162,7 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
 
 /// Whether `audience` may see the product-group field at the dotted path `field`:
 /// every key on the way to it must be visible, and the filter makes that same walk.
-/// What is written about a field, a personal-data statement or an assessment's note,
-/// is visible only when the field is. Shared with [`filter_by_audience`], so the two
+/// A personal-data statement about a field is visible only when the field is. Shared with [`filter_by_audience`], so the two
 /// cannot disagree.
 pub(super) fn may_see_payload_field(
     policy: &ProductGroupAccessPolicy,

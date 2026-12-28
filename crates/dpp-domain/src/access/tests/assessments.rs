@@ -240,3 +240,68 @@ fn a_note_about_one_element_of_a_hidden_list_is_hidden() {
     let view = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
     assert_eq!(codes(&view, "warnings").len(), 4);
 }
+
+/// The languages of a text are no fields, although `se-AL` spells `seal`, which only an authority
+/// may see. A note about one goes where the text goes, and a signed view keeps it.
+#[test]
+fn a_note_about_one_language_of_a_visible_text_stays() {
+    let mut document = json!({
+        "productGroupData": {"batteryStatus": "re-used", "extinguishingAgent": {"se-AL": "Sand"}},
+        "complianceResult": {"warnings": [
+            {"code": "shown", "field": "/productGroupData/extinguishingAgent/se-AL", "message": ""},
+            {"code": "hidden", "field": "/batteryStatus", "message": ""},
+        ]},
+    });
+    let view = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    assert_eq!(codes(&view, "warnings"), ["shown"]);
+    assert_eq!(
+        codes(&without_revealing_details(&document, &policy()), "warnings"),
+        ["shown"]
+    );
+
+    let mut typed = passport();
+    let Some(ProductGroupData::Battery(battery)) = &mut typed.product_group_data else {
+        panic!("a battery");
+    };
+    battery.extinguishing_agent =
+        Some(serde_json::from_value(json!({"se-AL": "Sand"})).expect("a text"));
+    let field = "/extinguishingAgent/se-AL";
+    typed.compliance_result.as_mut().expect("a result").warnings =
+        vec![ComplianceFinding::new("shown", field, "")];
+    let view = redact_passport(&typed, Audience::Public).0;
+    assert_eq!(codes(&view, "warnings"), ["shown"]);
+
+    // A finished view, with a note that was published before this rule.
+    document["productGroupData"] = json!({"extinguishingAgent": {"se-AL": "Sand"}});
+    let again = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    assert_eq!(again, document);
+}
+
+/// A property may be called by a number. A note about it is not one about a place in a list, and
+/// not one about no field.
+#[test]
+fn a_note_about_a_hidden_property_named_by_a_number_is_hidden() {
+    let schema = json!({"type": "object", "properties": {
+        "0": {"type": "string", "x-disclosure": "restricted"},
+        "parts": {"type": "object", "x-disclosure": "public", "properties": {
+            "1": {"type": "string", "x-disclosure": "restricted"},
+        }},
+    }});
+    let policy = ProductGroupAccessPolicy::from_schema("custom", "1.0.0", &schema.to_string())
+        .expect("a policy");
+    let note = |field: &str| json!({"code": field, "field": field, "message": "secret"});
+    let mut document = json!({
+        "productGroupData": {"0": "secret", "parts": {"1": "secret"}},
+        "complianceResult": {"warnings": [note("/0"), note("/productGroupData/0"), note("/parts/1"), note("")]},
+    });
+    for kept in [
+        filter_by_audience(&document, &policy, Audience::Public).filtered_data,
+        without_revealing_details(&document, &policy),
+    ] {
+        assert_eq!(codes(&kept, "warnings"), [""]);
+    }
+    // Also when only one of them is stated, so that nothing says what the other number is.
+    document["productGroupData"] = json!({"0": "secret"});
+    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    assert_eq!(codes(&view, "warnings"), [""]);
+}
