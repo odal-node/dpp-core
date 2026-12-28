@@ -24,16 +24,18 @@ use super::{change_keys::DidWebvhChangeKeys, proof};
 /// 1. Fetch the log you published and compare it with the one you stored. If it goes on where
 ///    yours ends, [`open`](Self::open) that one. A log restored from an old copy looks whole,
 ///    and a key withdrawn since then would be good again after the next change.
-/// 2. Compare the clock with another one. An entry dated ahead makes every reader refuse the
-///    whole log, and every passport with it, until that time has come.
+/// 2. Compare the clock with another one. Readers allow a few minutes at most. An entry dated
+///    further ahead makes them refuse the whole log, and every passport with it, until its time
+///    has nearly come.
 /// 3. Make the keys for the change after this one and store them, apart from this machine.
 /// 4. Make the change here.
 /// 5. Store [`text`](Self::text). A log that is lost cannot be written again, and two
 ///    different entries with the same number show readers two histories.
 /// 6. Publish it at [`did_webvh_log_url`](super::did_webvh_log_url), and read it back from there.
 ///
-/// Keep the change key that signed until step 6 is done. If the clock was ahead after all, take
-/// the new entry off the end of the log and make the change again with the same key.
+/// Until step 6 is done, keep the log as it was before the change, and the change key that signed.
+/// If the clock was ahead after all, go back to that log and make the change again with the same
+/// key. Taking the last entry off is not enough after [`finish`](Self::finish), which adds two.
 ///
 /// # The two kinds of key
 ///

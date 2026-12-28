@@ -322,6 +322,30 @@ fn an_entry_dated_ahead_is_taken_off_and_made_again() {
     assert!(verifies(&again, &passport(&again, &store)));
 }
 
+/// Ending a log adds two entries, so without the last one it still holds one that is dated ahead.
+/// The way back is the log as it was before.
+#[test]
+fn an_end_dated_ahead_is_made_again_from_the_log_before() {
+    let store = store();
+    let log = started(&store);
+    let mut ahead = log.clone();
+    ahead
+        .finish(&store, MAKER, &key("second"), now() + Duration::days(365))
+        .expect("an end");
+    let entries: Vec<_> = ahead.text().split_inclusive('\n').collect();
+    assert_eq!(entries.len(), 3);
+    let without_the_last = DidWebvhLog::open(log.did(), &entries[..2].concat(), now());
+    let still_ahead = refused(2, LogEntryError::VersionTime);
+    assert_eq!(without_the_last, Err(still_ahead));
+
+    let mut again = DidWebvhLog::open(log.did(), log.text(), now()).expect("the log before");
+    again
+        .finish(&store, MAKER, &key("second"), now())
+        .expect("the end");
+    assert!(again.history().is_finished());
+    assert!(verifies(&again, &passport(&log, &store)));
+}
+
 #[test]
 fn a_did_remembers_every_address_it_had() {
     let store = store();
