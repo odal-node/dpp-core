@@ -57,6 +57,7 @@ fn individual_item_data_is_withheld_from_authorities() {
     // authority holds Annex XIII points 2 and 3, a legitimate-interest holder
     // holds 2 and 4. Neither sees everything.
     let mut field_disclosure = HashMap::new();
+    field_disclosure.insert("productName".into(), Disclosure::Public);
     field_disclosure.insert("dismantlingInfo".into(), Disclosure::Restricted);
     field_disclosure.insert("testReport".into(), Disclosure::Conformity);
     field_disclosure.insert("cycleHistory".into(), Disclosure::Individual);

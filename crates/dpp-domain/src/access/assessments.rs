@@ -16,7 +16,7 @@ use serde_json::Value;
 use crate::disclosure::{Audience, Disclosure};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
-use super::policy::{DocumentScope, ProductGroupAccessPolicy};
+use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
 const PRODUCT_GROUP_DATA: &str = "productGroupData";
@@ -100,13 +100,14 @@ pub(super) fn may_see_noted_field(
 ) -> bool {
     let mut keys = vec![PRODUCT_GROUP_DATA];
     if !steps.is_empty()
-        && !audience.may_see(policy.disclosure_for_path(&keys, DocumentScope::Envelope))
+        && !audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
     {
         return false;
     }
+    let names: Vec<_> = steps.iter().map(|step| name_for_rules(step)).collect();
     let mut position: Vec<Option<&str>> = Vec::new();
     let mut here = Some(payload);
-    for step in steps {
+    for (step, name) in steps.iter().zip(&names) {
         if here.is_some_and(|value| policy.is_language_map(&position, value)) {
             return true;
         }
@@ -116,8 +117,14 @@ pub(super) fn may_see_noted_field(
             here = items.get(place);
             continue;
         }
-        keys.push(step);
-        if !audience.may_see(policy.disclosure_for_path(&keys, DocumentScope::ProductGroupData)) {
+        // The filter leaves out what nobody classified, so a note about it goes too.
+        let is_withheld =
+            keys.len() == 1 && payload.get(step).is_some() && !policy.accounts_for(step);
+        keys.push(name);
+        if is_withheld
+            || !audience
+                .may_see(policy.disclosure_for_names(&keys, DocumentScope::ProductGroupData))
+        {
             return false;
         }
         // Where the data does not say, a number can be a key or a place in a list. It was held to
@@ -136,7 +143,8 @@ pub(super) fn may_see_noted_field(
 /// Such a text, a credential for example, is made once and shown to readers who are not known
 /// yet. It keeps none of the passport's signatures ([`PASSPORT_PROOF_FIELDS`]), because each
 /// one contains the whole text it signs, hidden fields included. It keeps no hash over the
-/// product data, and a note only where everybody who sees the note may see its field.
+/// product data, no field of it that `policy` does not classify, and a note only where everybody
+/// who sees the note may see its field.
 /// [`redact_passport`](super::redact_passport) does the same for one audience.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
@@ -145,6 +153,9 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
     if let Some(members) = document.as_object_mut() {
         for proof in PASSPORT_PROOF_FIELDS {
             members.remove(*proof);
+        }
+        if let Some(Value::Object(data)) = members.get_mut(PRODUCT_GROUP_DATA) {
+            data.retain(|key, _| policy.accounts_for(key));
         }
     }
     drop_input_hashes(&mut document, Audience::Public);

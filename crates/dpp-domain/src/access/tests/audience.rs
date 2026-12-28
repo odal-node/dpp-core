@@ -18,7 +18,7 @@ pub(super) fn sample_textile_data() -> serde_json::Value {
             { "fibre": "cotton", "pct": 70.0 },
             { "fibre": "polyester", "pct": 30.0 }
         ],
-        "countryOfManufacturing": "BD",
+        "countryOfOrigin": "BD",
         "careInstructions": "Machine wash 40°C",
         "carbonFootprintKgCo2e": 8.5,
         "durabilityScore": 7.5,
@@ -39,7 +39,7 @@ fn public_tier_redacts_professional_and_confidential() {
     let decision = filter_payload(&data, &policy, Audience::Public);
 
     assert!(decision.filtered_data["fibreComposition"].is_array());
-    assert!(decision.filtered_data["countryOfManufacturing"].is_string());
+    assert!(decision.filtered_data["countryOfOrigin"].is_string());
     assert!(decision.filtered_data["carbonFootprintKgCo2e"].is_number());
     assert!(decision.filtered_data["durabilityScore"].is_number());
 

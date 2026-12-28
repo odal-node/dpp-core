@@ -18,6 +18,7 @@ use crate::disclosure::Audience;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
 use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
+use super::policy::name_for_rules;
 use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 
 /// Return an audience-filtered JSON view of `passport`.
@@ -119,20 +120,15 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         // the catalog knows the product group: a known group at an unknown
         // schema version resolves to no policy, and a group-only check would
         // wave it through with every field public.
-        match resolved {
-            None => {
-                if let Some(product_group_data) = obj.get("productGroupData")
-                    && let Some(tag) = product_group_data.get("productGroup").cloned()
-                {
-                    obj.insert(
-                        "productGroupData".to_owned(),
-                        serde_json::json!({ "productGroup": tag }),
-                    );
-                }
-            }
-            Some(ref product_group_policy) => {
-                drop_unclassified_product_group_keys(obj, product_group_policy);
-            }
+        // Where there is a policy, the filter has left out what it does not classify.
+        if resolved.is_none()
+            && let Some(product_group_data) = obj.get("productGroupData")
+            && let Some(tag) = product_group_data.get("productGroup").cloned()
+        {
+            obj.insert(
+                "productGroupData".to_owned(),
+                serde_json::json!({ "productGroup": tag }),
+            );
         }
 
         // Rule 4. Rebuilt from the passport rather than from what the filter
@@ -169,15 +165,18 @@ pub(super) fn may_see_payload_field(
     audience: Audience,
     field: &str,
 ) -> bool {
-    let mut path = vec!["productGroupData"];
-    path.extend(field.split('.'));
+    let names: Vec<_> = std::iter::once("productGroupData")
+        .chain(field.split('.'))
+        .map(name_for_rules)
+        .collect();
+    let path: Vec<&str> = names.iter().map(|name| &**name).collect();
     (1..=path.len()).all(|depth| {
         let scope = if depth == 1 {
             DocumentScope::Envelope
         } else {
             DocumentScope::ProductGroupData
         };
-        audience.may_see(policy.disclosure_for_path(&path[..depth], scope))
+        audience.may_see(policy.disclosure_for_names(&path[..depth], scope))
     })
 }
 
@@ -205,55 +204,4 @@ fn visible_statements(
         })
         .collect();
     (!visible.is_empty()).then_some(serde_json::Value::Object(visible))
-}
-
-/// Drop any `productGroupData` key the passport's **declared schema version**
-/// does not declare.
-///
-/// # The hazard this closes
-///
-/// Sourcing classes from the version a passport was validated against is what
-/// keeps a published passport filtered by the rules that produced its
-/// signatures. The corollary is the danger: a key that version does not declare
-/// is classified by nobody, and an unclassified key falls to the policy default
-/// — `Public`. The version-pinned policy is safer than the catalog's single map
-/// in every other respect and *less* safe in exactly this one, because it
-/// under-applies where the map over-applied. **Under-applying disclosure is a
-/// leak.**
-///
-/// Raising `default_disclosure` does not work: this policy covers the whole
-/// document, and the envelope's public fields — `productName`, `status` — are
-/// declared in no product group schema, so they would all vanish. The guard has
-/// to be structural and scoped to `productGroupData`: where nobody has
-/// classified the content, keep only what is accounted for.
-///
-/// Reaching it needs an **invalid** passport, since every product group schema
-/// sets `additionalProperties: false` and validation rejects undeclared keys.
-/// This is defence in depth. It runs for **every** audience, because an
-/// unclassified field is not more disclosable to a credentialed reader than to
-/// an anonymous one.
-fn drop_unclassified_product_group_keys(
-    view: &mut serde_json::Map<String, serde_json::Value>,
-    product_group_policy: &ProductGroupAccessPolicy,
-) {
-    let Some(product_group_data) = view
-        .get_mut("productGroupData")
-        .and_then(serde_json::Value::as_object_mut)
-    else {
-        return;
-    };
-
-    // `productGroup` is the variant tag rather than a schema property, and the
-    // document has to keep round-tripping through `ProductGroupData`.
-    //
-    // Matching is by path suffix for the same reason the filter matches that
-    // way: `field_disclosure` keys nested properties under their parent, so a
-    // top-level key is accounted for when any policy key ends with it.
-    product_group_data.retain(|key, _| {
-        key == "productGroup"
-            || product_group_policy
-                .field_disclosure
-                .keys()
-                .any(|declared| declared == key || declared.ends_with(&format!(".{key}")))
-    });
 }

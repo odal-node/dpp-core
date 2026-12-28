@@ -48,6 +48,16 @@ fn a_credential_carries_no_signature_of_the_passport() {
     assert_eq!(shown["productGroupData"], passport["productGroupData"]);
 }
 
+/// A field nobody classified would travel in the clear, for every reader of the credential.
+#[test]
+fn a_credential_carries_no_field_that_nobody_classified() {
+    let mut passport = payload();
+    let known = passport["productGroupData"].clone();
+    passport["productGroupData"]["unknown"] = json!("secret");
+    let shown = everything_in_a_credential_of(&passport);
+    assert_eq!(shown["productGroupData"], known);
+}
+
 /// The document is refused as it was handed in, also when the member would have been left out.
 #[test]
 fn a_reserved_member_in_a_part_that_is_left_out_is_refused_too() {
