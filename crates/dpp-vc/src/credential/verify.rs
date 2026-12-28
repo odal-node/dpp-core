@@ -125,8 +125,11 @@ pub fn verify_credential_claims(
     }
 }
 
-/// Full credential verification **including revocation**, with a fail-closed
+/// The checks of [`verify_credential_claims`] **and revocation**, with a fail-closed
 /// policy.
+///
+/// **It does not look at who issued the credential**, and anybody can issue one. Use
+/// [`verify_credential_with_revocation_and_trust`] before you give access on it.
 ///
 /// `status_list` is the result of fetching the credential's status list:
 /// `Some(list)` when fetched and verified, `None` when there is nothing to

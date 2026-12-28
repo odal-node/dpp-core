@@ -312,11 +312,14 @@ let vp = sign_presentation(&presentation, holder_key, "https://holder.example/ke
 let presented = verify_presentation(&vp, &holder_key.public_key(), options)?;
 assert_eq!(presented.envelopes().len(), 1);
 
-// Verify each credential under the key of its issuer's `kid`. `None` refuses the set.
+// Verify each credential under the key its `kid` names. `None` refuses the set.
 let credentials = presented.verify_credentials(options, &KeyBindingRequirement::NotRequired, |envelope| {
     (envelope.kid.as_deref() == Some(issuer_kid)).then(|| issuer_public.clone())
 })?;
 assert_eq!(credentials.len(), 1);
+// The `kid` is what the signer wrote. That the key belongs to the issuer a credential names is
+// not checked, so compare the two: anybody can sign a credential that names somebody else.
+assert_eq!(credentials[0]["issuer"], "https://issuer.example");
 
 // The same credential as an SD-JWT, with `name` concealed. `role` stays in the clear,
 // because a subject that is only its `id` is refused. The holder chooses what to
