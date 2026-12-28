@@ -134,9 +134,9 @@ fn audience_of(
 }
 ```
 
-The group and the category are the passport's own. **`None` for either asks nothing about
-it**: a credential for the batteries of light means of transport alone would then open the
-passport of every battery.
+The group and the category are the passport's own. **`None` for one of them skips that check**,
+and only that one: without the category, a credential for the batteries of light means of
+transport alone could open the passport of any battery.
 
 Your application fetches the DID document and the status list, and verifies the credential
 the list comes in. A credential that names a status list is refused when the list is missing
