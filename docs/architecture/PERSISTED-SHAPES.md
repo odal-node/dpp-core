@@ -103,10 +103,12 @@ deny unknown fields. The key is written only on a determination attached after t
 so nothing already signed changes bytes. The change is in behaviour, not shape: a draft
 carrying an unbound determination is refused at first publish.
 
-On a fetched passport the key is read the same way. `complianceResult` is public under the
-disclosure policy, so `inputHash` is public with it, and the signature covers it. A fetched
-passport without the key reads with `None`; one with it reads a plain string that an older
-build ignores. Neither is grounds to refuse a fetched document.
+On a fetched passport the key is read the same way. A public view signed before 0.26.0 carries
+it, and one signed since does not: the hash covers the hidden fields too, and a guess about one
+could be checked against it. A fetched passport without the key reads with `None`; one with it
+reads a plain string that an older build ignores. Neither is grounds to refuse a fetched
+document. Nobody can take the key out of a view that is already signed, so
+`filter_by_audience` leaves such a view as it is.
 
 **Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
 as a plain string. The Commission's model keys that text by language, and a language map is a
