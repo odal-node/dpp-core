@@ -17,7 +17,7 @@ use crate::disclosure::{Audience, Disclosure};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::filter::PERSONAL_DATA;
-use super::passport_view::is_about_a_field_left_out;
+use super::passport_view::{may_see_members_meant, members_meant};
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
@@ -102,7 +102,8 @@ pub(super) fn may_see_noted_field(
 ) -> bool {
     let mut keys = vec![PRODUCT_GROUP_DATA];
     if !steps.is_empty()
-        && !audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
+        && !(audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
+            && may_see_members_meant(policy, audience, payload, &steps.join(".")))
     {
         return false;
     }
@@ -119,13 +120,8 @@ pub(super) fn may_see_noted_field(
             here = items.get(place);
             continue;
         }
-        // The filter leaves out what nobody classified, so a note about it goes too.
-        let is_withheld = keys.len() == 1 && policy.leaves_out(payload, step);
         keys.push(name);
-        if is_withheld
-            || !audience
-                .may_see(policy.disclosure_for_names(&keys, DocumentScope::ProductGroupData))
-        {
+        if !audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::ProductGroupData)) {
             return false;
         }
         // Where the data does not say, a number can be a key or a place in a list. It was held to
@@ -156,7 +152,9 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
             members.remove(*proof);
         }
         if let Some(Value::Object(statements)) = members.get_mut(PERSONAL_DATA) {
-            statements.retain(|field, _| !is_about_a_field_left_out(policy, payload, field));
+            statements.retain(|field, _| {
+                members_meant(payload, field).all(|key| policy.accounts_for(key))
+            });
         }
         if let Some(Value::Object(data)) = members.get_mut(PRODUCT_GROUP_DATA) {
             data.retain(|key, _| policy.accounts_for(key));

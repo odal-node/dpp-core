@@ -157,28 +157,51 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
     PassportView(view)
 }
 
-/// Whether `field`, the dotted path a personal-data statement is about, leads to a member of
-/// `payload` that a view leaves out because nobody classified it.
-pub(super) fn is_about_a_field_left_out(
+/// The members at the top of `payload`, the product data, that the dotted path `field` may be
+/// about. A key can hold a dot itself, so `a.b` is about a member of that name as well as about
+/// `b` in the member `a`.
+pub(super) fn members_meant<'a>(
+    payload: &'a serde_json::Value,
+    field: &'a str,
+) -> impl Iterator<Item = &'a str> {
+    let members = payload.as_object().into_iter().flatten();
+    members.map(|(key, _)| key.as_str()).filter(move |key| {
+        field
+            .strip_prefix(*key)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    })
+}
+
+/// Whether a view for `audience` holds every member of `payload` that `field` may be about.
+///
+/// A member that is not there counts as held: a finished view says nothing about what was left
+/// out of it, and has to stay as it was signed.
+pub(super) fn may_see_members_meant(
     policy: &ProductGroupAccessPolicy,
+    audience: Audience,
     payload: &serde_json::Value,
     field: &str,
 ) -> bool {
-    field
-        .split('.')
-        .next()
-        .is_some_and(|key| policy.leaves_out(payload, key))
+    members_meant(payload, field).all(|key| {
+        let path = ["productGroupData", &*name_for_rules(key)];
+        policy.accounts_for(key)
+            && audience.may_see(policy.disclosure_for_names(&path, DocumentScope::ProductGroupData))
+    })
 }
 
-/// Whether `audience` may see the product-group field at the dotted path `field`:
+/// Whether `audience` may see the field of `payload` at the dotted path `field`:
 /// every key on the way to it must be visible, and the filter makes that same walk.
-/// A personal-data statement about a field is visible only when the field is. Shared with [`filter_by_audience`], so the two
-/// cannot disagree.
+/// A personal-data statement about a field is visible only when the field is. Shared
+/// with [`filter_by_audience`], so the two cannot disagree.
 pub(super) fn may_see_payload_field(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
+    payload: &serde_json::Value,
     field: &str,
 ) -> bool {
+    if !may_see_members_meant(policy, audience, payload, field) {
+        return false;
+    }
     let names: Vec<_> = std::iter::once("productGroupData")
         .chain(field.split('.'))
         .map(name_for_rules)
@@ -211,10 +234,7 @@ fn visible_statements(
     let visible: serde_json::Map<String, serde_json::Value> = passport
         .personal_data
         .iter()
-        .filter(|(field, _)| {
-            may_see_payload_field(policy, audience, field)
-                && !is_about_a_field_left_out(policy, payload, field)
-        })
+        .filter(|(field, _)| may_see_payload_field(policy, audience, payload, field))
         .filter_map(|(field, statement)| {
             serde_json::to_value(statement)
                 .ok()

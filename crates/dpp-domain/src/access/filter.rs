@@ -4,7 +4,7 @@ use crate::Audience;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
-use super::passport_view::{is_about_a_field_left_out, may_see_payload_field};
+use super::passport_view::may_see_payload_field;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 /// The result of a policy evaluation.
@@ -137,10 +137,7 @@ fn visible_personal_data(
     serde_json::Value::Object(
         statements
             .iter()
-            .filter(|(field, _)| {
-                may_see_payload_field(policy, audience, field)
-                    && !is_about_a_field_left_out(policy, payload, field)
-            })
+            .filter(|(field, _)| may_see_payload_field(policy, audience, payload, field))
             .map(|(field, statement)| (field.clone(), statement.clone()))
             .collect(),
     )

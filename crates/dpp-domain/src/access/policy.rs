@@ -1052,15 +1052,6 @@ impl ProductGroupAccessPolicy {
                 .any(|rule| !rule.contains('.') && keys_match_normalized(rule, key))
     }
 
-    /// Whether a view of `payload`, the product data, leaves out its member `key` because nobody
-    /// classified it. What the document says about the member elsewhere goes with it.
-    ///
-    /// `false` for a member that is not there: a finished view says nothing about what was left
-    /// out of it, and has to stay as it was signed.
-    pub(super) fn leaves_out(&self, payload: &serde_json::Value, key: &str) -> bool {
-        payload.get(key).is_some() && !self.accounts_for(key)
-    }
-
     /// Whether `value`, found at `path` below `productGroupData`, is a language map: one text,
     /// keyed by the languages it is stated in.
     ///

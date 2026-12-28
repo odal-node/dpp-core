@@ -257,6 +257,64 @@ fn a_field_nobody_classified_is_in_no_view() {
     assert_eq!(view.filtered_data, document);
 }
 
+/// A key can hold a dot itself. What is said about it goes with it, whether nobody classified it
+/// or a rule names it, and what is said about its neighbours stays.
+#[test]
+fn what_is_said_about_a_key_with_a_dot_goes_with_it() {
+    let schema = json!({ "properties": {
+        "serialNumber": { "x-disclosure": "restricted" },
+        "supplier": { "x-disclosure": "public" },
+    }});
+    let policy =
+        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string()).expect("a policy");
+    let statement = json!({ "held": "nothing" });
+    let note = |field: &str| json!({ "code": "a", "field": field, "message": "secret" });
+    let document = |fields: &[&str], notes: &[&str], data: serde_json::Value| {
+        let about = fields.iter().map(|f| ((*f).to_owned(), statement.clone()));
+        json!({
+            "productGroupData": data,
+            "personalData": about.collect::<serde_json::Map<_, _>>(),
+            "complianceResult": {
+                "warnings": notes.iter().map(|field| note(field)).collect::<Vec<_>>(),
+            },
+        })
+    };
+    let kept = ["supplier", "supplier.name", "unknownish", "absent.name"];
+    let whole = document(
+        &[
+            &kept[..],
+            &["unknown.name", "unknown.name.first", "serial.number"],
+        ]
+        .concat(),
+        &[
+            &kept[..],
+            &[
+                "/unknown.name",
+                "/productGroupData/unknown.name",
+                "unknown.name",
+                "/unknown.name/first",
+            ],
+            &["/serial.number", "serial.number"],
+        ]
+        .concat(),
+        json!({ "supplier": { "name": "s" }, "unknown.name": { "first": "secret" }, "serial.number": "secret" }),
+    );
+    let view = document(&kept, &kept, json!({ "supplier": { "name": "s" } }));
+
+    let public = filter_by_audience(&whole, &policy, Audience::Public).filtered_data;
+    assert_eq!(public, view);
+    // A finished view stays as it was signed.
+    let again = filter_by_audience(&view, &policy, Audience::Public).filtered_data;
+    assert_eq!(again, view);
+
+    // The text for every reader keeps a classified field, and so what is stated about it.
+    let text = without_revealing_details(&whole, &policy);
+    let mut stated = view["personalData"].clone();
+    stated["serial.number"] = statement.clone();
+    assert_eq!(text["personalData"], stated);
+    assert_eq!(text["complianceResult"], view["complianceResult"]);
+}
+
 /// One long name above many hidden fields would be repeated in the report for each of them, and
 /// one made of signs compared again for each of them and every rule, which takes minutes here.
 #[test]
