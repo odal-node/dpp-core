@@ -4,7 +4,7 @@ use crate::Audience;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
-use super::passport_view::may_see_payload_field;
+use super::passport_view::{is_about_a_field_left_out, may_see_payload_field};
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 /// The result of a policy evaluation.
@@ -121,12 +121,13 @@ const PRODUCT_GROUP_DATA: &str = "productGroupData";
 
 /// The envelope key holding personal-data statements, keyed by the field each one
 /// describes.
-const PERSONAL_DATA: &str = "personalData";
+pub(super) const PERSONAL_DATA: &str = "personalData";
 
 /// The statements whose described field `audience` may see. A statement is visible
 /// only when that field is, so a restricted field's statement cannot outlive it.
 fn visible_personal_data(
     statements: &serde_json::Value,
+    payload: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
 ) -> serde_json::Value {
@@ -136,7 +137,10 @@ fn visible_personal_data(
     serde_json::Value::Object(
         statements
             .iter()
-            .filter(|(field, _)| may_see_payload_field(policy, audience, field))
+            .filter(|(field, _)| {
+                may_see_payload_field(policy, audience, field)
+                    && !is_about_a_field_left_out(policy, payload, field)
+            })
             .map(|(field, statement)| (field.clone(), statement.clone()))
             .collect(),
     )
@@ -241,7 +245,12 @@ impl Walk<'_> {
                 payload_from.or_else(|| (key == PRODUCT_GROUP_DATA).then_some(self.segments.len()));
             if self.may_see_here(payload_from) && (!is_payload || self.policy.accounts_for(key)) {
                 let kept = if is_envelope && key == PERSONAL_DATA {
-                    let visible = visible_personal_data(value, self.policy, self.audience);
+                    let visible = visible_personal_data(
+                        value,
+                        &data[PRODUCT_GROUP_DATA],
+                        self.policy,
+                        self.audience,
+                    );
                     self.filter(&visible, child_payload_from)
                 } else {
                     self.filter(value, child_payload_from)

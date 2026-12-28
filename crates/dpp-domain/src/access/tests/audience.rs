@@ -137,7 +137,7 @@ fn unknown_fields_default_to_public() {
 fn battery_policy_public_keeps_point_1_and_drops_point_2() {
     let policy = battery_policy();
     let data = json!({
-        "gtin": "09506000134352",
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "batteryChemistry": "LFP",
         "nominalVoltageV": 400.0,
         "co2ePerUnitKg": 150.0,
@@ -146,7 +146,7 @@ fn battery_policy_public_keeps_point_1_and_drops_point_2() {
         "disassemblyInstructionsUrl": "https://example.com/disassembly"
     });
     let decision = filter_payload(&data, &policy, Audience::Public);
-    assert!(decision.filtered_data.get("gtin").is_some());
+    assert!(decision.filtered_data.get("productIdentifier").is_some());
     // Point 1 — must survive.
     assert!(
         decision.filtered_data.get("dueDiligenceUrl").is_some(),
