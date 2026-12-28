@@ -3,7 +3,8 @@
 use crate::Audience;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
-use super::passport_view::may_see_personal_data_field;
+use super::assessments::{drop_input_hashes, retain_notes, states};
+use super::passport_view::may_see_payload_field;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// The result of a policy evaluation.
@@ -43,6 +44,13 @@ pub struct PolicyDecision {
 /// legitimate-interest holders. Redacted keys are reported as dotted paths
 /// (e.g. `productGroupData.svhcSubstances`, `criticalRawMaterials[0].casNumber`).
 ///
+/// What this filter withholds from `productGroupData`, it also takes out of the passport's
+/// assessments: the hash over that data, and each note about a withheld field. It takes them out
+/// only when it withholds something itself, so filtering a finished view again returns it as it
+/// is, and the signature over it still fits. [`redact_passport`](super::redact_passport) makes a
+/// view and is stricter: it never lets the hash through, because a missing hash would otherwise
+/// say that something was withheld.
+///
 /// Non-object/array inputs are returned unchanged.
 /// Filters a **whole passport** — a document whose root is the envelope, with
 /// the product group's payload under `productGroupData`.
@@ -78,7 +86,7 @@ pub fn filter_by_audience_in_scope(
         DocumentScope::ProductGroupData => Some(0),
         DocumentScope::Envelope => None,
     };
-    let filtered_data = filter_value(
+    let mut filtered_data = filter_value(
         data,
         policy,
         audience,
@@ -87,6 +95,22 @@ pub fn filter_by_audience_in_scope(
         &mut segments,
         &mut redacted_fields,
     );
+    if root_scope == DocumentScope::Envelope {
+        let withheld = |path: &String| {
+            path.strip_prefix(PRODUCT_GROUP_DATA)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        };
+        if redacted_fields.iter().any(withheld) {
+            drop_input_hashes(&mut filtered_data, audience);
+        }
+        if let Some(payload) = data.get(PRODUCT_GROUP_DATA) {
+            retain_notes(&mut filtered_data, |_, field| {
+                field.is_empty()
+                    || may_see_payload_field(policy, audience, field)
+                    || !states(payload, field)
+            });
+        }
+    }
     PolicyDecision {
         audience,
         redacted_fields,
@@ -114,7 +138,7 @@ fn visible_personal_data(
     serde_json::Value::Object(
         statements
             .iter()
-            .filter(|(field, _)| may_see_personal_data_field(policy, audience, field))
+            .filter(|(field, _)| may_see_payload_field(policy, audience, field))
             .map(|(field, statement)| (field.clone(), statement.clone()))
             .collect(),
     )

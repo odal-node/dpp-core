@@ -17,11 +17,12 @@
 use crate::disclosure::Audience;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
+use super::assessments::{drop_input_hashes, retain_notes};
 use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 
 /// Return an audience-filtered JSON view of `passport`.
 ///
-/// Three rules, in order:
+/// Five rules, in order:
 ///
 /// 1. **Proofs never travel in a view.** Every key in
 ///    [`PASSPORT_PROOF_FIELDS`] is removed for every audience, without
@@ -43,6 +44,13 @@ use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 ///    class. The public never receives one, because even a statement that
 ///    nothing is held tells a reader whether personal data about one item
 ///    exists. See [`crate::personal_data`].
+/// 5. **An assessment gives away nothing about a field the audience may not
+///    see.** `complianceResult.inputHash` covers the whole of
+///    `productGroupData`, so it is in no view: with the rest of the data at
+///    hand, a hidden value can be guessed and checked against it. A note about
+///    one field, in `complianceResult` or `lintResult`, goes where the field
+///    goes. A passport published before this rule keeps what its signature
+///    covers.
 ///
 /// # Why there is no `catalog` parameter
 ///
@@ -139,14 +147,25 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         }
     }
 
+    // Rule 5. Without a policy nobody can say who may see a field, so only a note
+    // about no single field is left.
+    drop_input_hashes(&mut view, audience);
+    retain_notes(&mut view, |_, field| {
+        field.is_empty()
+            || resolved
+                .as_ref()
+                .is_some_and(|policy| may_see_payload_field(policy, audience, field))
+    });
+
     PassportView(view)
 }
 
-/// Whether `audience` may see the product-group field that a personal-data
-/// statement is keyed by. A statement is visible only when that field is: every
-/// key on the way to it must be visible, and the filter makes that same walk.
-/// Shared with [`filter_by_audience`], so the two cannot disagree.
-pub(super) fn may_see_personal_data_field(
+/// Whether `audience` may see the product-group field at the dotted path `field`:
+/// every key on the way to it must be visible, and the filter makes that same walk.
+/// What is written about a field, a personal-data statement or an assessment's note,
+/// is visible only when the field is. Shared with [`filter_by_audience`], so the two
+/// cannot disagree.
+pub(super) fn may_see_payload_field(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
     field: &str,
@@ -179,7 +198,7 @@ fn visible_statements(
     let visible: serde_json::Map<String, serde_json::Value> = passport
         .personal_data
         .iter()
-        .filter(|(field, _)| may_see_personal_data_field(policy, audience, field))
+        .filter(|(field, _)| may_see_payload_field(policy, audience, field))
         .filter_map(|(field, statement)| {
             serde_json::to_value(statement)
                 .ok()

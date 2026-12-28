@@ -9,6 +9,7 @@ use dpp_crypto::keystore::KeyStore;
 use dpp_domain::access::{
     DocumentScope, ProductGroupAccessPolicy, filter_by_audience_in_scope, redact_passport,
 };
+use dpp_domain::compliance::{ComplianceFinding, ComplianceResult};
 use dpp_domain::{Audience, Disclosure, Passport, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture, schema_for, with_restricted_envelope_members,
@@ -831,4 +832,88 @@ fn typed_public_views_drop_restricted_canaries() {
         unmarkable, expected,
         "restricted fields the typed views cannot check have changed; update TYPED_UNMARKABLE"
     );
+}
+
+/// The compliance determination is public, and was made over the hidden fields too. Its hash over
+/// the product data would confirm a guess about one of them, and a note about one says what it
+/// holds. Every way out of a passport is checked, for every group that hides something.
+#[test]
+fn a_determination_gives_away_no_hidden_field() {
+    let (store, path) = key_store();
+    for (key, version) in versions() {
+        let group = ProductGroup::from_wire_tag(&key);
+        let policy = ProductGroupAccessPolicy::for_passport(&key, &version)
+            .expect("the current group schema has an access policy");
+        let (data, canaries, _) = typed_payload_with_canaries(&key, &version, &policy);
+        if canaries.is_empty() {
+            continue;
+        }
+        let mut passport: Passport =
+            serde_json::from_value(passport_with(&group, &version, data)).expect("a passport");
+        let note = |canary: &Canary| {
+            let field = format!("/{}", canary.path.join("/"));
+            ComplianceFinding::new(
+                "test.note",
+                field,
+                format!("NOTE-{}", canary.path.join(".")),
+            )
+        };
+        let determination = ComplianceResult {
+            warnings: canaries.iter().map(note).collect(),
+            ..ComplianceResult::passthrough()
+        };
+        passport
+            .attach_compliance_result(determination)
+            .expect("a bound determination");
+        let full = serde_json::to_value(&passport).expect("JSON");
+        let hash = full["complianceResult"]["inputHash"]
+            .as_str()
+            .expect("a hash");
+        assert!(full.to_string().contains("NOTE-"), "the premise");
+
+        let identity = AssetIdentity::from_passport(&passport).expect("an AAS identity");
+        let aas = build_aas_from_passport(&passport, identity, Audience::Public).expect("an AAS");
+        let vct = vct_for(group, &version);
+        let issuance = Issuance {
+            issuer: "https://issuer.example",
+            vct: &vct,
+            issued_at: ISSUED_AT,
+            expires_at: Some(ISSUED_AT + 31_536_000),
+            not_before: None,
+            holder_key: None,
+            status: None,
+        };
+        let credential = issue(&store, KEY_ID, &full, &policy, &issuance).expect("a credential");
+        // Every disclosure shown: neither may be in the credential at all.
+        let shown = credential.disclosed_payload().expect("a payload");
+        for (way, text) in [
+            (
+                "public view",
+                redact_passport(&passport, Audience::Public)
+                    .into_value()
+                    .to_string(),
+            ),
+            ("AAS", serde_json::to_string(&aas).expect("JSON")),
+            ("credential", Value::Object(shown).to_string()),
+        ] {
+            assert!(
+                !text.contains(hash),
+                "{key} {version}: the hash is in the {way}"
+            );
+            assert!(
+                !text.contains("NOTE-"),
+                "{key} {version}: a note is in the {way}"
+            );
+        }
+        for audience in [Audience::LegitimateInterest, Audience::Authority] {
+            let view = redact_passport(&passport, audience)
+                .into_value()
+                .to_string();
+            assert!(
+                !view.contains(hash),
+                "{key} {version}: {audience:?} gets the hash"
+            );
+        }
+    }
+    let _ = std::fs::remove_file(path);
 }
