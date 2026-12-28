@@ -1,5 +1,8 @@
 //! The settings a log carries from entry to entry: who may sign the next one.
 
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
 use serde_json::{Map, Value};
 
 use super::LogEntryError;
@@ -10,11 +13,53 @@ const METHOD: &str = "did:webvh:1.0";
 /// The largest `ttl`, 2^31.
 const MAX_TTL: u64 = 1 << 31;
 
+/// The keys that may sign changes, as Multikeys.
+///
+/// An entry that says nothing about them keeps those before it. It shares them, and does not
+/// copy them: a log may name many keys once and then have many entries.
+#[derive(Clone, Default)]
+pub(super) struct UpdateKeys {
+    /// How many the entry names, one named twice counted twice.
+    named: usize,
+    keys: Rc<BTreeSet<String>>,
+}
+
+impl UpdateKeys {
+    fn new(keys: Vec<String>) -> Self {
+        Self {
+            named: keys.len(),
+            keys: Rc::new(keys.into_iter().collect()),
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.keys.is_empty()
+    }
+
+    pub(super) fn contains(&self, multikey: &str) -> bool {
+        self.keys.contains(multikey)
+    }
+
+    /// The key, when the entry names exactly one.
+    pub(super) fn single(&self) -> Option<&String> {
+        self.keys.first().filter(|_| self.named == 1)
+    }
+
+    pub(super) fn iter(&self) -> impl Iterator<Item = &String> {
+        self.keys.iter()
+    }
+
+    /// Whether both are the same keys in memory, and not a copy.
+    #[cfg(test)]
+    pub(super) fn is_shared_with(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.keys, &other.keys)
+    }
+}
+
 /// The settings after an entry.
 #[derive(Default)]
 pub(super) struct Parameters {
-    /// The keys that may sign changes, as Multikeys.
-    pub update_keys: Vec<String>,
+    pub update_keys: UpdateKeys,
     /// If not empty, the hashes of the only keys the next entry may bring.
     pub next_key_hashes: Vec<String>,
     /// Whether the DID may move to another address.
@@ -71,17 +116,19 @@ impl Parameters {
             return Err(refused(missing));
         }
 
-        let list = |name: &str, before: Option<&Vec<String>>| match given.get(name) {
-            Some(value) => strings(value).unwrap_or_default(),
-            None => before.cloned().unwrap_or_default(),
-        };
+        let list = |name: &str| given.get(name).map(|v| strings(v).unwrap_or_default());
         let flag = |name: &str, before: Option<bool>| match given.get(name) {
             Some(value) => value.as_bool().unwrap_or_default(),
             None => before.unwrap_or_default(),
         };
         let after = Self {
-            update_keys: list("updateKeys", before.map(|b| &b.update_keys)),
-            next_key_hashes: list("nextKeyHashes", before.map(|b| &b.next_key_hashes)),
+            update_keys: match list("updateKeys") {
+                Some(keys) => UpdateKeys::new(keys),
+                None => before.map(|b| b.update_keys.clone()).unwrap_or_default(),
+            },
+            // Left out only where none were announced before, since they are required while
+            // any are. So there are none to carry on.
+            next_key_hashes: list("nextKeyHashes").unwrap_or_default(),
             portable: flag("portable", before.map(|b| b.portable)),
             deactivated: flag("deactivated", before.map(|b| b.deactivated)),
         };

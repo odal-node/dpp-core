@@ -6,20 +6,43 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::LogEntryError;
+use super::parameters::UpdateKeys;
 
 /// The most characters 64 bytes have in base58btc, and the `z` before them.
 const MAX_PROOF_VALUE_LEN: usize = 89;
 
-/// Check that `proof` is a signature over `unsigned`, the entry without its proofs, by one
-/// of the keys in `authorized`.
+/// The hash of an entry without its proofs, in its canonical form: the part of what a proof
+/// signs that every proof of the entry shares.
+///
+/// Computed once for an entry and handed to [`check`]. An entry may carry any number of
+/// proofs, so hashing it again for each would cost its size times their number.
+pub(super) struct EntryHash([u8; 32]);
+
+impl EntryHash {
+    /// `None` when the entry has no canonical form.
+    pub(super) fn of(unsigned: &Map<String, Value>) -> Option<Self> {
+        #[cfg(test)]
+        ENTRIES_HASHED.set(ENTRIES_HASHED.get() + 1);
+        hash(unsigned).map(Self)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many entries this thread hashed for their proofs.
+    pub(super) static ENTRIES_HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Check that `proof` is a signature over the entry `entry` is the hash of, by one of the
+/// keys in `authorized`.
 ///
 /// The proof names its key as `did:key:<key>#<key>`. The key is taken from there, and has
 /// to be in `authorized` letter for letter. The method allows one cryptosuite, so one that
 /// names another is refused whatever its signature.
 pub(super) fn check(
     proof: &Value,
-    unsigned: &Map<String, Value>,
-    authorized: &[String],
+    entry: &EntryHash,
+    authorized: &UpdateKeys,
 ) -> Result<(), LogEntryError> {
     let mut options = proof.as_object().ok_or(LogEntryError::Proof)?.clone();
     let signature = options.remove("proofValue").ok_or(LogEntryError::Proof)?;
@@ -38,7 +61,7 @@ pub(super) fn check(
         .and_then(|url| url.strip_prefix("did:key:")?.split_once('#'))
         .filter(|(key, fragment)| key == fragment);
     let (multikey, _) = named.ok_or(LogEntryError::Proof)?;
-    if !authorized.iter().any(|key| key == multikey) {
+    if !authorized.contains(multikey) {
         return Err(LogEntryError::UnauthorizedKey);
     }
     let key = PublicKey::from_multikey(multikey)
@@ -50,7 +73,7 @@ pub(super) fn check(
         .filter(|text| text.len() <= MAX_PROOF_VALUE_LEN)
         .and_then(|text| bs58::decode(text.strip_prefix('z')?).into_vec().ok())
         .ok_or(LogEntryError::Proof)?;
-    let signed = signed_bytes(&options, unsigned).ok_or(LogEntryError::Proof)?;
+    let signed = signed_bytes(&options, entry).ok_or(LogEntryError::Proof)?;
     if key.verify(&signed, &signature) {
         Ok(())
     } else {
@@ -72,7 +95,10 @@ pub(super) fn create(
         "verificationMethod": format!("did:key:{multikey}#{multikey}"),
         "created": created,
     });
-    let signed = proof.as_object().and_then(|o| signed_bytes(o, unsigned));
+    let signed = proof
+        .as_object()
+        .zip(EntryHash::of(unsigned))
+        .and_then(|(options, entry)| signed_bytes(options, &entry));
     let signed =
         signed.ok_or_else(|| SignError::Backend("the entry has no canonical form".to_owned()))?;
     let signature = bs58::encode(signer.sign(&signed)?).into_string();
@@ -80,12 +106,13 @@ pub(super) fn create(
     Ok(proof)
 }
 
-/// What a proof signs: the hash of its own settings and the hash of the entry, each in its
-/// canonical form.
-fn signed_bytes(options: &Map<String, Value>, unsigned: &Map<String, Value>) -> Option<Vec<u8>> {
-    let hash = |object: &Map<String, Value>| {
-        let bytes = canonicalize(&Value::Object(object.clone())).ok()?;
-        Some(Sha256::digest(bytes))
-    };
-    Some([hash(options)?, hash(unsigned)?].concat())
+/// What a proof signs: the hash of its own settings and the hash of the entry.
+fn signed_bytes(options: &Map<String, Value>, entry: &EntryHash) -> Option<Vec<u8>> {
+    Some([hash(options)?, entry.0].concat())
+}
+
+/// The hash of an object in its canonical form.
+fn hash(object: &Map<String, Value>) -> Option<[u8; 32]> {
+    let bytes = canonicalize(&Value::Object(object.clone())).ok()?;
+    Some(Sha256::digest(bytes).into())
 }
