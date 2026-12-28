@@ -15,6 +15,23 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **A link in the product data has to be a web address.** `validate_passport` and
+  `validate_product_group_data` accepted any text there, `javascript:` included, which a page that offers it as
+  a link has its reader run. They refuse what is not an absolute `http` or `https` URL now, in
+  `dueDiligenceUrl` and `disassemblyInstructionsUrl` of batteries, `repairHistoryUrl` of textiles,
+  `repairManualUrl` and `disassemblyInstructionsUrl` of electronics, `disassemblyInstructionsUrl` of furniture
+  and mattresses and `epdUrl` of construction products. A blank text still states nothing, and a stored
+  passport still reads. **Migration:** write the whole address. (#977)
+
+- **A transfer is in a chain once.** A product that came back to an operator could be handed over again with
+  that operator's old, signed record. `TransferChain` refuses a `transfer_id` it already holds, on append and
+  on read, with the new `TransferError::RepeatedTransfer`. **Migration:** give every transfer an id of its
+  own. (#977)
+
+- **Nothing opens the retention lock.** `RETENTION_MUTABLE_FIELDS` named `retentionLocked`, so a write to a
+  locked record could open it, and every other field with it. It is no longer there. The write that publishes
+  sets the lock before the list counts. **Migration:** a store that repeats the list takes the name out. (#977)
+
 - **A field that nobody classified is shown to nobody.** `filter_by_audience` and `sd_jwt_vc::issue` gave
   every reader a member of `productGroupData` that no rule of the policy names. Both leave it out now, for
   every audience, as `redact_passport` already did. What stands below a classified field goes where that
@@ -522,11 +539,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Passport::left_out`: a key at any depth, and a value read as `Other` because this build does not
   know it, such as a new life-cycle stage of a carbon footprint. `Passport::transition_to` refuses to publish such a
   passport, and the default `PassportRepository::patch_fields` refuses to change it, with the new
-  `DppError::LeftOut`, which names every key and value as a JSON pointer. Suspending or retiring it
-  stays possible. The field is not serialised, and a newer document read in full can be saved.
+  `DppError::LeftOut`, which names the keys and values as JSON pointers: the first 100, or fewer once
+  they hold 64 KiB of text. Suspending or retiring it stays possible. The field is not serialised,
+  and a newer document read in full can be saved.
   **Migration:** add `left_out: Default::default()` to `Passport` struct literals, and call
   `Passport::check_nothing_left_out` wherever a store or a back-up provider writes a whole
-  passport. A build without this check must not write to a store that a newer one has used. (#863)
+  passport. A build without this check must not write to a store that a newer one has used. (#863, #977)
 
 - **A plugin says itself whose it is.** `PluginIdentity` gains `license`, `author` and `homepage`,
   and `DppProductGroupPlugin` no longer fills them in. Until now every plugin, a third party's

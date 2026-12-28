@@ -30,6 +30,52 @@ fn every_group_that_states_a_country_of_origin_refuses_one_that_does_not_exist()
     assert_eq!(asked.len(), 8, "{asked:?}");
 }
 
+/// Every field that is called a link holds one, or nothing. The schemas take any text there.
+#[test]
+fn every_link_a_group_states_is_a_web_address() {
+    let mut asked = Vec::new();
+    for sample in fully_populated_samples() {
+        let group = sample.product_group();
+        let wire = serde_json::to_value(&sample).expect("a sample serialises");
+        let members = wire.as_object().expect("an object");
+        for link in members.keys().filter(|name| name.ends_with("Url")) {
+            let refused = |text: &str| {
+                let mut wire = wire.clone();
+                wire[link] = json!(text);
+                let data: ProductGroupData = serde_json::from_value(wire).expect("still the shape");
+                let errors = data.cross_field_errors().into_iter();
+                errors.map(|e| e.field).collect::<Vec<_>>()
+            };
+            for text in [
+                "javascript:alert(1)",
+                "data:text/html,x",
+                "/repairs",
+                "https://",
+            ] {
+                assert_eq!(refused(text), [format!("/{link}")], "{group:?} {text}");
+            }
+            for text in ["HTTPS://example.com/a", "http://example.com", "", " "] {
+                assert!(refused(text).is_empty(), "{group:?} {link} {text:?}");
+            }
+            asked.push(format!("{}.{link}", group.catalog_key()));
+        }
+    }
+    asked.sort_unstable();
+    assert_eq!(
+        asked,
+        [
+            "battery.disassemblyInstructionsUrl",
+            "battery.dueDiligenceUrl",
+            "construction.epdUrl",
+            "electronics.disassemblyInstructionsUrl",
+            "electronics.repairManualUrl",
+            "furniture.disassemblyInstructionsUrl",
+            "mattress.disassemblyInstructionsUrl",
+            "textile.repairHistoryUrl",
+        ]
+    );
+}
+
 #[test]
 fn a_textile_refuses_raw_material_from_a_country_that_does_not_exist() {
     let mut data = super::common::test_textile_data();
