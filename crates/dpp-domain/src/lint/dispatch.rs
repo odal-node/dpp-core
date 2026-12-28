@@ -9,17 +9,18 @@ use crate::product_group::ProductGroupData;
 /// Every lint that applies to this payload: its product group's own pack, plus
 /// the cross-group checks that apply wherever the relevant field exists.
 /// An [`Unread`](ProductGroupData::Unread) payload yields one explicit
-/// `not evaluated` notice rather than an empty findings list.
+/// `not evaluated` notice rather than an empty findings list. The notice does not repeat the
+/// `reason`, which can quote a value that a reader of the notice may not see.
 #[must_use]
 pub fn lint_product_group_data(data: &ProductGroupData, as_of: DateTime<Utc>) -> Vec<LintFinding> {
-    if let ProductGroupData::Unread { reason, .. } = data {
+    if let ProductGroupData::Unread { .. } = data {
         return vec![LintFinding {
             code: "product_group_data.unread".to_owned(),
             field: "/productGroupData".to_owned(),
             severity: LintSeverity::Notice,
-            message: format!(
-                "not evaluated: this build could not deserialize the stored payload as typed data: {reason}"
-            ),
+            message:
+                "not evaluated: this build could not deserialize the stored payload as typed data"
+                    .to_owned(),
         }];
     }
     let mut findings = product_group_lints(data, as_of);

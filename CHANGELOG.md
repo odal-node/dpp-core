@@ -1032,6 +1032,26 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **A passport's own assessments give away nothing about a hidden field.** `complianceResult` is public,
+  and its `inputHash` covers the whole of `productGroupData`, so a reader of the public view could guess a
+  hidden value and check the guess against it. `redact_passport` leaves the hash out of every view, and the
+  one in `receipt` out of all but an authority's. A note in `complianceResult` or `lintResult` names the
+  field it is about, and is now shown only to who may see that field: the public view said that a battery
+  was in its second life, while it hid `batteryStatus`. An SD-JWT VC carries neither, not even concealed,
+  so the `receipt` in one is no evidence for an audit: take that from an authority's view or the stored
+  passport. `dpp_domain::access::without_revealing_details` does the same for any other text made for
+  every reader.
+  `filter_by_audience` takes both out when it withholds product data itself, so a view that is already
+  signed passes through it unchanged. A passport published before keeps what its signature covers, until a
+  new version replaces it: serve the view that was signed, because one made again from the stored passport
+  no longer matches its signature. The lint notice that a payload could not be read no longer repeats the
+  error, which can quote a value; `ProductGroupData::Unread` still holds it. (#965)
+
+- **An SD-JWT VC no longer carries the passport's signatures and seal.** `sd_jwt_vc::issue` concealed them
+  as conformity evidence, which an authority may be shown. A signature contains the text it signs, so the
+  authority could read the data of a single battery in it, such as its state of health, which it may not
+  see. The credential has a signature of its own. (#965)
+
 - **A task item keeps its granularity under the older name.** The registry's dashboard API renamed
   `granularityLevel` to `granularity` in 2.0.0, and the Commission's API Integration Guide v1.1 still
   shows the older one, which `SubmissionItemData` dropped without a word. It reads both now. (#943)
