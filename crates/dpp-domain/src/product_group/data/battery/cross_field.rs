@@ -1,6 +1,6 @@
 //! The rules between a battery's fields that its JSON schema cannot state.
 
-use super::super::common::cross_field::link_error;
+use super::super::common::cross_field::{link_error, link_or_text_error};
 use super::BatteryData;
 use crate::field_error::FieldError;
 
@@ -79,7 +79,7 @@ pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
         "dueDiligenceUrl",
         battery.due_diligence_url.as_deref(),
     ));
-    errors.extend(link_error(
+    errors.extend(link_or_text_error(
         "disassemblyInstructionsUrl",
         battery.disassembly_instructions_url.as_deref(),
     ));

@@ -17,16 +17,20 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A link in the product data has to be a web address.** `validate_passport` and
   `validate_product_group_data` accepted any text there, `javascript:` included, which a page that offers it as
-  a link has its reader run. They refuse what is not an absolute `http` or `https` URL now, in
-  `dueDiligenceUrl` and `disassemblyInstructionsUrl` of batteries, `repairHistoryUrl` of textiles,
-  `repairManualUrl` and `disassemblyInstructionsUrl` of electronics, `disassemblyInstructionsUrl` of furniture
-  and mattresses and `epdUrl` of construction products. A blank text still states nothing, and a stored
-  passport still reads. **Migration:** write the whole address. (#977)
+  a link has its reader run. They refuse what does not begin with `http://` or `https://`, has no host or is
+  not printable ASCII, in `dueDiligenceUrl` of batteries, `repairManualUrl` and `disassemblyInstructionsUrl` of
+  electronics, `disassemblyInstructionsUrl` of furniture and mattresses and `epdUrl` of construction products.
+  `disassemblyInstructionsUrl` of batteries and `repairHistoryUrl` of textiles may also hold a text, as their
+  schemas say: there only what begins as an address has to be such a one. This looks at the form and is no
+  full check of a URL. A blank text still states nothing, and a stored passport still reads.
+  **Migration:** write the whole address, the host in its ASCII form (`xn--…`) and other characters
+  percent-encoded. Nothing is converted for you. (#977)
 
 - **A transfer is in a chain once.** A product that came back to an operator could be handed over again with
   that operator's old, signed record. `TransferChain` refuses a `transfer_id` it already holds, on append and
-  on read, with the new `TransferError::RepeatedTransfer`. **Migration:** give every transfer an id of its
-  own. (#977)
+  on read, with the new `TransferError::RepeatedTransfer`. **Migration:** give every new transfer an id of its
+  own. A stored chain that repeats one no longer reads: keep it as evidence and find out which hand-over took
+  place. Do not write another id into a signed record, because the signatures cover it. (#977)
 
 - **Nothing opens the retention lock.** `RETENTION_MUTABLE_FIELDS` named `retentionLocked`, so a write to a
   locked record could open it, and every other field with it. It is no longer there. The write that publishes
