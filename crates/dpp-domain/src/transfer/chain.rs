@@ -39,6 +39,11 @@ use crate::passport::PassportId;
 /// carries more than one outcome, and a completed record carries both signatures.
 /// The chain is checked on construction, on append and on read (see the module
 /// docs).
+///
+/// **No signature is verified here.** A completed record has to carry both, and any text passes for
+/// one. So a chain that somebody else handed over says who is responsible only once you have
+/// verified the signatures of its records
+/// ([`TransferRecord::from_signature`], [`TransferRecord::node_acceptance_attestation`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "TransferChainRaw")]
 pub struct TransferChain {
@@ -135,7 +140,8 @@ impl TransferChain {
     /// Returns the current responsible operator.
     ///
     /// If no completed transfers exist, returns the original operator.
-    /// Otherwise, returns the `to_operator` of the most recent completed transfer.
+    /// Otherwise, returns the `to_operator` of the most recent completed transfer,
+    /// whose signatures this does not verify (see [`TransferChain`]).
     pub fn current_operator(&self) -> &ResponsibleOperator {
         self.transfers
             .iter()
