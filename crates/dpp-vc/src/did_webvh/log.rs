@@ -21,11 +21,19 @@ use super::{change_keys::DidWebvhChangeKeys, proof};
 ///
 /// This does no I/O. In this order, so that a crash in between loses nothing:
 ///
-/// 1. Make the keys for the change after this one and store them, apart from this machine.
-/// 2. Make the change here.
-/// 3. Store [`text`](Self::text). A log that is lost cannot be written again, and two
+/// 1. Fetch the log you published and compare it with the one you stored. If it goes on where
+///    yours ends, [`open`](Self::open) that one. A log restored from an old copy looks whole,
+///    and a key withdrawn since then would be good again after the next change.
+/// 2. Compare the clock with another one. An entry dated ahead makes every reader refuse the
+///    whole log, and every passport with it, until that time has come.
+/// 3. Make the keys for the change after this one and store them, apart from this machine.
+/// 4. Make the change here.
+/// 5. Store [`text`](Self::text). A log that is lost cannot be written again, and two
 ///    different entries with the same number show readers two histories.
-/// 4. Publish it at [`did_webvh_log_url`](super::did_webvh_log_url).
+/// 6. Publish it at [`did_webvh_log_url`](super::did_webvh_log_url), and read it back from there.
+///
+/// Keep the change key that signed until step 6 is done. If the clock was ahead after all, take
+/// the new entry off the end of the log and make the change again with the same key.
 ///
 /// # The two kinds of key
 ///
@@ -55,7 +63,8 @@ impl DidWebvhLog {
     /// `example.com:makers:anna`. The DID may move to another one later, which is something only
     /// the first entry can allow.
     ///
-    /// `keys.signer` signs this entry and never another, so it can be thrown away after.
+    /// `keys.signer` signs this entry and never another, so it can be thrown away once the log
+    /// is published and read back.
     ///
     /// # Errors
     ///
