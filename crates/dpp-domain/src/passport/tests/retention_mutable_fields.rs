@@ -80,7 +80,6 @@ fn mutable_and_protected_overlap_is_deliberate() {
         vec![
             "status",
             "publishedAt",
-            "retentionLocked",
             "updatedAt",
             "jwsSignature",
             "publicJwsSignature",
