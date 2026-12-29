@@ -13,6 +13,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Added
+
+- **A `did:webvh` history that witnesses approve can be read.** Its maker can name others who sign each
+  change, so that a stolen key alone cannot rewrite it. `DidWebvhHistory::read_witnessed` checks their
+  proofs against the threshold of each entry, and `did_webvh_witness_url` gives the URL of the file they
+  are in. `read` still refuses such a history without that file, and now says so only when nothing else is
+  wrong with it. A list of witnesses with a mistake is refused as `LogEntryError::Parameter`. The maker
+  chooses the witnesses, so this does not say that they are independent. (#947)
+
 ## [0.26.0] - 2026-12-29
 
 ### Breaking

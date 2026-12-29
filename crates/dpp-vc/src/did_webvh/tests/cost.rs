@@ -1,4 +1,5 @@
 //! What reading a log costs: about its size, and not its size times the proofs or the keys in it.
+//! For the file of the witnesses, `witnesses.rs` has the same.
 
 use serde_json::{Map, Value, json};
 
@@ -37,7 +38,8 @@ fn keys_that_stay_as_they_were_are_not_copied() {
     let changed = given(json!({"updateKeys": ["a", "b"]}));
     let third = Parameters::after(Some(&second), &changed).expect("settings");
     assert!(!third.update_keys.is_shared_with(&second.update_keys));
-    assert!(third.update_keys.contains("a") && !third.update_keys.contains("c"));
+    let keys = third.update_keys.as_set();
+    assert!(keys.contains("a") && !keys.contains("c"));
 }
 
 /// One key named twice is not one key, as the reader of a log has always counted it.

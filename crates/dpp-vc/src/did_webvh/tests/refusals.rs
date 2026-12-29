@@ -276,9 +276,6 @@ fn a_parameter_that_is_unknown_wrong_or_in_the_wrong_place() {
         let log = Log::start().then(|draft| draft.parameters[name] = value);
         refused(&log, 2, parameter(name), name);
     }
-    let one = json!({"threshold": 1, "witnesses": [{"id": "did:key:z6Mk"}]});
-    let log = Log::start().then(|draft| draft.parameters["witness"] = one);
-    refused(&log, 2, LogEntryError::Witnesses, "witnesses from now on");
 }
 
 #[test]

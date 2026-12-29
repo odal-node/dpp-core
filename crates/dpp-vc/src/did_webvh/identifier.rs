@@ -50,6 +50,20 @@ pub fn did_webvh_log_url(did: &str) -> Result<String, DidWebvhError> {
     Ok(url + "/did.jsonl")
 }
 
+/// The HTTPS URL of the file with the proofs of the witnesses, beside the
+/// [log](did_webvh_log_url).
+///
+/// Only a log whose changes witnesses approve has one, and only the log says whether it does.
+///
+/// # Errors
+///
+/// Those of [`did_webvh_log_url`].
+pub fn did_webvh_witness_url(did: &str) -> Result<String, DidWebvhError> {
+    let log = did_webvh_log_url(did)?;
+    let folder = log.strip_suffix("did.jsonl").unwrap_or_default();
+    Ok(format!("{folder}did-witness.json"))
+}
+
 /// One part of the path as the URL has it: decoded once, checked, and encoded again.
 fn path_segment(segment: &str) -> Result<String, DidWebvhError> {
     let is_plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_');

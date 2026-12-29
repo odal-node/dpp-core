@@ -324,7 +324,8 @@ judge the output with other people's software, each in a workflow named `*-oracl
    algorithm against a public key the caller supplies. Fetching a `did:web` document to
    obtain that key needs an HTTP client, which the library does not have, so your
    application does it. `dpp_vc::did_web_document_url` gives the URL, `did_webvh_log_url` that
-   of a `did:webvh` history, and the rules for the fetch are in
+   of a `did:webvh` history, `did_webvh_witness_url` that of its witnesses' proofs, and the
+   rules for the fetch are in
    [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,

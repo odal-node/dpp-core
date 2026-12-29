@@ -6,6 +6,7 @@ use std::rc::Rc;
 use serde_json::{Map, Value};
 
 use super::LogEntryError;
+use super::witness::Witnesses;
 
 /// The one version of the method that is read.
 const METHOD: &str = "did:webvh:1.0";
@@ -36,8 +37,8 @@ impl UpdateKeys {
         self.keys.is_empty()
     }
 
-    pub(super) fn contains(&self, multikey: &str) -> bool {
-        self.keys.contains(multikey)
+    pub(super) fn as_set(&self) -> &BTreeSet<String> {
+        &self.keys
     }
 
     /// The key, when the entry names exactly one.
@@ -65,6 +66,8 @@ pub(super) struct Parameters {
     /// Whether the DID may move to another address.
     pub portable: bool,
     pub deactivated: bool,
+    /// Who approves the entries after this one, if anybody.
+    pub witnesses: Option<Rc<Witnesses>>,
 }
 
 fn refused(name: &str) -> LogEntryError {
@@ -83,6 +86,7 @@ impl Parameters {
         given: &Map<String, Value>,
     ) -> Result<Self, LogEntryError> {
         let is_first = before.is_none();
+        let witnesses = given.get("witness").map(Witnesses::parse).transpose()?;
         for (name, value) in given {
             let allowed = match name.as_str() {
                 "method" => value == METHOD,
@@ -93,12 +97,7 @@ impl Parameters {
                 "portable" => value.is_null() || value.is_boolean(),
                 "deactivated" => value.is_null() || value.is_boolean(),
                 "ttl" => value.is_null() || value.as_u64().is_some_and(|ttl| ttl <= MAX_TTL),
-                "witness" => {
-                    if !(value.is_null() || value.as_object().is_some_and(Map::is_empty)) {
-                        return Err(LogEntryError::Witnesses);
-                    }
-                    true
-                }
+                "witness" => witnesses.is_some(),
                 _ => false,
             };
             if !allowed {
@@ -131,6 +130,7 @@ impl Parameters {
             next_key_hashes: list("nextKeyHashes").unwrap_or_default(),
             portable: flag("portable", before.map(|b| b.portable)),
             deactivated: flag("deactivated", before.map(|b| b.deactivated)),
+            witnesses: witnesses.unwrap_or_else(|| before.and_then(|b| b.witnesses.clone())),
         };
         // Only the first entry can allow moving. A later one can end it.
         if !is_first && given.get("portable") == Some(&Value::Bool(true)) {

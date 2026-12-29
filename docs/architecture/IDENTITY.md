@@ -207,8 +207,25 @@ The fetch contract above holds for a `did:webvh` log too, with these differences
 asks. A DID that moved keeps its code, so a passport signed under the old address finds its
 key in the document of the new one.
 
-A log that uses witnesses is refused: their proofs are in a second file, which this library
-does not read.
+#### A log with witnesses
+
+A log can name witnesses: others who approve each change, so that the maker alone cannot
+rewrite it. Their proofs are in a second file beside the log. `DidWebvhHistory::read` refuses
+such a log with `LogEntryError::Witnesses`, which says that only the proofs are missing. The
+verifier then fetches the file, under the same contract, and reads both:
+
+```rust
+let proofs = dpp_vc::did_webvh_witness_url(did)?; // fetch this
+let history = dpp_vc::DidWebvhHistory::read_witnessed(did, &log, &witness_file, now)?;
+```
+
+- **Fetch the log first, and then the proofs.** The maker publishes them in the other order. A
+  change between the two fetches can still leave a log without its proofs, so on
+  `LogEntryError::Unwitnessed` fetch both once more before reporting the passport as not verified.
+- **A copy needs both files.** A log that travels with a passport takes its witness file along.
+- **The maker chooses the witnesses.** The log names them by their keys, and the maker can hold
+  those keys too. So a log that reads well keeps its own rule, and says no more about who
+  watched it.
 
 ### Writing a `did:webvh` log
 

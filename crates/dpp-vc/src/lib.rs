@@ -55,7 +55,7 @@ pub use did_builder::{DidWebUrlError, build_did_document, did_for, did_web_docum
 pub use did_key::{did_key_document, did_key_for};
 pub use did_webvh::{
     DidWebvhChangeKeys, DidWebvhError, DidWebvhHistory, DidWebvhLog, DidWebvhVersion,
-    DidWebvhWriteError, LogEntryError, did_webvh_log_url,
+    DidWebvhWriteError, LogEntryError, did_webvh_log_url, did_webvh_witness_url,
 };
 pub use jsonld::{REMOTE_CONTEXTS, context_value, frame_passport, passport_context, strip_context};
 pub use local_service::LocalIdentityService;
