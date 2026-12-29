@@ -13,6 +13,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Breaking
+
+- **A key that says it is for something else verifies no signature.** `PublicKey::from_jwk` read a
+  JWK's type, curve and coordinates and ignored its `use` and `key_ops`, so a key marked for encryption
+  was taken for one that verifies. Where a JWK has a `use`, it must be `sig`, and where it has
+  `key_ops`, `verify` must be among them (RFC 7517 §4.2 and §4.3). `resolve_verification_key` follows.
+  A JWK with neither is read as before, and so is every one these crates publish. Importing a private
+  key still reads neither. **Migration:** publish a signing key with `"use": "sig"`, with `verify` in
+  `key_ops`, or with neither. (#946)
+
 ## [0.26.0] - 2026-12-29
 
 ### Breaking

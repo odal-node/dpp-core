@@ -441,6 +441,8 @@ pub fn extract_kid_from_jws(jws: &str) -> Option<String> {
 ///   in a document someone else wrote, are taken as the names they are;
 /// - if the JWK declares an `alg`, the JWS `alg` is the same string. A key that
 ///   says what it is for is held to it;
+/// - if the JWK has a `use` or `key_ops`, it is one that verifies signatures
+///   ([`PublicKey::from_jwk`]);
 /// - the JWS `alg` names the key's algorithm (`EdDSA` or `Ed25519` for an Ed25519
 ///   key, `ES256`, `ES384` or `ES512` for a P-256, P-384 or P-521 key), even when the
 ///   JWK declares no `alg`.

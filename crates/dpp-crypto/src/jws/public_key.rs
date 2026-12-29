@@ -160,8 +160,21 @@ impl PublicKey {
     /// coordinate), and the point must be on the curve; the curve decides the
     /// algorithm. `None` for any other key type or curve, so a JWK cannot be
     /// mis-selected into a verification path it was not written for.
+    ///
+    /// `None` too for a key that says it is for something else. Where the JWK has a
+    /// `use`, it must be `sig`, and where it has `key_ops`, `verify` must be among them
+    /// (RFC 7517 §4.2 and §4.3). Both are optional, and a key with neither is read.
     #[must_use]
     pub fn from_jwk(jwk: &Value) -> Option<Self> {
+        if !is_for_verifying(jwk) {
+            return None;
+        }
+        Self::from_jwk_for_any_use(jwk)
+    }
+
+    /// [`Self::from_jwk`], without reading what the JWK says the key is for. For the
+    /// public half of a private JWK, whose `key_ops` is about the private one: `sign`.
+    pub(crate) fn from_jwk_for_any_use(jwk: &Value) -> Option<Self> {
         let member = |name: &str| jwk.get(name).and_then(Value::as_str);
         match member("kty")? {
             "OKP" if member("crv")? == ED25519_CRV => {
@@ -326,6 +339,20 @@ impl PublicKey {
             }
         }
     }
+}
+
+/// Whether a JWK allows its key to verify a signature, by its own `use` and `key_ops`.
+/// A member that is absent says nothing. One that is there and is not what RFC 7517
+/// defines (`use` a string, `key_ops` an array of strings) does not allow it.
+fn is_for_verifying(jwk: &Value) -> bool {
+    let by_use = jwk.get("use").is_none_or(|purpose| purpose == "sig");
+    let by_key_ops = jwk.get("key_ops").is_none_or(|operations| {
+        operations.as_array().is_some_and(|operations| {
+            operations.iter().all(Value::is_string)
+                && operations.iter().any(|operation| operation == "verify")
+        })
+    });
+    by_use && by_key_ops
 }
 
 /// The octets of the base64url member `name` of a JWK, when the member is the unpadded
