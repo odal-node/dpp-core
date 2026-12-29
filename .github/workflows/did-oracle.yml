@@ -85,3 +85,21 @@ jobs:
       # path on every pull request.
       - name: The suite's report was kept
         run: test -s target/did-oracle/report.json
+
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          documents=target/did-oracle/implementation.json
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/did-test-suite.json "$(jq '.dids | length' "$documents")" "$documents"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: did-oracle
+          path: |
+            target/oracle-verdicts
+            target/did-oracle
+          if-no-files-found: warn
