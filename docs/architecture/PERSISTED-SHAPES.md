@@ -198,12 +198,13 @@ JSON pointers:
 
 A document that went through a lens is compared after it, and a payload kept as `Unread` is
 written back unchanged. The passport can be read and shown. Publishing it, for the first time or
-again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names every
-pointer. Suspending, retiring, deactivating and superseding it are not refused: they change only
-the status, and a recall must not wait for a newer build. A store that writes whole documents
-calls `Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
-before it writes a copy: nothing in this repository can see one that does not. A newer schema version is no reason to refuse on its own; a passport read in full
-can be saved.
+again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names the
+pointers: the first 100, or fewer once they hold 64 KiB of text. Suspending, retiring,
+deactivating and superseding it are not refused: they change only the status, and a recall must
+not wait for a newer build. A store that writes whole documents calls
+`Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
+before it writes a copy: nothing in this repository can see one that does not. A newer schema
+version is no reason to refuse on its own; a passport read in full can be saved.
 
 A type that starts to write a stored value in another place, as `ComponentRef` did when it took
 the bare reference into `reference`, must say so in `crates/dpp-domain/src/passport/left_out.rs`.

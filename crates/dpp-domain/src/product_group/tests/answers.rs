@@ -30,6 +30,83 @@ fn every_group_that_states_a_country_of_origin_refuses_one_that_does_not_exist()
     assert_eq!(asked.len(), 8, "{asked:?}");
 }
 
+/// The two link fields whose schema says "URL or" something else.
+const LINK_OR_TEXT: [&str; 2] = [
+    "battery.disassemblyInstructionsUrl",
+    "textile.repairHistoryUrl",
+];
+
+/// Every field that is called a link holds one, or nothing, or a text where its schema says so.
+/// The schemas take any text in all of them.
+#[test]
+fn every_link_a_group_states_is_a_web_address() {
+    let mut asked = Vec::new();
+    for sample in fully_populated_samples() {
+        let group = sample.product_group();
+        let wire = serde_json::to_value(&sample).expect("a sample serialises");
+        let members = wire.as_object().expect("an object");
+        for link in members.keys().filter(|name| name.ends_with("Url")) {
+            let name = format!("{}.{link}", group.catalog_key());
+            let refused = |text: &str| {
+                let mut wire = wire.clone();
+                wire[link] = json!(text);
+                let data: ProductGroupData = serde_json::from_value(wire).expect("still the shape");
+                let errors = data.cross_field_errors().into_iter();
+                let fields: Vec<_> = errors.map(|e| e.field).collect();
+                assert!(
+                    fields.is_empty() || fields == [format!("/{link}")],
+                    "{fields:?}"
+                );
+                !fields.is_empty()
+            };
+            for address in [
+                "javascript:alert(1)",
+                "javascript: alert(1)",
+                " JavaScript:alert(1)",
+                "\u{1}java\nscript\t:alert(1)",
+                "data:text/html,a b",
+                "ms-msdt:/id",
+                "https://",
+                "https://example.com/a b",
+                "https:example.com",
+            ] {
+                assert!(refused(address), "{name} {address:?}");
+            }
+            for text in [
+                "/repairs",
+                "example.com/repairs",
+                "Step 1: remove the lid",
+                "Lid: four screws",
+                "Repairs:\n2026-01-02 zip",
+                "Repairs:",
+                r#"[{"on": "2026-01-02", "part": "zip"}]"#,
+                "2026-01-02T10:00 zip",
+            ] {
+                let is_text = LINK_OR_TEXT.contains(&name.as_str());
+                assert_eq!(refused(text), !is_text, "{name} {text:?}");
+            }
+            for fine in ["HTTPS://example.com/a", "http://example.com", "", " "] {
+                assert!(!refused(fine), "{name} {fine:?}");
+            }
+            asked.push(name);
+        }
+    }
+    asked.sort_unstable();
+    assert_eq!(
+        asked,
+        [
+            "battery.disassemblyInstructionsUrl",
+            "battery.dueDiligenceUrl",
+            "construction.epdUrl",
+            "electronics.disassemblyInstructionsUrl",
+            "electronics.repairManualUrl",
+            "furniture.disassemblyInstructionsUrl",
+            "mattress.disassemblyInstructionsUrl",
+            "textile.repairHistoryUrl",
+        ]
+    );
+}
+
 #[test]
 fn a_textile_refuses_raw_material_from_a_country_that_does_not_exist() {
     let mut data = super::common::test_textile_data();
