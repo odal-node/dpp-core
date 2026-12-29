@@ -75,7 +75,7 @@ A plugin is a `cdylib` crate. Without that crate type the build succeeds and wri
 crate-type = ["cdylib"]
 
 [dependencies]
-dpp-plugin-sdk = "0.25.0"
+dpp-plugin-sdk = "0.26.0"
 serde_json     = "1"
 ```
 

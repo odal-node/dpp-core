@@ -53,6 +53,7 @@ func main() {
 		r := &Report{}
 		controls(r, keys)
 		if len(r.Failures) > 0 {
+			r.keep()
 			report(r)
 			os.Exit(1)
 		}
@@ -60,6 +61,7 @@ func main() {
 		cases := judgeCorpus(r, keys, os.Args[2])
 		suiteInputs(r, keys, os.Args[3])
 		floor(r, cases)
+		r.keep()
 		counts := map[string]int{}
 		for _, c := range cases {
 			counts[c.Group]++

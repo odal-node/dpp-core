@@ -9,8 +9,8 @@
 //!
 //! The reason is what the chain answers. [`TransferChain::current_operator`] names
 //! the responsible economic operator, and a chain that holds a record for another
-//! passport, a broken operator sequence, a record after a pending one or a record
-//! with more than one outcome gives no single operator to name. A record that is
+//! passport, a broken operator sequence, a record after a pending one, a record twice or
+//! a record with more than one outcome gives no single operator to name. A record that is
 //! both completed and rejected, for instance, reports itself as rejected while
 //! `current_operator` counts it as the hand-over that happened. Nothing in the stored
 //! data says which record is right, so the chain does not hold one.
@@ -20,6 +20,8 @@
 //! moved on through [`TransferChain::complete_pending`],
 //! [`TransferChain::cancel_pending`] and [`TransferChain::reject_pending`], and none
 //! of them can leave the chain in a state the check would refuse.
+
+use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
@@ -34,11 +36,17 @@ use crate::passport::PassportId;
 /// Maintained as an append-only log. Once a transfer is completed,
 /// it cannot be modified or removed.
 ///
-/// Every record belongs to this passport, each `from_operator` is the operator the
-/// records before it left in place, only the last record may be pending, no record
-/// carries more than one outcome, and a completed record carries both signatures.
+/// Every record belongs to this passport and is in the chain once, each `from_operator`
+/// is the operator the records before it left in place, only the last record may be
+/// pending, no record carries more than one outcome, and a completed record carries both
+/// signatures.
 /// The chain is checked on construction, on append and on read (see the module
 /// docs).
+///
+/// **No signature is verified here.** A completed record has to carry both, and any text passes for
+/// one. So a chain that somebody else handed over says who is responsible only once you have
+/// verified the signatures of its records
+/// ([`TransferRecord::from_signature`], [`TransferRecord::node_acceptance_attestation`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "TransferChainRaw")]
 pub struct TransferChain {
@@ -135,7 +143,8 @@ impl TransferChain {
     /// Returns the current responsible operator.
     ///
     /// If no completed transfers exist, returns the original operator.
-    /// Otherwise, returns the `to_operator` of the most recent completed transfer.
+    /// Otherwise, returns the `to_operator` of the most recent completed transfer,
+    /// whose signatures this does not verify (see [`TransferChain`]).
     pub fn current_operator(&self) -> &ResponsibleOperator {
         self.transfers
             .iter()
@@ -241,7 +250,9 @@ impl TransferChain {
     /// set must also carry both signatures, or it reports `Initiated` while holding an
     /// outcome. Its `from_operator` must be the operator that the completed records
     /// before it leave in place. No record may follow a pending one, so at most the
-    /// last record is pending. The passport, operator and pending checks are the ones
+    /// last record is pending. No two records may have one `transfer_id`: a product that
+    /// came back to an operator would otherwise accept that operator's old, signed hand-over
+    /// a second time. The passport, operator and pending checks are the ones
     /// `initiate_transfer` made record by record. The outcome checks are applied to the
     /// whole history too.
     fn validate<'a>(
@@ -251,6 +262,7 @@ impl TransferChain {
     ) -> Result<(), ChainFault> {
         let mut current = original_operator;
         let mut previous_pending = false;
+        let mut earlier = HashSet::new();
         for (index, record) in records.into_iter().enumerate() {
             let fault = |reason: TransferError| ChainFault {
                 index,
@@ -284,6 +296,11 @@ impl TransferChain {
             }
             if previous_pending {
                 return Err(fault(TransferError::TransferAlreadyPending));
+            }
+            if !earlier.insert(record.transfer_id) {
+                return Err(fault(TransferError::RepeatedTransfer {
+                    transfer_id: record.transfer_id,
+                }));
             }
             previous_pending = is_pending(record);
             if record.is_complete() {

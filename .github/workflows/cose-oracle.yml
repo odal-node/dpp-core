@@ -145,11 +145,20 @@ jobs:
           (cd .github/oracle/cose && go run . issue ../../../target/cose-oracle/issued-again.json)
           CHECK_COSE_ORACLE_ISSUED=target/cose-oracle/issued-again.json cargo test -p dpp-vc --lib jose::tests::oracle::cose::reverse -- --include-ignored --nocapture
 
-      # What failed, in a form that can be read without rerunning anything.
-      - name: Keep the corpus
-        if: failure()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          corpus=target/cose-oracle/corpus.json
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/go-cose.json "$(jq '.cases | length' "$corpus")" "$corpus"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cose-oracle
-          path: target/cose-oracle
-          retention-days: 7
+          path: |
+            target/oracle-verdicts
+            target/cose-oracle
+          if-no-files-found: warn

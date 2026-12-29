@@ -156,6 +156,12 @@ async fn default_patch_fields_refuses_content_once_retention_is_locked() {
         .expect("a field that stays writable after publication is patched");
 }
 
+/// The write that publishes sets the lock while the record is still open. No later one opens it.
+#[test]
+fn the_lock_is_not_among_what_may_change_after_it() {
+    assert!(!crate::passport::RETENTION_MUTABLE_FIELDS.contains(&"retentionLocked"));
+}
+
 #[tokio::test]
 async fn default_patch_fields_unknown_id_is_not_found() {
     let repo = InMemoryRepo::default();

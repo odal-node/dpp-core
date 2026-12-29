@@ -35,9 +35,13 @@ func controls(r *Report, keys *Keys) {
 	standard := Header{Typ: typOf["vc"], Cty: ctyOf["vc"], Kid: p256.ID}
 
 	// The control of the controls: a valid message passes every check.
-	if failed := judgeMessage(good(), keys, Options{Kind: "vc", Expected: document}).Failed(); len(failed) != 0 {
-		r.fail("controls: a valid message failed %v", failed)
-	}
+	r.row("control", "a sound message", true, func() bool {
+		failed := judgeMessage(good(), keys, Options{Kind: "vc", Expected: document}).Failed()
+		if len(failed) != 0 {
+			r.fail("controls: a valid message failed %v", failed)
+		}
+		return len(failed) == 0
+	})
 
 	flipped := good()
 	flipped[len(flipped)-1] ^= 1
@@ -89,18 +93,25 @@ func controls(r *Report, keys *Keys) {
 		{"a parameter in the unprotected header", sign(p256, withUnprotected, payload), []string{"unprotected"}},
 	} {
 		r.Run++
-		got := judgeMessage(c.raw, keys, Options{Kind: "vc", Expected: document}).Failed()
-		if fmt.Sprint(got) != fmt.Sprint(c.failed) {
-			r.fail("control %q: failed %v, expected %v", c.label, got, c.failed)
-		}
+		r.row("control", c.label, false, func() bool {
+			got := judgeMessage(c.raw, keys, Options{Kind: "vc", Expected: document}).Failed()
+			if fmt.Sprint(got) != fmt.Sprint(c.failed) {
+				r.fail("control %q: failed %v, expected %v", c.label, got, c.failed)
+			}
+			return len(got) == 0
+		})
 	}
 
 	// A presentation is not a credential: the media types are the kind's.
 	vp, _ := signDocument(p256, "vp", p256.ID, document, nil, nil)
 	r.Run++
-	if got := judgeMessage(vp, keys, Options{Kind: "vc", Expected: document}).Failed(); fmt.Sprint(got) != fmt.Sprint([]string{"typ", "cty"}) {
-		r.fail("control %q: failed %v", "a presentation judged as a credential", got)
-	}
+	r.row("control", "a presentation judged as a credential", false, func() bool {
+		got := judgeMessage(vp, keys, Options{Kind: "vc", Expected: document}).Failed()
+		if fmt.Sprint(got) != fmt.Sprint([]string{"typ", "cty"}) {
+			r.fail("control %q: failed %v", "a presentation judged as a credential", got)
+		}
+		return len(got) == 0
+	})
 
 	// An envelope must be padded standard base64 with no whitespace, as this crate writes it.
 	raw := good()

@@ -25,8 +25,8 @@ use dpp_domain::ports::registry_sync::{
 };
 use dpp_domain::schemas::lens::LensRegistry;
 use dpp_domain::{
-    OperatorRole, Passport, PassportStatus, ProductGroupCatalog, TransferChain, TransferReason,
-    TransferRecord,
+    OperatorRole, PASSPORT_PROOF_FIELDS, Passport, PassportStatus, ProductGroupCatalog,
+    TransferChain, TransferReason, TransferRecord,
 };
 use dpp_tests::fixtures::{make_operator, make_subject};
 use dpp_vc::LocalIdentityService;
@@ -299,8 +299,11 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
         }
     }
 
-    // As a credential of its own it conceals what is not public, and gives it all back to
-    // whoever holds every disclosure.
+    // It is stored with its signatures. As a credential of its own it conceals what is not
+    // public, and gives it all back to whoever holds every disclosure.
+    let mut stored = whole.clone();
+    stored["jwsSignature"] = signed.jws.clone().into();
+    stored["publicJwsSignature"] = shown.jws.clone().into();
     let policy = ProductGroupAccessPolicy::for_passport(
         passport.product_group.catalog_key(),
         &passport.schema_version,
@@ -311,7 +314,7 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
     let concealed = sd_jwt_vc::issue(
         store.as_ref(),
         key_id,
-        &whole,
+        &stored,
         &policy,
         &Issuance {
             issuer: BASE,
@@ -331,10 +334,27 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
             .unwrap_or_else(|e| panic!("{case}: {e:?}"))["passport"]
             .clone()
     };
+    // All but two things. A signature of the passport contains the text it signs, so a reader
+    // with fewer disclosures would find the rest in it. The hash over the product data lets such
+    // a reader check a guess, and whoever holds every disclosure can compute it.
+    let mut expected = stored;
+    for proof in PASSPORT_PROOF_FIELDS {
+        expected.as_object_mut().unwrap().remove(*proof);
+    }
+    let hash = expected["complianceResult"]
+        .as_object_mut()
+        .and_then(|result| result.remove("inputHash"));
+    let given_back = read(&concealed.serialise());
+    let covered = json!({
+        "productGroupKey": passport.product_group.catalog_key(),
+        "productGroupData": given_back["productGroupData"],
+    });
+    let computed = dpp_rules::canonical::content_hash(&covered).unwrap();
+    assert_eq!(hash, Some(Value::String(computed)), "{case}");
     // Signing writes 20.0 as 20, so the canonical forms are compared.
     assert_eq!(
-        canonicalize(&read(&concealed.serialise())).unwrap(),
-        canonicalize(&whole).unwrap(),
+        canonicalize(&given_back).unwrap(),
+        canonicalize(&expected).unwrap(),
         "{case}: with every disclosure"
     );
     let bare = read(&concealed.present(&[]).unwrap().serialise());
@@ -342,14 +362,8 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
         count(&bare) < count(&whole),
         "{case}: nothing was concealed"
     );
-    for secret in ["/jwsSignature", "/facility"] {
-        let everybody = public.pointer(secret).is_some();
-        assert_eq!(
-            bare.pointer(secret).is_some(),
-            everybody,
-            "{case}: {secret}"
-        );
-    }
+    let everybody = public.pointer("/facility").is_some();
+    assert_eq!(bare.pointer("/facility").is_some(), everybody, "{case}");
 
     // It is exported as an Asset Administration Shell.
     let identity = AssetIdentity::from_passport(&passport).expect("an identity");

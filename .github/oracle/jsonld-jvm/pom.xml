@@ -17,8 +17,7 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <titanium.version>2.0.0-M2</titanium.version>
-    <tree-io.version>0.11.0</tree-io.version>
+    <titanium.version>2.0.1</titanium.version>
     <jakarta.json.version>2.0.1</jakarta.json.version>
   </properties>
 
@@ -27,11 +26,6 @@
       <groupId>com.apicatalog</groupId>
       <artifactId>titanium-json-ld</artifactId>
       <version>${titanium.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.apicatalog</groupId>
-      <artifactId>tree-io-api</artifactId>
-      <version>${tree-io.version}</version>
     </dependency>
     <!-- JSON-P reads the shared corpus and vendored context fixtures. -->
     <dependency>

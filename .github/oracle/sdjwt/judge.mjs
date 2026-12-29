@@ -52,8 +52,10 @@
 
 import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
+import { keepVerdicts, verdictOf } from "../../scripts/verdicts.mjs";
 import {
   ascending,
+  control,
   judge,
   keyBindingOptions,
   libraryVersion,
@@ -118,8 +120,12 @@ const KNOWN_DISAGREEMENTS = {
 };
 
 const failures = [];
-const fail = (id, why) => failures.push(`${id}: ${why}`);
-const verdict = (v) => (v.accepts ? "accept" : "refuse");
+const verdicts = keepVerdicts("sd-jwt-core-corpus", "@sd-jwt/core", libraryVersion);
+const fail = (id, why) => {
+  failures.push(`${id}: ${why}`);
+  verdicts.problem(id, why);
+};
+const verdict = (v) => verdictOf(v.accepts);
 
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8"));
 const byId = new Map(corpus.cases.map((c) => [c.id, c]));
@@ -135,31 +141,24 @@ async function negativeControls() {
   const valid = byId.get("adversarial/control/valid")?.token;
   if (!valid) return ["the corpus has no control/valid case"];
 
-  if (!(await judge(ed25519, valid)).accepts) {
-    problems.push("control/valid is refused, so nothing it refuses means anything");
-  }
+  const check = (what, expected, ...rest) => control(verdicts, problems, what, expected, ...rest);
+  await check("a sound token", true, ed25519, valid);
 
   const [jwt, ...rest] = valid.split("~");
   const [h, p, s] = jwt.split(".");
   const flip = (c) => (c === "A" ? "B" : "A");
   const flipped = [[h, p, flip(s[0]) + s.slice(1)].join("."), ...rest].join("~");
-  if ((await judge(ed25519, flipped)).accepts) {
-    problems.push("a token with one signature byte changed was accepted");
-  }
+  await check("a token with one signature byte changed", false, ed25519, flipped);
 
   const stranger = verifyingInstance(
     generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" }),
     "EdDSA",
   );
-  if ((await judge(stranger, valid)).accepts) {
-    problems.push("a token was accepted under a key that did not sign it");
-  }
+  await check("a token under a key that did not sign it", false, stranger, valid);
 
   const [, first] = valid.split("~");
   const tampered = valid.replace(first, flip(first[0]) + first.slice(1));
-  if ((await judge(ed25519, tampered)).accepts) {
-    problems.push("a token with a changed Disclosure was accepted");
-  }
+  await check("a token with a changed Disclosure", false, ed25519, tampered);
 
   // The order check has to be able to fail, on a real token and not only on a list.
   if (ascending(["b", "a"]) || ascending(["a", "a"]) || !ascending(["a", "b"]) || !ascending([])) {
@@ -189,13 +188,10 @@ async function negativeControls() {
   if (!bound) {
     problems.push("the corpus has no bound control");
   } else {
-    if (!(await judge(ed25519, bound.token, keyBindingOptions(bound.challenge))).accepts) {
-      problems.push("a bound control is refused, so nothing it refuses with Key Binding means anything");
-    }
-    const replayed = { ...keyBindingOptions(bound.challenge), keyBindingNonce: "another nonce" };
-    if ((await judge(ed25519, bound.token, replayed)).accepts) {
-      problems.push("a Key Binding JWT was accepted for a nonce it does not carry");
-    }
+    const options = keyBindingOptions(bound.challenge);
+    await check("a sound bound token", true, ed25519, bound.token, options);
+    const replayed = { ...options, keyBindingNonce: "another nonce" };
+    await check("a bound token for a nonce it does not carry", false, ed25519, bound.token, replayed);
   }
 
   if (!same({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })) {
@@ -250,6 +246,7 @@ for (const c of corpus.cases.filter((c) => c.group === "issued" || c.group === "
   checkOrder("ours", c.id, c.token);
   checkPadding(c.id, c.token);
   const theirs = await judge(ed25519, c.token);
+  verdicts.row("document", c.id, "accept", verdict(theirs));
   if (!c.ours.accepts) fail(c.id, `this crate refuses its own token: ${c.ours.error}`);
   if (!theirs.accepts) {
     fail(c.id, `the library refuses it: ${theirs.error}`);
@@ -272,6 +269,8 @@ for (const c of corpus.cases.filter((c) => c.group === "adversarial" || c.group 
       : await judge(ed25519, c.token);
   const known = KNOWN_DISAGREEMENTS[c.id];
   const isControl = c.id.startsWith(`${c.group}/control/`);
+  const reason = c.ours.accepts === theirs.accepts ? undefined : known?.reason;
+  verdicts.row("document", c.id, verdict(c.ours), verdict(theirs), reason);
 
   if (isControl && !(c.ours.accepts && theirs.accepts)) {
     fail(c.id, `a control must be accepted by both (ours ${verdict(c.ours)}, library ${verdict(theirs)})`);
@@ -331,6 +330,7 @@ for (const c of corpus.cases.filter((c) => c.group === "rfc")) {
     options.expectedKeyBindingAudience = kb.aud;
   }
   const theirs = await judge(es256, c.token, options);
+  verdicts.row("document", c.id, "accept", verdict(theirs));
   if (!theirs.accepts) {
     fail(c.id, `the library does not verify the RFC's own token: ${theirs.error}`);
     continue;
