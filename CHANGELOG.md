@@ -13,9 +13,47 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
-## [0.26.0] - 2026-12-27
+## [0.26.0] - 2026-12-29
 
 ### Breaking
+
+- **A link in the product data has to be a web address.** `validate_passport` and
+  `validate_product_group_data` accepted any text there, `javascript:` included, which a page that offers it as
+  a link has its reader run. They refuse what does not begin with `http://` or `https://`, has no host or is
+  not printable ASCII, in `dueDiligenceUrl` of batteries, `repairManualUrl` and `disassemblyInstructionsUrl` of
+  electronics, `disassemblyInstructionsUrl` of furniture and mattresses and `epdUrl` of construction products.
+  `disassemblyInstructionsUrl` of batteries and `repairHistoryUrl` of textiles may also hold a text, as their
+  schemas say: there only what begins as an address has to be such a one. This looks at the form and is no
+  full check of a URL. A blank text still states nothing, and a stored passport still reads.
+  **Migration:** write the whole address, the host in its ASCII form (`xn--…`) and other characters
+  percent-encoded. Nothing is converted for you. (#977)
+
+- **A transfer is in a chain once.** A product that came back to an operator could be handed over again with
+  that operator's old, signed record. `TransferChain` refuses a `transfer_id` it already holds, on append and
+  on read, with the new `TransferError::RepeatedTransfer`. **Migration:** give every new transfer an id of its
+  own. A stored chain that repeats one no longer reads: keep it as evidence and find out which hand-over took
+  place. Do not write another id into a signed record, because the signatures cover it. (#977)
+
+- **Nothing opens the retention lock.** `RETENTION_MUTABLE_FIELDS` named `retentionLocked`, so a write to a
+  locked record could open it, and every other field with it. It is no longer there. The write that publishes
+  sets the lock before the list counts. **Migration:** a store that repeats the list takes the name out. (#977)
+
+- **A field that nobody classified is shown to nobody.** `filter_by_audience` and `sd_jwt_vc::issue` gave
+  every reader a member of `productGroupData` that no rule of the policy names. Both leave it out now, for
+  every audience, as `redact_passport` already did, and with it what `personalData` states about the member.
+  A class on something inside a member is not one on the member. What stands below a classified field goes
+  where that field goes. No view of a valid passport changes, because every schema of this crate classifies
+  all of its fields. **Migration:** in a schema of your own, give every property at the top an
+  `x-disclosure`. (#976)
+
+- **A schema with a class that cannot be read is refused.** `ProductGroupAccessPolicy::from_schema` read past
+  a misspelt `x-disclosure`, so one wrong letter made a restricted field public. It answers `None` now, as
+  for any schema it cannot read in full. So it does for a class that has no field to go by, for a schema that
+  states no class at all, and for two spellings of one name where one is `conformity` and the other
+  `individual`: which of them held was left to chance. A class on a property's `items`, on the target of its
+  `$ref` or in a branch was ignored. It counts for the property, and the strictest one holds. The policy of
+  every schema of this crate is the same as before. **Migration:** correct the classes of the
+  schema. (#976)
 
 - **`dpp-registry` follows the Commission's guides on registry access.** Published on 18 December 2026
   beside the OpenAPI documents, they say what those leave open. A token is obtained at `TOKEN_PATH`,
@@ -511,11 +549,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Passport::left_out`: a key at any depth, and a value read as `Other` because this build does not
   know it, such as a new life-cycle stage of a carbon footprint. `Passport::transition_to` refuses to publish such a
   passport, and the default `PassportRepository::patch_fields` refuses to change it, with the new
-  `DppError::LeftOut`, which names every key and value as a JSON pointer. Suspending or retiring it
-  stays possible. The field is not serialised, and a newer document read in full can be saved.
+  `DppError::LeftOut`, which names the keys and values as JSON pointers: the first 100, or fewer once
+  they hold 64 KiB of text. Suspending or retiring it stays possible. The field is not serialised,
+  and a newer document read in full can be saved.
   **Migration:** add `left_out: Default::default()` to `Passport` struct literals, and call
   `Passport::check_nothing_left_out` wherever a store or a back-up provider writes a whole
-  passport. A build without this check must not write to a store that a newer one has used. (#863)
+  passport. A build without this check must not write to a store that a newer one has used. (#863, #977)
 
 - **A plugin says itself whose it is.** `PluginIdentity` gains `license`, `author` and `homepage`,
   and `DppProductGroupPlugin` no longer fills them in. Until now every plugin, a third party's
@@ -1033,6 +1072,32 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   policy is now kept once it has been read. What a view shows is unchanged. (#919)
 
 ### Fixed
+
+- **The audience filter is not held up by one long name.** A document of 64 KB with a name made of dashes kept
+  `filter_by_audience` busy for minutes in a test build, because every rule skipped the dashes again for every
+  field below. They are skipped once now. A long name above many hidden fields also made `redacted_fields`
+  far larger than the document. That list holds at most 1 MiB of text now, and what is withheld does not
+  depend on it. (#976)
+
+- **A passport's own assessments give away nothing about a hidden field.** `complianceResult` is public,
+  and its `inputHash` covers the whole of `productGroupData`, so a reader of the public view could guess a
+  hidden value and check the guess against it. `redact_passport` leaves the hash out of every view, and the
+  one in `receipt` out of all but an authority's. A note in `complianceResult` or `lintResult` names the
+  field it is about, and is now shown only to who may see that field: the public view said that a battery
+  was in its second life, while it hid `batteryStatus`. An SD-JWT VC carries neither of the two hashes and no
+  note about a hidden field, not even concealed. So the `receipt` in one is no evidence for an audit: take
+  that from an authority's view or the stored passport. `dpp_domain::access::without_revealing_details` does
+  the same for any other text made for every reader.
+  `filter_by_audience` takes both out when it withholds product data itself, so a view that is already
+  signed passes through it unchanged. A passport published before keeps what its signature covers, until a
+  new version replaces it: serve the view that was signed, because one made again from the stored passport
+  no longer matches its signature. The lint notice that a payload could not be read no longer repeats the
+  error, which can quote a value; `ProductGroupData::Unread` still holds it. (#965)
+
+- **An SD-JWT VC no longer carries the passport's signatures and seal.** `sd_jwt_vc::issue` concealed them
+  as conformity evidence, which an authority may be shown. A signature contains the text it signs, so the
+  authority could read the data of a single battery in it, such as its state of health, which it may not
+  see. The credential has a signature of its own. (#965)
 
 - **A task item keeps its granularity under the older name.** The registry's dashboard API renamed
   `granularityLevel` to `granularity` in 2.0.0, and the Commission's API Integration Guide v1.1 still
