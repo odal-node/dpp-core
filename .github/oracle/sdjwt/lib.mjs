@@ -26,6 +26,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { verdictOf } from "../../scripts/verdicts.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const modulesDir = process.env.SDJWT_ORACLE_MODULES ?? path.join(here, "node_modules");
 const require = createRequire(path.join(modulesDir, "x.js"));
@@ -106,6 +108,19 @@ export async function judge(instance, token, options = {}) {
   } catch (e) {
     return { accepts: false, error: String(e?.message ?? e).slice(0, 200) };
   }
+}
+
+/**
+ * Judge a control: a token of the judge's own, whose verdict is known beforehand. Another
+ * verdict than `expected` is added to `problems`, and either way it has a row in `verdicts`.
+ */
+export async function control(verdicts, problems, what, expected, instance, token, options) {
+  const { accepts } = await judge(instance, token, options);
+  verdicts.row("control", what, verdictOf(expected), verdictOf(accepts));
+  if (accepts === expected) return;
+  const why = `${what}: the library ${accepts ? "accepts" : "refuses"} it`;
+  problems.push(why);
+  verdicts.problem(what, why);
 }
 
 /** Key order is not meaning in JSON, so compare with it removed. */

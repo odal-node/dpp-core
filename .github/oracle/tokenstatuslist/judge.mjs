@@ -21,6 +21,7 @@
 
 import path from "node:path";
 
+import { keepVerdicts, verdictOf } from "../../scripts/verdicts.mjs";
 import { draftVectors, library, libraryVersion, outDir, readJson, signatureHolds } from "./lib.mjs";
 
 const { StatusList, decodeStatusListJwt, verifyStatusListJwtClaims } = library;
@@ -34,7 +35,11 @@ const KNOWN_LENIENCIES = {};
 
 const corpus = readJson(path.join(outDir, "corpus.json"));
 const failures = [];
-const fail = (name, message) => failures.push(`${name}: ${message}`);
+const verdicts = keepVerdicts("token-status-list", "@owf/token-status-list", libraryVersion);
+const fail = (name, message) => {
+  failures.push(`${name}: ${message}`);
+  verdicts.problem(name, message);
+};
 
 /** What the library makes of one token: `{ values }` for the entries asked for, or `{ refused }` and why. */
 function read(testcase) {
@@ -62,6 +67,8 @@ function read(testcase) {
 
 for (const testcase of corpus.cases) {
   const verdict = read(testcase);
+  const leniency = verdict.refused ? undefined : KNOWN_LENIENCIES[testcase.name];
+  verdicts.row("document", testcase.name, verdictOf(testcase.accepts), verdictOf(!verdict.refused), leniency);
   // Said for every token, so a refusal for the wrong reason can be seen and not only
   // counted: a library that refused everything for one reason would pass the refusals.
   console.log(
@@ -90,6 +97,7 @@ for (const vector of draftVectors()) {
   for (let idx = 0; idx < list.totalStatuses; idx++) if (list.getStatus(idx) !== 0) set++;
   const listed = vector.statuses.filter(([, value]) => value !== 0).length;
   if (set !== listed) fail(name, `${set} entries are not zero, the draft lists ${listed}`);
+  verdicts.row("reference", name, "accept", "accept");
 }
 
 const accepted = corpus.cases.filter((c) => c.accepts).length;

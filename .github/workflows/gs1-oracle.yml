@@ -70,3 +70,21 @@ jobs:
         run: node .github/scripts/gs1_syntax_oracle.mjs target/gs1-oracle/corpus.jsonl target/gs1-oracle/rules.jsonl
         env:
           NODE_PATH: .github/scripts/node_modules
+
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          corpora=(target/gs1-oracle/corpus.jsonl target/gs1-oracle/rules.jsonl)
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/gs1-syntax-engine.json "$(cat "${corpora[@]}" | grep -c .)" "${corpora[@]}"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gs1-oracle
+          path: |
+            target/oracle-verdicts
+            target/gs1-oracle
+          if-no-files-found: warn

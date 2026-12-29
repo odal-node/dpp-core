@@ -97,12 +97,20 @@ jobs:
       - name: Ask DSS to recognise all baseline levels
         run: bash .github/oracle/jades/check-artefacts.sh
 
-      # Kept so a failure can be read without re-running locally, and so the
-      # exact bytes DSS judged are recoverable.
-      - name: Upload the artefacts
-        if: always()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          artefacts=(target/jades-oracle/*.jws)
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/dss.json "${#artefacts[@]}" "${artefacts[@]}"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jades-artefact
-          path: target/jades-oracle/
+          path: |
+            target/oracle-verdicts
+            target/jades-oracle
           if-no-files-found: warn
