@@ -69,6 +69,10 @@ which is how a two-pass caller handles the two halves separately), use
 payload as an envelope applies none of the product group's classes, so every
 restricted field in it would be served.
 
+To make the view of a `Passport` that you sign and serve, use `redact_passport`. It
+also takes out the signatures, and what the passport's own compliance result and lints
+would give away about a field the reader may not see.
+
 ## Relationship to other crates
 
 | Crate | Role |
