@@ -8,7 +8,8 @@ depend on network access or on a URL staying up.
 
 ## What is pinned
 
-Common to all three: source `https://github.com/admin-shell-io/aas-specs`, path
+Common to all three: source
+`https://github.com/admin-shell-io/aas-specs-metamodel`, named `aas-specs` when they were retrieved, path
 `schemas/json/aas.json`, JSON Schema dialect draft 2019-09, licence CC BY 4.0
 (per the upstream repository's licence metadata).
 
