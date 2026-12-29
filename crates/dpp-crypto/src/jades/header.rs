@@ -379,7 +379,7 @@ pub(crate) fn validate_thumbprint(thumbprint: &str) -> Result<(), JadesError> {
 pub enum EtsiUEncoding {
     /// Keep each `etsiU` component as a JSON object. An archive time-stamp then covers each
     /// component's RFC 8785 canonical bytes (clause 5.3.6.2.4), and no external validator is
-    /// known to check that: DSS 6.2 does not canonicalize, and reads such an `arcTst` as a hash
+    /// known to check that: DSS 6.5.2 does not canonicalize, and reads such an `arcTst` as a hash
     /// failure. Only this crate's tests check it, against a second RFC 8785 implementation.
     /// Prefer [`Self::Base64Url`] unless a relying party is known to canonicalize.
     ClearJson,

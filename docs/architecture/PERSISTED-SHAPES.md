@@ -103,10 +103,12 @@ deny unknown fields. The key is written only on a determination attached after t
 so nothing already signed changes bytes. The change is in behaviour, not shape: a draft
 carrying an unbound determination is refused at first publish.
 
-On a fetched passport the key is read the same way. `complianceResult` is public under the
-disclosure policy, so `inputHash` is public with it, and the signature covers it. A fetched
-passport without the key reads with `None`; one with it reads a plain string that an older
-build ignores. Neither is grounds to refuse a fetched document.
+On a fetched passport the key is read the same way. A public view signed before 0.26.0 carries
+it, and one signed since does not: the hash covers the hidden fields too, and a guess about one
+could be checked against it. A fetched passport without the key reads with `None`; one with it
+reads a plain string that an older build ignores. Neither is grounds to refuse a fetched
+document. Nobody can take the key out of a view that is already signed, so
+`filter_by_audience` leaves such a view as it is.
 
 **Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
 as a plain string. The Commission's model keys that text by language, and a language map is a
@@ -196,12 +198,13 @@ JSON pointers:
 
 A document that went through a lens is compared after it, and a payload kept as `Unread` is
 written back unchanged. The passport can be read and shown. Publishing it, for the first time or
-again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names every
-pointer. Suspending, retiring, deactivating and superseding it are not refused: they change only
-the status, and a recall must not wait for a newer build. A store that writes whole documents
-calls `Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
-before it writes a copy: nothing in this repository can see one that does not. A newer schema version is no reason to refuse on its own; a passport read in full
-can be saved.
+again, and the default `patch_fields` are refused with `DppError::LeftOut`, which names the
+pointers: the first 100, or fewer once they hold 64 KiB of text. Suspending, retiring,
+deactivating and superseding it are not refused: they change only the status, and a recall must
+not wait for a newer build. A store that writes whole documents calls
+`Passport::check_nothing_left_out` in its own `create` and `update`, and a back-up provider
+before it writes a copy: nothing in this repository can see one that does not. A newer schema
+version is no reason to refuse on its own; a passport read in full can be saved.
 
 A type that starts to write a stored value in another place, as `ComponentRef` did when it took
 the bare reference into `reference`, must say so in `crates/dpp-domain/src/passport/left_out.rs`.

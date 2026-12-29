@@ -54,7 +54,8 @@ pub enum DppError {
     /// it can save it. See [`crate::passport::LeftOut`].
     #[error("saving this passport would drop what this build does not read: {}", .pointers.join(", "))]
     LeftOut {
-        /// A JSON pointer to each key or value that would be lost.
+        /// A JSON pointer to each key or value that would be lost, as far as
+        /// [`crate::passport::LeftOut`] names them.
         pointers: Vec<String>,
     },
 

@@ -795,7 +795,8 @@ The stored signatures are plain compact JWS over the passport JSON, not JAdES or
 Verifiable Credentials.
 `dpp-vc` can additionally express a passport as a W3C Verifiable Credential
 (`PassportCredential`), or as an SD-JWT VC that lets a holder present part of it, as
-separate artefacts. [IDENTITY.md](IDENTITY.md) describes keys, `did:web` and
+separate artefacts. The SD-JWT VC leaves out the stored signatures and the seal, because
+a signature contains the text it signs, hidden fields included. [IDENTITY.md](IDENTITY.md) describes keys, `did:web` and
 credentials.
 
 ---

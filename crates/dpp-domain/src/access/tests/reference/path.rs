@@ -405,10 +405,12 @@ fn the_filter_redacts_by_path_through_a_ref() {
         "properties": {
             "anodeMaterial": {
                 "type": "array",
+                "x-disclosure": "public",
                 "items": { "$ref": "#/definitions/materialComposition" }
             },
             "criticalRawMaterials": {
                 "type": "array",
+                "x-disclosure": "public",
                 "items": { "$ref": "#/definitions/criticalRawMaterial" }
             }
         },

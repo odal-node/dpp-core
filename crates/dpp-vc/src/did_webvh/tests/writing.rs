@@ -293,6 +293,59 @@ fn changes_within_one_second_follow_each_other() {
     assert_eq!(times, [0, 1000, 2000, 3000].map(in_ms));
 }
 
+/// The clock of the maker ran a year ahead. No reader accepts the log, and the maker cannot
+/// take it up either. The entry is taken off, and the same key makes the change again.
+#[test]
+fn an_entry_dated_ahead_is_taken_off_and_made_again() {
+    let store = store();
+    let log = started(&store);
+    let before = passport(&log, &store);
+    store.rotate_key(MAKER).expect("a new key");
+    let keys = DidWebvhChangeKeys {
+        signer: &key("second"),
+        next: &[public("third")],
+    };
+    let mut ahead = log.clone();
+    ahead
+        .update_keys(&store, MAKER, &keys, now() + Duration::days(365))
+        .expect("a change");
+    let taken_up = DidWebvhLog::open(log.did(), ahead.text(), now());
+    assert_eq!(taken_up, Err(refused(2, LogEntryError::VersionTime)));
+
+    let entries: Vec<_> = ahead.text().split_inclusive('\n').collect();
+    let mut again = DidWebvhLog::open(log.did(), entries[0], now()).expect("the log before");
+    assert_eq!(again, log);
+    again
+        .update_keys(&store, MAKER, &keys, now())
+        .expect("the change");
+    assert!(verifies(&again, &before));
+    assert!(verifies(&again, &passport(&again, &store)));
+}
+
+/// Ending a log adds two entries, so without the last one it still holds one that is dated ahead.
+/// The way back is the log as it was before.
+#[test]
+fn an_end_dated_ahead_is_made_again_from_the_log_before() {
+    let store = store();
+    let log = started(&store);
+    let mut ahead = log.clone();
+    ahead
+        .finish(&store, MAKER, &key("second"), now() + Duration::days(365))
+        .expect("an end");
+    let entries: Vec<_> = ahead.text().split_inclusive('\n').collect();
+    assert_eq!(entries.len(), 3);
+    let without_the_last = DidWebvhLog::open(log.did(), &entries[..2].concat(), now());
+    let still_ahead = refused(2, LogEntryError::VersionTime);
+    assert_eq!(without_the_last, Err(still_ahead));
+
+    let mut again = DidWebvhLog::open(log.did(), log.text(), now()).expect("the log before");
+    again
+        .finish(&store, MAKER, &key("second"), now())
+        .expect("the end");
+    assert!(again.history().is_finished());
+    assert!(verifies(&again, &passport(&log, &store)));
+}
+
 #[test]
 fn a_did_remembers_every_address_it_had() {
     let store = store();

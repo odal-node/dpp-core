@@ -658,7 +658,7 @@ fn emit_and_self_check_a_jades_artifact() {
     // The same chain under clear-JSON incorporation (clause 5.3.1): the components stay JSON
     // objects. DSS judges B-T and B-LT here, because a signature time-stamp covers the
     // signature value and not the components. It cannot judge a clear-JSON *archive*
-    // time-stamp: DSS 6.2's imprint builder logs "Canonicalization is not supported in the
+    // time-stamp: DSS 6.5.2's imprint builder logs "Canonicalization is not supported in the
     // current version" and serializes each component with its own JSON writer, so such an
     // `arcTst` reads as HASH_FAILURE whatever this crate hashed. That input (clause
     // 5.3.6.2.4, RFC 8785) is covered by unit tests alone, and is not claimed.

@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::super::common::cross_field::svhc_error;
+use super::super::common::cross_field::{link_error, svhc_error};
 use super::super::common::{CriticalRawMaterial, SvhcSubstance};
 use super::index_scope_exclusion::IndexScopeExclusion;
 use super::repairability_index::RepairabilityIndexDeclaration;
@@ -107,7 +107,20 @@ pub struct ElectronicsData {
 impl ProductGroupPayload for ElectronicsData {
     fn cross_field_errors(&self) -> Vec<FieldError> {
         let svhc = svhc_error(self.svhc_substances.as_deref());
-        svhc.into_iter().collect()
+        let links = [
+            ("repairManualUrl", &self.repair_manual_url),
+            (
+                "disassemblyInstructionsUrl",
+                &self.disassembly_instructions_url,
+            ),
+        ];
+        svhc.into_iter()
+            .chain(
+                links
+                    .into_iter()
+                    .filter_map(|(field, link)| link_error(field, link.as_deref())),
+            )
+            .collect()
     }
 
     /// This act has no list of what a passport must state yet.

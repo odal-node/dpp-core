@@ -65,7 +65,7 @@ or invoke that signer.
 receives the base64url payload, protected-header and signature segments separated by
 periods, then the ordered `etsiU` components with no additional separators. Base64url
 components are appended unchanged; clear-JSON components are canonicalized individually
-with RFC 8785. No external validator is known to check that input: DSS 6.2 does not
+with RFC 8785. No external validator is known to check that input: DSS 6.5.2 does not
 canonicalize, so Base64url incorporation is the default and the one DSS is checked against.
 The tests recompute the clear-JSON input with a second RFC 8785 implementation.
 Their implementations belong to the application and may perform network I/O. They must

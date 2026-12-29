@@ -366,6 +366,11 @@ fuzz-targets-check:
 fuzz-targets-check-self-test:
     bash scripts/fuzz-targets-check.test.sh
 
+# The check itself runs in each `*-oracle.yml`, on what the judge there wrote.
+# Prove oracle-verdicts still refuses a judge that skipped a document.
+oracle-verdicts-self-test:
+    bash scripts/oracle-verdicts.test.sh
+
 # Every guard script runs in some workflow, or is listed as local-only with why.
 ci-guard-check:
     bash scripts/ci-guard-check.sh
@@ -484,7 +489,7 @@ jades-oracle:
 # The private-material scan is deliberately absent: it was removed pending a
 # redesign, so nothing here checks for a leak into this public repository.
 # `check-tree` runs last so it only records the tree when every other gate passed.
-check: fmt-check lint fmt-check-plugins (fmt-check-plugins "example") lint-plugins (lint-plugins "example") test test-doc examples test-plugins (test-plugins "example") plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
+check: fmt-check lint fmt-check-plugins (fmt-check-plugins "example") lint-plugins (lint-plugins "example") test test-doc examples test-plugins (test-plugins "example") plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test oracle-verdicts-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
 
 # `check` is a subset of CI: it never cross-compiles, so the two WASM jobs and
 # the orphaned-tests guard can fail in CI on a change that passed locally. That

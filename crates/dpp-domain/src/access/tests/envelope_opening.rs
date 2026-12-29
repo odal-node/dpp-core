@@ -72,8 +72,11 @@ fn the_opening_is_anchored_to_the_top_level_envelope_key() {
 /// whole policy, which fails closed exactly as an unreadable schema does.
 #[test]
 fn a_schema_opening_anything_else_is_refused() {
-    let schema =
-        |opened: &str| format!(r#"{{"properties": {{}}, "x-public-envelope-fields": [{opened}]}}"#);
+    let schema = |opened: &str| {
+        format!(
+            r#"{{"properties": {{"a": {{"x-disclosure": "public"}}}}, "x-public-envelope-fields": [{opened}]}}"#
+        )
+    };
     assert!(
         ProductGroupAccessPolicy::from_schema("battery", "9.9.9", &schema(r#""batchId""#))
             .is_some()
