@@ -28,7 +28,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.io.File
 import java.math.BigDecimal
-import java.util.Base64
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -55,7 +54,6 @@ sealed interface Outcome {
 fun ed25519(jwk: OctetKeyPair): JWSVerifier = Ed25519Verifier(jwk.toPublicJWK())
 
 private val json = Json { isLenient = false }
-private val b64url = Base64.getUrlDecoder()
 
 /** RFC 9901 Appendix A.5, verbatim: the key that validates the Issuer signatures. */
 private const val RFC_ISSUER_KEY =
@@ -80,8 +78,8 @@ private fun recreate(sdJwt: SdJwt<SignedJWT>): Outcome {
  *
  * This library has two modes and no third: a Key Binding JWT must be absent, or it
  * must be present and valid. So a token that carries one is verified in the second,
- * with the holder key from the `cnf` claim and the nonce and audience the Key
- * Binding JWT itself names, which is what the first oracle's judge does too.
+ * with the holder key from the `cnf` claim. Its nonce and audience are not compared
+ * with anything: these cases name no Verifier to compare them with.
  *
  * Never throws. This judge exists to be handed tokens built to break a reader, and
  * what a library does with one may be anything, a stack overflow on deep nesting
@@ -100,10 +98,7 @@ fun judge(token: String, verifier: JWSVerifier): Outcome = runBlocking {
                     onFailure = { Outcome.Refused(describe(it)) },
                 )
             } else {
-                val claims = json.parseToJsonElement(String(b64url.decode(keyBinding.split('.')[1]))).jsonObject
-                val challenge = JsonObject(mapOf("nonce" to claims.getValue("nonce"), "aud" to claims.getValue("aud")))
-                val keyBindingVerifier = KeyBindingVerifier.mustBePresentAndValid(challenge = challenge)
-                verify(signature, keyBindingVerifier, null, token).fold(
+                verify(signature, KeyBindingVerifier.mustBePresentAndValid(), null, token).fold(
                     onSuccess = { recreate(it.sdJwt) },
                     onFailure = { Outcome.Refused(describe(it)) },
                 )
@@ -131,18 +126,15 @@ private fun challengeOf(case: JsonObject): Challenge {
  * [judge], for a Verifier whose policy requires Key Binding, held to `ch`.
  *
  * The library's own default throughout: `mustBePresentAndValid` takes the Holder
- * key from `cnf` and checks the Key Binding JWT through Nimbus (`typ` kb+jwt, the
- * key matched to the header, the signature, the four claims the RFC requires, and
- * the nonce and audience as given), and `verify` checks `sd_hash` and the `iat`
- * window the predicate sets.
+ * key from `cnf` and checks the signature through Nimbus, and `verify` checks `typ`,
+ * `sd_hash`, and what the predicate sets: the `iat` window, the nonce and the audience.
  */
 @OptIn(ExperimentalTime::class)
 @Suppress("TooGenericExceptionCaught")
 fun judgeBound(token: String, verifier: JWSVerifier, ch: Challenge): Outcome = runBlocking {
     try {
         with(NimbusSdJwtOps) {
-            val challenge = JsonObject(mapOf("aud" to JsonPrimitive(ch.aud), "nonce" to JsonPrimitive(ch.nonce)))
-            val holderBinding = KeyBindingVerifier.mustBePresentAndValid(challenge = challenge)
+            val holderBinding = KeyBindingVerifier.mustBePresentAndValid()
             val predicate = ChallengePredicate(Instant.fromEpochSeconds(ch.now), ch.aud, ch.nonce, ch.window.seconds)
             verify(verifier.asJwtVerifier(), holderBinding, predicate, token).fold(
                 onSuccess = { recreate(it.sdJwt) },
@@ -363,29 +355,6 @@ private val KNOWN = mapOf(
             "rejection step for it. The library reads it as an ordinary claim and keeps it. This crate and the first " +
             "oracle refuse it, which is stricter than the clause requires.",
     ),
-    "adversarial/reject/disclosure-salt-is-a-number" to Known(
-        false,
-        "this crate",
-        "Clause 7.1 step 3.c.ii.1: the SD-JWT MUST be rejected unless the Disclosure is a JSON array of three " +
-            "elements (salt, claim name, claim value), and clause 4.2.1 says the salt MUST be a string. The library " +
-            "accepts a number. This crate and the first oracle refuse it. The library is the lenient one, reported " +
-            "upstream as eudi-lib-jvm-sdjwt-kt#520.",
-    ),
-    "adversarial/reject/disclosure-name-is-a-number" to Known(
-        false,
-        "this crate",
-        "Clause 7.1 step 3.c.ii.1, with clause 4.2.1's claim name, which MUST be a string; step 3.c.ii.4 then " +
-            "inserts a claim under that name, and a JSON member name is a string (RFC 8259 section 4). The library " +
-            "accepts a number and reads the claim as \"5\", a name the Issuer never wrote. This crate and the first " +
-            "oracle refuse it. The library is the lenient one, reported upstream as eudi-lib-jvm-sdjwt-kt#520.",
-    ),
-    "adversarial/reject/array-element-disclosure-salt-is-a-number" to Known(
-        false,
-        "this crate",
-        "Clause 7.1 step 3.c.iii.1: the SD-JWT MUST be rejected unless the Disclosure is a JSON array of two " +
-            "elements (salt, value), with clause 4.2.1's salt, a string. The library accepts a number on this path " +
-            "too. This crate and the first oracle refuse it. The library is the lenient one, as reported upstream.",
-    ),
     "bound/reject/aud-is-an-array" to Known(
         false,
         "this crate",
@@ -393,29 +362,33 @@ private val KNOWN = mapOf(
             "a list whether it is one or not, so an array naming this Verifier matches. This crate and the first " +
             "oracle refuse it.",
     ),
+    "bound/reject/expired" to Known(
+        false,
+        "this crate",
+        "The Key Binding JWT has an `exp` an hour in the past, beside an `iat` that is now. Clause 7.3 step 5.h: check " +
+            "that it is a valid JWT in all other respects, per RFC 7519, whose clause 4.1.4 forbids accepting a JWT on " +
+            "or after its `exp`. The library checks the `exp` of the SD-JWT and not that of the Key Binding JWT, and " +
+            "has nothing a caller could ask for it with. It did up to 0.21.0, through Nimbus.",
+    ),
+    "bound/reject/not-yet-valid" to Known(
+        false,
+        "this crate",
+        "The same with an `nbf` an hour ahead, which RFC 7519 clause 4.1.5 forbids accepting.",
+    ),
     "bound/edge/typ-with-the-application-prefix" to Known(
         true,
         "both",
         "Clause 4.3 says `typ` MUST be kb+jwt. RFC 7515 clause 4.1.9 says a recipient reads a `typ` with no '/' as " +
             "if application/ came before it, which makes application/kb+jwt the same media type; this crate compares " +
-            "media types, Nimbus's type check compares the spelling. The first oracle compares media types from 0.25.0.",
+            "media types, the library compares the spelling. The first oracle compares media types from 0.25.0.",
     ),
     "bound/edge/typ-in-capitals" to Known(
         true,
         "this crate",
         "Clause 4.3 says `typ` MUST be kb+jwt. RFC 7515 clause 4.1.9 says that, per RFC 2045, media type and subtype " +
             "values are case insensitive, and RFC 2045 clause 5.1 says matching of them is always case-insensitive, so " +
-            "Application/KB+JWT is the same media type. This crate lowercases before it compares; Nimbus's type check " +
+            "Application/KB+JWT is the same media type. This crate lowercases before it compares; the library " +
             "compares the spelling. The first oracle compares media types from 0.25.0.",
-    ),
-    "bound/edge/holder-key-disclosed-not-in-the-clear" to Known(
-        true,
-        "this crate",
-        "Clause 9.7 tells an Issuer not to make `cnf` selectively disclosable, and then tells a Verifier it cannot " +
-            "rely on that: it must operate as though such claims might be selectively disclosable, and ensure the " +
-            "ones it needs are present or disclosed. This crate and the first oracle read the Holder key from the " +
-            "processed payload (clause 7.3 step 5.a); the library reads it from the Issuer-signed JWT alone, so a " +
-            "disclosed `cnf` leaves it with no key. The case is an edge because the Issuer that made it broke 9.7.",
     ),
     "adversarial/edge/hash-algorithm-sha-512" to Known(
         false,
