@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::entry::{Entry, key_hash, version_id};
 use super::identifier::scid;
 use super::parameters::Parameters;
-use super::proof;
+use super::proof::{self, EntryHash};
 use super::{DidWebvhError, DidWebvhVersion, LogEntryError};
 
 /// How far ahead of the reader's clock an entry's time may be. The method recommends no
@@ -45,7 +45,8 @@ impl DidWebvhHistory {
     /// old address as well as under the new one.
     ///
     /// `now` is a parameter and not a call to the clock, so a caller decides whose time
-    /// counts. Bound the size of `log` before you call this: the work grows with it.
+    /// counts. Bound the size of `log` before you call this: the work grows with it, at
+    /// about the same rate whatever the log is made of.
     ///
     /// # Errors
     ///
@@ -72,9 +73,9 @@ impl DidWebvhHistory {
                 .is_none_or(|s| !s.next_key_hashes.is_empty());
             // What breaks this rule once cannot be changed here, so nothing more is collected.
             if has_single_use_keys {
-                let is_new = match after.update_keys.as_slice() {
-                    [key] => was_announced && spent.insert(key_hash(key)),
-                    keys => keys.is_empty() && after.next_key_hashes.is_empty(),
+                let is_new = match after.update_keys.single() {
+                    Some(key) => was_announced && spent.insert(key_hash(key)),
+                    None => after.update_keys.is_empty() && after.next_key_hashes.is_empty(),
                 };
                 let mut next = after.next_key_hashes.iter();
                 has_single_use_keys = is_new && !next.any(|hash| spent.contains(hash));
@@ -248,8 +249,9 @@ fn check(
     if entry.proofs.is_empty() {
         return Err(LogEntryError::Proof);
     }
+    let hash = EntryHash::of(&entry.unsigned).ok_or(LogEntryError::Proof)?;
     for proof in &entry.proofs {
-        proof::check(proof, &entry.unsigned, authorized)?;
+        proof::check(proof, &hash, authorized)?;
     }
     Ok(settings)
 }

@@ -83,6 +83,9 @@ impl UnverifiedEnvelope {
     /// refuses an SD-JWT presented without one, and where it is not, they are verified as
     /// themselves.
     ///
+    /// That `issuer_key` belongs to the `issuer` the credential names is not checked: see
+    /// [`VerifiedPresentation::verify_credentials`](super::VerifiedPresentation::verify_credentials).
+    ///
     /// The data is read here and not before. A `vc+jwt` or `vc+sd-jwt` is the text the URL
     /// holds, percent-decoded and, for `;base64`, decoded as the WHATWG Infra Standard's
     /// "forgiving-base64 decode" does. A `vc+cose` is the bytes that decoding gives.

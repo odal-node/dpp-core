@@ -81,6 +81,8 @@ from importlib.metadata import version
 
 from pyld import jsonld
 
+from oracle_verdicts import Verdicts
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "target" / "jsonld-oracle" / "corpus.json"
 VENDORED_DIR = ROOT / "crates" / "dpp-tests" / "fixtures" / "jsonld"
@@ -242,9 +244,14 @@ def probe(context_entries):
     return document
 
 
-def controls() -> list[str]:
+def controls(verdicts: Verdicts) -> list[str]:
     """Return the ways the processor failed to reject what it must reject."""
     escaped = []
+
+    def control(what: str, problem: str | None) -> None:
+        problems = [problem] if problem else []
+        verdicts.row("control", what, False, problems)
+        escaped.extend(problems)
 
     redefined = {
         "@context": [
@@ -253,35 +260,43 @@ def controls() -> list[str]:
         ],
         "name": "x",
     }
+    problem = "redefined a protected term without an error, so protected terms are not enforced"
     try:
         expand(redefined)
-        escaped.append(
-            "redefined a protected term without an error, so protected terms are not enforced"
-        )
     except jsonld.JsonLdError as error:
+        problem = None
         if getattr(error, "code", None) != "protected term redefinition":
-            escaped.append(f"failed for another reason than a protected term: {error}")
+            problem = f"failed for another reason than a protected term: {error}"
+    control("a protected term redefined", problem)
 
     undefined = {"@context": {"dpp": "https://example.org/dpp#"}, "undefinedKey": "x"}
     expanded, dropped = expand(undefined)
-    if dropped != 1 or lost_roots(undefined, expanded) != ["/undefinedKey"]:
-        escaped.append("did not report a key with no term as dropped, so drops would go unseen")
+    reported = dropped == 1 and lost_roots(undefined, expanded) == ["/undefinedKey"]
+    problem = "did not report a key with no term as dropped, so drops would go unseen"
+    control("a key with no term", None if reported else problem)
 
+    problem = "served a context that is not vendored, so the oracle could fetch"
     try:
         expand({"@context": "https://example.org/never-vendored", "a": "x"})
-        escaped.append("served a context that is not vendored, so the oracle could fetch")
     except jsonld.JsonLdError:
-        pass
+        problem = None
+    control("a context that is not vendored", problem)
 
     unnamed = {"@context": {"dpp": "https://example.org/dpp#"}, "@id": "a-bare-uuid", "dpp:x": "y"}
     expanded, _ = expand(unnamed)
-    if relative_ids(expanded) != [("/", "a-bare-uuid")]:
-        escaped.append("did not report a relative node identifier, so an unnamed node would go unseen")
+    reported = relative_ids(expanded) == [("/", "a-bare-uuid")]
+    problem = "did not report a relative node identifier, so an unnamed node would go unseen"
+    control("a relative node identifier", None if reported else problem)
 
     return escaped
 
 
 def main() -> int:
+    with Verdicts("pyld", "PyLD", version("pyld")) as verdicts:
+        return judge(verdicts)
+
+
+def judge(verdicts: Verdicts) -> int:
     print(f"PyLD {version('pyld')}, processing mode json-ld-1.1")
 
     failures = check_vendored()
@@ -299,7 +314,7 @@ def main() -> int:
         return 1
     corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
 
-    escaped = controls()
+    escaped = controls(verdicts)
     if escaped:
         for reason in escaped:
             print(f"error: control failed: the processor {reason}", file=sys.stderr)
@@ -331,6 +346,7 @@ def main() -> int:
             except jsonld.JsonLdError as error:
                 problems.append(f"cannot be layered after {base}: {describe(error)}")
         report("context ", label, problems)
+        verdicts.row("document", f"context {label}", True, problems)
         failed += bool(problems)
 
     for entry in corpus["documents"]:
@@ -354,6 +370,7 @@ def main() -> int:
         except jsonld.JsonLdError as error:
             problems.append(describe(error))
         report("document", label, problems)
+        verdicts.row("document", f"document {label}", True, problems)
         failed += bool(problems)
 
     print()

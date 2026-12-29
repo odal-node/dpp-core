@@ -353,6 +353,9 @@ jobs:
         run: |
           bash scripts/ci-guard-check.sh
           bash scripts/ci-guard-check.test.sh
+      # The check itself runs in each `*-oracle.yml`, on what the judge there wrote.
+      - name: The oracles' verdicts are held to their corpus
+        run: bash scripts/oracle-verdicts.test.sh
       - name: Archive means one thing
         run: |
           bash scripts/vocabulary-check.sh

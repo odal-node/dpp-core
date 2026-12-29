@@ -166,11 +166,10 @@ jobs:
 
       # What failed, in a form that can be read without rerunning anything.
       - name: Keep the verdicts
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vc-jose-cose-suite
           path: |
             vc-jose-cose-test-suite/report.json
             vc-jose-cose-test-suite/tests/output
-          retention-days: 7

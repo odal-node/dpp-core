@@ -17,8 +17,8 @@
 //! # What the other implementation checks
 //!
 //! `.github/oracle/sdjwt/credentials.mjs` reads the corpus. For the credential as
-//! issued, it must arrive at the passport that went in, under `passport`, plus the
-//! four claims the issuer adds at the root (`iss`, `vct`, `iat`, `exp`). For the
+//! issued, it must arrive at the passport that went in without its signatures, under
+//! `passport`, plus the four claims the issuer adds at the root (`iss`, `vct`, `iat`, `exp`). For the
 //! presentations built from it, it must agree with this crate. The signature is
 //! checked there with Node's `crypto`, and the `kid` is recomputed from the public
 //! key.
@@ -58,7 +58,7 @@ use chrono::{DateTime, TimeZone, Utc};
 use dpp_crypto::keystore::{KeyEntry, KeyStore};
 use dpp_crypto::sd_jwt::{KeyBinding, KeyBindingPolicy, SdJwt, holder_key_confirmation};
 use dpp_domain::access::ProductGroupAccessPolicy;
-use dpp_domain::{ProductGroup, ProductGroupCatalog};
+use dpp_domain::{PASSPORT_PROOF_FIELDS, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture as fixture_for, schema_for,
     with_restricted_envelope_members, with_restricted_members,
@@ -160,8 +160,8 @@ fn verdict(token: &str, issuer: &Issuer, vct: &str, policy: Option<&KeyBindingPo
 }
 
 /// The claims a credential issued from `passport` must reveal in full: the
-/// passport, under [`PASSPORT_CLAIM`], and the claims the issuer sets: `iss`,
-/// `vct`, `iat`, `exp`, and `cnf` when it names a Holder.
+/// passport without its signatures, under [`PASSPORT_CLAIM`], and the claims the
+/// issuer sets: `iss`, `vct`, `iat`, `exp`, and `cnf` when it names a Holder.
 fn full_disclosure_of(passport: &Value, vct: &str, cnf: Option<Value>) -> Value {
     let mut claims = Map::new();
     claims.insert("iss".to_owned(), json!(ISSUER));
@@ -171,7 +171,11 @@ fn full_disclosure_of(passport: &Value, vct: &str, cnf: Option<Value>) -> Value 
     if let Some(cnf) = cnf {
         claims.insert("cnf".to_owned(), cnf);
     }
-    claims.insert(PASSPORT_CLAIM.to_owned(), passport.clone());
+    let mut passport = passport.clone();
+    if let Some(members) = passport.as_object_mut() {
+        members.retain(|name, _| !PASSPORT_PROOF_FIELDS.contains(&name.as_str()));
+    }
+    claims.insert(PASSPORT_CLAIM.to_owned(), passport);
     Value::Object(claims)
 }
 

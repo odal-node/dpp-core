@@ -48,7 +48,9 @@
  */
 
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { GS1encoder } from "gs1encoder";
+import { keepVerdicts, verdictOf } from "./verdicts.mjs";
 
 const paths =
   process.argv.length > 2
@@ -61,6 +63,7 @@ const legacy = new GS1encoder();
 await legacy.init();
 legacy.permitZeroSuppressedGTINinDLuris = true;
 console.log(`GS1 Barcode Syntax Engine build: ${strict.version}`);
+const verdicts = keepVerdicts("gs1-syntax-engine", "GS1 Barcode Syntax Engine", strict.version);
 
 /** The engine's verdict on one URI, and its reason when it refuses. */
 function judge(engine, uri) {
@@ -77,34 +80,45 @@ const oursDiffers = new Map();
 const engineDiffers = new Map();
 let checked = 0;
 
-for (const path of paths) {
-  const entries = readFileSync(path, "utf8")
+for (const corpus of paths) {
+  const entries = readFileSync(corpus, "utf8")
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => JSON.parse(line));
   if (entries.length === 0) {
-    console.error(`no corpus entries in ${path}`);
+    console.error(`no corpus entries in ${corpus}`);
     process.exit(1);
   }
-  console.log(`corpus: ${entries.length} entries from ${path}`);
+  console.log(`corpus: ${entries.length} entries from ${corpus}`);
 
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     const { uri, accepted } = entry;
     const label = entry.rule ?? entry.note;
     const engine = judge(strict, uri);
     checked += 1;
+    // Two entries can have one URI, so an entry is named by its line in the corpus.
+    const id = `${path.basename(corpus)}:${index + 1} ${uri}`;
+    const fail = (what, detail) => {
+      failures.push({ label, uri, what, detail });
+      verdicts.problem(id, detail ? `${what}: ${detail}` : what);
+    };
+    verdicts.row(
+      "document",
+      id,
+      verdictOf(entry.grammar ?? accepted),
+      verdictOf(engine.accepted),
+      engine.accepted === entry.grammar ? undefined : entry.engineDiffers,
+    );
 
     if (entry.grammar === undefined) {
       // The first corpus: the engine must agree with our parser.
       if (engine.accepted !== accepted) {
-        failures.push({
-          label,
-          uri,
-          what: accepted
+        fail(
+          accepted
             ? "we ACCEPT, GS1 REJECTS — we would emit an invalid link"
             : "we REJECT, GS1 ACCEPTS — we would refuse a conformant partner's link",
-          detail: engine.detail,
-        });
+          engine.detail,
+        );
       }
       continue;
     }
@@ -113,31 +127,22 @@ for (const path of paths) {
     // where a reason says otherwise.
     const expectedOurs = entry.oursDiffers ? !entry.grammar : entry.grammar;
     if (accepted !== expectedOurs) {
-      failures.push({
-        label,
-        uri,
-        what: `the corpus says our parser ${accepted ? "accepts" : "rejects"} this, which is not what its own annotations imply`,
-        detail: "",
-      });
+      fail(`the corpus says our parser ${accepted ? "accepts" : "rejects"} this, which is not what its own annotations imply`, "");
     }
     const expectedEngine = entry.engineDiffers ? !entry.grammar : entry.grammar;
     if (engine.accepted !== expectedEngine) {
-      failures.push({
-        label,
-        uri,
-        what: entry.engineDiffers
+      fail(
+        entry.engineDiffers
           ? `the engine now ${engine.accepted ? "accepts" : "rejects"} this: the recorded difference ("${entry.engineDiffers}") no longer holds`
           : `the grammar says ${entry.grammar ? "valid" : "invalid"} and the engine ${engine.accepted ? "accepts" : "rejects"} it, with no difference recorded`,
-        detail: engine.detail,
-      });
+        engine.detail,
+      );
     }
     if (entry.legacy && !judge(legacy, uri).accepted) {
-      failures.push({
-        label,
-        uri,
-        what: "the engine's legacy mode for zero-suppressed GTINs refuses a form this reader accepts as legacy",
-        detail: judge(legacy, uri).detail,
-      });
+      fail(
+        "the engine's legacy mode for zero-suppressed GTINs refuses a form this reader accepts as legacy",
+        judge(legacy, uri).detail,
+      );
     }
     if (entry.oursDiffers) oursDiffers.set(entry.oursDiffers, (oursDiffers.get(entry.oursDiffers) ?? 0) + 1);
     if (entry.engineDiffers) engineDiffers.set(entry.engineDiffers, (engineDiffers.get(entry.engineDiffers) ?? 0) + 1);
