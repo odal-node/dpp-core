@@ -1,7 +1,7 @@
 # dpp-core fuzz targets
 
 libFuzzer targets for byte-level robustness checks. They need **nightly Rust on Linux**
-(libFuzzer does not support Windows), so they run in the nightly CI job rather than in
+(libFuzzer does not support Windows), so they run in CI jobs of their own rather than in
 `just check`.
 
 ## Targets
@@ -39,8 +39,13 @@ the property it checks; parser targets must refuse malformed input without panic
 | `did_webvh_log` | `DidWebvhHistory::read` and its `resolve_verification_key`, on a DID, a token and a log split at the first two line breaks | A maker's signed history, fetched or copied into a file with a passport |
 
 Every `[[bin]]` in `Cargo.toml` is also listed in the matrix in
-`.github/workflows/fuzz.yml`, which is the only place the targets run.
+`.github/workflows/fuzz.yml`, which is the only place the targets are fuzzed.
 `crates/dpp-tests/tests/fuzz_targets_in_ci.rs` fails when the two lists differ.
+
+A pull request that touches what a target is built from also builds every target and runs
+it once over its seeds, without fuzzing (`.github/workflows/fuzz-seeds.yml`). A rule is
+held there only where a seed reaches it, so a target that learns a new rule gets a seed
+for it.
 
 ## Run locally (Linux)
 
