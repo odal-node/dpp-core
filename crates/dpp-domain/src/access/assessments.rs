@@ -17,7 +17,7 @@ use crate::disclosure::{Audience, Disclosure};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::filter::PERSONAL_DATA;
-use super::passport_view::{may_see_members_meant, members_meant};
+use super::passport_view::ProductData;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
@@ -88,7 +88,7 @@ fn field_of(note: &Value) -> Vec<String> {
     steps
 }
 
-/// Whether `audience` may see the field that `steps` lead to in `payload`, the product data the
+/// Whether `audience` may see the field that `steps` lead to in `data`, the product data the
 /// note was written about. A note about no single field has no steps, and everybody may see it.
 ///
 /// This is the walk the filter makes, on the way to one field: every key has to be visible, a
@@ -97,19 +97,19 @@ fn field_of(note: &Value) -> Vec<String> {
 pub(super) fn may_see_noted_field(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
-    payload: &Value,
+    data: &ProductData<'_>,
     steps: &[String],
 ) -> bool {
     let mut keys = vec![PRODUCT_GROUP_DATA];
     if !steps.is_empty()
         && !(audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
-            && may_see_members_meant(policy, audience, payload, &steps.join(".")))
+            && data.may_see_members_meant(policy, audience, &steps.join(".")))
     {
         return false;
     }
     let names: Vec<_> = steps.iter().map(|step| name_for_rules(step)).collect();
     let mut position: Vec<Option<&str>> = Vec::new();
-    let mut here = Some(payload);
+    let mut here = Some(data.value);
     for (step, name) in steps.iter().zip(&names) {
         if here.is_some_and(|value| policy.is_language_map(&position, value)) {
             return true;
@@ -145,7 +145,7 @@ pub(super) fn may_see_noted_field(
 /// [`redact_passport`](super::redact_passport) does the same for one audience.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
-    let payload = document.get(PRODUCT_GROUP_DATA).unwrap_or(&Value::Null);
+    let data = ProductData::new(document.get(PRODUCT_GROUP_DATA).unwrap_or(&Value::Null));
     let mut document = document.clone();
     if let Some(members) = document.as_object_mut() {
         for proof in PASSPORT_PROOF_FIELDS {
@@ -153,11 +153,12 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
         }
         if let Some(Value::Object(statements)) = members.get_mut(PERSONAL_DATA) {
             statements.retain(|field, _| {
-                members_meant(payload, field).all(|key| policy.accounts_for(key))
+                data.members_meant(field)
+                    .all(|key| policy.accounts_for(key))
             });
         }
-        if let Some(Value::Object(data)) = members.get_mut(PRODUCT_GROUP_DATA) {
-            data.retain(|key, _| policy.accounts_for(key));
+        if let Some(Value::Object(payload)) = members.get_mut(PRODUCT_GROUP_DATA) {
+            payload.retain(|key, _| policy.accounts_for(key));
         }
     }
     drop_input_hashes(&mut document, Audience::Public);
@@ -170,7 +171,7 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
         ]
         .into_iter()
         .filter(|audience| audience.may_see(class))
-        .all(|audience| may_see_noted_field(policy, audience, payload, steps))
+        .all(|audience| may_see_noted_field(policy, audience, &data, steps))
     });
     document
 }

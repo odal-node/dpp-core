@@ -330,6 +330,40 @@ fn a_hostile_name_costs_neither_time_nor_memory() {
     assert!(!decision.filtered_data.to_string().contains("secret"));
 }
 
+/// Nor do thousands of keys with a dot beside as many paths, or one path of nothing but dots. Every
+/// path held against every key takes longer here than all other tests of this module.
+#[test]
+fn hostile_paths_are_not_held_against_every_key() {
+    let policy = policy_with("secret", Disclosure::Restricted);
+    let dots = ".".repeat(100_000);
+    let many = |name: &str| -> Vec<String> { (0..10_000).map(|n| format!("{name}.{n}")).collect() };
+    let data = many("a").into_iter().chain([dots.clone()]);
+    let fields: Vec<_> = [many("b"), vec![format!("{dots}.b")]].concat();
+    let document = json!({
+        "productGroupData": data.map(|key| (key, json!(0))).collect::<serde_json::Map<_, _>>(),
+        "personalData": fields.iter().map(|f| (f.clone(), json!({}))).collect::<serde_json::Map<_, _>>(),
+        "complianceResult": {
+            "warnings": fields.iter().map(|field| json!({ "field": format!("/{field}") })).collect::<Vec<_>>(),
+        },
+    });
+    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    let text = without_revealing_details(&document, &policy);
+    for kept in [&view, &text] {
+        // What is said about a member that is not there stays, and the member of dots is left out.
+        assert_eq!(kept["productGroupData"], json!({}));
+        assert_eq!(
+            kept["personalData"].as_object().map(|s| s.len()),
+            Some(10_000)
+        );
+        assert_eq!(
+            kept["complianceResult"]["warnings"]
+                .as_array()
+                .map(Vec::len),
+            Some(10_000)
+        );
+    }
+}
+
 /// What does not count in a name is skipped once, and not again for every rule and every field
 /// below it.
 #[test]

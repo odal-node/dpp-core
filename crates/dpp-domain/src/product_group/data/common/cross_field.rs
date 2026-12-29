@@ -64,7 +64,9 @@ pub(in crate::product_group) fn link_or_text_error(
 /// `Step 1: remove the lid` and in `Lid: four screws` the colon ends words.
 ///
 /// The scheme is read as a browser reads it: without the spaces and control characters before it,
-/// and without the tabs and line breaks in it. A script also runs with a space after the colon.
+/// and without the tabs and line breaks in it. A script also runs with white space after the colon,
+/// and it runs in the page that offers it. What any other scheme opens, an `https` link can open
+/// as well, so with white space after its colon it stays a text, as `Repairs:` above a list is.
 fn reads_as_an_address(text: &str) -> bool {
     let mut rest = text.trim_start_matches(|c: char| c <= ' ').chars();
     let mut scheme = String::new();

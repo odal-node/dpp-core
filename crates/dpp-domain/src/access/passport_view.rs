@@ -14,6 +14,8 @@
 //! Redaction is the access layer's job. Putting it here lets it use the one
 //! filter, and the ladder now enforces that rather than merely suggesting it.
 
+use std::collections::BTreeSet;
+
 use crate::disclosure::Audience;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
@@ -147,59 +149,79 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
     // Rule 5. Without a policy nobody can say who may see a field, so only a note
     // about no single field is left.
     drop_input_hashes(&mut view, audience);
+    let data = ProductData::new(&value["productGroupData"]);
     retain_notes(&mut view, |_, steps| {
         steps.is_empty()
-            || resolved.as_ref().is_some_and(|policy| {
-                may_see_noted_field(policy, audience, &value["productGroupData"], steps)
-            })
+            || resolved
+                .as_ref()
+                .is_some_and(|policy| may_see_noted_field(policy, audience, &data, steps))
     });
 
     PassportView(view)
 }
 
-/// The members at the top of `payload`, the product data, that the dotted path `field` may be
-/// about. A key can hold a dot itself, so `a.b` is about a member of that name as well as about
-/// `b` in the member `a`.
-pub(super) fn members_meant<'a>(
-    payload: &'a serde_json::Value,
-    field: &'a str,
-) -> impl Iterator<Item = &'a str> {
-    let members = payload.as_object().into_iter().flatten();
-    members.map(|(key, _)| key.as_str()).filter(move |key| {
-        field
-            .strip_prefix(*key)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-    })
-}
-
-/// Whether a view for `audience` holds every member of `payload` that `field` may be about.
+/// A passport's product data, to ask what a dotted path in the document is about.
 ///
-/// A member that is not there counts as held: a finished view says nothing about what was left
-/// out of it, and has to stay as it was signed.
-pub(super) fn may_see_members_meant(
-    policy: &ProductGroupAccessPolicy,
-    audience: Audience,
-    payload: &serde_json::Value,
-    field: &str,
-) -> bool {
-    members_meant(payload, field).all(|key| {
-        let path = ["productGroupData", &*name_for_rules(key)];
-        policy.accounts_for(key)
-            && audience.may_see(policy.disclosure_for_names(&path, DocumentScope::ProductGroupData))
-    })
+/// A key can hold a dot itself, so `a.b` may be about a member of that name as well as about `b` in
+/// the member `a`. Where it may be about both, the stricter of the two decides.
+pub(super) struct ProductData<'a> {
+    pub(super) value: &'a serde_json::Value,
+    /// The lengths of the keys that hold a dot. A path is looked up at these alone, because a
+    /// hostile document can hold a path and a key for each of thousands of dots.
+    dotted: BTreeSet<usize>,
 }
 
-/// Whether `audience` may see the field of `payload` at the dotted path `field`:
+impl<'a> ProductData<'a> {
+    pub(super) fn new(value: &'a serde_json::Value) -> Self {
+        let keys = value.as_object().into_iter().flat_map(|data| data.keys());
+        Self {
+            value,
+            dotted: keys
+                .filter(|key| key.contains('.'))
+                .map(String::len)
+                .collect(),
+        }
+    }
+
+    /// The members at the top that `path` may be about.
+    pub(super) fn members_meant(&self, path: &str) -> impl Iterator<Item = &str> {
+        let first = path.find('.').unwrap_or(path.len());
+        std::iter::once(first)
+            .chain(self.dotted.range(..=path.len()).copied())
+            .filter(|end| matches!(path.as_bytes().get(*end), None | Some(b'.')))
+            .filter_map(|end| self.value.as_object()?.get_key_value(path.get(..end)?))
+            .map(|(key, _)| key.as_str())
+    }
+
+    /// Whether a view for `audience` holds every member that `path` may be about.
+    ///
+    /// A member that is not there counts as held: a finished view says nothing about what was left
+    /// out of it, and has to stay as it was signed.
+    pub(super) fn may_see_members_meant(
+        &self,
+        policy: &ProductGroupAccessPolicy,
+        audience: Audience,
+        path: &str,
+    ) -> bool {
+        self.members_meant(path).all(|key| {
+            let names = ["productGroupData", &*name_for_rules(key)];
+            let class = policy.disclosure_for_names(&names, DocumentScope::ProductGroupData);
+            policy.accounts_for(key) && audience.may_see(class)
+        })
+    }
+}
+
+/// Whether `audience` may see the field of `data` at the dotted path `field`:
 /// every key on the way to it must be visible, and the filter makes that same walk.
 /// A personal-data statement about a field is visible only when the field is. Shared
 /// with [`filter_by_audience`], so the two cannot disagree.
 pub(super) fn may_see_payload_field(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
-    payload: &serde_json::Value,
+    data: &ProductData<'_>,
     field: &str,
 ) -> bool {
-    if !may_see_members_meant(policy, audience, payload, field) {
+    if !data.may_see_members_meant(policy, audience, field) {
         return false;
     }
     let names: Vec<_> = std::iter::once("productGroupData")
@@ -231,10 +253,11 @@ fn visible_statements(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
 ) -> Option<serde_json::Value> {
+    let data = ProductData::new(payload);
     let visible: serde_json::Map<String, serde_json::Value> = passport
         .personal_data
         .iter()
-        .filter(|(field, _)| may_see_payload_field(policy, audience, payload, field))
+        .filter(|(field, _)| may_see_payload_field(policy, audience, &data, field))
         .filter_map(|(field, statement)| {
             serde_json::to_value(statement)
                 .ok()
