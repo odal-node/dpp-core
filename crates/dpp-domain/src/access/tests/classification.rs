@@ -25,11 +25,8 @@ use super::super::policy::ProductGroupAccessPolicy;
 /// the gap visible in the same diff; this test makes it fail the build.
 ///
 /// **A misspelt class is checked too, not just a missing one.**
-/// `ProductGroupAccessPolicy::from_schema` matches the four known tokens and drops
-/// anything else, so `"restrcted"` produces no map entry and the field falls to
-/// `default_disclosure` — `Public`. A typo in one character therefore publishes
-/// a restricted field, and asserting only that *some* string is present would
-/// not catch it.
+/// `ProductGroupAccessPolicy::from_schema` refuses a schema with one, so the product group
+/// would have no policy and show no product data. This names the property.
 ///
 /// **Depth is the part this used to miss.** It walked `schema["properties"]`
 /// and stopped, so 184 properties nested inside objects, array `items` and
@@ -52,7 +49,7 @@ fn every_property_declares_a_valid_disclosure_class() {
 }
 
 /// The four tokens `ProductGroupAccessPolicy::from_schema` recognises. Anything else
-/// is dropped by that constructor and falls through to the public default.
+/// makes that constructor refuse the schema.
 const VALID_DISCLOSURE_TOKENS: [&str; 4] = ["public", "restricted", "conformity", "individual"];
 
 /// Every property in `schema`, at any depth, that declares no usable class.

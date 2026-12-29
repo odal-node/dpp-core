@@ -388,3 +388,36 @@ fn a_newer_version_read_in_full_can_be_saved() {
         .check_nothing_left_out()
         .expect("nothing was lost");
 }
+
+/// The list is a help for whoever reads the refusal, and a hostile document must not make it many
+/// times its own size.
+#[test]
+fn a_hostile_document_does_not_make_the_list_grow_without_end() {
+    let mut doc = newer_battery();
+    for n in 0..1_000 {
+        doc[format!("future{n:04}")] = 1.into();
+    }
+    let named = left_out(doc.clone());
+    assert_eq!(named.len(), 100);
+    assert_eq!(named.first().map(String::as_str), Some("/future0000"));
+
+    // One long name above many unknown keys.
+    let mut statement = json!({"held": "nothing"});
+    for n in 0..5_000 {
+        statement[format!("k{n}")] = "".into();
+    }
+    let mut doc = newer_battery();
+    doc["personalData"] = json!({ "n".repeat(50_000): statement });
+    let passport = read(doc);
+    let text: usize = passport.left_out.pointers().iter().map(String::len).sum();
+    assert!((1..=64 * 1024 + 50_100).contains(&text), "{text}");
+    assert!(matches!(
+        passport.check_nothing_left_out(),
+        Err(DppError::LeftOut { .. })
+    ));
+
+    // One name longer than the whole list may be is still named.
+    let mut doc = newer_battery();
+    doc["n".repeat(100_000)] = 1.into();
+    assert_eq!(left_out(doc).len(), 1);
+}

@@ -18,7 +18,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use dpp_crypto::keystore::KeyStore;
 use dpp_crypto::sd_jwt::SdJwt;
 use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy};
-use dpp_domain::{ProductGroup, ProductGroupCatalog};
+use dpp_domain::{PASSPORT_PROOF_FIELDS, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture, schema_for, with_restricted_envelope_members,
     with_restricted_members,
@@ -224,13 +224,17 @@ fn some_group_carries_an_sd_array_below_the_root() {
     let _ = std::fs::remove_file(path);
 }
 
-/// Decoys read back as nothing: every credential gives back the passport it was made from.
+/// Decoys read back as nothing: every credential gives back the passport it was made from, all
+/// but its signatures, which no credential carries.
 #[test]
 fn a_credential_padded_to_its_schema_reads_back_to_the_passport() {
     let (store, path) = store();
     for (key, version) in versions() {
         for carry in [true, false] {
-            let issued = issue_for(&store, &key, &version, carry);
+            let mut issued = issue_for(&store, &key, &version, carry);
+            if let Some(members) = issued.passport.as_object_mut() {
+                members.retain(|name, _| !PASSPORT_PROOF_FIELDS.contains(&name.as_str()));
+            }
             let read = issued
                 .credential
                 .disclosed_payload()
