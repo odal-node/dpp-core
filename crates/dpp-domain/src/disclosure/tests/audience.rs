@@ -20,6 +20,23 @@ fn legitimate_interest_does_not_see_conformity_evidence() {
     assert!(Audience::Authority.may_see(Disclosure::Conformity));
 }
 
+/// A lookup asks in the order a map hands out its rules, which is another one each time.
+#[test]
+fn the_more_restrictive_class_does_not_depend_on_who_is_asked() {
+    let classes = [
+        Disclosure::Public,
+        Disclosure::Restricted,
+        Disclosure::Conformity,
+        Disclosure::Individual,
+    ];
+    for a in classes {
+        for b in classes {
+            assert_eq!(a.most_restrictive(b), b.most_restrictive(a), "{a:?} {b:?}");
+        }
+        assert_eq!(a.most_restrictive(a), a);
+    }
+}
+
 /// The key names the *data*, not the asker. This is the property that lets a
 /// stored signature survive ESPR naming a different actor taxonomy, so it is
 /// asserted literally rather than round-tripped.
