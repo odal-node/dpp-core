@@ -1,6 +1,7 @@
 //! Tests of the `did_webvh` module.
 
 mod common;
+mod cost;
 mod identifier;
 mod interop;
 mod keys;

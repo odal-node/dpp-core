@@ -1,5 +1,6 @@
 //! Tests of the `access` module.
 
+mod assessments;
 mod audience;
 mod classification;
 mod common;

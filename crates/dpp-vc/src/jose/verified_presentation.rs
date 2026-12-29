@@ -60,6 +60,16 @@ impl VerifiedPresentation {
     /// envelope that fails fails the whole call, so a presentation with one bad credential
     /// is refused as a whole.
     ///
+    /// # Compare the issuer with the key
+    ///
+    /// **Nothing here checks that the key belongs to the issuer the credential names.**
+    /// `issuer_key` is told the envelope's `kid`, which its signer chose, and not the `issuer`. A
+    /// credential that names a ministry and is signed by a stranger verifies under the stranger's
+    /// key. So hold the `issuer` of each credential this returns to the owner of the key you gave
+    /// for it, and refuse the credential when the two differ.
+    ///
+    /// # What is applied to each
+    ///
     /// `options` and `binding` are those of [`UnverifiedEnvelope::verify`], applied to every
     /// envelope: each credential's `aud` must name the audience, each `vc+sd-jwt` is held to
     /// `binding`, and where binding is required a `vc+jwt`, which cannot carry a Key Binding
