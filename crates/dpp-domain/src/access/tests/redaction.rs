@@ -257,6 +257,64 @@ fn a_field_nobody_classified_is_in_no_view() {
     assert_eq!(view.filtered_data, document);
 }
 
+/// A key can hold a dot itself. What is said about it goes with it, whether nobody classified it
+/// or a rule names it, and what is said about its neighbours stays.
+#[test]
+fn what_is_said_about_a_key_with_a_dot_goes_with_it() {
+    let schema = json!({ "properties": {
+        "serialNumber": { "x-disclosure": "restricted" },
+        "supplier": { "x-disclosure": "public" },
+    }});
+    let policy =
+        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string()).expect("a policy");
+    let statement = json!({ "held": "nothing" });
+    let note = |field: &str| json!({ "code": "a", "field": field, "message": "secret" });
+    let document = |fields: &[&str], notes: &[&str], data: serde_json::Value| {
+        let about = fields.iter().map(|f| ((*f).to_owned(), statement.clone()));
+        json!({
+            "productGroupData": data,
+            "personalData": about.collect::<serde_json::Map<_, _>>(),
+            "complianceResult": {
+                "warnings": notes.iter().map(|field| note(field)).collect::<Vec<_>>(),
+            },
+        })
+    };
+    let kept = ["supplier", "supplier.name", "unknownish", "absent.name"];
+    let whole = document(
+        &[
+            &kept[..],
+            &["unknown.name", "unknown.name.first", "serial.number"],
+        ]
+        .concat(),
+        &[
+            &kept[..],
+            &[
+                "/unknown.name",
+                "/productGroupData/unknown.name",
+                "unknown.name",
+                "/unknown.name/first",
+            ],
+            &["/serial.number", "serial.number"],
+        ]
+        .concat(),
+        json!({ "supplier": { "name": "s" }, "unknown.name": { "first": "secret" }, "serial.number": "secret" }),
+    );
+    let view = document(&kept, &kept, json!({ "supplier": { "name": "s" } }));
+
+    let public = filter_by_audience(&whole, &policy, Audience::Public).filtered_data;
+    assert_eq!(public, view);
+    // A finished view stays as it was signed.
+    let again = filter_by_audience(&view, &policy, Audience::Public).filtered_data;
+    assert_eq!(again, view);
+
+    // The text for every reader keeps a classified field, and so what is stated about it.
+    let text = without_revealing_details(&whole, &policy);
+    let mut stated = view["personalData"].clone();
+    stated["serial.number"] = statement.clone();
+    assert_eq!(text["personalData"], stated);
+    assert_eq!(text["complianceResult"], view["complianceResult"]);
+}
+
 /// One long name above many hidden fields would be repeated in the report for each of them, and
 /// one made of signs compared again for each of them and every rule, which takes minutes here.
 #[test]
@@ -270,6 +328,40 @@ fn a_hostile_name_costs_neither_time_nor_memory() {
     assert!((900_000..=1 << 20).contains(&reported), "{reported}");
     // Nothing is shown because it was not reported.
     assert!(!decision.filtered_data.to_string().contains("secret"));
+}
+
+/// Nor do thousands of keys with a dot beside as many paths, or one path of nothing but dots. Every
+/// path held against every key takes longer here than all other tests of this module.
+#[test]
+fn hostile_paths_are_not_held_against_every_key() {
+    let policy = policy_with("secret", Disclosure::Restricted);
+    let dots = ".".repeat(100_000);
+    let many = |name: &str| -> Vec<String> { (0..10_000).map(|n| format!("{name}.{n}")).collect() };
+    let data = many("a").into_iter().chain([dots.clone()]);
+    let fields: Vec<_> = [many("b"), vec![format!("{dots}.b")]].concat();
+    let document = json!({
+        "productGroupData": data.map(|key| (key, json!(0))).collect::<serde_json::Map<_, _>>(),
+        "personalData": fields.iter().map(|f| (f.clone(), json!({}))).collect::<serde_json::Map<_, _>>(),
+        "complianceResult": {
+            "warnings": fields.iter().map(|field| json!({ "field": format!("/{field}") })).collect::<Vec<_>>(),
+        },
+    });
+    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    let text = without_revealing_details(&document, &policy);
+    for kept in [&view, &text] {
+        // What is said about a member that is not there stays, and the member of dots is left out.
+        assert_eq!(kept["productGroupData"], json!({}));
+        assert_eq!(
+            kept["personalData"].as_object().map(|s| s.len()),
+            Some(10_000)
+        );
+        assert_eq!(
+            kept["complianceResult"]["warnings"]
+                .as_array()
+                .map(Vec::len),
+            Some(10_000)
+        );
+    }
 }
 
 /// What does not count in a name is skipped once, and not again for every rule and every field

@@ -23,6 +23,8 @@ pub enum TransferError {
     },
     /// A step was asked of the pending transfer, and the chain has none pending.
     NoPendingTransfer,
+    /// The chain already holds a record with this `transfer_id`.
+    RepeatedTransfer { transfer_id: Uuid },
     /// A chain read from storage breaks the chain's invariant.
     ///
     /// `index` and `transfer_id` locate the record that breaks it, and `reason`
@@ -55,6 +57,9 @@ impl std::fmt::Display for TransferError {
             }
             TransferError::NoPendingTransfer => {
                 write!(f, "no transfer is pending for this passport")
+            }
+            TransferError::RepeatedTransfer { transfer_id } => {
+                write!(f, "the chain already holds transfer {transfer_id}")
             }
             TransferError::InvalidChain {
                 passport_id,

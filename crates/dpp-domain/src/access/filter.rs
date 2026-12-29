@@ -4,7 +4,7 @@ use crate::Audience;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
-use super::passport_view::{is_about_a_field_left_out, may_see_payload_field};
+use super::passport_view::{ProductData, may_see_payload_field};
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 /// The result of a policy evaluation.
@@ -105,8 +105,9 @@ pub fn filter_by_audience_in_scope(
     let mut filtered_data = walk.filter(data, payload_from);
     if root_scope == DocumentScope::Envelope && walk.withheld_payload {
         drop_input_hashes(&mut filtered_data, audience);
+        let data = ProductData::new(&data[PRODUCT_GROUP_DATA]);
         retain_notes(&mut filtered_data, |_, steps| {
-            may_see_noted_field(policy, audience, &data[PRODUCT_GROUP_DATA], steps)
+            may_see_noted_field(policy, audience, &data, steps)
         });
     }
     PolicyDecision {
@@ -134,13 +135,11 @@ fn visible_personal_data(
     let Some(statements) = statements.as_object() else {
         return statements.clone();
     };
+    let data = ProductData::new(payload);
     serde_json::Value::Object(
         statements
             .iter()
-            .filter(|(field, _)| {
-                may_see_payload_field(policy, audience, field)
-                    && !is_about_a_field_left_out(policy, payload, field)
-            })
+            .filter(|(field, _)| may_see_payload_field(policy, audience, &data, field))
             .map(|(field, statement)| (field.clone(), statement.clone()))
             .collect(),
     )

@@ -21,13 +21,24 @@ fn a_class_that_cannot_be_read_refuses_the_schema() {
         json!(null),
         json!(["restricted"]),
     ] {
+        // `known` has a class, because a schema without any is refused for that.
+        let known = json!({ "type": "string", "x-disclosure": "public" });
         let property = json!({ "type": "string", "x-disclosure": class });
-        for schema in [
-            json!({ "properties": { "supplier": property } }),
-            json!({ "properties": { "supplier": { "type": "array", "items": property } } }),
-            json!({ "properties": { "supplier": { "properties": { "name": property } } } }),
-            json!({ "properties": {}, "definitions": { "party": property } }),
+        let inside = json!({ "name": property });
+        for (supplier, definitions) in [
+            (property.clone(), json!({})),
+            (json!({ "type": "array", "items": property }), json!({})),
+            (json!({ "properties": inside }), json!({})),
+            (
+                json!({ "x-disclosure": "public", "properties": inside }),
+                json!({}),
+            ),
+            (known.clone(), json!({ "party": property })),
         ] {
+            let schema = json!({
+                "properties": { "known": known, "supplier": supplier },
+                "definitions": definitions,
+            });
             let read = ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string());
             assert!(read.is_none(), "{schema}");
         }
