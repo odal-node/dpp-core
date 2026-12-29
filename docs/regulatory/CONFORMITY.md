@@ -315,8 +315,8 @@ of what it runs: formatting, lints and tests for the workspace and the product g
 doctests, the doc build, the lockfile check and `cargo audit`. It is not repeated step by
 step here, because the four-step copy this section used to carry had fallen behind it.
 GitHub Actions (`.github/workflows/`) covers the same ground in separate jobs and adds what
-`check` cannot: the Wasm cross-compiles, the orphaned-tests guard, and the GS1, AAS and JAdES
-oracle suites in their own workflows.
+`check` cannot: the Wasm cross-compiles, the orphaned-tests guard, and the oracle suites, which
+judge the output with other people's software, each in a workflow named `*-oracle.yml` or `*-suite.yml`.
 
 ## Known gaps
 

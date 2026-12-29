@@ -28,6 +28,9 @@ Checked in CI against independent implementations of the standards it follows:
 [![JAdES (EU DSS)](https://img.shields.io/github/actions/workflow/status/odal-node/dpp-core/jades-oracle.yml?branch=main&label=JAdES%20%28EU%20DSS%29)](https://github.com/odal-node/dpp-core/actions/workflows/jades-oracle.yml)
 [![AAS (IDTA)](https://img.shields.io/github/actions/workflow/status/odal-node/dpp-core/aas-oracle.yml?branch=main&label=AAS%20%28IDTA%29)](https://github.com/odal-node/dpp-core/actions/workflows/aas-oracle.yml)
 
+The [credits](https://github.com/odal-node/.github/blob/main/CREDITS.md) name the people and
+projects behind these checks, and those whose schemas and test vectors this repository copies.
+
 > [!NOTE]
 > **Status: alpha, pre-production.** Published on crates.io and tested in CI, but not
 > yet used in production. Before 1.0, a minor version may change public APIs; every

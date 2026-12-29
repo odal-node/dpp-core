@@ -53,6 +53,11 @@ plugin gate self-test, the doc build, the lockfile check, `cargo audit` and `car
 same steps as separate jobs and adds the Wasm cross-compiles and the oracle suites, so
 `just ci` is the closer match before a push. A pull request is not merged unless CI passes.
 
+Each oracle workflow keeps what its judge said about every document, with the judge's version,
+the commit and the corpus, as an artifact of the run. `scripts/oracle-verdicts.sh` describes the
+form, and refuses a run that judged fewer documents than the corpus holds. GitHub deletes an
+artifact after 90 days, so download the ones a release refers to.
+
 Individual steps:
 
 | Command | What it does |
