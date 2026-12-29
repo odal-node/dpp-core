@@ -27,6 +27,7 @@ fn policy_with_product_group_data_property() -> ProductGroupAccessPolicy {
             "properties": {
                 "productGroupData": {
                     "type": "object",
+                    "x-disclosure": "public",
                     "properties": {
                         "container": {
                             "type": "object",

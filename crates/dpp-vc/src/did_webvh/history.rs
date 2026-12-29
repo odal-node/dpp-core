@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::entry::{Entry, key_hash, version_id};
 use super::identifier::scid;
 use super::parameters::Parameters;
-use super::proof;
+use super::proof::{self, EntryHash};
 use super::witness::Duties;
 use super::{DidWebvhError, DidWebvhVersion, LogEntryError};
 
@@ -46,7 +46,8 @@ impl DidWebvhHistory {
     /// old address as well as under the new one.
     ///
     /// `now` is a parameter and not a call to the clock, so a caller decides whose time
-    /// counts. Bound the size of `log` before you call this: the work grows with it.
+    /// counts. Bound the size of `log` before you call this: the work grows with it, at
+    /// about the same rate whatever the log is made of.
     ///
     /// # Errors
     ///
@@ -62,7 +63,8 @@ impl DidWebvhHistory {
     /// `witness_file` is the content of `did-witness.json`, which is at
     /// [`did_webvh_witness_url`](super::did_webvh_witness_url). Every entry that has
     /// witnesses needs the proofs of as many as the log asks for, each for that entry or for
-    /// a later one. A log without witnesses is read as if there were no file.
+    /// a later one. A log without witnesses is read as if there were no file. Bound the size of
+    /// the file as you do that of the log.
     ///
     /// The maker names the witnesses, and can name keys of their own. So this says that the
     /// log keeps its own rule, and not that anybody independent watched it.
@@ -114,9 +116,9 @@ impl DidWebvhHistory {
             }
             // What breaks this rule once cannot be changed here, so nothing more is collected.
             if has_single_use_keys {
-                let is_new = match after.update_keys.as_slice() {
-                    [key] => was_announced && spent.insert(key_hash(key)),
-                    keys => keys.is_empty() && after.next_key_hashes.is_empty(),
+                let is_new = match after.update_keys.single() {
+                    Some(key) => was_announced && spent.insert(key_hash(key)),
+                    None => after.update_keys.is_empty() && after.next_key_hashes.is_empty(),
                 };
                 let mut next = after.next_key_hashes.iter();
                 has_single_use_keys = is_new && !next.any(|hash| spent.contains(hash));
@@ -291,8 +293,9 @@ fn check(
     if entry.proofs.is_empty() {
         return Err(LogEntryError::Proof);
     }
+    let hash = EntryHash::of(&entry.unsigned).ok_or(LogEntryError::Proof)?;
     for proof in &entry.proofs {
-        proof::check(proof, &entry.unsigned, authorized)?;
+        proof::check(proof, &hash, authorized.as_set())?;
     }
     Ok(settings)
 }

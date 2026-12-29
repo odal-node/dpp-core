@@ -1,6 +1,7 @@
 //! Tests of the `sd_jwt_vc` module.
 
 mod algorithm;
+mod assessments;
 mod claim_path;
 mod common;
 mod expiry;

@@ -9,7 +9,8 @@ use std::rc::Rc;
 use dpp_crypto::jws::{KeyAlgorithm, PublicKey};
 use serde_json::{Map, Value};
 
-use super::{DidWebvhError, DidWebvhVersion, LogEntryError, proof};
+use super::proof::{self, EntryHash};
+use super::{DidWebvhError, DidWebvhVersion, LogEntryError};
 
 /// Who approves changes, and how many of them have to.
 pub(super) struct Witnesses {
@@ -89,7 +90,7 @@ impl Duties {
             return refused(first.first, LogEntryError::Witnesses);
         };
         let keys = self.0.iter().flat_map(|duty| &duty.witnesses.keys);
-        let keys: Vec<String> = keys.collect::<BTreeSet<_>>().into_iter().cloned().collect();
+        let keys: BTreeSet<String> = keys.cloned().collect();
         let approved = approvals(file, versions, &keys)?;
         for duty in &self.0 {
             let witnesses = &duty.witnesses;
@@ -108,13 +109,13 @@ impl Duties {
 
 /// The last entry each of `keys` approved, by its number.
 ///
-/// Each proof is verified once, so the work grows with the file and not with the log times
-/// the file. One for a version that is not in this log is evidence of nothing in it: a
+/// Each proof is verified once and its key looked up, so the work grows with the file and
+/// not with the log times the file. One for a version that is not in this log is evidence of nothing in it: a
 /// witness of two DIDs signs for both with the same key.
 fn approvals<'a>(
     file: &str,
     versions: &[DidWebvhVersion],
-    keys: &'a [String],
+    keys: &'a BTreeSet<String>,
 ) -> Result<BTreeMap<&'a str, usize>, DidWebvhError> {
     let Ok(Value::Array(items)) = serde_json::from_str(file) else {
         return Err(DidWebvhError::WitnessFile);
@@ -133,6 +134,9 @@ fn approvals<'a>(
             continue;
         };
         let signed = Map::from_iter([("versionId".to_owned(), Value::from(id))]);
+        let Some(signed) = EntryHash::of(&signed) else {
+            continue;
+        };
         for key in proofs
             .iter()
             .filter_map(|proof| proof::check(proof, &signed, keys).ok())

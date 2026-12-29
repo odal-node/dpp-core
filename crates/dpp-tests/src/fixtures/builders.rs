@@ -295,9 +295,9 @@ fn parent_kinds<'a>(schema: &serde_json::Value, parents: &[&'a str]) -> Vec<(&'a
 /// fixture lacks is made as the schema types it, so a member of an array's elements sits
 /// in an array of one object, as a passport carries it.
 ///
-/// With `carry` every such member is there. Without it the objects that would hold them
-/// are there with one member of no class instead, so the two shapes differ in nothing
-/// but what is hidden. Credentials issued from both show whether an issuer's output
+/// With `carry` every such member is there. Without it the objects below the top that would
+/// hold them are there with one member of no class instead, so the two shapes differ in
+/// nothing but what is hidden. At the top no view shows a member without a class. Credentials issued from both show whether an issuer's output
 /// depends on how many restricted members a passport happens to carry.
 ///
 /// A member already in `data` is kept as it is.
@@ -318,7 +318,9 @@ pub fn with_restricted_members(
         let mut segments: Vec<&str> = key.split('.').collect();
         let leaf = segments.pop().expect("a key has a leaf");
         let parents = parent_kinds(schema, &segments);
-        place_member(&mut data, &parents, leaf, carry);
+        if carry || !parents.is_empty() {
+            place_member(&mut data, &parents, leaf, carry);
+        }
     }
     data
 }

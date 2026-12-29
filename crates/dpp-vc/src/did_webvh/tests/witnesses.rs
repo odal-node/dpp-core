@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use super::super::proof::ENTRIES_HASHED;
 use super::super::{
     DidWebvhError, DidWebvhHistory, DidWebvhLog, DidWebvhWriteError, LogEntryError,
 };
@@ -70,6 +71,23 @@ fn a_log_with_enough_approvals_is_read_and_one_without_is_not() {
         &[("w1", 1), ("w2", 3), ("w3", 2), ("w1", 3), ("w1", 2)],
     );
     assert!(read(&log, &spread).is_ok(), "the latest of each counts");
+}
+
+/// The file may hold any number of proofs for one version, the same one again and again
+/// included.
+#[test]
+fn a_version_is_hashed_once_for_all_the_proofs_of_its_witnesses() {
+    let log = log(1, &["w1"], 2);
+    let mut file = file(&log, &[("w1", 2)]);
+    let proof = file[0]["proof"][0].clone();
+    file[0]["proof"] = Value::Array(vec![proof; 50]);
+    let before = ENTRIES_HASHED.get();
+    read(&log, &file).expect("a history");
+    let hashed = ENTRIES_HASHED.get() - before;
+    assert_eq!(
+        hashed, 3,
+        "one hash for each entry, and one for the version"
+    );
 }
 
 /// The first list counts at once. One that replaces it counts from the entry after, so
