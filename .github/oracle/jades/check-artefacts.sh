@@ -50,7 +50,7 @@ expect signature-es256-invalid-archive-imprint.jws JAdES_BASELINE_LTA "$untruste
     "$valid,FAILED/HASH_FAILURE"
 
 # The same signatures under clear-JSON incorporation, where `etsiU` holds JSON objects. Only
-# up to B-LT: DSS 6.2 does not canonicalize ("Canonicalization is not supported in the current
+# up to B-LT: DSS 6.5.2 does not canonicalize ("Canonicalization is not supported in the current
 # version"), so it reads a clear-JSON archive time-stamp as HASH_FAILURE whatever was hashed.
 # That input is covered by unit tests alone and is not claimed.
 expect signature-clear-json-b-t.jws JAdES_BASELINE_T "$untrusted" "$chain" "$valid"
