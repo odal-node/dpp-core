@@ -39,8 +39,10 @@
 
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { keepVerdicts, verdictOf } from "../../scripts/verdicts.mjs";
 import {
   ascending,
+  control,
   judge,
   keyBindingOptions,
   libraryVersion,
@@ -54,7 +56,11 @@ const corpusPath = process.argv[2] ?? "target/sdjwt-oracle/credentials.json";
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8"));
 
 const failures = [];
-const fail = (id, why) => failures.push(`${id}: ${why}`);
+const verdicts = keepVerdicts("sd-jwt-core-credentials", "@sd-jwt/core", libraryVersion);
+const fail = (id, why) => {
+  failures.push(`${id}: ${why}`);
+  verdicts.problem(id, why);
+};
 
 /**
  * Cases this crate refuses and the library accepts, keyed by the end of the case
@@ -91,13 +97,15 @@ const issued = corpus.cases.find((c) => c.id.endsWith("/issued"));
 
 {
   const problems = [];
-  if (!issued || !(await judge(instance, issued.token, options)).accepts) {
-    problems.push("an issued credential is refused, so nothing it refuses means anything");
+  const check = (what, expected, ...rest) => control(verdicts, problems, what, expected, instance, ...rest);
+  if (!issued) {
+    problems.push("the corpus has no issued credential");
   } else {
+    await check("a sound credential", true, issued.token, options);
     const [jwt, ...rest] = issued.token.split("~");
     const [h, p, s] = jwt.split(".");
     const flipped = [[h, p, (s[0] === "A" ? "B" : "A") + s.slice(1)].join("."), ...rest].join("~");
-    if ((await judge(instance, flipped, options)).accepts) problems.push("a changed signature was accepted");
+    await check("a credential with a changed signature", false, flipped, options);
     // The shape check has to be able to fail too: the same credential with its passport's
     // _sd array cut to three digests no longer has the shape it had. Whether this crate's
     // own credentials share a shape is the loop's to report, naming the product group.
@@ -110,10 +118,12 @@ const issued = corpus.cases.find((c) => c.id.endsWith("/issued"));
   }
   // Key Binding has to be able to fail too: a bound credential, another nonce.
   const bound = corpus.cases.find((c) => c.challenge && c.ours.accepts);
-  if (!bound || !(await judge(instance, bound.token, keyBindingOptions(bound.challenge))).accepts) {
-    problems.push("a bound credential is refused under its own challenge");
-  } else if ((await judge(instance, bound.token, keyBindingOptions({ ...bound.challenge, nonce: "another nonce" }))).accepts) {
-    problems.push("a Key Binding JWT was accepted for a nonce it does not carry");
+  if (!bound) {
+    problems.push("the corpus has no bound credential");
+  } else {
+    await check("a bound credential under its own challenge", true, bound.token, keyBindingOptions(bound.challenge));
+    const replayed = keyBindingOptions({ ...bound.challenge, nonce: "another nonce" });
+    await check("a bound credential for a nonce it does not carry", false, bound.token, replayed);
   }
   const stranger = generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" });
   if (thumbprintUri(stranger) === corpus.kid) problems.push("two different keys have one thumbprint");
@@ -162,6 +172,9 @@ for (const c of corpus.cases) {
   if (header.typ !== "dc+sd-jwt") fail(c.id, `typ is ${header.typ}`);
 
   const theirs = await judge(instance, c.token, c.challenge ? keyBindingOptions(c.challenge) : options);
+  const expected = c.intended !== "refuse";
+  const reason = theirs.accepts === expected ? undefined : knownFor(c.id)?.[1].reason;
+  verdicts.row("document", c.id, verdictOf(expected), verdictOf(theirs.accepts), reason);
   if (c.intended === "refuse") {
     const known = knownFor(c.id);
     if (c.ours.accepts) fail(c.id, "this crate accepts a token it is meant to refuse");

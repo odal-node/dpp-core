@@ -63,17 +63,19 @@ fun main(args: Array<String>) {
     println("independent implementation: eudi-lib-jvm-sdjwt-kt (Nimbus JOSE), signature: Nimbus Ed25519 (Tink) / Nimbus ECDSA")
     println("java ${System.getProperty("java.version")} (${System.getProperty("java.vendor")}), ${cases.size} tokens in $path")
 
+    val verdicts = Verdicts(path)
+
     // Negative control first: a judge that cannot refuse proves nothing. A changed
     // signature must be refused, for a token this judge accepts.
     val control = cases.first { it.getValue("id").jsonPrimitive.content == "suite/row-17/issued" }
     val controlToken = control.getValue("token").jsonPrimitive.content
     val controlVerifier = verifierFor(control.getValue("jwk").jsonObject)
     val problems = mutableListOf<String>()
-    if (judge(controlToken, controlVerifier) !is Outcome.Accepted) problems += "control/valid is refused"
+    problems += verdicts.control("a sound token", true, judge(controlToken, controlVerifier))
     val (jwt, rest) = controlToken.substringBefore('~') to controlToken.substringAfter('~')
     val parts = jwt.split('.')
     val flipped = listOf(parts[0], parts[1], (if (parts[2][0] == 'A') "B" else "A") + parts[2].drop(1)).joinToString(".") + "~" + rest
-    if (judge(flipped, controlVerifier) is Outcome.Accepted) problems += "a changed signature was accepted"
+    problems += verdicts.control("a changed signature", false, judge(flipped, controlVerifier))
     if (problems.isNotEmpty()) {
         System.err.println("NEGATIVE CONTROLS FAILED: $problems")
         exitProcess(2)
@@ -87,6 +89,7 @@ fun main(args: Array<String>) {
         val token = case.getValue("token").jsonPrimitive.content
         val alg = case.getValue("alg").jsonPrimitive.content
         algs += alg
+        val failuresBefore = failures.size
 
         // The challenge, for a case bound to a Holder and judged with Key Binding required.
         val challenge = case["challenge"]?.jsonObject?.let {
@@ -122,21 +125,22 @@ fun main(args: Array<String>) {
             // A negative control: the library and this crate must both refuse it.
             if (judged is Outcome.Accepted) failures += "$id: the library accepts a token that must be refused"
             if (ours.getValue("accepts").jsonPrimitive.boolean) failures += "$id: this crate accepts a token that must be refused"
-            continue
-        }
-        when (val outcome = judged) {
-            is Outcome.Refused -> failures += "$id: refused (${outcome.why})"
-            is Outcome.Accepted -> {
-                if (!ours.getValue("accepts").jsonPrimitive.boolean) {
-                    failures += "$id: this crate refuses its own token (${ours["error"]})"
-                } else if (!same(outcome.claims, ours.getValue("payload"))) {
-                    failures += "$id: this crate and the library read different claims"
-                }
-                if (!same(outcome.claims, case.getValue("expected"))) {
-                    failures += "$id: the library does not read the document this was issued from"
+        } else {
+            when (val outcome = judged) {
+                is Outcome.Refused -> failures += "$id: refused (${outcome.why})"
+                is Outcome.Accepted -> {
+                    if (!ours.getValue("accepts").jsonPrimitive.boolean) {
+                        failures += "$id: this crate refuses its own token (${ours["error"]})"
+                    } else if (!same(outcome.claims, ours.getValue("payload"))) {
+                        failures += "$id: this crate and the library read different claims"
+                    }
+                    if (!same(outcome.claims, case.getValue("expected"))) {
+                        failures += "$id: the library does not read the document this was issued from"
+                    }
                 }
             }
         }
+        verdicts.row("document", id, mustAccept, judged is Outcome.Accepted, problems = failures.drop(failuresBefore))
     }
 
     println("${cases.size} tokens; algorithms ${algs.joinToString(", ")}")

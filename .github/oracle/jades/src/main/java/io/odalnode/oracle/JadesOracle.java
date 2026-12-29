@@ -132,6 +132,16 @@ public final class JadesOracle {
                 reports.getDetailedReport().getBasicTimestampValidationSubIndication(timestampId));
         }
 
+        // The same words, in the same order, as the arguments that say what is expected.
+        // `check-artefacts.sh` keeps this line as the verdict.
+        List<String> timestamps = timestampIds.stream()
+            .map(timestampId -> reports.getDetailedReport().getBasicTimestampValidationIndication(timestampId)
+                + "/" + reports.getDetailedReport().getBasicTimestampValidationSubIndication(timestampId))
+            .toList();
+        System.out.printf("verdict: %s %s/%s %s%n", level == null ? "no-level" : level.name(),
+            simple.getIndication(id), simple.getSubIndication(id),
+            timestamps.isEmpty() ? "-" : String.join(",", timestamps));
+
         boolean ok = true;
         if (form != EXPECTED_FORM) {
             System.err.printf("FAIL: expected form %s, DSS reports %s%n", EXPECTED_FORM, form);

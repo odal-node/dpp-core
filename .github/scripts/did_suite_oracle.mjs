@@ -44,6 +44,8 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { keepVerdicts, verdictOf } from "./verdicts.mjs";
+
 const [inputPath, suiteRoot, reportPath] = process.argv.slice(2);
 if (!inputPath || !suiteRoot) {
   console.error("usage: did_suite_oracle.mjs <implementation.json> <did-test-suite checkout> [<report.json>]");
@@ -141,6 +143,8 @@ const assertions = (results) =>
   );
 
 const problems = [];
+const commit = spawnSync("git", ["-C", suiteRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
+const verdicts = keepVerdicts("did-test-suite", "w3c/did-test-suite", commit || "unknown");
 
 // ── The documents as produced ────────────────────────────────────────────
 const control = run(input, "control");
@@ -162,6 +166,14 @@ if (control.results.numRuntimeErrorTestSuites > 0) {
   problems.push(`${control.results.numRuntimeErrorTestSuites} suite(s) crashed before running\n${control.stderr}`);
 }
 
+for (const did of input.dids) {
+  const about = all.filter((a) => a.ancestorTitles.includes(did));
+  const notPassed = about.filter((a) => a.status !== "passed");
+  verdicts.row("document", did, "accept", verdictOf(about.length > 0 && notPassed.length === 0));
+  if (about.length === 0) verdicts.problem(did, "no assertion was about it");
+  for (const a of notPassed) verdicts.problem(did, `${a.status}: ${a.title}`);
+}
+
 for (const [suite, rules] of Object.entries(REQUIRED)) {
   for (const did of input.dids) {
     for (const rule of rules) {
@@ -172,7 +184,10 @@ for (const [suite, rules] of Object.entries(REQUIRED)) {
           a.ancestorTitles.includes(did) &&
           a.title.startsWith(rule),
       );
-      if (!ran) problems.push(`NEVER RAN  ${suite}: "${rule}" for ${did}`);
+      if (!ran) {
+        problems.push(`NEVER RAN  ${suite}: "${rule}" for ${did}`);
+        verdicts.problem(did, `never ran in ${suite}: ${rule}`);
+      }
     }
   }
 }
@@ -187,8 +202,11 @@ const canary = run(broken, "canary");
 const caught = assertions(canary.results).filter((a) => a.status === "failed");
 
 for (const { broken: what, expectFailing } of CANARY) {
-  if (!caught.some((a) => a.title.includes(expectFailing))) {
+  const refused = caught.some((a) => a.title.includes(expectFailing));
+  verdicts.row("control", what, "refuse", verdictOf(!refused));
+  if (!refused) {
     problems.push(`CANARY  the suite did not fail when ${what}; it no longer discriminates`);
+    verdicts.problem(what, "the suite did not fail");
   }
 }
 console.log(`canary: ${caught.length} assertions failed on the broken copy`);

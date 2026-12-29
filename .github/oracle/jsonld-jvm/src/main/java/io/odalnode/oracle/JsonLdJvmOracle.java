@@ -8,8 +8,7 @@ import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.web.media.MediaType;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -54,6 +53,8 @@ public final class JsonLdJvmOracle {
     private static final Pattern LANGUAGE_TAG = Pattern.compile("^[A-Za-z]{2}-[A-Za-z]{2}$");
     private static final Pattern ABSOLUTE_IRI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:.*");
     private static final DocumentLoader LOADER = JsonLdJvmOracle::loadDocument;
+    /** One for each document judged. {@code scripts/oracle-verdicts.sh} describes the form. */
+    private static final JsonArrayBuilder ROWS = Json.createArrayBuilder();
 
     private JsonLdJvmOracle() {}
 
@@ -77,7 +78,7 @@ public final class JsonLdJvmOracle {
             contextCount = corpus.getJsonArray("contexts").size();
             documentCount = corpus.getJsonArray("documents").size();
 
-            System.out.println("Titanium JSON-LD 2.0.0-M2, processing mode json-ld-1.1");
+            System.out.println(judge() + ", processing mode json-ld-1.1");
             failures += controls();
             for (JsonValue entry : corpus.getJsonArray("contexts")) {
                 JsonObject contextEntry = entry.asJsonObject();
@@ -126,9 +127,13 @@ public final class JsonLdJvmOracle {
             }
         } catch (Exception error) {
             System.err.println("error: " + describe(error));
+            keepVerdicts();
             System.exit(1);
         }
 
+        if (!keepVerdicts()) {
+            System.exit(1);
+        }
         if (failures != 0) {
             System.err.println("error: " + failures + " failure(s)");
             System.exit(1);
@@ -137,29 +142,61 @@ public final class JsonLdJvmOracle {
                 contextCount, documentCount);
     }
 
+    /** The library and its version, by the name of the file it was loaded from. */
+    private static String judge() {
+        String file = JsonLd.class.getProtectionDomain().getCodeSource().getLocation().getPath();
+        return Path.of(file).getFileName().toString().replaceFirst("\\.jar$", "");
+    }
+
+    private static void row(String kind, String id, boolean expected, List<String> problems) {
+        boolean accepts = expected == problems.isEmpty();
+        ROWS.add(Json.createObjectBuilder()
+                .add("id", id)
+                .add("kind", kind)
+                .add("expected", expected ? "accept" : "refuse")
+                .add("actual", accepts ? "accept" : "refuse")
+                .add("problems", Json.createArrayBuilder(problems)));
+    }
+
+    private static boolean keepVerdicts() {
+        String judge = judge();
+        int version = judge.lastIndexOf('-') + 1;
+        JsonObject verdicts = Json.createObjectBuilder()
+                .add("judge", Json.createObjectBuilder()
+                        .add("name", judge.substring(0, version - 1))
+                        .add("version", judge.substring(version)))
+                .add("rows", ROWS)
+                .build();
+        try {
+            Path folder = Files.createDirectories(ROOT.resolve("target/oracle-verdicts"));
+            Files.writeString(folder.resolve("titanium.json"), verdicts.toString());
+            return true;
+        } catch (IOException error) {
+            System.err.println("error: cannot keep the verdicts: " + describe(error));
+            return false;
+        }
+    }
+
     private static Collection<?> expand(JsonObject document) throws JsonLdException {
         return JsonLd.expand(nativeDocument(document), options());
     }
 
     private static Options options() {
-        return Options.newOptions()
+        return Options.with(LOADER)
                 .mode(Version.V1_1)
                 .base((URI) null)
-                .loader(LOADER)
-                .undefinedTermsPolicy(ProcessingPolicy.Fail);
+                .undefinedTerms(ProcessingPolicy.Fail);
     }
 
     private static Map<String, ?> compact(Collection<?> expanded, JsonValue context) throws JsonLdException {
-        TreeIO expandedTree = new TreeIO(expanded, NativeAdapter.instance());
-        TreeIO contextTree = new TreeIO(nativeValue(normalizedContext(context)), NativeAdapter.instance());
-        return JsonLd.compact(expandedTree, contextTree, options());
+        return JsonLd.compact(expanded, (Collection<?>) nativeValue(normalizedContext(context)), options());
     }
 
     private static List<String> lostRoots(JsonObject original, Collection<?> expanded) throws JsonLdException {
         Map<String, Object> originalTree = nativeObject(original);
         Map<String, ?> compacted = compact(expanded, original.get("@context"));
         Set<String> lost = paths(originalTree);
-        lost.removeAll(paths(nativeTree(compacted)));
+        lost.removeAll(paths(compacted));
         return lost.stream()
                 .filter(path -> lost.stream().noneMatch(parent -> !parent.equals(path) && path.startsWith(parent + "/")))
                 .sorted()
@@ -194,21 +231,6 @@ public final class JsonLdJvmOracle {
      */
     private static String languageKeyAsExpanded(String key) {
         return LANGUAGE_TAG.matcher(key).matches() ? key.toLowerCase(java.util.Locale.ROOT) : key;
-    }
-
-    private static Object nativeTree(Object node) {
-        if (node instanceof TreeIO tree) {
-            return nativeTree(NativeAdapter.adapt(tree.node(), tree.adapter()));
-        }
-        if (node instanceof Map<?, ?> object) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            object.forEach((key, value) -> result.put(key.toString(), nativeTree(value)));
-            return result;
-        }
-        if (node instanceof Collection<?> values) {
-            return values.stream().map(JsonLdJvmOracle::nativeTree).toList();
-        }
-        return node;
     }
 
     private static Map<String, Object> nativeDocument(JsonObject document) {
@@ -264,10 +286,10 @@ public final class JsonLdJvmOracle {
 
     private record TermDefinition(JsonValue value, boolean protectedTerm) {}
 
-    private static Document loadDocument(URI url, DocumentLoader.Options options) throws JsonLdException {
+    private static Document loadDocument(URI url, DocumentLoader.Options options) throws LoaderException {
         VendoredContext context = VENDORED.get(url.toString());
         if (context == null) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED,
+            throw new LoaderException(LoaderException.ErrorCode.BLOCKED_URI, url,
                     "The oracle has no vendored copy of " + url + "; network loading is disabled.");
         }
         try (InputStream input = Files.newInputStream(VENDORED_DIR.resolve(context.file()))) {
@@ -275,10 +297,9 @@ public final class JsonLdJvmOracle {
             try (JsonReader reader = Json.createReader(input)) {
                 json = reader.readObject();
             }
-            TreeIO document = new TreeIO(nativeObject(json), NativeAdapter.instance());
-            return Document.of(document, MediaType.JSON_LD, url);
+            return new Document(url, nativeObject(json), MediaType.JSON_LD, null, null);
         } catch (IOException error) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, error);
+            throw new LoaderException(url, error);
         }
     }
 
@@ -426,15 +447,19 @@ public final class JsonLdJvmOracle {
                 .add("@id", "a-bare-uuid")
                 .add("dpp:x", "y")
                 .build();
+        List<String> problems = new ArrayList<>();
         try {
             List<String> identifiers = new ArrayList<>();
             relativeIds(expand(relative), "", identifiers);
             if (identifiers.stream().noneMatch(value -> value.contains("a-bare-uuid"))) {
-                System.err.println("FAIL  control relative identifier was not reported");
-                failures++;
+                problems.add("was not reported");
             }
         } catch (Exception error) {
-            System.err.println("FAIL  control relative identifier: " + describe(error));
+            problems.add(describe(error));
+        }
+        row("control", "relative identifier", false, problems);
+        if (!problems.isEmpty()) {
+            System.err.println("FAIL  control relative identifier: " + problems.getFirst());
             failures++;
         }
         if (failures == 0) {
@@ -444,19 +469,22 @@ public final class JsonLdJvmOracle {
     }
 
     private static int expectRejected(String label, JsonObject document, ErrorCode expectedCode) {
+        List<String> problems = new ArrayList<>();
         try {
             expand(document);
-            System.err.println("FAIL  control " + label + " was accepted");
-            return 1;
+            problems.add("was accepted");
         } catch (JsonLdException error) {
             if (error.code() != expectedCode) {
-                System.err.println("FAIL  control " + label + " failed with " + describe(error)
-                        + ", expected " + expectedCode);
-                return 1;
+                problems.add("failed with " + describe(error) + ", expected " + expectedCode);
             }
-            System.out.println("ok    control " + label + " rejected");
-            return 0;
         }
+        row("control", label, false, problems);
+        if (!problems.isEmpty()) {
+            System.err.println("FAIL  control " + label + " " + problems.getFirst());
+            return 1;
+        }
+        System.out.println("ok    control " + label + " rejected");
+        return 0;
     }
 
     private static void relativeIds(Object node, String path, List<String> problems) {
@@ -478,6 +506,7 @@ public final class JsonLdJvmOracle {
     }
 
     private static int report(String kind, String label, List<String> problems) {
+        row("document", kind.strip() + " " + label, true, problems);
         if (problems.isEmpty()) {
             System.out.println("ok    " + kind + " " + label);
             return 0;

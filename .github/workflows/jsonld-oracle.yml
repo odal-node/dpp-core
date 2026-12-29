@@ -85,3 +85,24 @@ jobs:
         run: >-
           java -cp '.github/oracle/jsonld-jvm/target/classes:.github/oracle/jsonld-jvm/target/lib/*'
           io.odalnode.oracle.JsonLdJvmOracle
+
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          corpus=target/jsonld-oracle/corpus.json
+          documents="$(jq '(.contexts | length) + (.documents | length)' "$corpus")"
+          for judge in pyld titanium; do
+            bash scripts/oracle-verdicts.sh target/oracle-verdicts/"$judge.json" "$documents" "$corpus"
+          done
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jsonld-oracle
+          path: |
+            target/oracle-verdicts
+            target/jsonld-oracle
+          if-no-files-found: warn

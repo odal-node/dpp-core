@@ -33,21 +33,22 @@
       build on code that did not change. Moving a pin is a deliberate edit with a
       visible diff.
 
-      The Kotlin, coroutines, serialization and Nimbus versions below are the ones
-      the library itself is built with (its gradle/libs.versions.toml at this
-      release). They are declared here because the library publishes some of them
-      at runtime scope, and the judge calls them directly.
+      The coroutines, serialization and Nimbus versions below are the ones the
+      library itself is built with (its gradle/libs.versions.toml at this release).
+      They are declared here because the library publishes some of them at runtime
+      scope, and the judge calls them directly. Kotlin is the compiler's own version,
+      not older than the library's (2.4.20).
 
       Tink is the version Nimbus declares, as an optional dependency, at the Nimbus
       version above, with the same two exclusions. Nimbus verifies and signs
       Ed25519 through it, so without it the library's own Key Binding check cannot
       run on an Ed25519 Holder key.
     -->
-    <eudi.sdjwt.version>0.20.2</eudi.sdjwt.version>
+    <eudi.sdjwt.version>1.0.0</eudi.sdjwt.version>
     <kotlin.version>2.4.21</kotlin.version>
-    <coroutines.version>1.10.2</coroutines.version>
-    <serialization.version>1.9.0</serialization.version>
-    <nimbus.version>10.9</nimbus.version>
+    <coroutines.version>1.11.0</coroutines.version>
+    <serialization.version>1.11.0</serialization.version>
+    <nimbus.version>10.9.1</nimbus.version>
     <tink.version>1.16.0</tink.version>
   </properties>
 
