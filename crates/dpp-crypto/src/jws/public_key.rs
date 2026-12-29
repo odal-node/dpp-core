@@ -343,13 +343,14 @@ impl PublicKey {
 
 /// Whether a JWK allows its key to verify a signature, by its own `use` and `key_ops`.
 /// A member that is absent says nothing. One that is there and is not what RFC 7517
-/// defines (`use` a string, `key_ops` an array) does not allow it.
+/// defines (`use` a string, `key_ops` an array of strings) does not allow it.
 fn is_for_verifying(jwk: &Value) -> bool {
     let by_use = jwk.get("use").is_none_or(|purpose| purpose == "sig");
     let by_key_ops = jwk.get("key_ops").is_none_or(|operations| {
-        operations
-            .as_array()
-            .is_some_and(|operations| operations.iter().any(|operation| operation == "verify"))
+        operations.as_array().is_some_and(|operations| {
+            operations.iter().all(Value::is_string)
+                && operations.iter().any(|operation| operation == "verify")
+        })
     });
     by_use && by_key_ops
 }

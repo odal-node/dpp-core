@@ -453,6 +453,7 @@ fn a_key_marked_for_another_purpose_resolves_to_nothing() {
         json!({"key_ops": ["sign"]}),
         json!({"key_ops": []}),
         json!({"key_ops": "verify"}),
+        json!({"key_ops": ["verify", 1]}),
         json!({"use": "enc", "key_ops": ["verify"]}),
         json!({"use": "sig", "key_ops": ["encrypt"]}),
     ] {
