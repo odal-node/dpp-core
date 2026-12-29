@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::common::cross_field::country_error;
+use super::common::cross_field::{country_error, link_error};
 use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
 use crate::product_group::MandatoryContent;
@@ -39,6 +39,7 @@ impl ProductGroupPayload for ConstructionData {
     fn cross_field_errors(&self) -> Vec<FieldError> {
         country_error("countryOfOrigin", &self.country_of_origin)
             .into_iter()
+            .chain(link_error("epdUrl", self.epd_url.as_deref()))
             .collect()
     }
 

@@ -138,13 +138,13 @@ impl Disclosure {
     /// `Conformity` and `Individual` are genuinely incomparable — Art. 77(2)
     /// gives each to one audience, and neither audience contains the other, so
     /// no class means "withheld from both". The tie-break returns `Individual`,
-    /// which is a choice rather than a derivation, and it is only ever reached
-    /// by a policy that declares one field name in both classes. That is an
-    /// authoring error a schema cannot commit: `access::tests::audience` rejects it at
-    /// build time.
+    /// whichever of the two is asked, which is a choice rather than a derivation. It
+    /// is only ever reached by a policy that declares one field name in both classes.
+    /// A schema that does is refused.
     #[must_use]
     pub const fn most_restrictive(self, other: Self) -> Self {
-        if other.audience_count() <= self.audience_count() {
+        let (own, others) = (self.audience_count(), other.audience_count());
+        if others < own || (others == own && matches!(other, Self::Individual)) {
             other
         } else {
             self

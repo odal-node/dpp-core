@@ -8,7 +8,10 @@ use crate::{credential::SignedCredential, passport::PassportId};
 /// Port trait for identity operations — signing and DID management.
 #[async_trait]
 pub trait IdentityPort: Send + Sync {
-    /// Sign the canonical JSON payload for a passport, returning a compact JWS.
+    /// Sign the canonical JSON payload for a passport, returning a compact JWS and a credential.
+    ///
+    /// Both are for readers who may see all of `payload`, the credential too, because it contains a
+    /// hash over it ([`SignedCredential`]).
     async fn sign_passport(
         &self,
         passport_id: PassportId,

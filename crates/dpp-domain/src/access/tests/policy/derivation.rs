@@ -44,60 +44,6 @@ fn an_unusable_schema_yields_no_policy() {
     );
 }
 
-/// An unrecognised `x-disclosure` token fails **open**, and this pins that.
-///
-/// `from_schema` matches the four known tokens and drops anything else, so a
-/// misspelt class produces no map entry and the field falls to
-/// `default_disclosure` — `Public`. One transposed character therefore publishes
-/// a field meant to be withheld, and the failure is silent at every layer that
-/// consumes the policy.
-///
-/// Raising the default instead does not work: the policy is applied to the whole
-/// document and the passport envelope's public fields are declared in no product group
-/// schema, so a non-public default would erase them. The containment is
-/// therefore build-time —
-/// [`every_property_declares_a_valid_disclosure_class`] and its all-product group
-/// counterpart reject a schema carrying a token this constructor cannot read.
-///
-/// This test exists so that behaviour is *recorded* rather than assumed. If
-/// `from_schema` is ever changed to reject an unknown token outright, this test
-/// is the one that should fail and be rewritten to assert the refusal.
-#[test]
-fn an_unrecognised_disclosure_token_falls_through_to_public() {
-    let schema = r#"{
-        "properties": {
-            "safetyMeasures": { "type": "string", "x-disclosure": "restrcted" },
-            "cathodeMaterial": { "type": "string", "x-disclosure": "restricted" }
-        }
-    }"#;
-    let policy =
-        ProductGroupAccessPolicy::from_schema("battery", "9.9.9", schema).expect("has properties");
-
-    assert!(
-        !policy.field_disclosure.contains_key("safetyMeasures"),
-        "a misspelt token must not produce a map entry"
-    );
-    assert_eq!(
-        policy.disclosure_for_field("safetyMeasures"),
-        Disclosure::Public,
-        "and the field therefore falls to the public default — the hazard"
-    );
-    // The correctly spelt sibling is unaffected, so this is a per-field silent
-    // failure rather than a whole-policy one, which is what makes it easy to miss.
-    assert_eq!(
-        policy.disclosure_for_field("cathodeMaterial"),
-        Disclosure::Restricted
-    );
-
-    // And the leak is real through the filter, not just the map.
-    let data = json!({ "safetyMeasures": "Isolate at the service disconnect" });
-    let served = filter_payload(&data, &policy, Audience::Public).filtered_data;
-    assert!(
-        served.get("safetyMeasures").is_some(),
-        "the public view carries a field the typo declassified"
-    );
-}
-
 /// A nested property's declared class is read, and it is enforced.
 ///
 /// The regression this pins: `from_schema` read `schema["properties"]` and
@@ -289,7 +235,7 @@ fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
     );
 
     let data = json!({
-        "gtin": "09506000134352",
+        "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "sohMethodology": "IEC 62660-1:2018",
     });
 

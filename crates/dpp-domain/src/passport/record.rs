@@ -628,6 +628,10 @@ pub const PASSPORT_PROOF_FIELDS: &[&str] = &[
 /// live record: a live field beside an older signature is a body that does not
 /// verify.
 ///
+/// `retentionLocked` is not one of them. The lock is set by the write that publishes, while
+/// the record is not locked yet, and nothing opens it again: a write that could would
+/// open every other field too.
+///
 /// # Why this belongs in core
 ///
 /// Which fields survive the freeze is a statement about what a retained passport
@@ -650,7 +654,6 @@ pub const RETENTION_MUTABLE_FIELDS: &[&str] = &[
     // Lifecycle: suspension and archival are lawful after publication.
     "status",
     "publishedAt",
-    "retentionLocked",
     "updatedAt",
     // Proofs: signing and sealing land after the content is frozen, and each
     // covers the frozen content rather than altering it.
@@ -1133,7 +1136,9 @@ impl Passport {
     fn check_content_specifications(&self, errors: &mut Vec<crate::field_error::FieldError>) {
         use crate::field_error::FieldError;
 
+        let mut earlier = std::collections::HashSet::new();
         for (index, entry) in self.content_specifications.iter().enumerate() {
+            let is_repeated = !earlier.insert(entry);
             let field = format!("/contentSpecifications/{index}");
             if entry.is_empty() {
                 errors.push(FieldError {
@@ -1147,7 +1152,7 @@ impl Passport {
                         "content specification {entry:?} must be an absolute http or https IRI"
                     ),
                 });
-            } else if self.content_specifications[..index].contains(entry) {
+            } else if is_repeated {
                 errors.push(FieldError {
                     field,
                     message: format!("content specification {entry:?} is recorded twice"),

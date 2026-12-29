@@ -45,8 +45,21 @@ use crate::error::dpp::DppError;
 ///
 /// The type cannot be filled from outside this crate, only emptied. Emptying it
 /// is the way to say that the loss is intended.
+///
+/// # How much it names
+///
+/// It names the first 100 places, or fewer once their pointers hold 64 KiB of text. One
+/// long name above many unknown keys would otherwise be repeated for each of them. A
+/// document that lost anything always has at least one place here, so
+/// [`Self::is_empty`] and the refusal to save do not depend on the limit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LeftOut(Vec<String>);
+
+/// How many places a [`LeftOut`] names.
+const MAX_PLACES: usize = 100;
+
+/// How many bytes of pointers a [`LeftOut`] holds before it names no further place.
+const MAX_TEXT: usize = 64 << 10;
 
 impl LeftOut {
     /// Whether the document was read in full.
@@ -55,7 +68,8 @@ impl LeftOut {
         self.0.is_empty()
     }
 
-    /// A JSON pointer to each key or value that was left out, sorted.
+    /// A JSON pointer to each key or value that was left out, sorted. See [`Self`] for how
+    /// many it names.
     #[must_use]
     pub fn pointers(&self) -> &[String] {
         &self.0
@@ -64,10 +78,10 @@ impl LeftOut {
     /// Compare the document `passport` was read from with what it writes back.
     fn between(stored: &Value, passport: &Passport) -> Result<Self, serde_json::Error> {
         let written = serde_json::to_value(passport)?;
-        let mut pointers = Vec::new();
-        compare(stored, &written, &mut String::new(), &mut pointers);
-        pointers.sort_unstable();
-        Ok(Self(pointers))
+        let mut noted = Noted::default();
+        compare(stored, &written, &mut String::new(), &mut noted);
+        noted.pointers.sort_unstable();
+        Ok(Self(noted.pointers))
     }
 }
 
@@ -84,7 +98,7 @@ impl Passport {
     ///
     /// # Errors
     ///
-    /// [`DppError::LeftOut`], naming everything that would be dropped.
+    /// [`DppError::LeftOut`], naming what would be dropped, as far as [`LeftOut`] does.
     pub fn check_nothing_left_out(&self) -> Result<(), DppError> {
         if self.left_out.is_empty() {
             return Ok(());
@@ -102,9 +116,32 @@ impl Passport {
     }
 }
 
-/// Record the pointer to everything in `stored` that `written` does not hold.
+/// The places [`compare`] has found so far.
+#[derive(Default)]
+struct Noted {
+    pointers: Vec<String>,
+    text: usize,
+}
+
+impl Noted {
+    fn is_full(&self) -> bool {
+        self.pointers.len() >= MAX_PLACES || self.text >= MAX_TEXT
+    }
+
+    fn note(&mut self, at: &str) {
+        if !self.is_full() {
+            self.text += at.len();
+            self.pointers.push(at.to_owned());
+        }
+    }
+}
+
+/// Record the pointer to what `stored` holds and `written` does not, until `noted` is full.
 /// `at` is the pointer to both of them.
-fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<String>) {
+fn compare(stored: &Value, written: &Value, at: &mut String, noted: &mut Noted) {
+    if noted.is_full() {
+        return;
+    }
     match (stored, written) {
         (Value::Object(stored), Value::Object(written)) => {
             for (key, value) in stored {
@@ -112,9 +149,9 @@ fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<
                 at.push('/');
                 at.push_str(&key.replace('~', "~0").replace('/', "~1"));
                 match written.get(key) {
-                    Some(kept) => compare(value, kept, at, left_out),
+                    Some(kept) => compare(value, kept, at, noted),
                     None if holds_nothing(value, at) => {}
-                    None => left_out.push(at.clone()),
+                    None => noted.note(at),
                 }
                 at.truncate(end);
             }
@@ -126,8 +163,8 @@ fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<
                 at.push('/');
                 at.push_str(&index.to_string());
                 match kept {
-                    Some(kept) => compare(value, kept, at, left_out),
-                    None => left_out.push(at.clone()),
+                    Some(kept) => compare(value, kept, at, noted),
+                    None => noted.note(at),
                 }
                 at.truncate(end);
             }
@@ -135,10 +172,10 @@ fn compare(stored: &Value, written: &Value, at: &mut String, left_out: &mut Vec<
         // Every catch-all variant in this crate is called `Other`.
         (Value::String(stored), Value::String(written)) => {
             if stored != written && written.eq_ignore_ascii_case("other") {
-                left_out.push(at.clone());
+                noted.note(at);
             }
         }
-        (Value::Object(_) | Value::Array(_), _) => left_out.push(at.clone()),
+        (Value::Object(_) | Value::Array(_), _) => noted.note(at),
         _ => {}
     }
 }
@@ -173,11 +210,12 @@ fn omitted_when_empty(at: &str) -> bool {
     if !field.contains('/') {
         return PASSPORT_WIRE_KEYS.contains(&field);
     }
-    let names: Vec<&str> = field
-        .split('/')
-        .filter(|step| step.parse::<usize>().is_err())
-        .collect();
-    NESTED_OMITTED_WHEN_EMPTY.contains(&names.join("/").as_str())
+    NESTED_OMITTED_WHEN_EMPTY.iter().any(|known| {
+        let names = field
+            .split('/')
+            .filter(|step| step.parse::<usize>().is_err());
+        known.split('/').eq(names)
+    })
 }
 
 /// Where `written` holds what `stored` held. A component used to be stored as

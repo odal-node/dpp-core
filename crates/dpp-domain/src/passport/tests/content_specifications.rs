@@ -150,3 +150,22 @@ fn the_public_view_keeps_the_content_specifications() {
         assert!(view.get("schemaVersion").is_some(), "{audience:?}");
     }
 }
+
+/// Every repeat is named, and a long list costs time in proportion to its length.
+#[test]
+fn repeats_in_a_long_list_are_all_named() {
+    let mut p = make_passport();
+    p.content_specifications = (0..20_000)
+        .map(|n| format!("https://specifications.example/{n:06}"))
+        .collect();
+    assert_eq!(refusals(&p), Vec::new());
+    p.content_specifications.extend([CORE; 3].map(String::from));
+    let repeated: Vec<String> = refusals(&p).into_iter().map(|e| e.field).collect();
+    assert_eq!(
+        repeated,
+        [
+            "/contentSpecifications/20001",
+            "/contentSpecifications/20002"
+        ]
+    );
+}

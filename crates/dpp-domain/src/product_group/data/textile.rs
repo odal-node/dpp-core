@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::common::SvhcSubstance;
-use super::common::cross_field::{country_error, svhc_error};
+use super::common::cross_field::{country_error, link_or_text_error, svhc_error};
 use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
 use crate::product_group::MandatoryContent;
@@ -155,7 +155,8 @@ pub struct TextileData {
     pub product_weight_grams: Option<f64>,
 
     // ── Repair & maintenance history ──────────────────────────────────────
-    /// URL or structured log of repair events performed on this specific item.
+    /// URL or structured log of repair events performed on this specific item. What
+    /// begins as an address has to be an `http` or `https` one.
     /// Relevant for products sold with a repair history (e.g. certified
     /// pre-owned programmes).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -199,6 +200,10 @@ impl ProductGroupPayload for TextileData {
             errors.extend(country_error("countryOfRawMaterialOrigin", country));
         }
         errors.extend(svhc_error(self.svhc_substances.as_deref()));
+        errors.extend(link_or_text_error(
+            "repairHistoryUrl",
+            self.repair_history_url.as_deref(),
+        ));
         if let Some(ds) = self.durability_score
             && !(0.0..=10.0).contains(&ds)
         {
