@@ -13,6 +13,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-29
+
 ### Breaking
 
 - **A link in the product data has to be a web address.** `validate_passport` and
@@ -1082,10 +1084,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   hidden value and check the guess against it. `redact_passport` leaves the hash out of every view, and the
   one in `receipt` out of all but an authority's. A note in `complianceResult` or `lintResult` names the
   field it is about, and is now shown only to who may see that field: the public view said that a battery
-  was in its second life, while it hid `batteryStatus`. An SD-JWT VC carries neither, not even concealed,
-  so the `receipt` in one is no evidence for an audit: take that from an authority's view or the stored
-  passport. `dpp_domain::access::without_revealing_details` does the same for any other text made for
-  every reader.
+  was in its second life, while it hid `batteryStatus`. An SD-JWT VC carries neither of the two hashes and no
+  note about a hidden field, not even concealed. So the `receipt` in one is no evidence for an audit: take
+  that from an authority's view or the stored passport. `dpp_domain::access::without_revealing_details` does
+  the same for any other text made for every reader.
   `filter_by_audience` takes both out when it withholds product data itself, so a view that is already
   signed passes through it unchanged. A passport published before keeps what its signature covers, until a
   new version replaces it: serve the view that was signed, because one made again from the stored passport
