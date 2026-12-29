@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::common::SvhcSubstance;
-use super::common::cross_field::{country_error, svhc_error};
+use super::common::cross_field::{country_error, link_error, svhc_error};
 use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
 use crate::product_group::MandatoryContent;
@@ -67,7 +67,11 @@ impl ProductGroupPayload for MattressData {
     fn cross_field_errors(&self) -> Vec<FieldError> {
         let country = country_error("countryOfOrigin", &self.country_of_origin);
         let svhc = svhc_error(self.svhc_substances.as_deref());
-        country.into_iter().chain(svhc).collect()
+        let link = link_error(
+            "disassemblyInstructionsUrl",
+            self.disassembly_instructions_url.as_deref(),
+        );
+        country.into_iter().chain(svhc).chain(link).collect()
     }
 
     /// This act has no list of what a passport must state yet.
