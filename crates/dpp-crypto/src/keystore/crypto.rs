@@ -26,13 +26,10 @@ pub(crate) fn derive_aes_key_argon2(passphrase: &str, salt: &[u8]) -> Result<Key
         .map_err(|e| anyhow::anyhow!("invalid Argon2 params: {e}"))?;
     let argon2 = Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
 
-    let mut key_bytes = [0u8; 32];
+    let mut key = Key::<Aes256Gcm>::default();
     argon2
-        .hash_password_into(passphrase.as_bytes(), salt, &mut key_bytes)
+        .hash_password_into(passphrase.as_bytes(), salt, &mut key)
         .map_err(|e| anyhow::anyhow!("Argon2id key derivation failed: {e}"))?;
-
-    let key = Key::<Aes256Gcm>::from(key_bytes);
-    key_bytes.zeroize();
     Ok(key)
 }
 
@@ -54,8 +51,7 @@ pub(crate) fn derive_integrity_key(passphrase: &str, salt: &[u8]) -> Result<[u8;
     // Take bytes 32..64 as the integrity key (first 32 would collide
     // with the AES key if params were identical, but the different output
     // length makes them independent).
-    let mut integrity_key = [0u8; 32];
-    integrity_key.copy_from_slice(&key_bytes[32..64]);
+    let integrity_key: [u8; 32] = key_bytes[32..64].try_into().expect("32 bytes");
     key_bytes.zeroize();
     Ok(integrity_key)
 }
