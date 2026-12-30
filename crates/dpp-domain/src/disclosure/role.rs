@@ -55,7 +55,8 @@ impl CredentialRole {
         }
     }
 
-    /// Whether a credential with this role is good only for the passports it names.
+    /// Whether a credential with this role is good only for the passports it names and those
+    /// that replace them.
     ///
     /// Somebody bought one product and not every product like it, so what they may read
     /// follows from which one. Every other role is about a kind of work or an office, and

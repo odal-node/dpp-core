@@ -18,8 +18,8 @@
 //!   for each.
 //!
 //! A third follows for whoever bought a product: **which one?** Their credential names its
-//! passports ([`DppCredentialSubject::passports`]), and is good for no other
-//! ([`CredentialRole::is_for_named_passports`]).
+//! passports ([`DppCredentialSubject::passports`]). It is good for those and for the passports
+//! that replace them, and for no other ([`CredentialRole::is_for_named_passports`]).
 //!
 //! ## Credential lifecycle
 //!

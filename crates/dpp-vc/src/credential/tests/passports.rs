@@ -137,8 +137,24 @@ fn a_passport_is_named_by_its_iri() {
         named
     );
 
-    written["credentialSubject"]["passports"] = json!(["urn:uuid:not-a-passport"]);
-    assert!(serde_json::from_value::<DppAccessCredential>(written.clone()).is_err());
+    let bare = passport.to_string();
+    for other in [
+        bare.clone(),
+        format!("{{{bare}}}"),
+        bare.replace('-', ""),
+        format!("URN:UUID:{bare}"),
+        format!("urn:uuid:{}", bare.to_uppercase()),
+        format!("urn:uuid:urn:uuid:{bare}"),
+        "urn:uuid:not-a-passport".to_owned(),
+        String::new(),
+    ] {
+        // One that is right does not carry the other.
+        written["credentialSubject"]["passports"] = json!([passport_iri(passport), other]);
+        assert!(
+            serde_json::from_value::<DppAccessCredential>(written.clone()).is_err(),
+            "{other}"
+        );
+    }
 
     let subject = written["credentialSubject"].as_object_mut().unwrap();
     subject.remove("passports");

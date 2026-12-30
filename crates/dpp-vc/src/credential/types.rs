@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use dpp_domain::{PassportId, passport_iri};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 /// Re-export the canonical access vocabulary from dpp-domain.
@@ -29,15 +30,17 @@ pub struct DppCredentialSubject {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub product_categories: Vec<String>,
     /// The passports this credential is for, each written as its
-    /// [`passport_iri`].
+    /// [`passport_iri`] and read in no other form.
     ///
-    /// A credential that names some is good for no other passport. One that names none covers
+    /// A credential that names some is good for those and for the passports that replace them,
+    /// and for no other. One that names none covers
     /// every passport the groups and categories do, unless its role is
     /// [for named passports](CredentialRole::is_for_named_passports): the credential of a
     /// purchaser that names none is good for no passport at all.
     #[serde(
         skip_serializing_if = "Vec::is_empty",
         serialize_with = "as_iris",
+        deserialize_with = "from_iris",
         default
     )]
     pub passports: Vec<PassportId>,
@@ -46,6 +49,21 @@ pub struct DppCredentialSubject {
 /// The passports as IRIs. A reader of linked data takes a bare UUID for a relative address.
 fn as_iris<S: Serializer>(passports: &[PassportId], serializer: S) -> Result<S::Ok, S::Error> {
     serializer.collect_seq(passports.iter().copied().map(passport_iri))
+}
+
+/// Only what [`as_iris`] writes. To a reader of linked data any other text names something else
+/// than the passport, and two readers of one credential must not disagree about that.
+fn from_iris<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<PassportId>, D::Error> {
+    Vec::<String>::deserialize(deserializer)?
+        .into_iter()
+        .map(|iri| {
+            iri.parse()
+                .ok()
+                .map(PassportId)
+                .filter(|passport| passport_iri(*passport) == iri)
+                .ok_or_else(|| D::Error::custom(format!("`{iri}` is not the IRI of a passport")))
+        })
+        .collect()
 }
 
 // ─── Verifiable Credential envelope ─────────────────────────────────────────

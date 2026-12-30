@@ -108,7 +108,8 @@ public reads, because no such act names one yet.
   `PASSPORT_FIELD_DISCLOSURE`, the single source for the disclosure class of every non-public top-level passport field.
 - `dpp_vc::credential`: W3C VC issuance and verification. A credential proves the role of its
   holder. The role's `Audience` decides only which issuers may attest it. The verifier takes the
-  ids of the passport that is asked for, and refuses a credential that names others.
+  ids of the passport that is asked for and of those it replaces. A credential that names
+  passports is accepted when one of them is among these ids, and refused when none is.
 - `ProductGroup::classes_for`: the classes a role reads of a passport of that group. The table
   for batteries is in the battery's own files.
 - `dpp_domain::access::{policy, filter}`: a stateless policy engine that filters JSON fields
