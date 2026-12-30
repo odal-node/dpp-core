@@ -7,9 +7,9 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience_in_scope;
+use super::super::filter::filter_by_classes_in_scope;
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// The limit this change removes: one leaf, two classes, two places.
@@ -80,10 +80,10 @@ fn the_filter_redacts_a_shared_leaf_under_only_one_parent() {
         "criticalRawMaterials": { "name": "cobalt" }
     });
 
-    let decision = filter_by_audience_in_scope(
+    let decision = filter_by_classes_in_scope(
         &document,
         &policy,
-        Audience::Public,
+        DisclosureSet::PUBLIC,
         DocumentScope::ProductGroupData,
     );
 
@@ -128,10 +128,10 @@ fn an_array_index_is_not_a_path_segment() {
         "materialComposition": [{ "name": "lithium" }, { "name": "cobalt" }]
     });
 
-    let decision = filter_by_audience_in_scope(
+    let decision = filter_by_classes_in_scope(
         &document,
         &policy,
-        Audience::Public,
+        DisclosureSet::PUBLIC,
         DocumentScope::ProductGroupData,
     );
 

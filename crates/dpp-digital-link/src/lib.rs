@@ -75,7 +75,7 @@ pub use digital_link::{
     validate_gtin,
 };
 pub use linktype::{
-    Audience, DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate,
+    DisclosureSet, DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate,
 };
 
 /// Compile-checks this crate's README examples.

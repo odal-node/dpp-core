@@ -17,7 +17,7 @@ use chrono::Utc;
 use dpp_aas::AssetIdentity;
 use dpp_aas::build_aas_from_passport;
 use dpp_digital_link::DigitalLink;
-use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience_in_scope};
+use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope};
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
@@ -401,9 +401,12 @@ fn battery_passport_serialisation_round_trip() {
 #[test]
 fn battery_passport_maps_to_aas_shell() {
     let passport = make_battery_passport();
-    let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
-            .expect("masking");
+    let (shell, submodels) = build_aas_from_passport(
+        &passport,
+        identity_of(&passport),
+        Audience::Public.disclosure_set(),
+    )
+    .expect("masking");
 
     // Shell wiring: GTIN becomes the global asset id, and the passport id is a
     // specific asset id.
@@ -483,10 +486,10 @@ fn recycler_credential_unlocks_professional_battery_fields() {
         .expect("battery in catalog");
 
     // ── Public audience ─────────────────────────────────────────────────────
-    let public = filter_by_audience_in_scope(
+    let public = filter_by_classes_in_scope(
         &battery_fields,
         &policy,
-        Audience::Public,
+        Audience::Public.disclosure_set(),
         DocumentScope::ProductGroupData,
     );
     // Public sees the basics...
@@ -529,10 +532,10 @@ fn recycler_credential_unlocks_professional_battery_fields() {
 
     if let VerificationResult::Valid { audience, .. } = &result {
         assert_eq!(*audience, Audience::LegitimateInterest);
-        let pro = filter_by_audience_in_scope(
+        let pro = filter_by_classes_in_scope(
             &battery_fields,
             &policy,
-            *audience,
+            audience.disclosure_set(),
             DocumentScope::ProductGroupData,
         );
         assert!(pro.filtered_data.get("dueDiligenceUrl").is_some());
@@ -558,8 +561,9 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     let data = serde_json::to_value(passport.product_group_data.as_ref().unwrap())
         .expect("product group data serialises");
 
-    let at = |audience| {
-        filter_by_audience_in_scope(&data, &policy, audience, DocumentScope::ProductGroupData)
+    let at = |audience: Audience| {
+        let classes = audience.disclosure_set();
+        filter_by_classes_in_scope(&data, &policy, classes, DocumentScope::ProductGroupData)
             .filtered_data
     };
 
@@ -622,8 +626,9 @@ fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
         "the fixture, with the stationary set, is valid under its declared version: {verdict:?}"
     );
 
-    let at = |audience| {
-        filter_by_audience_in_scope(&data, &policy, audience, DocumentScope::ProductGroupData)
+    let at = |audience: Audience| {
+        let classes = audience.disclosure_set();
+        filter_by_classes_in_scope(&data, &policy, classes, DocumentScope::ProductGroupData)
             .filtered_data
     };
     let interested = at(Audience::LegitimateInterest);

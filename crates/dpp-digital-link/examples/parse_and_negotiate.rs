@@ -8,7 +8,7 @@
 use dpp_digital_link::{
     DigitalLink, DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate,
 };
-use dpp_domain::Disclosure;
+use dpp_domain::{Disclosure, DisclosureSet};
 
 fn main() {
     println!("=== GS1 Digital Link Parsing ===\n");
@@ -64,7 +64,7 @@ fn main() {
     let request = ResolutionRequest {
         link_type: Some(Gs1LinkType::DigitalProductPassport),
         media_type: Some(DppMediaType::Json),
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
 
     let resolved = negotiate(&descriptors, &request);

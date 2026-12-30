@@ -2,7 +2,7 @@
 
 use super::super::*;
 use super::common::*;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{FibreEntry, Gtin, ProductGroup, ProductGroupData, TextileData};
 use serde_json::json;
@@ -51,7 +51,7 @@ fn build_aas_textile_has_fibre_composition_collection() {
     })));
 
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let textile_sub = submodels
         .iter()
@@ -81,7 +81,7 @@ fn build_aas_textile_has_fibre_composition_collection() {
 fn material_composition_entries_have_unit() {
     let passport = minimal_passport(ProductGroup::Electronics);
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let mat_sub = submodels
         .iter()
@@ -104,7 +104,7 @@ fn material_composition_entries_have_unit() {
 fn environmental_impact_co2e_has_unit() {
     let passport = minimal_passport(ProductGroup::Battery);
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let env_sub = submodels
         .iter()
@@ -122,7 +122,7 @@ fn environmental_impact_co2e_has_unit() {
 fn manufacturer_submodel_has_did_reference() {
     let passport = minimal_passport(ProductGroup::Battery);
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let mfr_sub = submodels
         .iter()

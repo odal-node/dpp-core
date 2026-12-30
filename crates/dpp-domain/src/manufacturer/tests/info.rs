@@ -139,13 +139,13 @@ fn unstated_contact_fields_are_omitted_not_nulled() {
 #[test]
 fn the_public_view_keeps_the_contact_details() {
     use crate::access::redact_passport;
-    use crate::disclosure::Audience;
+    use crate::disclosure::DisclosureSet;
 
     let mut passport = crate::test_support::fully_populated_passport();
     passport.manufacturer.registered_trade_name = Some("Example Batteries".to_owned());
     passport.manufacturer.electronic_address = Some("contact@batteries.example".to_owned());
 
-    let public = redact_passport(&passport, Audience::Public);
+    let public = redact_passport(&passport, DisclosureSet::PUBLIC);
     let json = serde_json::to_value(&public).expect("serialises");
 
     assert_eq!(
@@ -222,10 +222,10 @@ fn a_document_written_before_the_mark_and_the_identifier_reads_with_neither() {
 #[test]
 fn the_public_view_keeps_the_trade_mark_and_the_identifier() {
     use crate::access::redact_passport;
-    use crate::disclosure::Audience;
+    use crate::disclosure::DisclosureSet;
 
     let passport = crate::test_support::fully_populated_passport();
-    let public = redact_passport(&passport, Audience::Public);
+    let public = redact_passport(&passport, DisclosureSet::PUBLIC);
     let json = serde_json::to_value(&public).expect("serialises");
 
     assert_eq!(
@@ -299,10 +299,10 @@ fn a_document_written_before_the_web_email_and_telephone_reads_with_none_of_them
 #[test]
 fn the_public_view_keeps_the_website_the_email_and_the_telephone() {
     use crate::access::redact_passport;
-    use crate::disclosure::Audience;
+    use crate::disclosure::DisclosureSet;
 
     let passport = crate::test_support::fully_populated_passport();
-    let public = redact_passport(&passport, Audience::Public);
+    let public = redact_passport(&passport, DisclosureSet::PUBLIC);
     let json = serde_json::to_value(&public).expect("serialises");
 
     assert_eq!(json["manufacturer"]["website"], "https://batteries.example");

@@ -2,8 +2,9 @@
 
 use super::super::*;
 use super::common::*;
+use super::common::{POINTS_2_AND_3, POINTS_2_AND_4};
 use crate::identity::AssetIdentity;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{Gtin, ProductGroup};
 
@@ -30,7 +31,7 @@ fn the_asset_id_is_named_after_the_scheme_that_issued_it() {
         let passport = minimal_passport(ProductGroup::Textile);
         let identity = AssetIdentity::Product(identifier);
         let (shell, _) =
-            build_aas_from_passport(&passport, identity, Audience::Public).expect("masking");
+            build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC).expect("masking");
 
         let named: Vec<(&str, &str)> = shell
             .asset_information
@@ -69,7 +70,7 @@ fn a_caller_chosen_key_may_not_impersonate_a_scheme() {
             name: reserved,
             value: "did:web:acme.example.com:b:1",
         };
-        match build_aas_from_passport(&passport, identity, Audience::Public) {
+        match build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC) {
             Err(AasError::ReservedAssetIdName(n)) => assert_eq!(n, reserved),
             other => panic!(
                 "expected {reserved} to be refused, got {:?}",
@@ -101,7 +102,7 @@ break",
             name: "internalAssetKey",
             value,
         };
-        match build_aas_from_passport(&passport, identity, Audience::Public) {
+        match build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC) {
             Err(AasError::UnusableAssetIdentity(_)) => {}
             other => panic!(
                 "expected {value:?} to be refused, got {:?}",
@@ -153,7 +154,7 @@ fn a_blank_serial_or_batch_names_nothing() {
     passport.serial_number = Some(" ".into());
     passport.batch_id = Some(String::new());
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Authority)
+        build_aas_from_passport(&passport, identity_of(&passport), POINTS_2_AND_3)
             .expect("a shell");
     let document = serde_json::to_string(&(shell, submodels)).expect("JSON");
     for name in ["serialId", "batchId", "serialNumber"] {
@@ -171,7 +172,7 @@ fn a_caller_chosen_key_that_is_not_a_uri_is_wrapped() {
             name: "internalAssetKey",
             value,
         };
-        build_aas_from_passport(&passport, identity, Audience::Public)
+        build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC)
             .expect("masking")
             .0
             .asset_information
@@ -203,7 +204,7 @@ fn the_asset_kind_follows_the_registration_level() {
         let mut passport = minimal_passport(ProductGroup::Textile);
         passport.granularity = granularity;
         let (shell, _) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking");
         assert_eq!(
             shell.asset_information.asset_kind, expected,
@@ -223,9 +224,9 @@ fn a_real_serial_number_travels_through_the_disclosure_seam() {
     let mut passport = minimal_passport(ProductGroup::Textile);
     passport.serial_number = Some("SN-0001".into());
 
-    let names = |audience| -> Vec<(String, String)> {
+    let names = |classes| -> Vec<(String, String)> {
         let (shell, _) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+            build_aas_from_passport(&passport, identity_of(&passport), classes).expect("masking");
         shell
             .asset_information
             .specific_asset_ids
@@ -234,7 +235,7 @@ fn a_real_serial_number_travels_through_the_disclosure_seam() {
             .collect()
     };
 
-    let public = names(Audience::Public);
+    let public = names(DisclosureSet::PUBLIC);
     assert!(
         !public.iter().any(|(n, _)| n == "serialId"),
         "an anonymous reader must not receive the unit serial: {public:?}"
@@ -246,7 +247,7 @@ fn a_real_serial_number_travels_through_the_disclosure_seam() {
         "the passport id stays, under a name that says what it is: {public:?}"
     );
 
-    let credentialed = names(Audience::LegitimateInterest);
+    let credentialed = names(POINTS_2_AND_4);
     assert!(
         credentialed
             .iter()
@@ -260,12 +261,8 @@ fn a_real_serial_number_travels_through_the_disclosure_seam() {
 #[test]
 fn batch_id_reaches_an_audience_entitled_to_it() {
     let passport = minimal_passport(ProductGroup::Textile);
-    let (shell, _) = build_aas_from_passport(
-        &passport,
-        identity_of(&passport),
-        Audience::LegitimateInterest,
-    )
-    .expect("masking");
+    let (shell, _) = build_aas_from_passport(&passport, identity_of(&passport), POINTS_2_AND_4)
+        .expect("masking");
 
     let names: Vec<&str> = shell
         .asset_information
@@ -283,7 +280,8 @@ fn batch_id_reaches_an_audience_entitled_to_it() {
 fn shell_id_contains_passport_id() {
     let passport = minimal_passport(ProductGroup::Battery);
     let id_str = passport.id.to_string();
-    let (shell, _) = build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
-        .expect("masking");
+    let (shell, _) =
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("masking");
     assert!(shell.id.contains(&id_str));
 }

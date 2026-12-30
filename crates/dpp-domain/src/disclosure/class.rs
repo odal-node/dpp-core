@@ -1,4 +1,4 @@
-//! [`Disclosure`] — how restricted a field is, and the key a disclosure set gets.
+//! [`Disclosure`] — how restricted a field is.
 
 use serde::{Deserialize, Serialize};
 
@@ -74,7 +74,7 @@ pub const PASSPORT_FIELD_DISCLOSURE: &[(&str, Disclosure)] = &[
     // The four proof fields. `Passport::redact` strips these unconditionally —
     // see `PASSPORT_PROOF_FIELDS` for why no class can be the whole answer. They
     // are classed here as well, as defence in depth, so a consumer driving
-    // `filter_by_audience` directly with `passport_default()` fails safe instead
+    // `filter_by_classes` directly with `passport_default()` fails safe instead
     // of serving a proof to the public. `Conformity` is the most restrictive
     // class a single entry can carry.
     ("jwsSignature", Disclosure::Conformity),
@@ -168,7 +168,7 @@ impl Disclosure {
     }
 }
 
-/// Every disclosure class, in the fixed order a [`disclosure_key`] uses.
+/// Every disclosure class, in the fixed order a [`DisclosureSet`](super::DisclosureSet) names them in.
 ///
 /// Ordering is by Annex XIII point number, and it is part of the key format:
 /// two nodes must produce byte-identical keys for the same set.
@@ -178,23 +178,3 @@ pub(super) const DISCLOSURE_ORDER: &[Disclosure] = &[
     Disclosure::Conformity,
     Disclosure::Individual,
 ];
-
-/// Name a set of disclosure classes: the classes' tokens in Annex XIII order,
-/// joined with `+` — e.g. `public+restricted+individual`.
-///
-/// **This is how durable artefacts are keyed, and it must never be an audience
-/// name.** ESPR uses a ~14-class actor vocabulary that is not battery's
-/// three-audience lattice, and the delegated act mapping actors to data does not
-/// exist yet. A signature or audit row keyed `"legitimateInterest"` would have
-/// to be migrated the day that mapping lands; one keyed by the disclosure set it
-/// actually covers keeps meaning exactly what it always meant, and a new actor
-/// taxonomy becomes a new mapping onto the same keys.
-#[must_use]
-pub fn disclosure_key(classes: &[Disclosure]) -> String {
-    DISCLOSURE_ORDER
-        .iter()
-        .filter(|c| classes.contains(c))
-        .map(|c| c.token())
-        .collect::<Vec<_>>()
-        .join("+")
-}

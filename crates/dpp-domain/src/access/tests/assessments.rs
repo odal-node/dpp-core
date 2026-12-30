@@ -4,20 +4,16 @@
 use serde_json::{Value, json};
 
 use crate::access::{
-    ProductGroupAccessPolicy, filter_by_audience, redact_passport, without_revealing_details,
+    ProductGroupAccessPolicy, filter_by_classes, redact_passport, without_revealing_details,
 };
 use crate::compliance::{ComplianceFinding, ComplianceResult};
-use crate::disclosure::Audience;
+use crate::disclosure::{Disclosure, DisclosureSet};
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport};
 use crate::plausibility::{LintFinding, LintResult, LintSeverity};
 use crate::product_group::{BatteryStatus, ProductGroup, ProductGroupData};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4, every_set};
 
 const VERSION: &str = "2.12.0";
-const AUDIENCES: [Audience; 3] = [
-    Audience::Public,
-    Audience::LegitimateInterest,
-    Audience::Authority,
-];
 
 /// A second-life battery with a note about its hidden status, one about a public field and one
 /// about no single field.
@@ -84,15 +80,15 @@ fn no_view_carries_the_hash_over_the_product_data() {
     assert!(
         serde_json::to_value(&passport).expect("JSON")["complianceResult"]["inputHash"].is_string()
     );
-    for audience in AUDIENCES {
-        let result = &redact_passport(&passport, audience).0["complianceResult"];
-        assert!(result.get("inputHash").is_none(), "{audience:?}");
-        assert!(result["complianceStatus"].is_string(), "{audience:?}");
-        let audits = audience == Audience::Authority;
+    for classes in every_set() {
+        let result = &redact_passport(&passport, classes).0["complianceResult"];
+        assert!(result.get("inputHash").is_none(), "{classes:?}");
+        assert!(result["complianceStatus"].is_string(), "{classes:?}");
+        let audits = classes.contains(Disclosure::Conformity);
         assert_eq!(
             result["receipt"].get("inputHash").is_some(),
             audits,
-            "{audience:?}"
+            "{classes:?}"
         );
         assert_eq!(result["receipt"]["rulesetId"], "r");
     }
@@ -119,30 +115,30 @@ fn the_hash_is_left_out_of_a_view_that_hides_nothing_too() {
     passport
         .attach_compliance_result(ComplianceResult::passthrough())
         .expect("bound");
-    let view = redact_passport(&passport, Audience::Public).0;
+    let view = redact_passport(&passport, DisclosureSet::PUBLIC).0;
     assert!(view["complianceResult"].get("inputHash").is_none());
 }
 
 #[test]
 fn a_note_goes_where_its_field_goes() {
     let passport = passport();
-    for (audience, sees_status) in [
-        (Audience::Public, false),
-        (Audience::LegitimateInterest, true),
-        (Audience::Authority, false),
+    for (classes, sees_status) in [
+        (DisclosureSet::PUBLIC, false),
+        (POINTS_2_AND_4, true),
+        (POINTS_2_AND_3, false),
     ] {
-        let view = redact_passport(&passport, audience).0;
+        let view = redact_passport(&passport, classes).0;
         let seen = view["productGroupData"].get("batteryStatus").is_some();
-        assert_eq!(seen, sees_status, "the premise, {audience:?}");
+        assert_eq!(seen, sees_status, "the premise, {classes:?}");
         let mut expected = vec!["shown", "shown"];
         if sees_status {
             expected.insert(0, "hidden");
         }
-        assert_eq!(codes(&view, "warnings"), expected, "{audience:?}");
+        assert_eq!(codes(&view, "warnings"), expected, "{classes:?}");
         // Not an empty list, which would say that something was taken out.
         let violations = view["complianceResult"].get("violations");
-        assert_eq!(violations.is_some(), sees_status, "{audience:?}");
-        assert!(view.get("lintResult").is_none(), "{audience:?}");
+        assert_eq!(violations.is_some(), sees_status, "{classes:?}");
+        assert!(view.get("lintResult").is_none(), "{classes:?}");
     }
 }
 
@@ -151,38 +147,33 @@ fn a_note_goes_where_its_field_goes() {
 fn a_view_without_a_policy_keeps_only_notes_about_no_field() {
     let mut passport = passport();
     passport.schema_version = "99.0.0".into();
-    for audience in AUDIENCES {
-        let view = redact_passport(&passport, audience).0;
-        assert_eq!(codes(&view, "warnings"), ["shown"], "{audience:?}");
+    for classes in every_set() {
+        let view = redact_passport(&passport, classes).0;
+        assert_eq!(codes(&view, "warnings"), ["shown"], "{classes:?}");
         assert!(view["complianceResult"].get("inputHash").is_none());
     }
 }
 
 /// A host that drives the filter over a whole passport is not given away either. The hash stays
-/// for a reader who sees everything it covers: here a legitimate interest, from whom the filter
-/// withholds no product data. The note of a lint goes where its field goes, for a view that was
-/// signed while `lintResult` was still part of one.
+/// where the view shows everything it covers. The note of a lint goes where its field goes, for
+/// a view that was signed while `lintResult` was still part of one.
 #[test]
 fn the_filter_takes_out_what_gives_away_the_fields_it_hides() {
     let document = serde_json::to_value(passport()).expect("JSON");
-    for audience in AUDIENCES {
-        let view = filter_by_audience(&document, &policy(), audience).filtered_data;
+    for classes in every_set() {
+        let view = filter_by_classes(&document, &policy(), classes).filtered_data;
         let sees_all = view["productGroupData"] == document["productGroupData"];
-        assert_eq!(sees_all, audience == Audience::LegitimateInterest);
-        let findings = match audience {
-            Audience::Public => 0,
-            Audience::LegitimateInterest => 2,
-            Audience::Authority => 1,
-        };
-        assert_eq!(lint_fields(&view), findings, "{audience:?}");
-        let hash = view["complianceResult"].get("inputHash");
-        assert_eq!(hash.is_some(), sees_all, "{audience:?}");
-        let shown = codes(&view, "warnings");
-        assert_eq!(
-            shown.contains(&"hidden".to_owned()),
-            sees_all,
-            "{audience:?}"
+        let (model, item) = (
+            classes.contains(Disclosure::Restricted),
+            classes.contains(Disclosure::Individual),
         );
+        assert_eq!(sees_all, item, "the premise, {classes:?}");
+        let findings = if !model { 0 } else { 1 + usize::from(item) };
+        assert_eq!(lint_fields(&view), findings, "{classes:?}");
+        let hash = view["complianceResult"].get("inputHash");
+        assert_eq!(hash.is_some(), sees_all, "{classes:?}");
+        let shown = codes(&view, "warnings");
+        assert_eq!(shown.contains(&"hidden".to_owned()), item, "{classes:?}");
     }
 }
 
@@ -191,11 +182,11 @@ fn the_filter_takes_out_what_gives_away_the_fields_it_hides() {
 #[test]
 fn filtering_a_signed_view_again_changes_nothing() {
     let document = serde_json::to_value(passport()).expect("JSON");
-    for audience in AUDIENCES {
-        let mut signed = redact_passport(&passport(), audience).0;
+    for classes in every_set() {
+        let mut signed = redact_passport(&passport(), classes).0;
         signed["complianceResult"] = document["complianceResult"].clone();
-        let again = filter_by_audience(&signed, &policy(), audience).filtered_data;
-        assert_eq!(again, signed, "{audience:?}");
+        let again = filter_by_classes(&signed, &policy(), classes).filtered_data;
+        assert_eq!(again, signed, "{classes:?}");
     }
 }
 
@@ -234,11 +225,11 @@ fn a_note_about_one_element_of_a_hidden_list_is_hidden() {
             {"code": "shown", "message": ""},
         ]},
     });
-    let view = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy(), DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(codes(&view, "warnings"), ["shown", "shown"]);
     // Without the list there is nothing to give away.
     document["productGroupData"] = json!({});
-    let view = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy(), DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(codes(&view, "warnings").len(), 4);
 }
 
@@ -253,7 +244,7 @@ fn a_note_about_one_language_of_a_visible_text_stays() {
             {"code": "hidden", "field": "/batteryStatus", "message": ""},
         ]},
     });
-    let view = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy(), DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(codes(&view, "warnings"), ["shown"]);
     assert_eq!(
         codes(&without_revealing_details(&document, &policy()), "warnings"),
@@ -269,12 +260,12 @@ fn a_note_about_one_language_of_a_visible_text_stays() {
     let field = "/extinguishingAgent/se-AL";
     typed.compliance_result.as_mut().expect("a result").warnings =
         vec![ComplianceFinding::new("shown", field, "")];
-    let view = redact_passport(&typed, Audience::Public).0;
+    let view = redact_passport(&typed, DisclosureSet::PUBLIC).0;
     assert_eq!(codes(&view, "warnings"), ["shown"]);
 
     // A finished view, with a note that was published before this rule.
     document["productGroupData"] = json!({"extinguishingAgent": {"se-AL": "Sand"}});
-    let again = filter_by_audience(&document, &policy(), Audience::Public).filtered_data;
+    let again = filter_by_classes(&document, &policy(), DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(again, document);
 }
 
@@ -296,14 +287,14 @@ fn a_note_about_a_hidden_property_named_by_a_number_is_hidden() {
         "complianceResult": {"warnings": [note("/0"), note("/productGroupData/0"), note("/parts/1"), note("")]},
     });
     for kept in [
-        filter_by_audience(&document, &policy, Audience::Public).filtered_data,
+        filter_by_classes(&document, &policy, DisclosureSet::PUBLIC).filtered_data,
         without_revealing_details(&document, &policy),
     ] {
         assert_eq!(codes(&kept, "warnings"), [""]);
     }
     // Also when only one of them is stated, so that nothing says what the other number is.
     document["productGroupData"] = json!({"0": "secret"});
-    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy, DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(codes(&view, "warnings"), [""]);
 }
 
@@ -326,7 +317,7 @@ fn a_note_about_a_hidden_property_with_an_empty_name_is_hidden() {
             note("/parts"), note("/productGroupData"), note(""), {"code": "none", "message": ""},
         ]},
     });
-    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy, DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(
         view["productGroupData"],
         json!({"parts": {}}),

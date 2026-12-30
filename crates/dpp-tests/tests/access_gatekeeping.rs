@@ -12,7 +12,7 @@
 
 use chrono::Utc;
 use dpp_domain::Disclosure;
-use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience_in_scope};
+use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope};
 
 /// Every case here filters a **bare textile payload** — a document already
 /// inside `productGroupData`, which is the second of the two passes the resolver
@@ -23,7 +23,12 @@ fn filter_by_audience(
     policy: &ProductGroupAccessPolicy,
     audience: Audience,
 ) -> dpp_domain::access::PolicyDecision {
-    filter_by_audience_in_scope(data, policy, audience, DocumentScope::ProductGroupData)
+    filter_by_classes_in_scope(
+        data,
+        policy,
+        audience.disclosure_set(),
+        DocumentScope::ProductGroupData,
+    )
 }
 
 use dpp_tests::fixtures::make_subject;

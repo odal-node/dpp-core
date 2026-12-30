@@ -12,10 +12,10 @@
 
 mod audience;
 mod class;
+mod set;
 #[cfg(test)]
 mod tests;
 
 pub use audience::Audience;
-pub use class::{
-    Disclosure, GROUP_OPENABLE_ENVELOPE_FIELDS, PASSPORT_FIELD_DISCLOSURE, disclosure_key,
-};
+pub use class::{Disclosure, GROUP_OPENABLE_ENVELOPE_FIELDS, PASSPORT_FIELD_DISCLOSURE};
+pub use set::DisclosureSet;

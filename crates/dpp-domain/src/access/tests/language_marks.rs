@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::{Disclosure, DisclosureSet};
 
 use super::super::policy::ProductGroupAccessPolicy;
 use super::common::{default_restricted, filter_payload};
@@ -36,7 +36,7 @@ fn a_definition_only_map_does_not_mark_a_same_named_document_field() {
     policy.default_disclosure = Disclosure::Restricted;
     let payload = json!({ "note": { "en-IE": "secret" } });
 
-    let public = filter_payload(&payload, &policy, Audience::Public);
+    let public = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(public.filtered_data, json!({ "note": {} }));
     assert_eq!(public.redacted_fields, ["note.en-IE"]);
@@ -76,7 +76,7 @@ fn declared_map_paths_survive_policy_serialization() {
     assert_eq!(restored.language_map_paths, policy.language_map_paths);
     let payload = json!({ "note": { "en-IE": "open" }, "notes": [{ "en-IE": "open" }] });
     assert_eq!(
-        filter_payload(&payload, &restored, Audience::Public).filtered_data,
+        filter_payload(&payload, &restored, DisclosureSet::PUBLIC).filtered_data,
         payload
     );
 }
@@ -149,7 +149,7 @@ fn a_mark_is_read_through_a_reference_and_through_items() {
     });
 
     assert_eq!(
-        filter_payload(&payload, &policy, Audience::Public).filtered_data,
+        filter_payload(&payload, &policy, DisclosureSet::PUBLIC).filtered_data,
         payload
     );
 }
@@ -196,7 +196,7 @@ fn a_list_of_maps_and_a_single_map_are_two_positions() {
         let policy = default_restricted(&json!({ "properties": { "notes": declared } }))
             .expect("the schema is read");
         let seen = |notes: &serde_json::Value| {
-            filter_payload(&json!({ "notes": notes }), &policy, Audience::Public).filtered_data
+            filter_payload(&json!({ "notes": notes }), &policy, DisclosureSet::PUBLIC).filtered_data
         };
 
         assert_eq!(seen(&matching), json!({ "notes": matching }), "{declared}");
@@ -249,7 +249,8 @@ fn a_property_name_stands_only_for_itself() {
         ),
     ] {
         let policy = default_restricted(&schema).expect("the schema is read");
-        let seen = |document| filter_payload(document, &policy, Audience::Public).filtered_data;
+        let seen =
+            |document| filter_payload(document, &policy, DisclosureSet::PUBLIC).filtered_data;
 
         assert_eq!(seen(&marked), marked, "{schema}");
         assert_eq!(seen(&not_marked), visible, "{schema}");

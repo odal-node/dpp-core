@@ -1,8 +1,9 @@
 //! The environment: its shell, its submodels and its masking.
 
 use super::super::*;
+use super::common::POINTS_2_AND_4;
 use super::common::*;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::{ProductGroup, ProductGroupData};
 
 #[test]
@@ -12,7 +13,7 @@ fn environment_carries_the_shell_and_every_submodel() {
         battery_data_with_due_diligence(),
     )));
 
-    let env = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+    let env = build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
         .expect("environment is buildable");
 
     assert_eq!(env.asset_administration_shells.len(), 1);
@@ -25,7 +26,7 @@ fn environment_carries_the_shell_and_every_submodel() {
     // The envelope must carry exactly what the pair form carries — the whole
     // point of one builder is that the two cannot disagree.
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("pair form");
     assert_eq!(env.asset_administration_shells[0], shell);
     assert_eq!(env.submodels, submodels);
@@ -38,7 +39,7 @@ fn environment_is_masked_for_its_audience() {
         battery_data_with_due_diligence(),
     )));
 
-    let public = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+    let public = build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
         .expect("public environment");
     let serialised = serde_json::to_string(&public).expect("serialises");
 
@@ -58,12 +59,8 @@ fn environment_is_masked_for_its_audience() {
         "Annex XIII point 1(d) is public and must survive masking"
     );
 
-    let restricted = build_aas_environment(
-        &passport,
-        identity_of(&passport),
-        Audience::LegitimateInterest,
-    )
-    .expect("restricted environment");
+    let restricted = build_aas_environment(&passport, identity_of(&passport), POINTS_2_AND_4)
+        .expect("restricted environment");
     let restricted = serde_json::to_string(&restricted).expect("serialises");
     assert!(
         restricted.contains("cathodeMaterial"),
@@ -78,7 +75,7 @@ fn environment_is_masked_for_its_audience() {
 #[test]
 fn environment_serialises_with_idta_field_names() {
     let passport = minimal_passport(ProductGroup::Battery);
-    let env = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+    let env = build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
         .expect("buildable");
     let value = serde_json::to_value(&env).expect("serialises");
 

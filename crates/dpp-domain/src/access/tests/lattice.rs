@@ -5,9 +5,10 @@ use std::collections::HashMap;
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience;
+use super::super::filter::filter_by_classes;
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 use super::common::{battery_policy, filter_payload};
 
@@ -27,22 +28,22 @@ fn the_annex_xiii_point_4_tier_is_withheld_through_the_real_catalog_policy() {
 
     let point_4 = ["dynamicPerformance", "batteryStatus", "usageHistory"];
 
-    for audience in [Audience::Public, Audience::Authority] {
-        let view = filter_payload(&data, &policy, audience);
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_3] {
+        let view = filter_payload(&data, &policy, classes);
         for key in point_4 {
             assert!(
                 view.filtered_data.get(key).is_none(),
-                "{audience:?} can see '{key}', which Annex XIII point 4 reserves \
+                "{classes:?} can see '{key}', which Annex XIII point 4 reserves \
                  to holders of a legitimate interest"
             );
         }
         assert!(
             view.filtered_data.get("productIdentifier").is_some(),
-            "{audience:?} lost a public field"
+            "{classes:?} lost a public field"
         );
     }
 
-    let holder = filter_payload(&data, &policy, Audience::LegitimateInterest);
+    let holder = filter_payload(&data, &policy, POINTS_2_AND_4);
     for key in point_4 {
         assert!(
             holder.filtered_data.get(key).is_some(),
@@ -77,14 +78,14 @@ fn individual_item_data_is_withheld_from_authorities() {
         "cycleHistory": [1, 2, 3],
     });
 
-    let authority = filter_payload(&data, &policy, Audience::Authority);
+    let authority = filter_payload(&data, &policy, POINTS_2_AND_3);
     assert!(authority.filtered_data.get("testReport").is_some());
     assert!(
         authority.filtered_data.get("cycleHistory").is_none(),
         "Art. 77(2)(b) does not grant authorities Annex XIII point 4"
     );
 
-    let interest = filter_payload(&data, &policy, Audience::LegitimateInterest);
+    let interest = filter_payload(&data, &policy, POINTS_2_AND_4);
     assert!(interest.filtered_data.get("cycleHistory").is_some());
     assert!(
         interest.filtered_data.get("testReport").is_none(),
@@ -95,7 +96,7 @@ fn individual_item_data_is_withheld_from_authorities() {
     assert!(authority.filtered_data.get("dismantlingInfo").is_some());
     assert!(interest.filtered_data.get("dismantlingInfo").is_some());
 
-    let public = filter_payload(&data, &policy, Audience::Public);
+    let public = filter_payload(&data, &policy, DisclosureSet::PUBLIC);
     assert_eq!(public.filtered_data.as_object().unwrap().len(), 1);
     assert!(public.filtered_data.get("productName").is_some());
 }
@@ -118,7 +119,7 @@ fn points_two_three_and_four_each_reach_a_different_audience() {
         "batteryStatus": "original",
     });
 
-    let public = filter_payload(&data, &policy, Audience::Public).filtered_data;
+    let public = filter_payload(&data, &policy, DisclosureSet::PUBLIC).filtered_data;
     for key in ["safetyMeasures", "testReportResults", "batteryStatus"] {
         assert!(
             public.get(key).is_none(),
@@ -126,7 +127,7 @@ fn points_two_three_and_four_each_reach_a_different_audience() {
         );
     }
 
-    let authority = filter_payload(&data, &policy, Audience::Authority).filtered_data;
+    let authority = filter_payload(&data, &policy, POINTS_2_AND_3).filtered_data;
     assert!(authority.get("safetyMeasures").is_some(), "point 2");
     assert!(authority.get("testReportResults").is_some(), "point 3");
     assert!(
@@ -134,7 +135,7 @@ fn points_two_three_and_four_each_reach_a_different_audience() {
         "point 4 is withheld from authorities — Art. 77(2)(b) does not reach it"
     );
 
-    let holder = filter_payload(&data, &policy, Audience::LegitimateInterest).filtered_data;
+    let holder = filter_payload(&data, &policy, POINTS_2_AND_4).filtered_data;
     assert!(holder.get("safetyMeasures").is_some(), "point 2");
     assert!(holder.get("batteryStatus").is_some(), "point 4");
     assert!(
@@ -177,17 +178,13 @@ fn an_envelope_field_does_not_inherit_a_product_group_class_by_name() {
         }
     });
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let out = filter_by_audience(&data, &policy, audience);
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let out = filter_by_classes(&data, &policy, classes);
         assert!(
             out.filtered_data["applicableInstruments"][0]
                 .get("recordedAt")
                 .is_some(),
-            "{audience:?}: an envelope key must not be classified by the product \
+            "{classes:?}: an envelope key must not be classified by the product \
              group's schema, got {}",
             out.filtered_data
         );
@@ -196,7 +193,7 @@ fn an_envelope_field_does_not_inherit_a_product_group_class_by_name() {
     // The same name *inside* the payload is still the product group's to
     // classify, and still withheld from everyone but a legitimate-interest
     // holder. Both halves are the point: scoping the class must not disarm it.
-    let public = filter_by_audience(&data, &policy, Audience::Public);
+    let public = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert!(
         public.filtered_data["productGroupData"]
             .get("recordedAt")

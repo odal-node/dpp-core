@@ -13,7 +13,7 @@ use dpp_domain::access::{ProductGroupAccessPolicy, redact_passport};
 use dpp_domain::ports::registry_sync::{
     RegisteringOperator, RegistrationGranularity, RegistrationRequest,
 };
-use dpp_domain::{Audience, Passport, PassportStatus, ProductGroupCatalog, validate_passport};
+use dpp_domain::{DisclosureSet, Passport, PassportStatus, ProductGroupCatalog, validate_passport};
 use dpp_vc::sd_jwt_vc::{self, Issuance, vct_for};
 use dpp_vc::token_status_list::{
     Status, StatusListIssuance, StatusListToken, StatusReference, TokenStatusList,
@@ -137,7 +137,7 @@ fn what_may_name_a_person_is_in_no_copy_the_public_gets() {
     let copies = [
         (
             "the public view",
-            serde_json::to_string(&redact_passport(&passport, Audience::Public)).unwrap(),
+            serde_json::to_string(&redact_passport(&passport, DisclosureSet::PUBLIC)).unwrap(),
         ),
         (
             "the credential",
@@ -146,7 +146,8 @@ fn what_may_name_a_person_is_in_no_copy_the_public_gets() {
         (
             "the asset administration shell",
             serde_json::to_string(
-                &build_aas_environment(&passport, identity, Audience::Public).expect("a shell"),
+                &build_aas_environment(&passport, identity, DisclosureSet::PUBLIC)
+                    .expect("a shell"),
             )
             .unwrap(),
         ),
@@ -172,7 +173,7 @@ fn a_copy_taken_for_later_says_until_when_it_is_good() {
     let store = store("snapshot");
     let taken = Utc::now();
     let until = taken + Duration::days(7);
-    let mut copy = serde_json::to_value(redact_passport(&passport, Audience::Public)).unwrap();
+    let mut copy = serde_json::to_value(redact_passport(&passport, DisclosureSet::PUBLIC)).unwrap();
     copy["publicJwsSignature"] = dpp_crypto::jws::signer::sign(&store, KEY, &copy, KEY)
         .expect("the passport's own signature")
         .into();

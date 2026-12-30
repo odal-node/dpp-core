@@ -136,10 +136,10 @@ fn a_snapshot_written_before_locality_and_region_reads_and_writes_back_unchanged
 #[test]
 fn the_public_view_keeps_the_locality_and_the_region() {
     use crate::access::redact_passport;
-    use crate::disclosure::Audience;
+    use crate::disclosure::DisclosureSet;
 
     let passport = crate::test_support::fully_populated_passport();
-    let public = redact_passport(&passport, Audience::Public);
+    let public = redact_passport(&passport, DisclosureSet::PUBLIC);
     let json = serde_json::to_value(&public).expect("serialises");
     assert_eq!(json["facility"]["locality"], "Hamburg");
     assert_eq!(json["facility"]["region"], "Hamburg");

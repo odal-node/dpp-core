@@ -4,7 +4,8 @@
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use dpp_aas::{AssetIdentity, build_aas_from_passport};
-use dpp_domain::{Audience, Passport};
+use dpp_domain::{DisclosureSet, Passport};
+use dpp_tests::fixtures::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 #[path = "fixtures.rs"]
 mod fixtures;
@@ -23,7 +24,7 @@ fn aas_benchmarks(c: &mut Criterion) {
 
     c.bench_function("aas_build_from_battery_passport", |b| {
         b.iter(|| {
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking")
         });
     });
@@ -31,7 +32,7 @@ fn aas_benchmarks(c: &mut Criterion) {
     c.bench_function("aas_build_and_serialise", |b| {
         b.iter(|| {
             let (shell, submodels) =
-                build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+                build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                     .expect("masking");
             (
                 serde_json::to_string(&shell).unwrap(),
@@ -44,26 +45,25 @@ fn aas_benchmarks(c: &mut Criterion) {
     // the fewest fields, and the other two audiences see different classes
     // rather than more of the same. Whether that shows in the time is what this
     // group is for.
-    let projected_len = |audience: Audience| {
+    let projected_len = |classes: DisclosureSet| {
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+            build_aas_from_passport(&passport, identity_of(&passport), classes).expect("masking");
         serde_json::to_string(&submodels).unwrap().len()
     };
-    let public_len = projected_len(Audience::Public);
+    let public_len = projected_len(DisclosureSet::PUBLIC);
     assert!(
-        public_len < projected_len(Audience::LegitimateInterest)
-            && public_len < projected_len(Audience::Authority),
+        public_len < projected_len(POINTS_2_AND_4) && public_len < projected_len(POINTS_2_AND_3),
         "the public projection should carry less than either credentialed one"
     );
     let mut by_audience = c.benchmark_group("aas_build_by_audience");
-    for (label, audience) in [
-        ("public", Audience::Public),
-        ("legitimate_interest", Audience::LegitimateInterest),
-        ("authority", Audience::Authority),
+    for (label, classes) in [
+        ("public", DisclosureSet::PUBLIC),
+        ("legitimate_interest", POINTS_2_AND_4),
+        ("authority", POINTS_2_AND_3),
     ] {
         by_audience.bench_function(label, |b| {
             b.iter(|| {
-                build_aas_from_passport(&passport, identity_of(&passport), audience)
+                build_aas_from_passport(&passport, identity_of(&passport), classes)
                     .expect("masking")
             });
         });
@@ -80,7 +80,7 @@ fn aas_benchmarks(c: &mut Criterion) {
             &passport,
             |b, passport| {
                 b.iter(|| {
-                    build_aas_from_passport(passport, identity_of(passport), Audience::Public)
+                    build_aas_from_passport(passport, identity_of(passport), DisclosureSet::PUBLIC)
                         .expect("masking")
                 });
             },

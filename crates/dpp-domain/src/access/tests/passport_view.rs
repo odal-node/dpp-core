@@ -4,10 +4,11 @@
 //! in `passport::tests::redaction`. These exercise the behaviour those lists
 //! produce.
 
-use crate::disclosure::Audience;
+use crate::disclosure::DisclosureSet;
 use crate::passport::tests::common::make_passport;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport};
 use crate::product_group::{BatteryData, ProductGroup, ProductGroupData};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 fn battery_passport_with_due_diligence() -> Passport {
     let mut p = make_passport();
@@ -31,7 +32,7 @@ fn battery_passport_with_due_diligence() -> Passport {
 #[test]
 fn redact_public_strips_batch_id_jws_and_retention() {
     let p = battery_passport_with_due_diligence();
-    let view = crate::access::redact_passport(&p, Audience::Public).into_value();
+    let view = crate::access::redact_passport(&p, DisclosureSet::PUBLIC).into_value();
     assert!(
         view.get("batchId").is_none(),
         "batchId must be stripped at Public"
@@ -53,7 +54,7 @@ fn redact_public_strips_batch_id_jws_and_retention() {
 #[test]
 fn redact_public_strips_gated_product_group_fields() {
     let p = battery_passport_with_due_diligence();
-    let view = crate::access::redact_passport(&p, Audience::Public).into_value();
+    let view = crate::access::redact_passport(&p, DisclosureSet::PUBLIC).into_value();
     let sd = &view["productGroupData"];
     assert!(
         sd.get("dueDiligenceUrl").is_some(),
@@ -76,7 +77,7 @@ fn redact_public_strips_gated_product_group_fields() {
 #[test]
 fn redact_professional_exposes_gated_product_group_fields() {
     let p = battery_passport_with_due_diligence();
-    let view = crate::access::redact_passport(&p, Audience::LegitimateInterest).into_value();
+    let view = crate::access::redact_passport(&p, POINTS_2_AND_4).into_value();
     let sd = &view["productGroupData"];
     assert!(
         sd.get("dueDiligenceUrl").is_some(),
@@ -93,7 +94,7 @@ fn redact_professional_exposes_gated_product_group_fields() {
 #[test]
 fn redact_confidential_exposes_everything() {
     let p = battery_passport_with_due_diligence();
-    let view = crate::access::redact_passport(&p, Audience::Authority).into_value();
+    let view = crate::access::redact_passport(&p, POINTS_2_AND_3).into_value();
     assert!(view.get("batchId").is_some());
     assert!(view.get("retentionLocked").is_some());
     // Not "everything": a proof is never part of any view, including an
@@ -107,7 +108,7 @@ fn redact_confidential_exposes_everything() {
 #[test]
 fn redact_no_product_group_data_leaves_passport_fields() {
     let p = make_passport(); // no product_group_data, no batchId
-    let view = crate::access::redact_passport(&p, Audience::Public).into_value();
+    let view = crate::access::redact_passport(&p, DisclosureSet::PUBLIC).into_value();
     assert!(view.get("productName").is_some());
     assert!(view.get("productGroupData").is_none());
 }
@@ -126,7 +127,7 @@ fn redact_unknown_product_group_withholds_product_group_data_below_confidential(
     // No resolvable policy → the payload is reduced to its `productGroup` tag.
     // The tag is kept deliberately: a reader learns *that* there is product-group
     // data being withheld, rather than that there is none.
-    let public = crate::access::redact_passport(&p, Audience::Public).into_value();
+    let public = crate::access::redact_passport(&p, DisclosureSet::PUBLIC).into_value();
     assert_eq!(
         public["productGroupData"],
         serde_json::json!({ "productGroup": "other" }),
@@ -143,7 +144,7 @@ fn redact_unknown_product_group_withholds_product_group_data_below_confidential(
     // class anyway. That confuses "entitled to every class" with "entitled to
     // fields whose class is unknown" — nothing here has been classified at all,
     // so there is no basis on which to hand any of it over.
-    let authority = crate::access::redact_passport(&p, Audience::Authority).into_value();
+    let authority = crate::access::redact_passport(&p, POINTS_2_AND_3).into_value();
     assert_eq!(
         authority["productGroupData"],
         serde_json::json!({ "productGroup": "other" }),
@@ -176,11 +177,11 @@ fn public_view_omits_every_non_public_passport_field() {
         assessed_at: chrono::Utc::now(),
     });
 
-    let value = crate::access::redact_passport(&passport, Audience::Public).into_value();
+    let value = crate::access::redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
     let obj = value.as_object().expect("view is an object");
 
     for (field, class) in PASSPORT_FIELD_DISCLOSURE {
-        if !Audience::Public.may_see(*class) {
+        if !DisclosureSet::PUBLIC.contains(*class) {
             assert!(
                 !obj.contains_key(*field),
                 "public view must not contain '{field}'"
@@ -190,7 +191,7 @@ fn public_view_omits_every_non_public_passport_field() {
 
     // Guard against a vacuous pass: each field must actually be present for an
     // audience entitled to it, otherwise absence above proves nothing.
-    let authority = crate::access::redact_passport(&passport, Audience::Authority).into_value();
+    let authority = crate::access::redact_passport(&passport, POINTS_2_AND_3).into_value();
     let authority = authority.as_object().expect("view is an object");
     for (field, class) in PASSPORT_FIELD_DISCLOSURE {
         // Proof fields are stripped for every audience, so they are legitimately
@@ -202,7 +203,7 @@ fn public_view_omits_every_non_public_passport_field() {
         if *field == "lintResult" {
             continue;
         }
-        if Audience::Authority.may_see(*class) {
+        if POINTS_2_AND_3.contains(*class) {
             assert!(
                 authority.contains_key(*field),
                 "'{field}' should be visible to an authority; absence above would be vacuous"
@@ -249,18 +250,14 @@ fn passport_with_every_proof() -> Passport {
 fn no_audience_receives_any_proof_field() {
     let p = passport_with_every_proof();
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let view = crate::access::redact_passport(&p, audience).into_value();
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let view = crate::access::redact_passport(&p, classes).into_value();
         let obj = view.as_object().expect("view is an object");
 
         for proof in PASSPORT_PROOF_FIELDS {
             assert!(
                 !obj.contains_key(*proof),
-                "{audience:?} received the proof field '{proof}'"
+                "{classes:?} received the proof field '{proof}'"
             );
         }
     }
@@ -275,12 +272,8 @@ fn no_audience_receives_any_proof_field() {
 fn no_proof_payload_survives_anywhere_in_a_served_view() {
     let p = passport_with_every_proof();
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let rendered = crate::access::redact_passport(&p, audience)
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let rendered = crate::access::redact_passport(&p, classes)
             .into_value()
             .to_string();
 
@@ -293,7 +286,7 @@ fn no_proof_payload_survives_anywhere_in_a_served_view() {
         ] {
             assert!(
                 !rendered.contains(fragment),
-                "{audience:?}'s view contains '{fragment}' somewhere in the document"
+                "{classes:?}'s view contains '{fragment}' somewhere in the document"
             );
         }
     }
@@ -313,11 +306,11 @@ fn no_proof_payload_survives_anywhere_in_a_served_view() {
 fn redaction_follows_the_declared_schema_version_not_the_current_one() {
     let mut modern = battery_passport_with_due_diligence();
     modern.schema_version = "2.6.0".into();
-    let modern_view = crate::access::redact_passport(&modern, Audience::Public).into_value();
+    let modern_view = crate::access::redact_passport(&modern, DisclosureSet::PUBLIC).into_value();
 
     let mut ancient = battery_passport_with_due_diligence();
     ancient.schema_version = "1.0.0".into();
-    let ancient_view = crate::access::redact_passport(&ancient, Audience::Public).into_value();
+    let ancient_view = crate::access::redact_passport(&ancient, DisclosureSet::PUBLIC).into_value();
 
     // v2.6.0 knows `disassemblyInstructionsUrl` and restricts it.
     assert!(
@@ -346,20 +339,16 @@ fn a_known_product_group_at_an_unknown_version_still_fails_closed() {
     let mut p = battery_passport_with_due_diligence();
     p.schema_version = "99.0.0".into();
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let view = crate::access::redact_passport(&p, audience).into_value();
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let view = crate::access::redact_passport(&p, classes).into_value();
         assert_eq!(
             view["productGroupData"],
             serde_json::json!({ "productGroup": "battery" }),
-            "{audience:?} got more than the tag for an unknown schema version"
+            "{classes:?} got more than the tag for an unknown schema version"
         );
         assert!(
             !view.to_string().contains("disassembly"),
-            "{audience:?} received product-group data with no policy to filter it"
+            "{classes:?} received product-group data with no policy to filter it"
         );
     }
 }
@@ -375,7 +364,7 @@ fn failing_closed_on_the_payload_does_not_disable_envelope_redaction() {
     p.schema_version = "99.0.0".into();
     p.retention_locked = true;
 
-    let view = crate::access::redact_passport(&p, Audience::Public).into_value();
+    let view = crate::access::redact_passport(&p, DisclosureSet::PUBLIC).into_value();
 
     assert!(
         view.get("batchId").is_none(),
@@ -403,18 +392,14 @@ fn failing_closed_on_the_payload_does_not_disable_envelope_redaction() {
 fn a_field_the_declared_version_lacks_is_shown_to_nobody() {
     let mut p = battery_passport_with_due_diligence();
     p.schema_version = "1.0.0".into();
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let view = crate::access::redact_passport(&p, audience).into_value();
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let view = crate::access::redact_passport(&p, classes).into_value();
         let data = &view["productGroupData"];
         for absent in ["dueDiligenceUrl", "disassemblyInstructionsUrl"] {
-            assert!(data.get(absent).is_none(), "{audience:?} is shown {absent}");
+            assert!(data.get(absent).is_none(), "{classes:?} is shown {absent}");
         }
         for kept in ["productGroup", "batteryChemistry"] {
-            assert!(data.get(kept).is_some(), "{audience:?} is not shown {kept}");
+            assert!(data.get(kept).is_some(), "{classes:?} is not shown {kept}");
         }
     }
 }

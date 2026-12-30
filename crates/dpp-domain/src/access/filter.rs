@@ -1,6 +1,6 @@
 //! Access filter engine — applies a `ProductGroupAccessPolicy` to a JSON document.
 
-use crate::Audience;
+use crate::DisclosureSet;
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
@@ -10,8 +10,8 @@ use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 /// The result of a policy evaluation.
 #[derive(Debug, Clone)]
 pub struct PolicyDecision {
-    /// The audience the document was filtered for.
-    pub audience: Audience,
+    /// The classes the document was filtered for.
+    pub classes: DisclosureSet,
     /// Fields that were redacted (not visible to this caller), in the order of the document.
     ///
     /// Holds at most 1 MiB of text, which no real passport comes near. What goes beyond it is
@@ -21,13 +21,13 @@ pub struct PolicyDecision {
     pub filtered_data: serde_json::Value,
 }
 
-/// Filter a JSON document according to the product group access policy and the
-/// caller's audience.
+/// Filter a JSON document according to the product group access policy, for a view
+/// that shows `classes`.
 ///
 /// **Scope- and depth-aware, recursive:** every key — at every nesting depth,
 /// including inside arrays of objects — is classified by
 /// [`ProductGroupAccessPolicy::disclosure_for_key`] and removed when
-/// [`Audience::may_see`] says that audience may not see its class. A field kept
+/// its class is not one of `classes`. A field kept
 /// at one level is still descended into, so a restricted field nested inside an
 /// otherwise-public object cannot leak.
 ///
@@ -41,11 +41,10 @@ pub struct PolicyDecision {
 /// A language map is the exception: its keys are languages, not fields, so the walk stops at it and
 /// its field's class covers it whole ([`ProductGroupAccessPolicy::is_language_map`]).
 ///
-/// Visibility is a lattice, not a threshold: an `Authority` is not a superset of
-/// a `LegitimateInterest` holder. Individual-item data (Annex XIII point 4) is
-/// withheld from authorities, and conformity evidence (point 3) is withheld from
-/// legitimate-interest holders. Redacted keys are reported as dotted paths
-/// (e.g. `productGroupData.svhcSubstances`, `criticalRawMaterials[0].casNumber`).
+/// Visibility is a set, not a threshold: no class includes another, and `classes` names each
+/// one that is shown. Which audience gets which set is
+/// [`Audience::disclosure_set`](crate::Audience::disclosure_set). Redacted keys are reported
+/// as dotted paths (e.g. `productGroupData.svhcSubstances`, `criticalRawMaterials[0].casNumber`).
 ///
 /// A member at the top of the product data that no rule of the policy names is withheld from every
 /// audience, because nobody has said who may see it. Below the top, a member that no rule names
@@ -65,15 +64,15 @@ pub struct PolicyDecision {
 ///
 /// For a bare product-group payload handed in as its own root document — which
 /// the resolver does, filtering the envelope and the payload in two passes —
-/// use [`filter_by_audience_in_scope`] and say so. Getting that wrong is not a
+/// use [`filter_by_classes_in_scope`] and say so. Getting that wrong is not a
 /// cosmetic error: a payload filtered as an envelope has none of its product
 /// group's classes applied, so every restricted field in it would be served.
-pub fn filter_by_audience(
+pub fn filter_by_classes(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> PolicyDecision {
-    filter_by_audience_in_scope(data, policy, audience, DocumentScope::Envelope)
+    filter_by_classes_in_scope(data, policy, classes, DocumentScope::Envelope)
 }
 
 /// Filter a document whose root sits in `root_scope`.
@@ -81,16 +80,16 @@ pub fn filter_by_audience(
 /// The scope cannot be inferred from the document: a bare product-group payload
 /// and a passport envelope are both JSON objects, and only the caller knows
 /// which it is holding. Passing the wrong one fails in the unsafe direction for
-/// a payload — see [`filter_by_audience`].
-pub fn filter_by_audience_in_scope(
+/// a payload — see [`filter_by_classes`].
+pub fn filter_by_classes_in_scope(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
     root_scope: DocumentScope,
 ) -> PolicyDecision {
     let mut walk = Walk {
         policy,
-        audience,
+        classes,
         at: String::new(),
         segments: Vec::new(),
         names: Vec::new(),
@@ -104,14 +103,14 @@ pub fn filter_by_audience_in_scope(
     };
     let mut filtered_data = walk.filter(data, payload_from);
     if root_scope == DocumentScope::Envelope && walk.withheld_payload {
-        drop_input_hashes(&mut filtered_data, audience);
+        drop_input_hashes(&mut filtered_data, classes);
         let data = ProductData::new(&data[PRODUCT_GROUP_DATA]);
         retain_notes(&mut filtered_data, |_, steps| {
-            may_see_noted_field(policy, audience, &data, steps)
+            may_see_noted_field(policy, classes, &data, steps)
         });
     }
     PolicyDecision {
-        audience,
+        classes,
         redacted_fields: walk.redacted,
         filtered_data,
     }
@@ -124,13 +123,13 @@ const PRODUCT_GROUP_DATA: &str = "productGroupData";
 /// describes.
 pub(super) const PERSONAL_DATA: &str = "personalData";
 
-/// The statements whose described field `audience` may see. A statement is visible
+/// The statements whose described field a view for `classes` shows. A statement is visible
 /// only when that field is, so a restricted field's statement cannot outlive it.
 fn visible_personal_data(
     statements: &serde_json::Value,
     payload: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> serde_json::Value {
     let Some(statements) = statements.as_object() else {
         return statements.clone();
@@ -139,7 +138,7 @@ fn visible_personal_data(
     serde_json::Value::Object(
         statements
             .iter()
-            .filter(|(field, _)| may_see_payload_field(policy, audience, &data, field))
+            .filter(|(field, _)| may_see_payload_field(policy, classes, &data, field))
             .map(|(field, statement)| (field.clone(), statement.clone()))
             .collect(),
     )
@@ -152,10 +151,10 @@ fn visible_personal_data(
 /// its own size.
 const MAX_REPORT: usize = 1 << 20;
 
-/// One walk over a document, for one audience.
+/// One walk over a document, for one set of classes.
 struct Walk<'a> {
     policy: &'a ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
     /// Where the walk is, written as a withheld field is reported.
     at: String,
     /// The same place for the policy. A segment is an object key, or `None` for a step into an
@@ -248,7 +247,7 @@ impl Walk<'_> {
                         value,
                         &data[PRODUCT_GROUP_DATA],
                         self.policy,
-                        self.audience,
+                        self.classes,
                     );
                     self.filter(&visible, child_payload_from)
                 } else {
@@ -265,7 +264,7 @@ impl Walk<'_> {
         serde_json::Value::Object(filtered)
     }
 
-    /// Whether the audience may see the class of the key the walk stands on.
+    /// Whether the view shows the class of the key the walk stands on.
     ///
     /// The classification path is object keys only. `at` carries array indices too, because a
     /// reader of the report needs the index to find the element.
@@ -275,8 +274,8 @@ impl Walk<'_> {
             None => DocumentScope::Envelope,
         };
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        self.audience
-            .may_see(self.policy.disclosure_for_names(&names, scope))
+        self.classes
+            .contains(self.policy.disclosure_for_names(&names, scope))
     }
 
     /// Report the place the walk stands on. What is withheld does not depend on the report.

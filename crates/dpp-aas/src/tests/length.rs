@@ -1,9 +1,10 @@
 //! How long an exported value may be.
 
 use super::super::*;
+use super::common::POINTS_2_AND_3;
 use super::common::*;
 use dpp_domain::identifier::ProductIdentifier;
-use dpp_domain::{Audience, Passport, ProductGroup, ProductGroupData};
+use dpp_domain::{DisclosureSet, Passport, ProductGroup, ProductGroupData};
 
 fn refusal(result: Result<AasEnvironment, AasError>) -> Option<(String, usize)> {
     match result {
@@ -24,11 +25,7 @@ fn changed(change: impl FnOnce(&mut Passport)) -> Option<(String, usize)> {
     let mut passport = minimal_passport(ProductGroup::Battery);
     change(&mut passport);
     let identity = identity_of(&passport);
-    refusal(build_aas_environment(
-        &passport,
-        identity,
-        Audience::Authority,
-    ))
+    refusal(build_aas_environment(&passport, identity, POINTS_2_AND_3))
 }
 
 /// Exactly at the limit is written and one character more is refused, wherever a passport's
@@ -93,7 +90,11 @@ fn a_global_asset_id_is_held_to_the_same_length() {
             value: &value,
         };
         assert_eq!(
-            refusal(build_aas_environment(&passport, identity, Audience::Public)),
+            refusal(build_aas_environment(
+                &passport,
+                identity,
+                DisclosureSet::PUBLIC
+            )),
             expected
         );
     }
@@ -142,9 +143,8 @@ fn a_blank_web_address_is_no_reference() {
         battery.disassembly_instructions_url = Some(blank.into());
         passport.product_group_data = Some(ProductGroupData::Battery(Box::new(battery)));
 
-        let environment =
-            build_aas_environment(&passport, identity_of(&passport), Audience::Authority)
-                .expect("a blank address is no reason to refuse");
+        let environment = build_aas_environment(&passport, identity_of(&passport), POINTS_2_AND_3)
+            .expect("a blank address is no reason to refuse");
 
         let document = serde_json::to_string(&environment).expect("JSON");
         for name in ["didWebUrl", "dueDiligenceUrl", "disassemblyInstructionsUrl"] {

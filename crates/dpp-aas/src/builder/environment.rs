@@ -2,7 +2,7 @@
 
 use dpp_domain::access::redact_passport;
 use dpp_domain::catalog::Granularity;
-use dpp_domain::{Audience, Passport};
+use dpp_domain::{DisclosureSet, Passport};
 
 use super::refuse_unwritable;
 use crate::identity::AssetIdentity;
@@ -127,7 +127,7 @@ impl std::fmt::Display for AasError {
 impl std::error::Error for AasError {}
 
 /// Map a [`Passport`] and a caller-chosen asset identity into a complete AAS
-/// shell + submodels, carrying only what `audience` may see.
+/// shell + submodels, carrying only fields of `classes`.
 ///
 /// Returns `(AasShell, Vec<AasSubmodel>)`. The shell's `submodels` list
 /// contains only ID references; the payloads are in the `Vec`.
@@ -187,14 +187,14 @@ impl std::error::Error for AasError {}
 pub fn build_aas_from_passport(
     passport: &Passport,
     identity: AssetIdentity<'_>,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> Result<(AasShell, Vec<AasSubmodel>), AasError> {
     // Before anything is built from it: a name no scheme derives, and a value
     // that can appear in a URI. Fails closed rather than emitting a shell whose
     // asset identifier is not one.
     identity.validate()?;
 
-    let passport = &mask(passport, audience)?;
+    let passport = &mask(passport, classes)?;
     let passport_id = passport.id.to_string();
 
     let mut specific_asset_ids = vec![
@@ -264,9 +264,9 @@ pub fn build_aas_from_passport(
     Ok((shell, submodels))
 }
 
-/// Apply the one audience redaction to the whole passport document, before any
+/// Apply the one redaction to the whole passport document, before any
 /// mapper sees it.
-fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
+fn mask(passport: &Passport, classes: DisclosureSet) -> Result<Passport, AasError> {
     // One redaction, shared with every other surface that serves a passport.
     //
     // This used to resolve the policy and apply its own backstops here. That was
@@ -286,11 +286,11 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
         }) => Some((product_group.clone(), reason.clone())),
         _ => None,
     };
-    let view = redact_passport(passport, audience).into_value();
+    let view = redact_passport(passport, classes).into_value();
 
     if let Some((product_group, reason)) = unread {
         // The redacted view is intentionally allowed to omit schema-required
-        // fields. Preserve exactly the audience-filtered payload without
+        // fields. Preserve exactly the filtered payload without
         // attempting to turn it back into typed product-group data.
         let mut envelope = view.clone();
         let payload = envelope
@@ -316,7 +316,7 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
 /// shells and submodels in one payload.
 ///
 /// Delegates to [`build_aas_from_passport`], so the passport is masked for
-/// `audience` before any mapper sees it and there is no envelope-shaped route
+/// `classes` before any mapper sees it and there is no envelope-shaped route
 /// around the disclosure seam. Every consumer that needs a whole-document AAS —
 /// an HTTP door serving `application/aas+json`, an AASX package, a conformance
 /// check — builds it here, so the encodings cannot disagree about content.
@@ -327,9 +327,9 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
 pub fn build_aas_environment(
     passport: &Passport,
     identity: AssetIdentity<'_>,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> Result<AasEnvironment, AasError> {
-    let (shell, submodels) = build_aas_from_passport(passport, identity, audience)?;
+    let (shell, submodels) = build_aas_from_passport(passport, identity, classes)?;
     Ok(AasEnvironment {
         asset_administration_shells: vec![shell],
         submodels,

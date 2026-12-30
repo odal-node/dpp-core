@@ -26,7 +26,7 @@ mod tests;
 mod vocabulary;
 
 /// Re-export the canonical access vocabulary from dpp-domain.
-pub use dpp_domain::{Audience, Disclosure};
+pub use dpp_domain::{Disclosure, DisclosureSet};
 pub use media_type::DppMediaType;
 pub use negotiate::{LinkDescriptor, negotiate};
 pub use request::ResolutionRequest;

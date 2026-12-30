@@ -5,9 +5,10 @@ use std::collections::HashMap;
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience;
+use super::super::filter::filter_by_classes;
 use super::super::policy::{ProductGroupAccessPolicy, name_for_rules};
 use super::super::without_revealing_details;
 use super::common::{battery_policy, filter_payload};
@@ -54,7 +55,7 @@ fn nested_confidential_field_is_redacted() {
     let data = json!({
         "productGroupData": { "ok": 1, "jwsSignature": "leak-me" }
     });
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert_eq!(decision.filtered_data["productGroupData"]["ok"], json!(1));
     assert!(
         decision.filtered_data["productGroupData"]
@@ -77,7 +78,7 @@ fn confidential_field_in_array_is_redacted() {
     let data = json!({
         "productGroupData": { "items": [ {"id": 1, "secret": "x"}, {"id": 2, "secret": "y"} ] }
     });
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     for el in decision.filtered_data["productGroupData"]["items"]
         .as_array()
         .unwrap()
@@ -100,7 +101,7 @@ fn confidential_field_in_array_is_redacted() {
 fn casing_and_separator_drift_does_not_bypass() {
     let policy = policy_with("disassemblyInstructions", Disclosure::Restricted);
     let data = json!({ "disassembly_instructions": "secret", "public": 1 });
-    let decision = filter_payload(&data, &policy, Audience::Public);
+    let decision = filter_payload(&data, &policy, DisclosureSet::PUBLIC);
     assert!(
         decision
             .filtered_data
@@ -117,7 +118,7 @@ fn fail_closed_default_disclosure_redacts_unlisted() {
     let mut policy = envelope_policy_with("publicField", Disclosure::Public);
     policy.default_disclosure = Disclosure::Conformity;
     let data = json!({ "publicField": "ok", "unclassified": "should-not-leak" });
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert_eq!(decision.filtered_data["publicField"], json!("ok"));
     assert!(
         decision.filtered_data.get("unclassified").is_none(),
@@ -138,7 +139,7 @@ fn passport_default_keeps_facility_and_manufacturer_public() {
                       "name": "Default Plant", "country": "DE", "address": "1 Allee, Berlin" },
         "operatorIdentifier": "DE123456789"
     });
-    let out = filter_by_audience(&data, &policy, Audience::Public).filtered_data;
+    let out = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(out["facility"]["value"], json!("4012345000009"));
     assert_eq!(out["facility"]["address"], json!("1 Allee, Berlin"));
     assert_eq!(out["manufacturer"]["address"], json!("Berlin, DE"));
@@ -173,7 +174,7 @@ fn generic_leaf_key_collides_within_a_scope_but_not_across_them() {
     envelope
         .envelope_disclosure
         .insert("address".into(), Disclosure::Restricted);
-    let out = filter_by_audience(&data, &envelope, Audience::Public).filtered_data;
+    let out = filter_by_classes(&data, &envelope, DisclosureSet::PUBLIC).filtered_data;
     assert!(
         out["manufacturer"].get("address").is_none(),
         "collision: gating `address` also drops manufacturer.address"
@@ -187,7 +188,7 @@ fn generic_leaf_key_collides_within_a_scope_but_not_across_them() {
 
     // Product-group-scoped class: reaches its own payload and nothing else.
     let product_group = policy_with("address", Disclosure::Restricted);
-    let out = filter_by_audience(&data, &product_group, Audience::Public).filtered_data;
+    let out = filter_by_classes(&data, &product_group, DisclosureSet::PUBLIC).filtered_data;
     assert!(
         out["productGroupData"]["supplier"].get("address").is_none(),
         "a product group's class must apply inside its own payload"
@@ -234,18 +235,14 @@ fn a_field_nobody_classified_is_in_no_view() {
     let notes = expected["complianceResult"]["warnings"].as_array_mut();
     notes.expect("notes").drain(..2);
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let decision = filter_by_audience(&document, &policy, audience);
-        assert_eq!(decision.filtered_data, expected, "{audience:?}");
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let decision = filter_by_classes(&document, &policy, classes);
+        assert_eq!(decision.filtered_data, expected, "{classes:?}");
         assert_eq!(decision.redacted_fields, ["productGroupData.unknown"]);
-        let payload = filter_payload(&document["productGroupData"], &policy, audience);
+        let payload = filter_payload(&document["productGroupData"], &policy, classes);
         assert_eq!(payload.filtered_data, expected["productGroupData"]);
         // What is left out once is not missed the second time, so a signature still fits.
-        let again = filter_by_audience(&expected, &policy, audience);
+        let again = filter_by_classes(&expected, &policy, classes);
         assert_eq!(again.filtered_data, expected);
         assert!(again.redacted_fields.is_empty());
     }
@@ -253,7 +250,7 @@ fn a_field_nobody_classified_is_in_no_view() {
 
     // Without a schema nobody can say which fields are known.
     let no_schema = ProductGroupAccessPolicy::passport_default();
-    let view = filter_by_audience(&document, &no_schema, Audience::LegitimateInterest);
+    let view = filter_by_classes(&document, &no_schema, POINTS_2_AND_4);
     assert_eq!(view.filtered_data, document);
 }
 
@@ -301,10 +298,10 @@ fn what_is_said_about_a_key_with_a_dot_goes_with_it() {
     );
     let view = document(&kept, &kept, json!({ "supplier": { "name": "s" } }));
 
-    let public = filter_by_audience(&whole, &policy, Audience::Public).filtered_data;
+    let public = filter_by_classes(&whole, &policy, DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(public, view);
     // A finished view stays as it was signed.
-    let again = filter_by_audience(&view, &policy, Audience::Public).filtered_data;
+    let again = filter_by_classes(&view, &policy, DisclosureSet::PUBLIC).filtered_data;
     assert_eq!(again, view);
 
     // The text for every reader keeps a classified field, and so what is stated about it.
@@ -322,7 +319,7 @@ fn a_hostile_name_costs_neither_time_nor_memory() {
     let policy = policy_with("secret", Disclosure::Restricted);
     let items = vec![json!({ "secret": 0 }); 40_000];
     let document = json!({ "ok": { "-".repeat(100_000): items } });
-    let decision = filter_payload(&document, &policy, Audience::Public);
+    let decision = filter_payload(&document, &policy, DisclosureSet::PUBLIC);
 
     let reported: usize = decision.redacted_fields.iter().map(String::len).sum();
     assert!((900_000..=1 << 20).contains(&reported), "{reported}");
@@ -346,7 +343,7 @@ fn hostile_paths_are_not_held_against_every_key() {
             "warnings": fields.iter().map(|field| json!({ "field": format!("/{field}") })).collect::<Vec<_>>(),
         },
     });
-    let view = filter_by_audience(&document, &policy, Audience::Public).filtered_data;
+    let view = filter_by_classes(&document, &policy, DisclosureSet::PUBLIC).filtered_data;
     let text = without_revealing_details(&document, &policy);
     for kept in [&view, &text] {
         // What is said about a member that is not there stays, and the member of dots is left out.
@@ -378,7 +375,7 @@ fn a_name_made_of_signs_is_compared_once() {
         let decision = filter_payload(
             &json!({ name.clone(): "re-used" }),
             &policy,
-            Audience::Public,
+            DisclosureSet::PUBLIC,
         );
         assert_eq!(
             decision.filtered_data,
@@ -391,7 +388,7 @@ fn a_name_made_of_signs_is_compared_once() {
 
     // A long name is not taken for one that has to be written exactly.
     for name in ["productGroup".to_owned(), format!("{signs}productGroup")] {
-        let shown = filter_payload(&json!({ name.clone(): "x" }), &policy, Audience::Authority);
+        let shown = filter_payload(&json!({ name.clone(): "x" }), &policy, POINTS_2_AND_3);
         let is_the_tag = name == "productGroup";
         assert_eq!(shown.filtered_data.get(&name).is_some(), is_the_tag);
     }
@@ -411,7 +408,7 @@ fn a_field_is_not_classified_by_what_is_in_it() {
         "code": {},
     });
     let document = json!({ "supplier": { "name": "hidden", "code": "unclassified" } });
-    let seen = |policy| filter_payload(&document, &policy, Audience::Public).filtered_data;
+    let seen = |policy| filter_payload(&document, &policy, DisclosureSet::PUBLIC).filtered_data;
 
     assert_eq!(seen(read(json!({ "properties": inner }))), json!({}));
     assert_eq!(

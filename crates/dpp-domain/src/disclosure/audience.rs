@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::class::{DISCLOSURE_ORDER, Disclosure, disclosure_key};
+use super::{Disclosure, DisclosureSet};
 
 /// Who is asking for passport data.
 ///
@@ -36,42 +36,23 @@ pub enum Audience {
 }
 
 impl Audience {
-    /// The disclosure classes this audience may see, in Annex XIII order.
-    #[must_use]
-    pub fn disclosure_set(self) -> Vec<Disclosure> {
-        DISCLOSURE_ORDER
-            .iter()
-            .copied()
-            .filter(|d| self.may_see(*d))
-            .collect()
-    }
-
-    /// The [`disclosure_key`] for this audience's classes — the name under which
-    /// a view served to it is signed and audited.
-    ///
-    /// Two audiences with the same class set would share a key, and that is
-    /// correct: the artefact describes the data it covers, not who asked.
-    #[must_use]
-    pub fn disclosure_key(self) -> String {
-        disclosure_key(&self.disclosure_set())
-    }
-
-    /// Whether this audience may see a field of class `disclosure`.
+    /// The disclosure classes this audience may see.
     ///
     /// The whole Art. 77(2) assignment, in one table.
     #[must_use]
+    pub const fn disclosure_set(self) -> DisclosureSet {
+        match self {
+            Self::Public => DisclosureSet::PUBLIC,
+            Self::LegitimateInterest => {
+                DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual])
+            }
+            Self::Authority => DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]),
+        }
+    }
+
+    /// Whether this audience may see a field of class `disclosure`.
+    #[must_use]
     pub const fn may_see(self, disclosure: Disclosure) -> bool {
-        matches!(
-            (self, disclosure),
-            (Self::Public, Disclosure::Public)
-                | (
-                    Self::LegitimateInterest,
-                    Disclosure::Public | Disclosure::Restricted | Disclosure::Individual
-                )
-                | (
-                    Self::Authority,
-                    Disclosure::Public | Disclosure::Restricted | Disclosure::Conformity
-                )
-        )
+        self.disclosure_set().contains(disclosure)
     }
 }

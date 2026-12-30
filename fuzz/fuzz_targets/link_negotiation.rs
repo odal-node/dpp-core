@@ -2,13 +2,13 @@
 //! An HTTP `Accept` header, and the link a resolver picks for it.
 //! Properties: the media type read from the header is one the header names, with the highest
 //! `q` above zero of those it names in full; and the link chosen is of the requested type,
-//! is one the audience may see, and is of the requested media type when such a link exists.
+//! is one the caller may see, and is of the requested media type when such a link exists.
 //!
-//! The first three bytes pick the audience, the requested link type and the links on offer.
+//! The first three bytes pick what the caller may see, the requested link type and the links on offer.
 //! The rest is the header.
 
 use dpp_digital_link::{DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate};
-use dpp_domain::{Audience, Disclosure};
+use dpp_domain::{Disclosure, DisclosureSet};
 use libfuzzer_sys::fuzz_target;
 
 const LINK_TYPES: [&str; 4] = ["gs1:defaultLink", "gs1:pip", "gs1:dpp", "example:other"];
@@ -77,7 +77,7 @@ fn assert_media_type(accept: &str, chosen: Option<&DppMediaType>) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let [audience, link_type, offer, accept @ ..] = data else {
+    let [set, link_type, offer, accept @ ..] = data else {
         return;
     };
     let Ok(accept) = std::str::from_utf8(accept) else {
@@ -86,12 +86,12 @@ fuzz_target!(|data: &[u8]| {
     let mut request = ResolutionRequest::from_accept_header(accept);
     assert_media_type(accept, request.media_type.as_ref());
 
-    request.audience = [
-        None,
-        Some(Audience::Public),
-        Some(Audience::LegitimateInterest),
-        Some(Audience::Authority),
-    ][usize::from(audience % 4)];
+    request.classes = [
+        DisclosureSet::PUBLIC,
+        DisclosureSet::of(&[Disclosure::Restricted]),
+        DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
+        DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]),
+    ][usize::from(set % 4)];
     request.link_type = LINK_TYPES
         .get(usize::from(link_type % 5))
         .map(|name| Gs1LinkType::parse(name));
@@ -113,9 +113,8 @@ fuzz_target!(|data: &[u8]| {
         })
         .collect();
 
-    let audience = request.audience.unwrap_or(Audience::Public);
     let fits = |link: &&LinkDescriptor| {
-        audience.may_see(link.disclosure)
+        request.classes.contains(link.disclosure)
             && request
                 .link_type
                 .as_ref()

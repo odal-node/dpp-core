@@ -3,6 +3,7 @@
 use super::super::*;
 use crate::error::dpp::DppError;
 use crate::field_error::FieldError;
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 use super::common::make_passport;
 
@@ -132,22 +133,18 @@ fn reading_keeps_an_entry_that_validation_refuses() {
 #[test]
 fn the_public_view_keeps_the_content_specifications() {
     use crate::access::redact_passport;
-    use crate::disclosure::Audience;
+    use crate::disclosure::DisclosureSet;
 
     let mut p = make_passport();
     p.content_specifications = vec![CORE.into(), BATTERIES.into(), EVB.into()];
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let view = serde_json::to_value(redact_passport(&p, audience)).expect("serialises");
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        let view = serde_json::to_value(redact_passport(&p, classes)).expect("serialises");
         assert_eq!(
             view["contentSpecifications"],
             serde_json::json!([CORE, BATTERIES, EVB]),
-            "{audience:?}"
+            "{classes:?}"
         );
-        assert!(view.get("schemaVersion").is_some(), "{audience:?}");
+        assert!(view.get("schemaVersion").is_some(), "{classes:?}");
     }
 }
 

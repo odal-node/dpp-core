@@ -28,9 +28,10 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::POINTS_2_AND_4;
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::super::filter::filter_by_audience_in_scope;
+use super::super::super::filter::filter_by_classes_in_scope;
 use super::super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// **The case #144 was opened about, and the one #200 could not reach.**
@@ -328,8 +329,9 @@ fn the_relabelled_members_are_restricted_and_their_twins_are_not() {
             "name": "cobalt", "casNumber": "7440-48-4", "weightGrams": 12.0, "countryOfOrigin": "CD"
         }]
     });
-    let public = filter_by_audience_in_scope(&battery_document, &battery, Audience::Public, scope)
-        .filtered_data;
+    let public =
+        filter_by_classes_in_scope(&battery_document, &battery, DisclosureSet::PUBLIC, scope)
+            .filtered_data;
     assert!(
         public.get("anodeMaterial").is_none(),
         "an anonymous reader receives no electrode composition: {public}"
@@ -340,13 +342,8 @@ fn the_relabelled_members_are_restricted_and_their_twins_are_not() {
         "and receives each critical raw material's name and CAS number, without its \
          quantity or origin"
     );
-    let interested = filter_by_audience_in_scope(
-        &battery_document,
-        &battery,
-        Audience::LegitimateInterest,
-        scope,
-    )
-    .filtered_data;
+    let interested = filter_by_classes_in_scope(&battery_document, &battery, POINTS_2_AND_4, scope)
+        .filtered_data;
     assert_eq!(
         interested, battery_document,
         "a legitimate-interest reader receives the whole document"
@@ -358,9 +355,13 @@ fn the_relabelled_members_are_restricted_and_their_twins_are_not() {
         }],
         "repairabilityScore": { "overall": 7.0, "criteria": [{ "name": "disassembly" }] }
     });
-    let public =
-        filter_by_audience_in_scope(&electronics_document, &electronics, Audience::Public, scope)
-            .filtered_data;
+    let public = filter_by_classes_in_scope(
+        &electronics_document,
+        &electronics,
+        DisclosureSet::PUBLIC,
+        scope,
+    )
+    .filtered_data;
     assert!(
         public.get("criticalRawMaterials").is_none(),
         "an anonymous reader receives no critical raw materials: {public}"
@@ -369,13 +370,9 @@ fn the_relabelled_members_are_restricted_and_their_twins_are_not() {
         public["repairabilityScore"], electronics_document["repairabilityScore"],
         "and still receives the repairability score, criterion names included"
     );
-    let interested = filter_by_audience_in_scope(
-        &electronics_document,
-        &electronics,
-        Audience::LegitimateInterest,
-        scope,
-    )
-    .filtered_data;
+    let interested =
+        filter_by_classes_in_scope(&electronics_document, &electronics, POINTS_2_AND_4, scope)
+            .filtered_data;
     assert_eq!(
         interested, electronics_document,
         "a legitimate-interest reader receives the whole document"
@@ -388,7 +385,7 @@ fn the_relabelled_members_are_restricted_and_their_twins_are_not() {
 /// Every other test here — and `every_declared_property_resolves_to_its_own_class`
 /// — asks the policy a question phrased in the collector's own terms, so a walk
 /// that recorded a definition under a consistently wrong path would satisfy all
-/// of them. This one runs a document through `filter_by_audience_in_scope` and
+/// of them. This one runs a document through `filter_by_classes_in_scope` and
 /// looks at what survives, which is what a reader actually receives. The path the
 /// filter builds and the key the collector recorded have to be the same string,
 /// or the field is not redacted.
@@ -436,10 +433,10 @@ fn the_filter_redacts_by_path_through_a_ref() {
         "criticalRawMaterials": [{ "name": "cobalt", "casNumber": "7440-48-4" }]
     });
 
-    let public = filter_by_audience_in_scope(
+    let public = filter_by_classes_in_scope(
         &document,
         &policy,
-        Audience::Public,
+        DisclosureSet::PUBLIC,
         DocumentScope::ProductGroupData,
     )
     .filtered_data;

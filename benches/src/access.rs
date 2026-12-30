@@ -3,22 +3,23 @@
 //! cost is paid per request rather than per publish.
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::access::redact_passport;
+use dpp_tests::fixtures::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 #[path = "fixtures.rs"]
 mod fixtures;
 use fixtures::{battery_passport, battery_passport_with_materials};
 
-const AUDIENCES: [(&str, Audience); 3] = [
-    ("public", Audience::Public),
-    ("legitimate_interest", Audience::LegitimateInterest),
-    ("authority", Audience::Authority),
+const AUDIENCES: [(&str, DisclosureSet); 3] = [
+    ("public", DisclosureSet::PUBLIC),
+    ("legitimate_interest", POINTS_2_AND_4),
+    ("authority", POINTS_2_AND_3),
 ];
 
 /// Size of the served view, to check what a benchmark is about to time.
-fn view_len(passport: &dpp_domain::Passport, audience: Audience) -> usize {
-    redact_passport(passport, audience)
+fn view_len(passport: &dpp_domain::Passport, classes: DisclosureSet) -> usize {
+    redact_passport(passport, classes)
         .into_value()
         .to_string()
         .len()
@@ -37,7 +38,7 @@ fn access_benchmarks(c: &mut Criterion) {
     // conformity class, so neither view contains the other.
     let sizes: Vec<usize> = AUDIENCES
         .iter()
-        .map(|(_, audience)| view_len(&passport, *audience))
+        .map(|(_, classes)| view_len(&passport, *classes))
         .collect();
     assert!(
         sizes[0] < sizes[1] && sizes[0] < sizes[2],
@@ -46,9 +47,9 @@ fn access_benchmarks(c: &mut Criterion) {
 
     // The public view keeps the fewest fields, so it is the cheapest to build.
     let mut by_audience = c.benchmark_group("redact_by_audience");
-    for (label, audience) in AUDIENCES {
+    for (label, classes) in AUDIENCES {
         by_audience.bench_function(label, |b| {
-            b.iter(|| redact_passport(&passport, audience));
+            b.iter(|| redact_passport(&passport, classes));
         });
     }
     by_audience.finish();
@@ -60,11 +61,11 @@ fn access_benchmarks(c: &mut Criterion) {
     let mut unknown_version = battery_passport();
     unknown_version.schema_version = "0.0.0".into();
     assert!(
-        view_len(&unknown_version, Audience::Public) < sizes[0],
+        view_len(&unknown_version, DisclosureSet::PUBLIC) < sizes[0],
         "the fail-closed view should be smaller than the filtered public one"
     );
     c.bench_function("redact_fail_closed_unknown_schema_version", |b| {
-        b.iter(|| redact_passport(&unknown_version, Audience::Public));
+        b.iter(|| redact_passport(&unknown_version, DisclosureSet::PUBLIC));
     });
 
     // Redaction serialises the whole passport before it filters, so it grows with
@@ -76,7 +77,7 @@ fn access_benchmarks(c: &mut Criterion) {
             BenchmarkId::from_parameter(materials),
             &passport,
             |b, passport| {
-                b.iter(|| redact_passport(passport, Audience::Public));
+                b.iter(|| redact_passport(passport, DisclosureSet::PUBLIC));
             },
         );
     }

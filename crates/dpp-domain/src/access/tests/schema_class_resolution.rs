@@ -6,20 +6,17 @@
 
 use serde_json::Value;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// Whether the class `answered` is withheld from every audience that `declared`
 /// withholds from, and perhaps more.
 fn at_least_as_restrictive(answered: Disclosure, declared: Disclosure) -> bool {
-    [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ]
-    .iter()
-    .all(|a| !a.may_see(answered) || a.may_see(declared))
+    [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3]
+        .iter()
+        .all(|a| !a.contains(answered) || a.contains(declared))
 }
 
 /// **Every declared class in every shipped schema resolves to itself.**

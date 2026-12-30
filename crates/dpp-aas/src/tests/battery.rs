@@ -1,8 +1,9 @@
 //! The battery submodels.
 
 use super::super::*;
+use super::common::POINTS_2_AND_4;
 use super::common::*;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::{ProductGroup, ProductGroupData};
 
 #[test]
@@ -13,7 +14,7 @@ fn build_aas_with_battery_product_group_data_adds_sixth_submodel() {
     )));
 
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     assert_eq!(
         submodels.len(),
@@ -73,12 +74,8 @@ fn restricted_audience_receives_the_restricted_battery_field() {
         battery_data_with_due_diligence(),
     )));
 
-    let (_, submodels) = build_aas_from_passport(
-        &passport,
-        identity_of(&passport),
-        Audience::LegitimateInterest,
-    )
-    .expect("buildable");
+    let (_, submodels) = build_aas_from_passport(&passport, identity_of(&passport), POINTS_2_AND_4)
+        .expect("buildable");
 
     let battery_sub = submodels
         .iter()
@@ -108,7 +105,7 @@ fn unread_battery_data_uses_the_generic_submodel_without_typed_battery_projectio
     });
 
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("the stored raw payload is projected without claiming typed data");
 
     assert!(
@@ -153,24 +150,24 @@ fn one_over_long_translation_refuses_the_whole_export() {
     };
 
     let refused = passport_with(MAX_LANG_STRING_TEXT_CHARS + 1);
-    for audience in [Audience::Public, Audience::LegitimateInterest] {
-        match build_aas_from_passport(&refused, identity_of(&refused), audience) {
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4] {
+        match build_aas_from_passport(&refused, identity_of(&refused), classes) {
             Err(AasError::LanguageTextTooLong {
                 id_short,
                 language,
                 length,
             }) => {
-                assert_eq!(id_short, "notInUseTemperatureRangeTest", "{audience:?}");
-                assert_eq!(language, "ga-IE", "{audience:?}");
-                assert_eq!(length, MAX_LANG_STRING_TEXT_CHARS + 1, "{audience:?}");
+                assert_eq!(id_short, "notInUseTemperatureRangeTest", "{classes:?}");
+                assert_eq!(language, "ga-IE", "{classes:?}");
+                assert_eq!(length, MAX_LANG_STRING_TEXT_CHARS + 1, "{classes:?}");
             }
-            Err(other) => panic!("{audience:?}: expected LanguageTextTooLong, got {other:?}"),
-            Ok(_) => panic!("{audience:?}: the export must be refused whole, not in part"),
+            Err(other) => panic!("{classes:?}: expected LanguageTextTooLong, got {other:?}"),
+            Ok(_) => panic!("{classes:?}: the export must be refused whole, not in part"),
         }
     }
 
     let fits = passport_with(MAX_LANG_STRING_TEXT_CHARS);
-    let (_, submodels) = build_aas_from_passport(&fits, identity_of(&fits), Audience::Public)
+    let (_, submodels) = build_aas_from_passport(&fits, identity_of(&fits), DisclosureSet::PUBLIC)
         .expect("a text that fits exports whole");
     let json = serde_json::to_string(&submodels).expect("serialises");
     assert!(

@@ -5,9 +5,10 @@
 use dpp_rules::common::language::canonical_language_tag;
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience;
+use super::super::filter::filter_by_classes;
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 use super::common::{default_restricted, filter_payload};
 
@@ -56,12 +57,12 @@ fn a_tag_that_spells_an_envelope_key_stays_in_its_public_map() {
         }
     });
 
-    for audience in [Audience::Public, Audience::LegitimateInterest] {
-        let decision = filter_by_audience(&passport, &policy, audience);
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4] {
+        let decision = filter_by_classes(&passport, &policy, classes);
 
         assert_eq!(
             decision.filtered_data, passport,
-            "{audience:?} must keep both languages of a public text: {:?}",
+            "{classes:?} must keep both languages of a public text: {:?}",
             decision.redacted_fields
         );
         assert!(decision.redacted_fields.is_empty());
@@ -76,7 +77,7 @@ fn a_map_is_never_left_empty_by_its_own_tags() {
         "productGroupData": { "extinguishingAgent": { "se-AL": "Sand" } }
     });
 
-    let decision = filter_by_audience(&passport, &policy, Audience::Public);
+    let decision = filter_by_classes(&passport, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(decision.filtered_data, passport);
 }
@@ -88,7 +89,7 @@ fn a_payload_property_named_product_group_data_is_not_treated_as_the_envelope() 
         "productGroupData": { "container": { "se-AL": "Sand" } }
     });
 
-    let decision = filter_payload(&payload, &policy, Audience::Public);
+    let decision = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(decision.filtered_data, payload);
 }
@@ -102,7 +103,7 @@ fn a_position_in_a_whole_passport_starts_below_the_first_product_group_data() {
         }
     });
 
-    let decision = filter_by_audience(&passport, &policy, Audience::Public);
+    let decision = filter_by_classes(&passport, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(decision.filtered_data, passport);
 }
@@ -124,7 +125,7 @@ fn a_map_under_a_hidden_field_is_removed_whole() {
     .expect("schema has a root properties map");
     let payload = json!({ "note": { "en-IE": "Sand", "se-AL": "Sand" } });
 
-    let decision = filter_payload(&payload, &policy, Audience::Public);
+    let decision = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(decision.filtered_data, json!({}));
     assert_eq!(decision.redacted_fields, ["note"]);
@@ -213,7 +214,7 @@ fn a_tag_shaped_child_of_an_ordinary_object_uses_the_default_class() {
     let policy = ordinary_container_policy();
     let payload = json!({ "container": { "en-IE": "secret" } });
 
-    let public = filter_payload(&payload, &policy, Audience::Public);
+    let public = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(public.filtered_data, json!({ "container": {} }));
     assert_eq!(public.redacted_fields, ["container.en-IE"]);
@@ -246,14 +247,14 @@ fn an_object_spelled_like_a_declared_map_is_not_one() {
     for spelling in ["noteText", "NOTE_TEXT", "note-text", "notetext"] {
         let payload = json!({ spelling: { "en-IE": "secret" } });
 
-        let public = filter_payload(&payload, &policy, Audience::Public);
+        let public = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
         assert_eq!(public.filtered_data, json!({ spelling: {} }));
     }
 
     let map = json!({ "note_text": { "en-IE": "open", "se-AL": "open" } });
     assert_eq!(
-        filter_payload(&map, &policy, Audience::Public).filtered_data,
+        filter_payload(&map, &policy, DisclosureSet::PUBLIC).filtered_data,
         map
     );
 }
@@ -275,7 +276,7 @@ fn a_declared_map_that_holds_anything_but_texts_is_walked_as_an_object() {
     ] {
         let payload = json!({ "note": value });
 
-        let public = filter_payload(&payload, &policy, Audience::Public);
+        let public = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
         assert!(
             !public.filtered_data.to_string().contains("secret"),
@@ -308,7 +309,7 @@ fn a_rule_that_names_a_language_still_governs_it() {
             .insert(rule.to_owned(), Disclosure::Restricted);
         let payload = json!({ "note": { "en-IE": "secret", "de-DE": "open" } });
 
-        let public = filter_payload(&payload, &policy, Audience::Public);
+        let public = filter_payload(&payload, &policy, DisclosureSet::PUBLIC);
 
         assert_eq!(
             public.filtered_data,
@@ -330,7 +331,7 @@ fn a_rule_that_names_a_language_still_governs_it() {
     }
     let payload = json!({ "note": { "en-IE": "open", "na-ME": "open", "se-AL": "open" } });
     assert_eq!(
-        filter_payload(&payload, &policy, Audience::Public).filtered_data,
+        filter_payload(&payload, &policy, DisclosureSet::PUBLIC).filtered_data,
         payload
     );
 }
@@ -374,22 +375,18 @@ fn every_shipped_language_map_goes_with_its_field() {
                     json!({ "productGroupData": nested })
                 };
                 let passport = at(json!({ "en-IE": "text", "se-AL": "text" }));
-                for audience in [
-                    Audience::Public,
-                    Audience::LegitimateInterest,
-                    Audience::Authority,
-                ] {
+                for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
                     let field_is_open = {
                         let scalar = at(json!("text"));
-                        filter_by_audience(&scalar, &policy, audience).filtered_data == scalar
+                        filter_by_classes(&scalar, &policy, classes).filtered_data == scalar
                     };
-                    let served = filter_by_audience(&passport, &policy, audience).filtered_data;
+                    let served = filter_by_classes(&passport, &policy, classes).filtered_data;
                     if field_is_open {
-                        assert_eq!(served, passport, "{declared:?} for {audience:?}");
+                        assert_eq!(served, passport, "{declared:?} for {classes:?}");
                     } else {
                         assert!(
                             !served.to_string().contains("text"),
-                            "{declared:?} for {audience:?}: {served}"
+                            "{declared:?} for {classes:?}: {served}"
                         );
                     }
                 }

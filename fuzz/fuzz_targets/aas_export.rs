@@ -1,10 +1,10 @@
 #![no_main]
 //! The Asset Administration Shell a passport is handed out as. The fuzzer changes the
 //! document of any product group that states every field its group has, and the target builds
-//! the shell for one audience from each result that is still a valid passport.
+//! the shell for one reader from each result that is still a valid passport.
 //! Property: the export is refused with a reason, or it is one the metamodel allows (its
 //! published schemas of three revisions, the characters it takes, the text its value types
-//! take, one name for each sibling), and no text of the passport is in it that the audience's
+//! take, one name for each sibling), and no text of the passport is in it that the reader's
 //! own view does not hold.
 
 #[path = "../common/edits.rs"]
@@ -17,23 +17,26 @@ use arbitrary::Arbitrary;
 use dpp_aas::{
     AasDataType, AasEnvironment, AasError, AasSubmodelElement, AssetIdentity, build_aas_environment,
 };
-use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_audience};
-use dpp_domain::{Audience, Passport, ProductGroup, ProductGroupCatalog};
+use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_classes};
+use dpp_domain::{Disclosure, DisclosureSet, Passport, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::passport_with;
 use jsonschema::Validator;
 use libfuzzer_sys::fuzz_target;
 use serde_json::{Value, json};
 
-const AUDIENCES: [Audience; 3] = [
-    Audience::Public,
-    Audience::LegitimateInterest,
-    Audience::Authority,
+/// What the readers of a battery see, and what a business reads of another product.
+const SETS: [DisclosureSet; 5] = [
+    DisclosureSet::PUBLIC,
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]),
+    DisclosureSet::of(&[Disclosure::Restricted]),
+    DisclosureSet::of(&[Disclosure::Individual]),
 ];
 
 #[derive(Arbitrary, Debug)]
 struct Input {
     group: u8,
-    audience: u8,
+    classes: u8,
     /// Which published schema the shell is held to. One a run, because each is large.
     revision: u8,
     edits: Vec<edits::Edit>,
@@ -85,15 +88,15 @@ static PASSPORTS: LazyLock<Vec<Value>> = LazyLock::new(|| {
                 passport = with;
             }
         }
-        for audience in AUDIENCES {
+        for classes in SETS {
             let read = read(passport.clone()).unwrap_or_else(|| panic!("{group}: no passport"));
-            let shell = export(&read, audience).unwrap_or_else(|e| panic!("{group}: {e}"));
+            let shell = export(&read, classes).unwrap_or_else(|e| panic!("{group}: {e}"));
             assert!(
                 shell.submodels.len() > 5,
                 "{group}: the shell states nothing"
             );
             for revision in 0..3 {
-                check(&shell, &read, audience, revision);
+                check(&shell, &read, classes, revision);
             }
         }
         passport
@@ -101,7 +104,7 @@ static PASSPORTS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     .collect()
 });
 
-/// What each audience may see of the current version of each product group. Read once: a
+/// What each reader may see of the current version of each product group. Read once: a
 /// policy is read from the whole schema.
 static POLICIES: LazyLock<BTreeMap<String, ProductGroupAccessPolicy>> = LazyLock::new(|| {
     ProductGroupCatalog::new()
@@ -171,12 +174,12 @@ fn read(document: Value) -> Option<Passport> {
         .filter(|passport| passport.validate().is_ok())
 }
 
-fn export(passport: &Passport, audience: Audience) -> Result<AasEnvironment, AasError> {
+fn export(passport: &Passport, classes: DisclosureSet) -> Result<AasEnvironment, AasError> {
     let identity = AssetIdentity::from_passport(passport).unwrap_or(AssetIdentity::Named {
         name: "internalAssetKey",
         value: "PLANT-7/LINE-2",
     });
-    build_aas_environment(passport, identity, audience)
+    build_aas_environment(passport, identity, classes)
 }
 
 /// The texts in `value` that are long enough not to be there by chance.
@@ -228,7 +231,7 @@ fn check_elements(elements: &[AasSubmodelElement], path: &str) {
     }
 }
 
-fn check(shell: &AasEnvironment, passport: &Passport, audience: Audience, revision: u8) {
+fn check(shell: &AasEnvironment, passport: &Passport, classes: DisclosureSet, revision: u8) {
     for submodel in &shell.submodels {
         check_elements(&submodel.submodel_elements, &submodel.id_short);
     }
@@ -242,14 +245,14 @@ fn check(shell: &AasEnvironment, passport: &Passport, audience: Audience, revisi
     let (mut stated, mut shown, mut exported) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     let passport = serde_json::to_value(passport).expect("a passport serialises");
     let group = passport["productGroup"].as_str().expect("a group");
-    let view = filter_by_audience(&passport, &POLICIES[group], audience).filtered_data;
+    let view = filter_by_classes(&passport, &POLICIES[group], classes).filtered_data;
     texts(&view, &mut shown);
     texts(&passport, &mut stated);
     texts(&shell, &mut exported);
     for text in stated.difference(&shown) {
         assert!(
             !exported.contains(text),
-            "{audience:?} is not shown {text:?}, and the shell holds it"
+            "{classes:?} is not shown {text:?}, and the shell holds it"
         );
     }
 }
@@ -260,9 +263,9 @@ fuzz_target!(|input: Input| {
     let Some(passport) = read(document) else {
         return;
     };
-    let audience = AUDIENCES[usize::from(input.audience) % AUDIENCES.len()];
-    match export(&passport, audience) {
-        Ok(shell) => check(&shell, &passport, audience, input.revision),
+    let classes = SETS[usize::from(input.classes) % SETS.len()];
+    match export(&passport, classes) {
+        Ok(shell) => check(&shell, &passport, classes, input.revision),
         // Said of a passport that is valid and that no shell can carry as it is.
         Err(
             AasError::LanguageTextTooLong { .. }

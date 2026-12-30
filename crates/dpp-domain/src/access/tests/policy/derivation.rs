@@ -3,7 +3,8 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure, ProductGroupCatalog};
+use crate::test_support::POINTS_2_AND_3;
+use crate::{Disclosure, DisclosureSet, ProductGroupCatalog};
 
 use super::super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 use super::super::common::{battery_policy, filter_payload};
@@ -47,7 +48,7 @@ fn an_unusable_schema_yields_no_policy() {
 /// A nested property's declared class is read, and it is enforced.
 ///
 /// The regression this pins: `from_schema` read `schema["properties"]` and
-/// stopped, while `filter_by_audience` classifies keys at every depth. A
+/// stopped, while `filter_by_classes` classifies keys at every depth. A
 /// property annotated `restricted` inside an object was not in the map at all,
 /// so it fell to `default_disclosure` — `Public` — and was served to anyone.
 ///
@@ -99,7 +100,7 @@ fn a_nested_property_is_classified_by_its_own_annotation() {
         "supplier":  { "tradingName": "ACME", "internalContact": "ops@example.invalid" },
         "shipments": [ { "reference": "S-1", "unitCostEur": 12.5 } ]
     });
-    let public = filter_payload(&data, &policy, Audience::Public).filtered_data;
+    let public = filter_payload(&data, &policy, DisclosureSet::PUBLIC).filtered_data;
 
     assert!(
         public["supplier"].get("internalContact").is_none(),
@@ -117,7 +118,7 @@ fn a_nested_property_is_classified_by_its_own_annotation() {
     assert_eq!(public["shipments"][0]["reference"], json!("S-1"));
 
     // The audience that may see it, does.
-    let authority = filter_payload(&data, &policy, Audience::Authority).filtered_data;
+    let authority = filter_payload(&data, &policy, POINTS_2_AND_3).filtered_data;
     assert_eq!(authority["shipments"][0]["unitCostEur"], json!(12.5));
     assert_eq!(
         authority["supplier"]["internalContact"],
@@ -239,7 +240,7 @@ fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
         "sohMethodology": "IEC 62660-1:2018",
     });
 
-    let served_before = filter_payload(&data, &before, Audience::Public).filtered_data;
+    let served_before = filter_payload(&data, &before, DisclosureSet::PUBLIC).filtered_data;
     assert!(
         served_before.get("sohMethodology").is_none(),
         "restricted today, so the public view must not carry it"
@@ -250,7 +251,7 @@ fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
     after
         .field_disclosure
         .insert("sohMethodology".into(), Disclosure::Public);
-    let served_after = filter_payload(&data, &after, Audience::Public).filtered_data;
+    let served_after = filter_payload(&data, &after, DisclosureSet::PUBLIC).filtered_data;
 
     assert_eq!(
         served_after.get("sohMethodology"),

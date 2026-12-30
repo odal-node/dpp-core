@@ -19,10 +19,19 @@ use chrono::Utc;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::unsold_goods::UnsoldGoodsReport;
 use dpp_domain::{
-    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass, Gtin,
-    ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, PassportId, PassportStatus,
-    ProductGroup, ProductGroupCatalog, RepairabilityScore,
+    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass, Disclosure,
+    DisclosureSet, Gtin, ManufacturerInfo, MaterialComposition, MaterialEntry, Passport,
+    PassportId, PassportStatus, ProductGroup, ProductGroupCatalog, RepairabilityScore,
 };
+
+/// Points 1, 2 and 3 of Annex XIII: what an authority reads.
+pub(super) const POINTS_2_AND_3: DisclosureSet =
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]);
+
+/// Points 1, 2 and 4 of Annex XIII: what a business reads of a product whose act names no
+/// readers yet.
+pub(super) const POINTS_2_AND_4: DisclosureSet =
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]);
 
 /// A minimal Annex I disclosure — one line, split totalling 100.
 pub(super) fn sample_unsold_goods_report() -> UnsoldGoodsReport {

@@ -192,7 +192,7 @@ fn path_suffix_depth(policy_key: &str, path: &[&str]) -> Option<usize> {
 /// `disassemblyInstructions` == `disassembly_instructions` — without
 /// allocating a `String` for either side. [`ProductGroupAccessPolicy::disclosure_for_path`]
 /// runs this once per policy key, per document key, at every recursion depth of
-/// [`super::filter::filter_by_audience`], so avoiding an allocation per
+/// [`super::filter::filter_by_classes`], so avoiding an allocation per
 /// comparison matters there.
 fn keys_match_normalized(a: &str, b: &str) -> bool {
     let mut a_chars = a.chars().filter(char::is_ascii_alphanumeric);
@@ -799,7 +799,7 @@ impl ProductGroupAccessPolicy {
     /// nested objects, array `items`, and the `definitions`/`$defs` blocks that
     /// `$ref` pulls in — not just the root one.
     ///
-    /// Reading only the root was a silent hole: [`super::filter::filter_by_audience`]
+    /// Reading only the root was a silent hole: [`super::filter::filter_by_classes`]
     /// classifies keys at every nesting depth, so a nested property fell to
     /// `default_disclosure` — `Public` — no matter what it declared. A field
     /// annotated `restricted` in the place this doc comment tells an author to

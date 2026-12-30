@@ -8,10 +8,12 @@
 
 mod battery;
 mod passport;
+mod readers;
 mod textile;
 mod unsold_goods;
 
 pub(crate) use battery::*;
 pub(crate) use passport::*;
+pub(crate) use readers::*;
 pub(crate) use textile::*;
 pub(crate) use unsold_goods::*;

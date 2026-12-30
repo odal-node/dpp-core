@@ -208,7 +208,7 @@ assert!(entry.public_key().verify(message, &signature));
 |---|---|
 | none | This crate depends on no other workspace crate |
 | `dpp-vc` | Depends on this crate for JWS, COSE, SD-JWT and key backends; holds credentials, DIDs (`did:web`, `did:key`, `did:webvh`) and status lists |
-| `dpp-domain` | Holds `Audience`, `Disclosure` and the disclosure filter; no dependency in either direction |
+| `dpp-domain` | Holds `Disclosure`, `DisclosureSet` and the disclosure filter; no dependency in either direction |
 
 ## Minimum Rust version
 
