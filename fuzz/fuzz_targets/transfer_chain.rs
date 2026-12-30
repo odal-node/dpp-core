@@ -3,9 +3,9 @@
 //! fuzzer builds the records and then moves the chain on.
 //! Property: a chain is read exactly when its history is one: each record is about this
 //! passport and starts from the operator the completed ones before it left in charge, has at
-//! most one outcome, is signed by both sides if completed, and follows no open record. The
-//! chain names the operator that history names, and whatever is done to it, it can be stored
-//! and read again.
+//! most one outcome, is signed by both sides if completed, follows no open record, and has an
+//! id no record before it has. The chain names the operator that history names, and whatever
+//! is done to it, it can be stored and read again.
 
 use arbitrary::Arbitrary;
 use dpp_domain::transfer::TransferChain;
@@ -36,6 +36,8 @@ struct Record {
     completed: bool,
     rejected: bool,
     cancelled: bool,
+    /// Whether it takes the first record's id again.
+    repeats: bool,
 }
 
 #[derive(Arbitrary, Debug)]
@@ -43,7 +45,7 @@ enum Step {
     Complete,
     Reject,
     Cancel,
-    Start { to: u8, signed: bool },
+    Start { to: u8, signed: bool, repeats: bool },
 }
 
 fn operator(n: u8) -> Value {
@@ -55,10 +57,10 @@ fn operator(n: u8) -> Value {
     })
 }
 
-fn record(from: u8, record: &Record) -> Value {
+fn record(id: usize, from: u8, record: &Record) -> Value {
     let when = |set: bool| if set { json!(AT) } else { Value::Null };
     json!({
-        "transferId": THIS,
+        "transferId": format!("0190a1b2-0000-7000-9000-{id:012x}"),
         "passportId": if record.other_passport { OTHER } else { THIS },
         "fromOperator": operator(from),
         "toOperator": operator(record.to),
@@ -89,10 +91,13 @@ fuzz_target!(|input: Input| {
     let mut records = Vec::new();
     for entry in input.records.iter().take(8) {
         let from = if entry.follows { in_charge } else { entry.from };
-        records.push(record(from, entry));
+        let repeated = entry.repeats && !records.is_empty();
+        let id = if repeated { 0 } else { records.len() };
+        records.push(record(id, from, entry));
         let outcomes = [entry.completed, entry.rejected, entry.cancelled];
         let outcomes = outcomes.into_iter().filter(|set| *set).count();
         sound &= !entry.other_passport
+            && !repeated
             && from % 4 == in_charge % 4
             && outcomes <= 1
             && !open
@@ -142,8 +147,16 @@ fuzz_target!(|input: Input| {
             Step::Complete => chain.complete_pending("d.e.f".to_owned()).is_ok(),
             Step::Reject => chain.reject_pending().is_ok(),
             Step::Cancel => chain.cancel_pending().is_ok(),
-            Step::Start { to, signed } => {
+            Step::Start {
+                to,
+                signed,
+                repeats,
+            } => {
+                // The chain was read, so its ids are the ones below its length.
+                let used = chain.records().len();
+                let repeated = *repeats && used > 0;
                 let mut next = record(
+                    if repeated { 0 } else { used },
                     0,
                     &Record {
                         other_passport: false,
@@ -155,12 +168,17 @@ fuzz_target!(|input: Input| {
                         completed: false,
                         rejected: false,
                         cancelled: false,
+                        repeats: repeated,
                     },
                 );
                 next["fromOperator"]["did"] = json!(chain.current_operator().did);
                 let next = serde_json::from_value(next).expect("a record");
                 let done = chain.initiate_transfer(next).is_ok();
-                assert_eq!(done, !was_open, "a transfer starts only when none is open");
+                assert_eq!(
+                    done,
+                    !was_open && !repeated,
+                    "a transfer starts only when none is open, under an id of its own"
+                );
                 done
             }
         };

@@ -1,6 +1,6 @@
 //! The input of a clear-JSON archive time-stamp, recomputed without the builder.
 //!
-//! No external validator can judge it: DSS 6.2 does not canonicalize the `etsiU` array
+//! No external validator can judge it: DSS 6.5.2 does not canonicalize the `etsiU` array
 //! (see `EtsiUEncoding::ClearJson`). `archive_timestamp.rs` pins the bytes against a string
 //! written beside the builder. This rebuilds them from the serialized signature alone and a
 //! second RFC 8785 implementation, following ETSI TS 119 182-1 clause 5.3.6.2.3: the
