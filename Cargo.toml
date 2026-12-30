@@ -114,7 +114,7 @@ dpp-tests         = { path = "crates/dpp-tests", version = "0.26.0" }
 serde        = { version = "1.0.229", features = ["derive"] }
 serde_json   = "1.0.157"
 # RFC 8785 JSON Canonicalization Scheme (JCS) — the signing/content-binding contract
-serde_jcs    = "0.4.0"
+serde_jcs    = "1.0.0"
 # GZIP — decoding W3C Bitstring Status List `encodedList` (pure, no infra)
 flate2       = "1.0.34"
 
