@@ -54,4 +54,25 @@ impl CredentialRole {
             | Self::Custom(_) => Audience::LegitimateInterest,
         }
     }
+
+    /// Whether a credential with this role is good only for the passports it names.
+    ///
+    /// Somebody bought one product and not every product like it, so what they may read
+    /// follows from which one. Every other role is about a kind of work or an office, and
+    /// covers each product of the groups in the credential.
+    #[must_use]
+    pub fn is_for_named_passports(&self) -> bool {
+        match self {
+            Self::Purchaser | Self::PurchaserRepresentative => true,
+            Self::AuthorisedRepairer
+            | Self::Recycler
+            | Self::Remanufacturer
+            | Self::PreparerForReuse
+            | Self::Distributor
+            | Self::MarketSurveillanceAuthority
+            | Self::CustomsAuthority
+            | Self::NotifiedBody
+            | Self::Custom(_) => false,
+        }
+    }
 }

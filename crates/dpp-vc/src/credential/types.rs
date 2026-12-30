@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use dpp_domain::{PassportId, passport_iri};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
 /// Re-export the canonical access vocabulary from dpp-domain.
@@ -27,6 +28,24 @@ pub struct DppCredentialSubject {
     /// Empty means all categories within the product groups.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub product_categories: Vec<String>,
+    /// The passports this credential is for, each written as its
+    /// [`passport_iri`].
+    ///
+    /// A credential that names some is good for no other passport. One that names none covers
+    /// every passport the groups and categories do, unless its role is
+    /// [for named passports](CredentialRole::is_for_named_passports): the credential of a
+    /// purchaser that names none is good for no passport at all.
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        serialize_with = "as_iris",
+        default
+    )]
+    pub passports: Vec<PassportId>,
+}
+
+/// The passports as IRIs. A reader of linked data takes a bare UUID for a relative address.
+fn as_iris<S: Serializer>(passports: &[PassportId], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(passports.iter().copied().map(passport_iri))
 }
 
 // ─── Verifiable Credential envelope ─────────────────────────────────────────

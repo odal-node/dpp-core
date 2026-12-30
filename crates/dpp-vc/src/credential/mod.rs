@@ -17,6 +17,10 @@
 //!   reader in Reg. (EU) 2023/1542 Art. 77(2). A [`TrustedIssuerRegistry`] names the issuers
 //!   for each.
 //!
+//! A third follows for whoever bought a product: **which one?** Their credential names its
+//! passports ([`DppCredentialSubject::passports`]), and is good for no other
+//! ([`CredentialRole::is_for_named_passports`]).
+//!
 //! ## Credential lifecycle
 //!
 //! 1. An authority issues a `DppAccessCredential` to an operator.

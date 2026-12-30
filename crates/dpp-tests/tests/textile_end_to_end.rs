@@ -235,13 +235,14 @@ fn credential_issuance_and_audience_filtering() {
         country: "DE".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential = CredentialBuilder::new("did:web:authority.example.com".into(), subject)
         .expires_in_days(365)
         .build();
 
     // Verify the credential
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid(), "credential should be valid");
 
     // A repairer reads the restricted classes of a textile
@@ -281,13 +282,14 @@ fn expired_credential_denied_access() {
         country: "FR".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let mut credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
     // Force expiration in the past
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(
             result,
@@ -306,12 +308,13 @@ fn wrong_product_group_credential_out_of_scope() {
         country: "NL".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
     // Attempt to use a battery credential for textile data
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(
             result,

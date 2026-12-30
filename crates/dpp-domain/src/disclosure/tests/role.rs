@@ -47,3 +47,19 @@ fn an_authority_is_attested_as_one() {
         assert_eq!(role.audience(), expected, "{role:?}");
     }
 }
+
+/// Whoever bought a product bought that one. No other role is about a single product.
+#[test]
+fn only_the_roles_of_a_purchaser_are_for_named_passports() {
+    let named: Vec<_> = every_role()
+        .into_iter()
+        .filter(CredentialRole::is_for_named_passports)
+        .collect();
+    assert_eq!(
+        named,
+        [
+            CredentialRole::Purchaser,
+            CredentialRole::PurchaserRepresentative
+        ]
+    );
+}

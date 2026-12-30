@@ -521,12 +521,13 @@ fn recycler_credential_unlocks_professional_battery_fields() {
         country: "NL".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential = CredentialBuilder::new("did:web:battery-authority.eu".into(), subject)
         .expires_in_days(365)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(result.is_valid(), "recycler credential should be valid");
 
     if let VerificationResult::Valid { role, .. } = &result {
@@ -688,16 +689,19 @@ fn each_holder_of_a_credential_sees_their_part_of_a_battery_passport() {
     let public = redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
 
     for role in every_role() {
-        let subject = make_subject(
+        let mut subject = make_subject(
             "did:web:reader.example.com",
             "Reader",
             role.clone(),
             vec!["battery".into()],
         );
+        if role.is_for_named_passports() {
+            subject.passports = vec![passport.id];
+        }
         let credential =
             CredentialBuilder::new("did:web:issuer.example.com".into(), subject).build();
         let VerificationResult::Valid { role: proven, .. } =
-            verify_credential_claims(&credential, Some("battery"), Utc::now())
+            verify_credential_claims(&credential, Some("battery"), &[passport.id], Utc::now())
         else {
             panic!("{role:?}: the credential is valid");
         };
@@ -722,6 +726,52 @@ fn each_holder_of_a_credential_sees_their_part_of_a_battery_passport() {
         assert_eq!(sees("dynamicPerformance"), item, "{role:?}: point 4");
         assert!(view.get("lintResult").is_none(), "{role:?}");
     }
+}
+
+/// Two batteries of one model and one category, and somebody who bought the first. They read the
+/// data on the first and nothing but the public data of the second. When the first is corrected
+/// they read its new passport too.
+#[test]
+fn whoever_bought_one_battery_reads_nothing_more_of_the_next_one() {
+    let bought = make_battery_passport();
+    let next = Passport {
+        id: dpp_domain::PassportId::new(),
+        ..bought.clone()
+    };
+    let corrected = Passport {
+        id: dpp_domain::PassportId::new(),
+        supersedes_id: Some(bought.id),
+        ..bought.clone()
+    };
+    let mut subject = make_subject(
+        "did:web:rider.example.com",
+        "Rider",
+        CredentialRole::Purchaser,
+        vec!["battery".into()],
+    );
+    subject.passports = vec![bought.id];
+    let credential = CredentialBuilder::new("did:web:shop.example.com".into(), subject).build();
+
+    let view_of = |passport: &Passport| {
+        let ids: Vec<_> = [Some(passport.id), passport.supersedes_id]
+            .into_iter()
+            .flatten()
+            .collect();
+        let classes = match verify_credential_claims(&credential, Some("battery"), &ids, Utc::now())
+        {
+            VerificationResult::Valid { role, .. } => passport.product_group.classes_for(&role),
+            _ => DisclosureSet::PUBLIC,
+        };
+        redact_passport(passport, classes).into_value()
+    };
+    let individual =
+        |view: &serde_json::Value| view["productGroupData"].get("dynamicPerformance").is_some();
+    assert!(individual(&view_of(&bought)));
+    assert!(individual(&view_of(&corrected)));
+    assert_eq!(
+        view_of(&next),
+        redact_passport(&next, DisclosureSet::PUBLIC).into_value()
+    );
 }
 
 /// Every member of the two histograms, reached through the shared bin definition, carries its
@@ -760,12 +810,13 @@ fn expired_battery_credential_denied() {
         country: "DE".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let mut credential =
         CredentialBuilder::new("did:web:battery-authority.eu".into(), subject).build();
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::Expired { .. }),
         "expired battery credential must be rejected"
@@ -781,11 +832,12 @@ fn textile_credential_out_of_scope_for_battery() {
         country: "FR".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::OutOfScope { .. }),
         "textile-scoped credential must not grant battery access"

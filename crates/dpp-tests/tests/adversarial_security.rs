@@ -79,8 +79,13 @@ fn revoked_credential_denied() {
     let credential = credential_with_status_at_index("5");
     let list = status_list_with_bit_5_set();
 
-    let result =
-        verify_credential_with_revocation(&credential, Some("textile"), Utc::now(), Some(&list));
+    let result = verify_credential_with_revocation(
+        &credential,
+        Some("textile"),
+        &[],
+        Utc::now(),
+        Some(&list),
+    );
 
     assert_eq!(
         result,
@@ -97,7 +102,8 @@ fn unanswerable_status_fails_closed_when_list_unavailable() {
     let credential = credential_with_status_at_index("5");
 
     // `None` simulates a status-list fetch failure (network error, timeout, etc.).
-    let result = verify_credential_with_revocation(&credential, Some("textile"), Utc::now(), None);
+    let result =
+        verify_credential_with_revocation(&credential, Some("textile"), &[], Utc::now(), None);
 
     assert_eq!(
         result,
@@ -112,8 +118,13 @@ fn non_revoked_credential_passes_revocation_check() {
     let credential = credential_with_status_at_index("5");
     let list = status_list_all_clear(); // bit 5 is clear
 
-    let result =
-        verify_credential_with_revocation(&credential, Some("textile"), Utc::now(), Some(&list));
+    let result = verify_credential_with_revocation(
+        &credential,
+        Some("textile"),
+        &[],
+        Utc::now(),
+        Some(&list),
+    );
 
     assert!(
         result.is_valid(),
@@ -135,7 +146,8 @@ fn credential_without_status_declaration_unaffected_by_revocation_check() {
         .build();
 
     // Passing None for the list is safe when no status is declared.
-    let result = verify_credential_with_revocation(&credential, Some("textile"), Utc::now(), None);
+    let result =
+        verify_credential_with_revocation(&credential, Some("textile"), &[], Utc::now(), None);
 
     assert!(
         result.is_valid(),
@@ -166,6 +178,7 @@ fn forged_issuer_credential_rejected() {
         &credential,
         Some("textile"),
         None,
+        &[],
         Utc::now(),
         &trusted,
     );
@@ -196,6 +209,7 @@ fn trusted_issuer_credential_passes() {
         &credential,
         Some("textile"),
         None,
+        &[],
         Utc::now(),
         &trusted,
     );
@@ -217,8 +231,14 @@ fn allow_all_issuers_accepts_any_did() {
     );
     let credential = CredentialBuilder::new("did:web:whoever.example.com".into(), subject).build();
 
-    let result =
-        verify_credential_claims_with_trust(&credential, None, None, Utc::now(), &AllowAllIssuers);
+    let result = verify_credential_claims_with_trust(
+        &credential,
+        None,
+        None,
+        &[],
+        Utc::now(),
+        &AllowAllIssuers,
+    );
 
     assert!(
         result.is_valid(),

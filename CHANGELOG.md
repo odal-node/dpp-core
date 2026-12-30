@@ -26,13 +26,25 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   role and no `audience`, and `Audience::may_see`, `disclosure_set` and `disclosure_key` are gone.
   `Audience` stays for one question: which issuers may attest a role. `CredentialRole` moves to
   `dpp-domain`, `dpp-vc` still exports it, and it is `#[non_exhaustive]`. A schema that puts one field in
-  both `restricted` and `individual` is refused, because the two no longer share a reader. No embedded
-  schema does. **Migration:** for a reader with a credential, take
+  both `restricted` and `individual` is refused, because the two no longer share a reader. So is one that
+  gives a field one of these classes and the name of a passport field with the other, `serialNumber` for
+  example. No embedded schema does either. **Migration:** for a reader with a credential, take
   `passport.product_group.classes_for(&role)`. For batteries, sign the views `public+restricted`,
   `public+individual` and `public+restricted+conformity`. The view `public+restricted+individual` has no
   reader there any more. A battery passport published before has no signature over the first two.
   `disclosureSignatures` may be written after publishing, so sign them for stored passports as well. Until
   then such a reader gets a view without a proof. (#991)
+
+- **An access credential can name the passports it is for, and a purchaser's must.** A purchaser may read
+  the data on the battery they bought and on no other. `DppCredentialSubject` has a new `passports`, written
+  as `urn:uuid:` IRIs. A credential that names some is `OutOfScope` for every other passport. One that names
+  none covers all of its groups and categories as before, but with the role `Purchaser` or
+  `PurchaserRepresentative` it opens nothing. The four `verify_credential_*` functions of
+  `dpp_vc::credential` take a new `passport_ids: &[PassportId]`, before `now`: the passport that is asked
+  for, by its own id and by the ids of those it replaces. **Migration:** pass the passport's `id` and the
+  chain of its `supersedes_id`. Set `passports: vec![]` for a role that is not limited to some. A build
+  before this one does not know `passports`, so it takes a repairer's credential that names some for one
+  without a limit. (#991)
 
 - **`lintResult` is in no view and no SD-JWT credential.** It is the operator's own note on how plausible
   their data looks, and every repairer and authority received it. It may also be written again after
@@ -72,8 +84,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **A battery's purchaser has a role.** `CredentialRole::Purchaser` and
   `CredentialRole::PurchaserRepresentative`, written `purchaser` and `purchaser_representative`, read the
-  data on the individual battery. No act of another product group names a purchaser yet, so there they
-  read what everybody reads. A build before this one refuses a credential with either role. (#991)
+  data on the individual battery they bought. No act of another product group names a purchaser yet, so
+  there they read what everybody reads. A build before this one refuses a credential with either role.
+  (#991)
 
 - **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
   EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,

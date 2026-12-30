@@ -88,6 +88,7 @@ fn access_credential() -> dpp_vc::DppAccessCredential {
             country: "DE".into(),
             product_groups: vec!["battery".into()],
             product_categories: Vec::new(),
+            passports: Vec::new(),
         },
     )
     .expires_in_days(30)

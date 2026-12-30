@@ -13,8 +13,13 @@ use crate::disclosure::{CredentialRole, Disclosure, DisclosureSet};
 /// - **(b)** the **individual battery**, which is point 4, for its purchaser and whoever acts
 ///   on the purchaser's behalf.
 ///
-/// So nobody reads points 2 and 4 together. It names no distributor and no customs authority,
-/// and a role this library does not know is not in it either. They see what everybody sees.
+/// So no role reads points 2 and 4 together. A purchaser who is a repairer too has a credential
+/// for each. The article names no distributor and no customs authority, and a role this library
+/// does not know is not in it either. They see what everybody sees.
+///
+/// Point (b) is about one battery. Which one is not in a role: a purchaser's credential names
+/// its passports, and is checked before anybody asks this table
+/// ([`CredentialRole::is_for_named_passports`]).
 pub(in crate::product_group) const fn classes_for(role: &CredentialRole) -> DisclosureSet {
     match role {
         CredentialRole::AuthorisedRepairer

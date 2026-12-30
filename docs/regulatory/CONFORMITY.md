@@ -61,7 +61,13 @@ purchaser's behalf. So a battery passport is read as follows:
 | `MarketSurveillanceAuthority`, `NotifiedBody` | 1, 2, 3 | second subparagraph, point (b) |
 | `Distributor`, `CustomsAuthority`, `Custom` | 1 | the article does not name them |
 
-Nobody reads points 2 and 4 together, and no reader but an authority reads point 3. These are
+A purchaser reads point 4 of the battery they bought and of no other. So their credential names
+the passports it is for, and one that names none opens nothing. A correction gives a battery a
+new passport, and the credential opens that one too when the application says which passports it
+replaces.
+
+No role reads points 2 and 4 together, and none but an authority reads point 3. A purchaser who
+is a repairer too has a credential for each, and each opens its own view. These are
 sets and not levels: no integer "tier" can express them. The implementation therefore has a
 class for each field (`Disclosure`), a set of classes for each view (`DisclosureSet`), and one
 table per product group that turns a role into its set, `ProductGroup::classes_for`.
@@ -101,7 +107,8 @@ public reads, because no such act names one yet.
 - `dpp_domain::disclosure`: `Disclosure`, `DisclosureSet`, `CredentialRole`, and
   `PASSPORT_FIELD_DISCLOSURE`, the single source for the disclosure class of every non-public top-level passport field.
 - `dpp_vc::credential`: W3C VC issuance and verification. A credential proves the role of its
-  holder. The role's `Audience` decides only which issuers may attest it.
+  holder. The role's `Audience` decides only which issuers may attest it. The verifier takes the
+  ids of the passport that is asked for, and refuses a credential that names others.
 - `ProductGroup::classes_for`: the classes a role reads of a passport of that group. The table
   for batteries is in the battery's own files.
 - `dpp_domain::access::{policy, filter}`: a stateless policy engine that filters JSON fields

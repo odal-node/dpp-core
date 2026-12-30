@@ -23,12 +23,12 @@ fn assert_both_answer(
 ) {
     let trusted = StaticTrustedIssuers::single(cred.issuer.clone());
     assert_eq!(
-        verify_credential_with_revocation(cred, None, now, list),
+        verify_credential_with_revocation(cred, None, &[], now, list),
         expected,
         "verify_credential_with_revocation"
     );
     assert_eq!(
-        verify_credential_with_revocation_and_trust(cred, None, None, now, list, &trusted),
+        verify_credential_with_revocation_and_trust(cred, None, None, &[], now, list, &trusted),
         expected,
         "verify_credential_with_revocation_and_trust"
     );

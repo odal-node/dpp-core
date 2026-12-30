@@ -34,6 +34,7 @@ fn dpp_terms() -> Value {
         "country": "dpp:country",
         "productGroups": "dpp:productGroups",
         "productCategories": "dpp:productCategories",
+        "passports": { "@id": "dpp:passports", "@type": "@id" },
     })
 }
 

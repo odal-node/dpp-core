@@ -211,12 +211,13 @@ fn corpus() -> (Labelled, Labelled) {
         serde_json::to_value(&passport_credential).expect("serialises"),
     ));
 
-    let subject = make_subject(
+    let mut subject = make_subject(
         "did:web:holder.example.com",
         "Test Holder",
         CredentialRole::AuthorisedRepairer,
         vec!["textile".into()],
     );
+    subject.passports = vec![dpp_domain::PassportId::new()];
     let access = CredentialBuilder::new(ISSUER.into(), subject.clone()).build();
     contexts.push((
         "the access credential's @context".into(),

@@ -85,6 +85,7 @@ fn every_context_array_the_workspace_can_emit_is_verified_resolvable() {
             country: "DE".into(),
             product_groups: vec!["textile".into()],
             product_categories: vec![],
+            passports: vec![],
         },
     )
     .build();
@@ -166,6 +167,7 @@ fn the_withdrawn_context_urls_stay_out() {
             country: "DE".into(),
             product_groups: vec!["textile".into()],
             product_categories: vec![],
+            passports: vec![],
         },
     )
     .build();
@@ -611,9 +613,10 @@ fn the_access_credential_context_defines_what_its_subject_emits_and_redefines_no
         CredentialRole::AuthorisedRepairer,
         vec!["textile".into()],
     );
-    // Both lists are skipped when empty, so a subject that leaves either empty
+    // Each list is skipped when empty, so a subject that leaves one empty
     // would leave its key out of the set this test reads.
     subject.product_categories = vec!["apparel".into()];
+    subject.passports = vec![dpp_domain::PassportId::new()];
 
     let credential = CredentialBuilder::new("did:web:issuer.example.com".into(), subject).build();
     let terms = credential

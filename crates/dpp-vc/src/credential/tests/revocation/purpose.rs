@@ -20,6 +20,7 @@ fn subject() -> DppCredentialSubject {
         country: "DE".into(),
         product_groups: vec!["battery".into()],
         product_categories: Vec::new(),
+        passports: Vec::new(),
     }
 }
 

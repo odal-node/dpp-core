@@ -4,7 +4,8 @@
 //! it, which `vc_verify` never does.
 //! Properties: a verifier never panics; what it returns is what was signed; and a token it
 //! accepts is inside its own `exp` and `nbf` and names this verifier's audience, both read
-//! here from the claims.
+//! here from the claims. An access credential that names passports, or is a purchaser's, opens
+//! nothing to somebody who does not say which passport they ask for.
 //!
 //! The first byte picks the format, the rest is the claims as text. For the SD-JWT formats
 //! each further line is a Disclosure, and `#1` to `#9` stand for the digest of that line, so
@@ -304,8 +305,15 @@ fn accepts(data: &[u8], seconds: i64) -> bool {
                 return false;
             };
             assert_eq!(found.issuer, ISSUER, "accepted for another issuer");
-            if verify_credential_claims(&found, None, now).is_valid() {
+            if verify_credential_claims(&found, None, &[], now).is_valid() {
                 assert!(found.valid_from <= now && now <= found.valid_until);
+                let claims: Value =
+                    serde_json::from_slice(claims).expect("accepted claims are JSON");
+                let subject = &claims["credentialSubject"];
+                let named = subject["passports"].as_array();
+                assert!(named.is_none_or(Vec::is_empty), "{subject}");
+                let role = subject["role"].as_str().unwrap_or_default();
+                assert!(!role.starts_with("purchaser"), "{subject}");
             }
         }
     }

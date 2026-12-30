@@ -146,7 +146,7 @@ fn professional_tier_via_repairer_credential() {
         .expires_in_days(180)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
 
     if let VerificationResult::Valid {
@@ -190,7 +190,7 @@ fn professional_tier_via_recycler_credential() {
         .expires_in_days(365)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
     if let VerificationResult::Valid { role, .. } = result {
         assert_eq!(ProductGroup::Textile.classes_for(&role), POINTS_2_AND_4);
@@ -220,7 +220,7 @@ fn confidential_tier_via_market_surveillance_authority() {
         })
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
 
     if let VerificationResult::Valid { role, .. } = &result {
@@ -251,7 +251,7 @@ fn customs_authority_gets_confidential_access() {
     );
     let credential = CredentialBuilder::new("did:web:bafin.de".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, None, Utc::now());
+    let result = verify_credential_claims(&credential, None, &[], Utc::now());
     if let VerificationResult::Valid { role, .. } = result {
         assert_eq!(ProductGroup::Textile.classes_for(&role), POINTS_2_AND_3);
     } else {
@@ -273,7 +273,7 @@ fn expired_credential_denied() {
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(matches!(result, VerificationResult::Expired { .. }));
 }
 
@@ -288,7 +288,7 @@ fn wrong_product_group_credential_rejected() {
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::OutOfScope { .. }),
         "battery-scoped credential must not work for textile"
