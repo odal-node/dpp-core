@@ -21,13 +21,14 @@ use super::passport_view::ProductData;
 use super::policy::{DocumentScope, ProductGroupAccessPolicy, name_for_rules};
 
 const COMPLIANCE_RESULT: &str = "complianceResult";
+pub(super) const LINT_RESULT: &str = "lintResult";
 const PRODUCT_GROUP_DATA: &str = "productGroupData";
 
 /// The lists of notes in a passport: the member that holds each, and its name there.
 const NOTES: &[(&str, &str)] = &[
     (COMPLIANCE_RESULT, "violations"),
     (COMPLIANCE_RESULT, "warnings"),
-    ("lintResult", "findings"),
+    (LINT_RESULT, "findings"),
 ];
 
 /// Take out the hashes over data that `audience` does not see in full.
@@ -140,8 +141,8 @@ pub(super) fn may_see_noted_field(
 /// Such a text, a credential for example, is made once and shown to readers who are not known
 /// yet. It keeps none of the passport's signatures ([`PASSPORT_PROOF_FIELDS`]), because each
 /// one contains the whole text it signs, hidden fields included. It keeps no hash over the
-/// product data, no field of it that `policy` does not classify, and a note only where everybody
-/// who sees the note may see its field.
+/// product data, no `lintResult`, no field of the product data that `policy` does not classify,
+/// and a note only where everybody who sees the note may see its field.
 /// [`redact_passport`](super::redact_passport) does the same for one audience.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
@@ -151,6 +152,7 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
         for proof in PASSPORT_PROOF_FIELDS {
             members.remove(*proof);
         }
+        members.remove(LINT_RESULT);
         if let Some(Value::Object(statements)) = members.get_mut(PERSONAL_DATA) {
             statements.retain(|field, _| {
                 data.members_meant(field)

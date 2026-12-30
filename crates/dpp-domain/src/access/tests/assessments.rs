@@ -142,12 +142,7 @@ fn a_note_goes_where_its_field_goes() {
         // Not an empty list, which would say that something was taken out.
         let violations = view["complianceResult"].get("violations");
         assert_eq!(violations.is_some(), sees_status, "{audience:?}");
-        let findings = match audience {
-            Audience::Public => 0,
-            Audience::LegitimateInterest => 2,
-            Audience::Authority => 1,
-        };
-        assert_eq!(lint_fields(&view), findings, "{audience:?}");
+        assert!(view.get("lintResult").is_none(), "{audience:?}");
     }
 }
 
@@ -165,7 +160,8 @@ fn a_view_without_a_policy_keeps_only_notes_about_no_field() {
 
 /// A host that drives the filter over a whole passport is not given away either. The hash stays
 /// for a reader who sees everything it covers: here a legitimate interest, from whom the filter
-/// withholds no product data.
+/// withholds no product data. The note of a lint goes where its field goes, for a view that was
+/// signed while `lintResult` was still part of one.
 #[test]
 fn the_filter_takes_out_what_gives_away_the_fields_it_hides() {
     let document = serde_json::to_value(passport()).expect("JSON");
@@ -173,6 +169,12 @@ fn the_filter_takes_out_what_gives_away_the_fields_it_hides() {
         let view = filter_by_audience(&document, &policy(), audience).filtered_data;
         let sees_all = view["productGroupData"] == document["productGroupData"];
         assert_eq!(sees_all, audience == Audience::LegitimateInterest);
+        let findings = match audience {
+            Audience::Public => 0,
+            Audience::LegitimateInterest => 2,
+            Audience::Authority => 1,
+        };
+        assert_eq!(lint_fields(&view), findings, "{audience:?}");
         let hash = view["complianceResult"].get("inputHash");
         assert_eq!(hash.is_some(), sees_all, "{audience:?}");
         let shown = codes(&view, "warnings");
@@ -216,8 +218,7 @@ fn a_text_for_every_reader_keeps_what_each_of_them_may_know() {
             .is_none()
     );
     assert_eq!(codes(&kept, "warnings"), ["shown", "shown"]);
-    // An authority sees `lintResult` and not the status of one battery.
-    assert_eq!(lint_fields(&kept), 1);
+    assert!(kept.get("lintResult").is_none());
     assert_eq!(kept["productGroupData"], document["productGroupData"]);
 }
 

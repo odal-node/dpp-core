@@ -20,7 +20,7 @@ network call.
 | 4 | Say how long it is kept | `InstrumentCatalog::retention_for`, then `Passport::retention_until` | **The library does not set this field.** The call returns the years and whether the figure is read from an adopted act or assumed |
 | 5 | Build the label | `build_qr_url`, then `Passport::qr_code_url` | A value GS1 would reject. `None` for a product with no GTIN: an identification link or a DID is a carrier of its own |
 | 6 | Publish | `Passport::transition_to(PassportStatus::Published)` | See §3. **It does not sign** |
-| 7 | Make the views | `redact_passport`, once per audience | Every field the audience may not see, what the compliance result and the lints say about such a field, and every signature |
+| 7 | Make the views | `redact_passport`, once per audience | Every field the audience may not see, what the compliance result says about such a field, the lints, and every signature |
 | 8 | Sign each view | `IdentityPort::sign_passport`, or `jws::signer::sign` | A revoked or replaced key |
 | 9 | Seal, if you have a provider | `SealPort` | The shipped `GhostSeal` returns a placeholder and says so |
 | 10 | Register | `RegistrationRequest::from_published_passport`, `RegistrySyncPort::register` | Missing identifiers, all at once. The registry accepts first and judges later, so an acknowledgement is not a registration |

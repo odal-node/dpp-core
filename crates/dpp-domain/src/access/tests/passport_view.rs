@@ -198,6 +198,10 @@ fn public_view_omits_every_non_public_passport_field() {
         if PASSPORT_PROOF_FIELDS.contains(field) {
             continue;
         }
+        // So is the operator's own note.
+        if *field == "lintResult" {
+            continue;
+        }
         if Audience::Authority.may_see(*class) {
             assert!(
                 authority.contains_key(*field),

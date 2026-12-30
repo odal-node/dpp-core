@@ -174,6 +174,7 @@ fn full_disclosure_of(passport: &Value, vct: &str, cnf: Option<Value>) -> Value 
     let mut passport = passport.clone();
     if let Some(members) = passport.as_object_mut() {
         members.retain(|name, _| !PASSPORT_PROOF_FIELDS.contains(&name.as_str()));
+        members.remove("lintResult");
     }
     claims.insert(PASSPORT_CLAIM.to_owned(), passport);
     Value::Object(claims)

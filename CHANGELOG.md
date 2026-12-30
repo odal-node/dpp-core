@@ -15,6 +15,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **`lintResult` is in no view and no SD-JWT credential.** It is the operator's own note on how plausible
+  their data looks, and every repairer and authority received it. It may also be written again after
+  publishing, and a signed view that held it no longer matched the passport then. `redact_passport` and
+  `without_revealing_details` leave it out. A view signed before keeps it, and `filter_by_audience` leaves
+  such a view as it is. **Migration:** read it from the stored passport. (#989)
+
 - **The Commission battery document states `digitalProductPassportId` as `urn:uuid:` and the id.**
   `project_battery` wrote the bare UUID. It now takes the id, the level and the content
   specifications from the passport header, and the id is the IRI a passport's credential and JSON-LD
