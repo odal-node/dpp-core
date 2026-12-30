@@ -15,17 +15,17 @@
 //!   `validate_product_group_data()`, catching cross-field errors (e.g. fibre sum ≠ 100).
 
 use chrono::Utc;
-use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_audience};
+use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_classes};
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{
-    Disclosure, FibreEntry, Gtin, ManufacturerInfo, Passport, PassportId, ProductGroup,
-    ProductGroupData, TextileData, TransferChain, TransferError, TransferReason, TransferRecord,
-    TransferStatus,
+    Disclosure, DisclosureSet, FibreEntry, Gtin, ManufacturerInfo, Passport, PassportId,
+    ProductGroup, ProductGroupData, TextileData, TransferChain, TransferError, TransferReason,
+    TransferRecord, TransferStatus,
 };
 use dpp_tests::fixtures::{base_passport, make_operator, make_subject};
 use dpp_vc::{
-    AllowAllIssuers, Audience, CredentialBuilder, CredentialRole, CredentialStatus,
-    StaticTrustedIssuers, StatusList, VerificationResult, verify_credential_claims_with_trust,
+    AllowAllIssuers, CredentialBuilder, CredentialRole, CredentialStatus, StaticTrustedIssuers,
+    StatusList, VerificationResult, verify_credential_claims_with_trust,
     verify_credential_with_revocation,
 };
 use serde_json::json;
@@ -316,7 +316,7 @@ fn fail_closed_default_disclosure_blocks_unlisted_fields() {
         "supplyChainSecret": "...",  // unlisted — must be redacted
     });
 
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
 
     assert_eq!(decision.filtered_data["productName"], json!("EcoWidget"));
     assert!(
@@ -349,7 +349,7 @@ fn nested_confidential_field_cannot_bypass_via_nesting() {
         }
     });
 
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
 
     assert!(
         decision.filtered_data["productGroupData"]

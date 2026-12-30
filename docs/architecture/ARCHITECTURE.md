@@ -93,7 +93,7 @@ import graph, not a judgement about what each module does.
 | `catalog` | 3 | `ProductGroupCatalog`: identity, scope, schema versions, disclosure classes, plugin binding. It carries **no law** |
 | `credential` | 2 | The W3C Verifiable Credential 2.0 envelope that binds a passport to its signed payload |
 | `compliance` | 2 | The determination value objects: `ComplianceResult`, its findings, status and error |
-| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
+| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, `DisclosureSet`, and the per-field classification. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
 | `document` | 2 | `DocumentReference`: a typed pointer to a document (link, media type, optional title) that any product group can use |
 | `eol` | 5 | End-of-life declarations, and the derogation a destruction the Art. 25 ban reaches must cite |
 | `field_error` | 2 | `FieldError` and `ValidationErrors`: the per-field detail of a validation failure. Split from `error` because the two sit at different levels, and holding them together was a cycle |
@@ -114,7 +114,7 @@ import graph, not a judgement about what each module does.
 | `trusted_list` | 2 | EU Trusted List vocabulary (ETSI TS 119 612): service types, statuses, and status at a past moment |
 | `transfer` | 5 | Transfer of responsibility between operators |
 | `unsold_goods` | 5 | The ESPR Art. 24 disclosure of discarded unsold consumer products in the format of Impl. Reg. (EU) 2026/2 Annex I, and its versioned schemas; each discard, the documents the acts have an operator keep for it, how long, and the yearly disclosure computed from a year's records. A duty over every product group, not a product group |
-| `access` | 6 | The per-field disclosure contract: `ProductGroupAccessPolicy`, `filter_by_audience` |
+| `access` | 6 | The per-field disclosure contract: `ProductGroupAccessPolicy`, `filter_by_classes` |
 | `lint` | 6 | Non-binding plausibility findings. Never gates publish |
 | `schemas` | 3 | `VersionedSchemaRegistry`, the embedded JSON Schemas, and the version lenses |
 | `validation` | 6 | Schema conformance and cross-field rules, the pass `Passport::validate` deliberately does not run |
@@ -362,7 +362,7 @@ Maps a `Passport` to an AAS shell and submodels (`build_aas_from_passport`): the
 product-group-agnostic core submodels (identification, manufacturer, environmental,
 materials, repairability) plus one product group submodel.
 
-**Masked before mapping.** The builder takes an `Audience` and filters the passport
+**Masked before mapping.** The builder takes a `DisclosureSet` and filters the passport
 through the same disclosure seam the public view uses, at the entry point, before any
 mapper runs. There is no unmasked entry point: a filter applied *after* mapping would
 match on `idShort`, so a mapper that misspelled one would emit a restricted field the

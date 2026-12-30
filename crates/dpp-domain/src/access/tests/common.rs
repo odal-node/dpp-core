@@ -1,8 +1,8 @@
 //! Helpers the access tests share.
 
-use crate::{Audience, Disclosure};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience_in_scope;
+use super::super::filter::filter_by_classes_in_scope;
 use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// Filter a **bare product-group payload** — a document whose root is already
@@ -13,9 +13,9 @@ use super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 pub(super) fn filter_payload(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> super::super::filter::PolicyDecision {
-    filter_by_audience_in_scope(data, policy, audience, DocumentScope::ProductGroupData)
+    filter_by_classes_in_scope(data, policy, classes, DocumentScope::ProductGroupData)
 }
 
 /// The policy for a product group's current schema version — the path a served

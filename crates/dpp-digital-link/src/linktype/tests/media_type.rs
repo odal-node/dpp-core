@@ -3,6 +3,11 @@
 use super::super::*;
 use dpp_domain::Disclosure;
 
+const POINTS_2_AND_3: DisclosureSet =
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]);
+const POINTS_2_AND_4: DisclosureSet =
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]);
+
 fn sample_descriptors() -> Vec<LinkDescriptor> {
     vec![
         LinkDescriptor {
@@ -62,7 +67,7 @@ fn negotiate_without_link_type_prefers_default_link() {
     let req = ResolutionRequest {
         link_type: None,
         media_type: None,
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.link_type, Gs1LinkType::DefaultLink);
@@ -74,7 +79,7 @@ fn negotiate_by_default_link_type() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::DefaultLink),
         media_type: None,
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.link_type, Gs1LinkType::DefaultLink);
@@ -86,7 +91,7 @@ fn negotiate_by_link_type() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::DigitalProductPassport),
         media_type: None,
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.link_type, Gs1LinkType::DigitalProductPassport);
@@ -98,7 +103,7 @@ fn negotiate_by_link_type_and_media_type() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::DigitalProductPassport),
         media_type: Some(DppMediaType::JsonLd),
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.media_type, DppMediaType::JsonLd);
@@ -111,7 +116,7 @@ fn negotiate_filters_by_audience() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::SafetyInfo),
         media_type: None,
-        audience: Some(Audience::Public),
+        classes: DisclosureSet::PUBLIC,
     };
     let result = negotiate(&descs, &req);
     assert!(result.is_none(), "public caller should not see safety info");
@@ -123,7 +128,7 @@ fn negotiate_professional_sees_safety_info() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::SafetyInfo),
         media_type: None,
-        audience: Some(Audience::LegitimateInterest),
+        classes: POINTS_2_AND_4,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.link_type, Gs1LinkType::SafetyInfo);
@@ -135,7 +140,7 @@ fn negotiate_confidential_sees_everything() {
     let req = ResolutionRequest {
         link_type: Some(Gs1LinkType::CertificationInfo),
         media_type: None,
-        audience: Some(Audience::Authority),
+        classes: POINTS_2_AND_3,
     };
     let result = negotiate(&descs, &req).unwrap();
     assert_eq!(result.link_type, Gs1LinkType::CertificationInfo);
@@ -357,7 +362,7 @@ fn empty_descriptors_returns_none() {
     let req = ResolutionRequest {
         link_type: None,
         media_type: None,
-        audience: None,
+        classes: DisclosureSet::PUBLIC,
     };
     assert!(negotiate(&[], &req).is_none());
 }

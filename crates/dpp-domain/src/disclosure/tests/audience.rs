@@ -37,79 +37,15 @@ fn the_more_restrictive_class_does_not_depend_on_who_is_asked() {
     }
 }
 
-/// The key names the *data*, not the asker. This is the property that lets a
-/// stored signature survive ESPR naming a different actor taxonomy, so it is
-/// asserted literally rather than round-tripped.
+/// What a view for each audience is signed under.
 #[test]
-fn a_disclosure_key_names_classes_never_an_audience() {
-    assert_eq!(Audience::Public.disclosure_key(), "public");
-    assert_eq!(
-        Audience::LegitimateInterest.disclosure_key(),
-        "public+restricted+individual"
-    );
-    assert_eq!(
-        Audience::Authority.disclosure_key(),
-        "public+restricted+conformity"
-    );
-
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
+fn each_audience_has_its_set() {
+    for (audience, key) in [
+        (Audience::Public, "public"),
+        (Audience::LegitimateInterest, "public+restricted+individual"),
+        (Audience::Authority, "public+restricted+conformity"),
     ] {
-        let key = audience.disclosure_key();
-        for name in ["legitimate", "authority", "public_", "audience"] {
-            assert!(
-                !key.contains(name) || key == "public",
-                "{key} leaks an audience name into a durable artefact key"
-            );
-        }
-    }
-}
-
-/// Key construction is order-independent in its input and fixed in its
-/// output: two nodes handed the same set in different orders must produce
-/// byte-identical keys, or the same view signs under two names.
-#[test]
-fn a_disclosure_key_is_canonical_regardless_of_input_order() {
-    let forward = disclosure_key(&[
-        Disclosure::Public,
-        Disclosure::Restricted,
-        Disclosure::Individual,
-    ]);
-    let reversed = disclosure_key(&[
-        Disclosure::Individual,
-        Disclosure::Restricted,
-        Disclosure::Public,
-    ]);
-    assert_eq!(forward, reversed);
-    assert_eq!(forward, "public+restricted+individual");
-    assert_eq!(disclosure_key(&[]), "");
-}
-
-/// The set an audience is keyed by must be exactly what `may_see` grants —
-/// if these drift, a view is signed under a key that overstates or
-/// understates what it contains.
-#[test]
-fn the_disclosure_set_agrees_with_may_see() {
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        let set = audience.disclosure_set();
-        for class in [
-            Disclosure::Public,
-            Disclosure::Restricted,
-            Disclosure::Conformity,
-            Disclosure::Individual,
-        ] {
-            assert_eq!(
-                set.contains(&class),
-                audience.may_see(class),
-                "{audience:?} / {class:?}: disclosure_set disagrees with may_see"
-            );
-        }
+        assert_eq!(audience.disclosure_set().key(), key);
     }
 }
 

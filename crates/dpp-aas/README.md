@@ -34,9 +34,9 @@ Pure Rust, no I/O, no network calls. Builds for `wasm32-unknown-unknown`.
 
 ```rust
 use dpp_aas::{AasError, AssetIdentity, build_aas_from_passport};
-use dpp_domain::{Audience, Passport};
+use dpp_domain::{DisclosureSet, Passport};
 
-// The projection is always built for an audience: the passport is filtered
+// The projection is always built for a set of classes: the passport is filtered
 // through the disclosure seam before any mapper sees it, so a public shell
 // cannot carry a restricted field. There is no unmasked entry point.
 fn render_aas(passport: &Passport) -> Result<(), AasError> {
@@ -54,7 +54,7 @@ fn render_aas(passport: &Passport) -> Result<(), AasError> {
     });
 
     // Refused if the passport holds something no AAS document can: see below.
-    let (shell, submodels) = build_aas_from_passport(passport, identity, Audience::Public)?;
+    let (shell, submodels) = build_aas_from_passport(passport, identity, DisclosureSet::PUBLIC)?;
 
     assert_eq!(shell.id_short, "DigitalProductPassport");
 
@@ -82,7 +82,7 @@ fn global_asset_ids_are_not_double_wrapped(passport: &Passport) {
 
     let did = ProductIdentifier::did("did:web:example.com:item:1").expect("a valid DID");
     let (shell, _) =
-        build_aas_from_passport(passport, AssetIdentity::Product(&did), Audience::Public)
+        build_aas_from_passport(passport, AssetIdentity::Product(&did), DisclosureSet::PUBLIC)
             .expect("an export");
     assert_eq!(
         shell.asset_information.global_asset_id,
@@ -91,7 +91,7 @@ fn global_asset_ids_are_not_double_wrapped(passport: &Passport) {
 
     let gtin = ProductIdentifier::gs1(dpp_domain::Gtin::parse("09506000134352").expect("a GTIN"));
     let (shell, _) =
-        build_aas_from_passport(passport, AssetIdentity::Product(&gtin), Audience::Public)
+        build_aas_from_passport(passport, AssetIdentity::Product(&gtin), DisclosureSet::PUBLIC)
             .expect("an export");
     assert_eq!(
         shell.asset_information.global_asset_id,

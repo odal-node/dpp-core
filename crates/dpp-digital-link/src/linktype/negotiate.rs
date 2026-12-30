@@ -1,6 +1,6 @@
 //! Link descriptors and the content-negotiation algorithm.
 
-use dpp_domain::{Audience, Disclosure};
+use dpp_domain::Disclosure;
 use serde::{Deserialize, Serialize};
 
 use super::media_type::DppMediaType;
@@ -20,7 +20,7 @@ pub struct LinkDescriptor {
     pub link_type: Gs1LinkType,
     /// Media type served at this URL.
     pub media_type: DppMediaType,
-    /// Disclosure class of this resource — which audiences may view it.
+    /// Disclosure class of this resource. Only a caller who may see it gets the link.
     pub disclosure: Disclosure,
     /// Human-readable title.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -33,7 +33,7 @@ pub struct LinkDescriptor {
 /// Negotiate the best link descriptor for a given request.
 ///
 /// Priority:
-/// 1. Filter by audience (return only resources the caller may see).
+/// 1. Keep only resources the caller may see.
 /// 2. Match the requested link type exactly, or prefer `DefaultLink` when none was requested.
 /// 3. Among matches, prefer the requested media type.
 /// 4. If nothing matches, return `None`.
@@ -41,12 +41,10 @@ pub fn negotiate<'a>(
     available: &'a [LinkDescriptor],
     request: &ResolutionRequest,
 ) -> Option<&'a LinkDescriptor> {
-    let audience = request.audience.unwrap_or(Audience::Public);
-
-    // Filter by audience
+    // Keep what the caller may see
     let accessible: Vec<&LinkDescriptor> = available
         .iter()
-        .filter(|d| audience.may_see(d.disclosure))
+        .filter(|d| request.classes.contains(d.disclosure))
         .collect();
 
     if accessible.is_empty() {

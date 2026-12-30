@@ -26,9 +26,9 @@ It holds what changes when EU regulation changes, and nothing else.
 ## Example
 
 ```rust
-use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_audience};
+use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_classes};
 use dpp_domain::catalog::ProductGroupCatalog;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use serde_json::json;
 
 // Product groups are data, not code: one embedded manifest each. The descriptor
@@ -55,7 +55,7 @@ let full = json!({
     "productName": "EcoCell",
     "productGroupData": { "productGroup": "battery", "stateOfHealthPct": 87.5 }
 });
-let public = filter_by_audience(&full, &policy, Audience::Public);
+let public = filter_by_classes(&full, &policy, DisclosureSet::PUBLIC);
 
 // State of health is Annex XIII point 4: data about one individual battery,
 // reserved to holders of a legitimate interest and withheld from the public.
@@ -65,7 +65,7 @@ assert!(public.filtered_data["productGroupData"].get("stateOfHealthPct").is_none
 
 To filter a bare product-group payload (a document already inside `productGroupData`,
 which is how a two-pass caller handles the two halves separately), use
-`filter_by_audience_in_scope` with `DocumentScope::ProductGroupData`. Filtering a
+`filter_by_classes_in_scope` with `DocumentScope::ProductGroupData`. Filtering a
 payload as an envelope applies none of the product group's classes, so every
 restricted field in it would be served.
 

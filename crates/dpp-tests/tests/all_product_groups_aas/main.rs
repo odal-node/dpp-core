@@ -18,10 +18,11 @@ use dpp_aas::{
     build_aas_environment, build_aas_from_passport, map_dpp_to_aas_submodel, placeholder_templates,
     product_group_submodel_template,
 };
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{ProductGroup, ProductGroupData};
 use dpp_tests::fixtures::base_passport as base;
+use dpp_tests::fixtures::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 use cases::{all_product_group_cases, battery_case, electronics_data};
 
@@ -50,7 +51,7 @@ fn every_passport_carries_its_identifier_in_the_identification_submodel() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking");
         checked += 1;
 
@@ -94,7 +95,7 @@ fn every_product_group_produces_a_valid_aas_shell() {
         );
         let passport = base(product_group, data, version);
         let (shell, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking");
 
         // Five core submodels + one product group submodel.
@@ -182,26 +183,22 @@ fn unknown_product_group_fields_never_reach_the_aas_output() {
         .expect("spacecraft has no typed variant")
     };
 
-    // Every audience, not just Public: an unmodelled product group has no field policy
+    // Every reader, not just the public: an unmodelled product group has no field policy
     // for any of them, so a credentialed reader must not receive more.
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
         let passport = base(
             ProductGroup::Other("spacecraft".into()),
             spacecraft(),
             "1.0.0",
         );
         let (_shell, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience)
+            build_aas_from_passport(&passport, identity_of(&passport), classes)
                 .expect("the redacted document still round-trips");
 
         assert_eq!(
             submodels.len(),
             6,
-            "{audience:?}: the product_group submodel is still present"
+            "{classes:?}: the product_group submodel is still present"
         );
         let generic = submodels
             .iter()
@@ -210,7 +207,7 @@ fn unknown_product_group_fields_never_reach_the_aas_output() {
 
         assert!(
             generic.submodel_elements.is_empty(),
-            "{audience:?}: an unmodelled product_group's fields reached the AAS output: {:?}",
+            "{classes:?}: an unmodelled product_group's fields reached the AAS output: {:?}",
             generic.submodel_elements
         );
 
@@ -221,13 +218,13 @@ fn unknown_product_group_fields_never_reach_the_aas_output() {
         for leaked in ["thrustKn", "reusable", "stageCount"] {
             assert!(
                 !rendered.contains(leaked),
-                "{audience:?}: '{leaked}' appears somewhere in the AAS output"
+                "{classes:?}: '{leaked}' appears somewhere in the AAS output"
             );
         }
         // Not vacuous: the product group is still identified, via ProductIdentification.
         assert!(
             rendered.contains("spacecraft"),
-            "{audience:?}: the product_group is no longer identified at all"
+            "{classes:?}: the product_group is no longer identified at all"
         );
     }
 }
@@ -245,7 +242,7 @@ fn a_known_product_group_is_not_caught_by_the_unknown_product_group_backstop() {
         "1.0.0",
     );
     let (_shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let product_group_submodel = submodels
         .iter()
@@ -266,7 +263,7 @@ fn passport_without_product_group_data_has_five_core_submodels() {
     );
     passport.product_group_data = None;
     let (_shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     assert_eq!(submodels.len(), 5);
 }
@@ -449,7 +446,7 @@ fn every_emitted_semantic_id_is_ours_or_provenanced() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let (shell, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking");
 
         let document = serde_json::json!({
@@ -575,7 +572,7 @@ fn only_in_force_product_groups_carry_a_typed_mapper() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("masking");
 
         let product_group_submodel = submodels
@@ -1154,7 +1151,7 @@ fn no_element_carries_a_member_outside_the_metamodel() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let environment =
-            build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+            build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("a public projection is buildable");
         let document = serde_json::to_value(&environment).expect("serialises");
         check_object(&document, "", &key, &mut checked, &mut unknown);
@@ -1187,7 +1184,7 @@ fn every_product_group_environment_is_schema_valid() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let environment =
-            build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+            build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("a public projection is buildable");
         let document = serde_json::to_value(&environment).expect("serialises");
         assert_valid_aas(
@@ -1258,8 +1255,9 @@ fn the_generic_product_group_environment_is_schema_valid() {
     }))
     .expect("spacecraft has no typed variant");
     let passport = base(ProductGroup::Other("spacecraft".into()), other, "1.0.0");
-    let environment = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
-        .expect("buildable");
+    let environment =
+        build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("buildable");
     assert_valid_aas(
         &serde_json::to_value(&environment).expect("serialises"),
         "the generic-fallback Environment",
@@ -1289,8 +1287,9 @@ fn a_model_level_environment_is_schema_valid() {
     );
     passport.granularity = Some(Granularity::Model);
 
-    let environment = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
-        .expect("buildable");
+    let environment =
+        build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("buildable");
     let document = serde_json::to_value(&environment).expect("serialises");
     assert_eq!(
         document["assetAdministrationShells"][0]["assetInformation"]["assetKind"], "Type",
@@ -1319,7 +1318,7 @@ fn a_self_issued_identity_environment_is_schema_valid() {
         let environment = build_aas_environment(
             &passport,
             AssetIdentity::Product(&identifier),
-            Audience::Public,
+            DisclosureSet::PUBLIC,
         )
         .expect("buildable");
         let document = serde_json::to_value(&environment).expect("serialises");
@@ -1347,8 +1346,9 @@ fn a_sparse_passport_environment_is_schema_valid() {
     passport.co2e_per_unit = None;
     passport.repairability_score = None;
 
-    let environment = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
-        .expect("buildable");
+    let environment =
+        build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("buildable");
     let document = serde_json::to_value(&environment).expect("serialises");
     assert_valid_aas(&document, "a sparse passport's Environment");
 
@@ -1389,8 +1389,9 @@ fn an_unknown_identifiers_member_names_do_not_break_the_metamodel() {
     passport.manufacturer.identifier =
         Some(serde_json::from_value(received).expect("kept as it came"));
 
-    let environment = build_aas_environment(&passport, identity_of(&passport), Audience::Public)
-        .expect("buildable");
+    let environment =
+        build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("buildable");
     let document = serde_json::to_value(&environment).expect("serialises");
     assert_valid_aas(&document, "a passport with an unknown identifier scheme");
 
@@ -1498,7 +1499,7 @@ fn committed_environments_match_what_the_mappers_produce() {
         let key = product_group.catalog_key().to_owned();
         let passport = pinned(product_group, data, version);
         let environment =
-            build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+            build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("a public projection is buildable");
         // Pretty-printed, with a trailing newline: these are read by people and
         // diffed by git, not parsed by us.
@@ -1540,7 +1541,7 @@ fn committed_environments_match_what_the_mappers_produce() {
         let environment = build_aas_environment(
             &passport,
             AssetIdentity::Product(&self_issued),
-            Audience::Public,
+            DisclosureSet::PUBLIC,
         )
         .expect("a public projection is buildable");
         let rendered = format!(
@@ -1696,7 +1697,7 @@ fn public_aas_projection_emits_no_non_public_field() {
 
         let passport = base(product_group, data, version);
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("a public projection is buildable");
         let emitted = emitted_id_shorts(&submodels);
 
@@ -1723,7 +1724,7 @@ fn public_aas_projection_still_carries_public_fields() {
         let key = product_group.catalog_key().to_owned();
         let passport = base(product_group, data, version);
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
                 .expect("buildable");
         assert!(
             !emitted_id_shorts(&submodels).is_empty(),

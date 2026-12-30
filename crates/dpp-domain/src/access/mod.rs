@@ -16,6 +16,6 @@ pub mod policy;
 mod tests;
 
 pub use assessments::without_revealing_details;
-pub use filter::{PolicyDecision, filter_by_audience, filter_by_audience_in_scope};
+pub use filter::{PolicyDecision, filter_by_classes, filter_by_classes_in_scope};
 pub use passport_view::redact_passport;
 pub use policy::{DocumentScope, ProductGroupAccessPolicy};

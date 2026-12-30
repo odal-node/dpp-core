@@ -2,14 +2,14 @@
 
 use super::super::*;
 use super::common::*;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::ProductGroup;
 
 #[test]
 fn build_aas_produces_five_core_submodels() {
     let passport = minimal_passport(ProductGroup::Electronics);
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     assert_eq!(submodels.len(), 5);
     let id_shorts: Vec<&str> = submodels.iter().map(|s| s.id_short.as_str()).collect();
@@ -25,7 +25,7 @@ fn build_aas_produces_five_core_submodels() {
 fn shell_submodel_refs_match_submodel_ids() {
     let passport = minimal_passport(ProductGroup::Battery);
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let submodel_ids: Vec<&str> = submodels.iter().map(|s| s.id.as_str()).collect();
     for submodel_ref in &shell.submodels {
@@ -45,8 +45,9 @@ fn shell_submodel_refs_match_submodel_ids() {
 #[test]
 fn shell_has_correct_asset_information() {
     let passport = minimal_passport(ProductGroup::Textile);
-    let (shell, _) = build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
-        .expect("masking");
+    let (shell, _) =
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("masking");
     // `minimal_passport` carries no product group data, so the identity is the
     // caller-chosen one — already a URI, so it is *not* wrapped.
     assert_eq!(

@@ -25,14 +25,14 @@ use dpp_domain::ports::registry_sync::{
 };
 use dpp_domain::schemas::lens::LensRegistry;
 use dpp_domain::{
-    OperatorRole, PASSPORT_PROOF_FIELDS, Passport, PassportStatus, ProductGroupCatalog,
-    TransferChain, TransferReason, TransferRecord,
+    DisclosureSet, OperatorRole, PASSPORT_PROOF_FIELDS, Passport, PassportStatus,
+    ProductGroupCatalog, TransferChain, TransferReason, TransferRecord,
 };
 use dpp_tests::fixtures::{make_operator, make_subject};
 use dpp_vc::LocalIdentityService;
 use dpp_vc::credential::{
-    Audience, CredentialBuilder, CredentialRole, VerificationResult,
-    authenticate_access_credential, sign_access_credential, verify_credential_claims,
+    CredentialBuilder, CredentialRole, VerificationResult, authenticate_access_credential,
+    sign_access_credential, verify_credential_claims,
 };
 use dpp_vc::jsonld::{frame_passport, strip_context};
 use dpp_vc::sd_jwt_vc::{self, Issuance, vct_for};
@@ -231,7 +231,7 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
     store.generate_key_with(key_id, algorithm).expect("a key");
     let signer = LocalIdentityService::new(store.clone(), key_id.to_owned(), BASE.to_owned());
     let whole = serde_json::to_value(&passport).unwrap();
-    let public = serde_json::to_value(redact_passport(&passport, Audience::Public)).unwrap();
+    let public = serde_json::to_value(redact_passport(&passport, DisclosureSet::PUBLIC)).unwrap();
     let signed = signer.sign_passport(passport.id, &whole).await.unwrap();
     let shown = signer.sign_passport(passport.id, &public).await.unwrap();
     assert_eq!(signed.issuer_did, ISSUER, "{case}");
@@ -279,7 +279,7 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
             .unwrap_or_else(|e| panic!("{case}: {e:?}"));
         match verify_credential_claims(&read, Some(group), Utc::now()) {
             VerificationResult::Valid { audience, .. } => {
-                serde_json::to_value(redact_passport(&passport, audience)).unwrap()
+                serde_json::to_value(redact_passport(&passport, audience.disclosure_set())).unwrap()
             }
             other => panic!("{case}: {other:?}"),
         }
@@ -367,7 +367,7 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
 
     // It is exported as an Asset Administration Shell.
     let identity = AssetIdentity::from_passport(&passport).expect("an identity");
-    let shell = build_aas_environment(&passport, identity, Audience::Public)
+    let shell = build_aas_environment(&passport, identity, DisclosureSet::PUBLIC)
         .unwrap_or_else(|e| panic!("{case}: {e}"));
     let shell = serde_json::to_string(&shell).unwrap();
     assert!(shell.contains(&passport.id.to_string()), "{case}");

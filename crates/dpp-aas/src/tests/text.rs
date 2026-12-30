@@ -2,7 +2,7 @@
 
 use super::super::*;
 use super::common::*;
-use dpp_domain::{Audience, LocalizedText, ProductGroup, ProductGroupData};
+use dpp_domain::{DisclosureSet, LocalizedText, ProductGroup, ProductGroupData};
 
 fn refusal(result: Result<AasEnvironment, AasError>) -> Option<(String, char)> {
     match result {
@@ -21,7 +21,7 @@ fn named(product_name: &str) -> Option<(String, char)> {
     refusal(build_aas_environment(
         &passport,
         identity_of(&passport),
-        Audience::Public,
+        DisclosureSet::PUBLIC,
     ))
 }
 
@@ -62,7 +62,7 @@ fn the_refusal_names_the_text_that_holds_it() {
         refusal(build_aas_environment(
             passport,
             identity_of(passport),
-            Audience::Public,
+            DisclosureSet::PUBLIC,
         ))
     };
 
@@ -98,7 +98,11 @@ fn an_asset_name_with_such_a_character_is_refused_in_both_exports() {
         let value = "urn:odal-node:asset:1";
         let identity = AssetIdentity::Named { name, value };
         assert_eq!(
-            refusal(build_aas_environment(&passport, identity, Audience::Public)),
+            refusal(build_aas_environment(
+                &passport,
+                identity,
+                DisclosureSet::PUBLIC
+            )),
             expected
         );
         assert_eq!(
@@ -144,7 +148,7 @@ fn an_untyped_payload_never_names_an_element_with_such_a_character() {
     let export = |data: ProductGroupData| {
         let mut passport = minimal_passport(ProductGroup::Battery);
         passport.product_group_data = Some(data);
-        build_aas_environment(&passport, identity_of(&passport), Audience::Public)
+        build_aas_environment(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
     };
     let exported_names = |environment: &AasEnvironment| -> Vec<String> {
         let submodel = environment

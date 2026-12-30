@@ -2,7 +2,7 @@
 //! it cannot, and that it travels with the schema version that declared it.
 
 use super::super::{DocumentScope, ProductGroupAccessPolicy, redact_passport};
-use crate::disclosure::{Audience, Disclosure};
+use crate::disclosure::{Disclosure, DisclosureSet};
 use crate::passport::Passport;
 use crate::passport::tests::common::make_passport;
 use crate::product_group::{ProductGroup, ProductGroupData};
@@ -24,7 +24,7 @@ fn battery_at(version: &str) -> Passport {
 /// so serves both to an anonymous reader.
 #[test]
 fn a_battery_serves_its_batch_and_serial_publicly() {
-    let view = redact_passport(&battery_at("2.7.0"), Audience::Public).into_value();
+    let view = redact_passport(&battery_at("2.7.0"), DisclosureSet::PUBLIC).into_value();
     assert_eq!(view["batchId"], "LOT-A");
     assert_eq!(view["serialNumber"], "SN-0001");
 }
@@ -33,7 +33,7 @@ fn a_battery_serves_its_batch_and_serial_publicly() {
 /// version keeps the classes its signatures were produced under.
 #[test]
 fn an_earlier_battery_version_keeps_them_restricted() {
-    let view = redact_passport(&battery_at("2.6.0"), Audience::Public).into_value();
+    let view = redact_passport(&battery_at("2.6.0"), DisclosureSet::PUBLIC).into_value();
     assert!(view.get("batchId").is_none(), "{view}");
     assert!(view.get("serialNumber").is_none(), "{view}");
 }
@@ -44,7 +44,7 @@ fn a_group_that_opens_nothing_keeps_the_default() {
     let mut p = make_passport();
     p.batch_id = Some("LOT-A".into());
     p.serial_number = Some("SN-0001".into());
-    let view = redact_passport(&p, Audience::Public).into_value();
+    let view = redact_passport(&p, DisclosureSet::PUBLIC).into_value();
     assert!(view.get("batchId").is_none(), "{view}");
     assert!(view.get("serialNumber").is_none(), "{view}");
 }

@@ -22,7 +22,7 @@ use dpp_domain::ports::backup::{BackupCopyPort, stub::InMemoryBackup};
 use dpp_domain::schemas::lens::LensRegistry;
 use dpp_domain::unsold_goods::{DISCLOSURE_SCHEMA_KEY, document_schemas};
 use dpp_domain::{
-    Audience, Passport, PassportStatus, ProductGroup, ProductGroupCatalog, UnsoldGoodsReport,
+    DisclosureSet, Passport, PassportStatus, ProductGroup, ProductGroupCatalog, UnsoldGoodsReport,
     validate_passport,
 };
 use dpp_tests::fixtures::{passport_with, unsold_goods_report};
@@ -107,7 +107,7 @@ fn publish(mut passport: Passport, store: &KeyStore) -> Passport {
 
 /// What the public sees of a passport, without the signature over it.
 fn public_view(passport: &Passport) -> Value {
-    let mut view = serde_json::to_value(redact_passport(passport, Audience::Public)).unwrap();
+    let mut view = serde_json::to_value(redact_passport(passport, DisclosureSet::PUBLIC)).unwrap();
     view.as_object_mut().unwrap().remove("publicJwsSignature");
     view
 }

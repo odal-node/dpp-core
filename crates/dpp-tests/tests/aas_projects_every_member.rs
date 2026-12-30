@@ -173,7 +173,9 @@ fn every_date_has_the_type_of_one() {
         dates_of(&schema, "", &mut dates);
 
         for audience in [Audience::LegitimateInterest, Audience::Authority] {
-            let mut shown = serde_json::to_value(redact_passport(&passport, audience)).unwrap();
+            let mut shown =
+                serde_json::to_value(redact_passport(&passport, audience.disclosure_set()))
+                    .unwrap();
             let data = shown["productGroupData"].as_object_mut().expect("data");
             if group == "battery" {
                 data.retain(|name, _| !NOT_TECHNICAL_DATA.split(", ").any(|not| not == name));
@@ -182,7 +184,8 @@ fn every_date_has_the_type_of_one() {
             stated_dates(&shown["productGroupData"], &dates, &mut stated);
 
             let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
-            let shell = build_aas_environment(&passport, identity, audience).expect("a shell");
+            let shell = build_aas_environment(&passport, identity, audience.disclosure_set())
+                .expect("a shell");
             let mut found = Vec::new();
             let of_the_group = shell.submodels.last().expect("a submodel");
             properties(&of_the_group.submodel_elements, &mut found);
@@ -220,9 +223,11 @@ fn every_member_an_audience_may_see_has_an_element() {
             Audience::LegitimateInterest,
             Audience::Authority,
         ] {
-            let shown = serde_json::to_value(redact_passport(&passport, audience)).unwrap();
+            let shown = serde_json::to_value(redact_passport(&passport, audience.disclosure_set()))
+                .unwrap();
             let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
-            let shell = build_aas_environment(&passport, identity, audience).expect("a shell");
+            let shell = build_aas_environment(&passport, identity, audience.disclosure_set())
+                .expect("a shell");
             let submodel = |id_short: &str| {
                 let found = shell.submodels.iter().find(|s| s.id_short == id_short);
                 elements(found.expect("the submodel"))

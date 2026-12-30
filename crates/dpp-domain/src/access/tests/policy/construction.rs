@@ -4,7 +4,8 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
 use super::super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 use super::super::common::battery_policy;
@@ -127,14 +128,10 @@ fn a_product_rule_cannot_open_a_universal_conformity_field() {
 fn the_whole_passport_filter_drops_root_proofs_for_every_audience() {
     let policy = battery_policy();
     let data = json!({ "id": "p1", "jwsSignature": "a.b.c" });
-    for audience in [
-        Audience::Public,
-        Audience::Authority,
-        Audience::LegitimateInterest,
-    ] {
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_3, POINTS_2_AND_4] {
         let served =
-            super::super::super::filter::filter_by_audience(&data, &policy, audience).filtered_data;
-        assert!(served.get("jwsSignature").is_none(), "{audience:?}");
+            super::super::super::filter::filter_by_classes(&data, &policy, classes).filtered_data;
+        assert!(served.get("jwsSignature").is_none(), "{classes:?}");
     }
 }
 
@@ -157,12 +154,8 @@ fn a_personal_data_statement_is_withheld_with_the_field_it_describes() {
         },
     });
 
-    let served = super::super::super::filter::filter_by_audience(
-        &data,
-        &policy,
-        Audience::LegitimateInterest,
-    )
-    .filtered_data;
+    let served = super::super::super::filter::filter_by_classes(&data, &policy, POINTS_2_AND_4)
+        .filtered_data;
     let statements = served["personalData"].as_object().expect("statements kept");
     assert!(statements.contains_key("name"));
     assert!(!statements.contains_key("secret"));

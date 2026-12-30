@@ -7,10 +7,12 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use dpp_aas::{AssetIdentity, build_aas_from_passport};
 use dpp_crypto::keystore::KeyStore;
 use dpp_domain::access::{
-    DocumentScope, ProductGroupAccessPolicy, filter_by_audience_in_scope, redact_passport,
+    DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope, redact_passport,
 };
 use dpp_domain::compliance::{ComplianceFinding, ComplianceResult};
-use dpp_domain::{Audience, Disclosure, Passport, ProductGroup, ProductGroupCatalog};
+use dpp_domain::{
+    Audience, Disclosure, DisclosureSet, Passport, ProductGroup, ProductGroupCatalog,
+};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture, schema_for, with_restricted_envelope_members,
     with_restricted_members,
@@ -391,8 +393,12 @@ fn assert_canaries_visible(
 ) {
     for canary in canaries {
         let audience = allowed_audience(policy, canary);
-        let decision =
-            filter_by_audience_in_scope(value, policy, audience, DocumentScope::ProductGroupData);
+        let decision = filter_by_classes_in_scope(
+            value,
+            policy,
+            audience.disclosure_set(),
+            DocumentScope::ProductGroupData,
+        );
         let mut found = Vec::new();
         values_at_path(&decision.filtered_data, &canary.path, &mut found);
         assert!(
@@ -440,10 +446,10 @@ proptest! {
                 );
                 continue;
             }
-            let public = filter_by_audience_in_scope(
+            let public = filter_by_classes_in_scope(
                 &data,
                 &policy,
-                Audience::Public,
+                DisclosureSet::PUBLIC,
                 DocumentScope::ProductGroupData,
             );
             assert_no_canaries(
@@ -765,7 +771,7 @@ fn typed_payload_with_canaries(
         let (visible, dropped): (Vec<_>, Vec<_>) = planted.into_iter().partition(|canary| {
             let audience = allowed_audience(policy, canary);
             contains_value(
-                &redact_passport(&passport, audience).into_value(),
+                &redact_passport(&passport, audience.disclosure_set()).into_value(),
                 &canary.values[0],
             )
         });
@@ -810,7 +816,7 @@ fn typed_public_views_drop_restricted_canaries() {
         let raw = passport_with(&group, &version, data);
         let passport = serde_json::from_value::<Passport>(raw)
             .unwrap_or_else(|error| panic!("{key} {version}: canary passport: {error}"));
-        let public = redact_passport(&passport, Audience::Public).into_value();
+        let public = redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
         let context = format!("{key} {version} redacted passport");
         assert_no_canaries(&public, &canaries, &context);
         if let Some(public_data) = public.get("productGroupData") {
@@ -819,8 +825,9 @@ fn typed_public_views_drop_restricted_canaries() {
 
         let identity = AssetIdentity::from_passport(&passport)
             .unwrap_or_else(|| panic!("{key} {version}: passport has no AAS identity"));
-        let (shell, submodels) = build_aas_from_passport(&passport, identity, Audience::Public)
-            .unwrap_or_else(|error| panic!("{key} {version}: building AAS: {error:?}"));
+        let (shell, submodels) =
+            build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC)
+                .unwrap_or_else(|error| panic!("{key} {version}: building AAS: {error:?}"));
         let aas = serde_json::to_value((shell, submodels)).expect("AAS serializes");
         assert_no_canaries(&aas, &canaries, &format!("{key} {version} AAS"));
     }
@@ -873,7 +880,8 @@ fn a_determination_gives_away_no_hidden_field() {
         assert!(full.to_string().contains("NOTE-"), "the premise");
 
         let identity = AssetIdentity::from_passport(&passport).expect("an AAS identity");
-        let aas = build_aas_from_passport(&passport, identity, Audience::Public).expect("an AAS");
+        let aas =
+            build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC).expect("an AAS");
         let vct = vct_for(group, &version);
         let issuance = Issuance {
             issuer: "https://issuer.example",
@@ -890,7 +898,7 @@ fn a_determination_gives_away_no_hidden_field() {
         for (way, text) in [
             (
                 "public view",
-                redact_passport(&passport, Audience::Public)
+                redact_passport(&passport, DisclosureSet::PUBLIC)
                     .into_value()
                     .to_string(),
             ),
@@ -907,7 +915,7 @@ fn a_determination_gives_away_no_hidden_field() {
             );
         }
         for audience in [Audience::LegitimateInterest, Audience::Authority] {
-            let view = redact_passport(&passport, audience)
+            let view = redact_passport(&passport, audience.disclosure_set())
                 .into_value()
                 .to_string();
             assert!(

@@ -43,7 +43,7 @@ use dpp_domain::access::redact_passport;
 use dpp_domain::compliance::gate_determination;
 use dpp_domain::passthrough::PassthroughRegistry;
 use dpp_domain::ports::compliance::ComplianceRegistry;
-use dpp_domain::{Audience, InstrumentCatalog, Passport, PassportStatus, validate_passport};
+use dpp_domain::{DisclosureSet, InstrumentCatalog, Passport, PassportStatus, validate_passport};
 use serde_json::json;
 
 fn publish(keys: &dyn KeyBackend, key_id: &str) -> Result<Passport, Box<dyn std::error::Error>> {
@@ -97,7 +97,7 @@ fn publish(keys: &dyn KeyBackend, key_id: &str) -> Result<Passport, Box<dyn std:
     // 7. and 8. Make the public view and sign it. Repeat for each audience you serve, and
     //    for the whole passport.
     let kid = keys.public_key(key_id).ok_or("no key")?.thumbprint_uri()?;
-    let view = serde_json::to_value(redact_passport(&passport, Audience::Public))?;
+    let view = serde_json::to_value(redact_passport(&passport, DisclosureSet::PUBLIC))?;
     let signature = signer::sign(keys, key_id, &view, &kid)?;
     passport.public_jws_signature = Some(signature.clone());
 

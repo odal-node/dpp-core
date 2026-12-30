@@ -7,13 +7,12 @@
 //! - **A hash over data the reader does not see in full.** Whoever holds the rest can hash
 //!   every value a hidden field might have, and compare. `complianceResult.inputHash` covers
 //!   all of `productGroupData`, so no view carries it. The hash in a calculation's `receipt` is
-//!   there for whoever audits the calculation, and goes only to the audience of conformity
-//!   evidence.
+//!   there for whoever audits the calculation, and goes only where conformity evidence goes.
 //! - **A note about one field.** It says what the field holds, so it goes where its field goes.
 
 use serde_json::Value;
 
-use crate::disclosure::{Audience, Disclosure};
+use crate::disclosure::{Audience, Disclosure, DisclosureSet};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::filter::PERSONAL_DATA;
@@ -31,8 +30,8 @@ const NOTES: &[(&str, &str)] = &[
     (LINT_RESULT, "findings"),
 ];
 
-/// Take out the hashes over data that `audience` does not see in full.
-pub(super) fn drop_input_hashes(document: &mut Value, audience: Audience) {
+/// Take out the hashes over data that a view for `classes` does not show in full.
+pub(super) fn drop_input_hashes(document: &mut Value, classes: DisclosureSet) {
     let Some(result) = document
         .get_mut(COMPLIANCE_RESULT)
         .and_then(Value::as_object_mut)
@@ -40,7 +39,7 @@ pub(super) fn drop_input_hashes(document: &mut Value, audience: Audience) {
         return;
     };
     result.remove("inputHash");
-    if !audience.may_see(Disclosure::Conformity)
+    if !classes.contains(Disclosure::Conformity)
         && let Some(receipt) = result.get_mut("receipt").and_then(Value::as_object_mut)
     {
         receipt.remove("inputHash");
@@ -89,7 +88,7 @@ fn field_of(note: &Value) -> Vec<String> {
     steps
 }
 
-/// Whether `audience` may see the field that `steps` lead to in `data`, the product data the
+/// Whether a view for `classes` shows the field that `steps` lead to in `data`, the product data the
 /// note was written about. A note about no single field has no steps, and everybody may see it.
 ///
 /// This is the walk the filter makes, on the way to one field: every key has to be visible, a
@@ -97,14 +96,14 @@ fn field_of(note: &Value) -> Vec<String> {
 /// one of its languages goes where the text goes.
 pub(super) fn may_see_noted_field(
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
     data: &ProductData<'_>,
     steps: &[String],
 ) -> bool {
     let mut keys = vec![PRODUCT_GROUP_DATA];
     if !steps.is_empty()
-        && !(audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
-            && data.may_see_members_meant(policy, audience, &steps.join(".")))
+        && !(classes.contains(policy.disclosure_for_names(&keys, DocumentScope::Envelope))
+            && data.may_see_members_meant(policy, classes, &steps.join(".")))
     {
         return false;
     }
@@ -122,7 +121,7 @@ pub(super) fn may_see_noted_field(
             continue;
         }
         keys.push(name);
-        if !audience.may_see(policy.disclosure_for_names(&keys, DocumentScope::ProductGroupData)) {
+        if !classes.contains(policy.disclosure_for_names(&keys, DocumentScope::ProductGroupData)) {
             return false;
         }
         // Where the data does not say, a number can be a key or a place in a list. It was held to
@@ -136,14 +135,14 @@ pub(super) fn may_see_noted_field(
     true
 }
 
-/// `document`, a whole passport, for one text that readers of every audience will hold.
+/// `document`, a whole passport, for one text that readers of every kind will hold.
 ///
 /// Such a text, a credential for example, is made once and shown to readers who are not known
 /// yet. It keeps none of the passport's signatures ([`PASSPORT_PROOF_FIELDS`]), because each
 /// one contains the whole text it signs, hidden fields included. It keeps no hash over the
 /// product data, no `lintResult`, no field of the product data that `policy` does not classify,
 /// and a note only where everybody who sees the note may see its field.
-/// [`redact_passport`](super::redact_passport) does the same for one audience.
+/// [`redact_passport`](super::redact_passport) does the same for one set of classes.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
     let data = ProductData::new(document.get(PRODUCT_GROUP_DATA).unwrap_or(&Value::Null));
@@ -163,7 +162,7 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
             payload.retain(|key, _| policy.accounts_for(key));
         }
     }
-    drop_input_hashes(&mut document, Audience::Public);
+    drop_input_hashes(&mut document, DisclosureSet::PUBLIC);
     retain_notes(&mut document, |holder, steps| {
         let class = policy.disclosure_for_path(&[holder], DocumentScope::Envelope);
         [
@@ -172,8 +171,9 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
             Audience::Authority,
         ]
         .into_iter()
-        .filter(|audience| audience.may_see(class))
-        .all(|audience| may_see_noted_field(policy, audience, &data, steps))
+        .map(Audience::disclosure_set)
+        .filter(|classes| classes.contains(class))
+        .all(|classes| may_see_noted_field(policy, classes, &data, steps))
     });
     document
 }

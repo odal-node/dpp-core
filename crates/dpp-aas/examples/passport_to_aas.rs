@@ -8,7 +8,7 @@
 use chrono::Utc;
 use dpp_aas::AssetIdentity;
 use dpp_aas::{AasSubmodelElement, build_aas_from_passport};
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::{
     CarbonFootprint, FibreEntry, Gtin, ManufacturerInfo, MaterialEntry, Passport, PassportId,
@@ -137,7 +137,7 @@ fn main() {
     let identity =
         AssetIdentity::from_passport(&passport).expect("this fixture carries an identifier");
     let (shell, submodels) =
-        build_aas_from_passport(&passport, identity, Audience::Public).expect("masking");
+        build_aas_from_passport(&passport, identity, DisclosureSet::PUBLIC).expect("masking");
 
     println!("AAS Shell");
     println!("  ID:             {}", shell.id);

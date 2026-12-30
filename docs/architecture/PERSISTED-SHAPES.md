@@ -108,7 +108,7 @@ it, and one signed since does not: the hash covers the hidden fields too, and a 
 could be checked against it. A fetched passport without the key reads with `None`; one with it
 reads a plain string that an older build ignores. Neither is grounds to refuse a fetched
 document. Nobody can take the key out of a view that is already signed, so
-`filter_by_audience` leaves such a view as it is.
+`filter_by_classes` leaves such a view as it is.
 
 **Worked example: a plain text that gains a language.** `usableExtinguishingAgent` was stored
 as a plain string. The Commission's model keys that text by language, and a language map is a

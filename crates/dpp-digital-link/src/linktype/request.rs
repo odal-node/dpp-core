@@ -1,6 +1,6 @@
 //! Resolution request and HTTP `Accept`-header media-type negotiation.
 
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 
 use super::media_type::DppMediaType;
 use super::vocabulary::Gs1LinkType;
@@ -12,9 +12,9 @@ pub struct ResolutionRequest {
     pub link_type: Option<Gs1LinkType>,
     /// The requested media type (from `Accept` header).
     pub media_type: Option<DppMediaType>,
-    /// The requesting audience (from authentication / credential).
-    /// `None` means public access.
-    pub audience: Option<Audience>,
+    /// The classes the caller may see, which follow from their credential.
+    /// [`DisclosureSet::PUBLIC`] without one.
+    pub classes: DisclosureSet,
 }
 
 impl ResolutionRequest {
@@ -29,7 +29,7 @@ impl ResolutionRequest {
         Self {
             link_type: None,
             media_type: parse_best_media_type(accept),
-            audience: None,
+            classes: DisclosureSet::PUBLIC,
         }
     }
 }

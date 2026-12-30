@@ -243,19 +243,19 @@ pub struct Passport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_jws_signature: Option<String>,
     /// Compact JWS signatures over the **non-public** redacted views, keyed by
-    /// [`disclosure_key`](crate::disclosure::disclosure_key) — e.g.
-    /// `public+restricted+individual`.
+    /// [`DisclosureSet::key`](crate::disclosure::DisclosureSet::key) — e.g.
+    /// `public+restricted`.
     ///
-    /// Every audience that receives more than the public view needs a proof over
+    /// Every reader who receives more than the public view needs a proof over
     /// *its* view: `public_jws_signature` covers only the public payload and
     /// `jws_signature` only the full one, so a reader given a filtered body and
     /// either of those holds a signature that cannot verify against the bytes it
     /// received. A repairer or recycler making a safety or resale call on the
     /// data is precisely the caller who must be able to check it.
     ///
-    /// **Keyed by disclosure set, never by audience name.** ESPR's actor
-    /// vocabulary is not battery Art. 77(2)'s three audiences, and the delegated
-    /// act mapping actors to data is unadopted. An artefact named for the data it
+    /// **Keyed by disclosure set, never by the name of a reader.** Who reads what
+    /// is for the act of each product group to say, and most of those acts are not
+    /// adopted. An artefact named for the data it
     /// covers survives that mapping arriving; one named `"legitimateInterest"`
     /// would need every passport re-signed.
     ///
@@ -569,7 +569,7 @@ pub const PASSPORT_WIRE_KEYS: &[&str] = &[
 ///
 /// # Why these are not a disclosure class
 ///
-/// The obvious modelling is to give each of these an [`crate::disclosure::Audience`] in
+/// The obvious modelling is to give each of these a [`crate::disclosure::Disclosure`] in
 /// [`crate::disclosure::PASSPORT_FIELD_DISCLOSURE`] and let redaction handle them like any other
 /// field. That was tried and it is a category error, which produced two
 /// different bugs at once:

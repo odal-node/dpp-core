@@ -18,7 +18,7 @@ does not compile an AAS mapper with it.
 
 - You need to parse or build GS1 Digital Link URLs (GTIN, serial, batch).
 - You resolve passport links and need to negotiate by link type, media type or
-  requesting audience.
+  what the caller may see.
 - You need GS1 check-digit validation, or a QR-ready canonical URL for a passport.
 
 ## Example
@@ -27,7 +27,7 @@ does not compile an AAS mapper with it.
 use dpp_digital_link::{
     DigitalLink, DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate,
 };
-use dpp_domain::Disclosure;
+use dpp_domain::{Disclosure, DisclosureSet};
 
 // Parse a GS1 Digital Link URL
 let link = DigitalLink::parse("https://id.gs1.org/01/09521234543213/21/ABC123").unwrap();
@@ -60,7 +60,7 @@ let descriptors = vec![LinkDescriptor {
 let request = ResolutionRequest {
     link_type: Some(Gs1LinkType::DigitalProductPassport),
     media_type: Some(DppMediaType::Json),
-    audience: None,
+    classes: DisclosureSet::PUBLIC,
 };
 
 let best = negotiate(&descriptors, &request);
@@ -90,7 +90,7 @@ other end. Nothing here supports the phrase "GS1-certified".
 
 | Crate | Role |
 |---|---|
-| `dpp-domain` | Provides `Audience` and `Disclosure`; required |
+| `dpp-domain` | Provides `Disclosure` and `DisclosureSet`; required |
 | `dpp-rules` | Provides the GS1 character set check; required |
 | `dpp-aas` | The AAS projection that used to live here; no dependency in either direction |
 

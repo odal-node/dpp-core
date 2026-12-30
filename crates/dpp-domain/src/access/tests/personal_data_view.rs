@@ -1,11 +1,12 @@
 //! Who sees a statement about personal data: exactly the audiences that see the
 //! field it is about, and never the public.
 
-use crate::access::{ProductGroupAccessPolicy, filter_by_audience, redact_passport};
-use crate::disclosure::Audience;
+use crate::access::{ProductGroupAccessPolicy, filter_by_classes, redact_passport};
+use crate::disclosure::DisclosureSet;
 use crate::passport::Passport;
 use crate::personal_data::{HeldOutside, LawfulBasis, PersonalDataRecordId, PersonalDataStatement};
 use crate::product_group::{ProductGroup, ProductGroupData};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
 
 fn with_statement(product_group: ProductGroup, version: &str, field: &str) -> Passport {
     let data = match product_group {
@@ -30,8 +31,8 @@ fn with_statement(product_group: ProductGroup, version: &str, field: &str) -> Pa
     passport
 }
 
-fn sees_statement(passport: &Passport, audience: Audience) -> bool {
-    redact_passport(passport, audience)
+fn sees_statement(passport: &Passport, classes: DisclosureSet) -> bool {
+    redact_passport(passport, classes)
         .0
         .get("personalData")
         .is_some()
@@ -47,9 +48,9 @@ fn a_statement_about_individual_data_goes_only_to_a_legitimate_interest() {
         "2.8.0",
         "usageHistory.negativeEvents",
     );
-    assert!(!sees_statement(&passport, Audience::Public));
-    assert!(sees_statement(&passport, Audience::LegitimateInterest));
-    assert!(!sees_statement(&passport, Audience::Authority));
+    assert!(!sees_statement(&passport, DisclosureSet::PUBLIC));
+    assert!(sees_statement(&passport, POINTS_2_AND_4));
+    assert!(!sees_statement(&passport, POINTS_2_AND_3));
 }
 
 /// The successor of the negative events, one text keyed by language, is individual data as the
@@ -70,23 +71,23 @@ fn the_successor_of_the_negative_events_is_individual_data_too() {
             ..crate::product_group::UsageHistory::default()
         }));
     }
-    assert!(!sees_statement(&passport, Audience::Public));
-    assert!(sees_statement(&passport, Audience::LegitimateInterest));
-    assert!(!sees_statement(&passport, Audience::Authority));
+    assert!(!sees_statement(&passport, DisclosureSet::PUBLIC));
+    assert!(sees_statement(&passport, POINTS_2_AND_4));
+    assert!(!sees_statement(&passport, POINTS_2_AND_3));
 
-    for (audience, sees) in [
-        (Audience::Public, false),
-        (Audience::Authority, false),
-        (Audience::LegitimateInterest, true),
+    for (classes, sees) in [
+        (DisclosureSet::PUBLIC, false),
+        (POINTS_2_AND_3, false),
+        (POINTS_2_AND_4, true),
     ] {
-        let view = redact_passport(&passport, audience).0;
+        let view = redact_passport(&passport, classes).0;
         let events = view["productGroupData"]
             .get("usageHistory")
             .and_then(|usage| usage.get("negativeEventsDescription"));
         assert_eq!(
             events.cloned(),
             sees.then(|| serde_json::json!({ "en-IE": "Collision; pack housing deformed" })),
-            "{audience:?}"
+            "{classes:?}"
         );
     }
 }
@@ -96,9 +97,9 @@ fn the_successor_of_the_negative_events_is_individual_data_too() {
 #[test]
 fn a_statement_about_a_public_field_is_still_withheld_from_the_public() {
     let passport = with_statement(ProductGroup::Textile, "1.4.0", "repairHistoryUrl");
-    assert!(!sees_statement(&passport, Audience::Public));
-    assert!(sees_statement(&passport, Audience::LegitimateInterest));
-    assert!(sees_statement(&passport, Audience::Authority));
+    assert!(!sees_statement(&passport, DisclosureSet::PUBLIC));
+    assert!(sees_statement(&passport, POINTS_2_AND_4));
+    assert!(sees_statement(&passport, POINTS_2_AND_3));
 }
 
 /// The statement served is the one stored, under its field's path.
@@ -109,7 +110,7 @@ fn a_visible_statement_is_served_whole() {
         "2.8.0",
         "usageHistory.negativeEvents",
     );
-    let view = redact_passport(&passport, Audience::LegitimateInterest).0;
+    let view = redact_passport(&passport, POINTS_2_AND_4).0;
     assert_eq!(
         view["personalData"],
         serde_json::json!({
@@ -130,12 +131,8 @@ fn an_unknown_schema_version_serves_no_statement() {
         "9.9.9",
         "usageHistory.negativeEvents",
     );
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
-        assert!(!sees_statement(&passport, audience), "{audience:?}");
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
+        assert!(!sees_statement(&passport, classes), "{classes:?}");
     }
 }
 
@@ -150,8 +147,8 @@ fn the_raw_filter_keeps_statements_off_the_public_and_authority_views() {
     );
     let doc = serde_json::to_value(&passport).unwrap();
     let policy = ProductGroupAccessPolicy::passport_default();
-    for audience in [Audience::Public, Audience::Authority] {
-        let view = filter_by_audience(&doc, &policy, audience).filtered_data;
-        assert!(view.get("personalData").is_none(), "{audience:?}");
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_3] {
+        let view = filter_by_classes(&doc, &policy, classes).filtered_data;
+        assert!(view.get("personalData").is_none(), "{classes:?}");
     }
 }

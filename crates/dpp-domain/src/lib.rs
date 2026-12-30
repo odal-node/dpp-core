@@ -70,7 +70,7 @@ pub use instrument::{
 
 pub use crate::{
     credential::{PassportCredential, PassportCredentialSubject, SignedCredential},
-    disclosure::{Audience, Disclosure, PASSPORT_FIELD_DISCLOSURE},
+    disclosure::{Audience, Disclosure, DisclosureSet, PASSPORT_FIELD_DISCLOSURE},
     document::{DocumentList, DocumentListError, DocumentReference, DocumentReferenceError},
     identifier::{
         ActorIdentifier, ActorIdentifierError, ActorPosition, CnCategory, CnCategoryError,

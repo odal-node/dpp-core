@@ -4,7 +4,8 @@
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use dpp_digital_link::{DppMediaType, Gs1LinkType, LinkDescriptor, ResolutionRequest, negotiate};
-use dpp_domain::{Audience, Disclosure};
+use dpp_domain::{Disclosure, DisclosureSet};
+use dpp_tests::fixtures::POINTS_2_AND_3;
 
 const LINK_TYPES: [Gs1LinkType; 6] = [
     Gs1LinkType::ProductInformationPage,
@@ -50,11 +51,11 @@ fn negotiation(c: &mut Criterion) {
     for n in [5_usize, 50] {
         let links = linkset(n);
 
-        // No hints: the first representation the audience may see.
+        // No hints: the first representation the caller may see.
         let any = ResolutionRequest {
             link_type: None,
             media_type: None,
-            audience: None,
+            classes: DisclosureSet::PUBLIC,
         };
         group.bench_with_input(BenchmarkId::new("any", n), &links, |b, links| {
             b.iter(|| negotiate(links, &any));
@@ -65,7 +66,7 @@ fn negotiation(c: &mut Criterion) {
         let typed = ResolutionRequest {
             link_type: Some(Gs1LinkType::SustainabilityInfo),
             media_type: Some(DppMediaType::JsonLd),
-            audience: Some(Audience::Authority),
+            classes: POINTS_2_AND_3,
         };
         group.bench_with_input(
             BenchmarkId::new("typed_authority", n),
@@ -79,7 +80,7 @@ fn negotiation(c: &mut Criterion) {
         let absent = ResolutionRequest {
             link_type: Some(Gs1LinkType::Successor),
             media_type: None,
-            audience: None,
+            classes: DisclosureSet::PUBLIC,
         };
 
         // Each case has to take the path its name says, at every size.

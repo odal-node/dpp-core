@@ -2,8 +2,9 @@
 
 use super::super::*;
 use super::common::*;
+use super::common::{POINTS_2_AND_3, POINTS_2_AND_4};
 use crate::identity::AssetIdentity;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::{
     CarbonFootprintClass, ChemicalSymbols, HazardSymbol, Passport, ProductGroup, ProductGroupData,
 };
@@ -33,21 +34,17 @@ fn a_product_group_field_the_declared_version_does_not_know_is_dropped() {
     document["productGroupData"]["smuggledField"] = json!("should not survive");
     let smuggled: Passport = serde_json::from_value(document).expect("round-trips via Other keys");
 
-    for audience in [
-        Audience::Public,
-        Audience::LegitimateInterest,
-        Audience::Authority,
-    ] {
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4, POINTS_2_AND_3] {
         let (_, submodels) = build_aas_from_passport(
             &smuggled,
             AssetIdentity::from_passport(&smuggled).expect("the fixture carries an identifier"),
-            audience,
+            classes,
         )
         .expect("masking succeeds");
         let serialised = serde_json::to_string(&submodels).expect("serialises");
         assert!(
             !serialised.contains("smuggledField"),
-            "{audience:?}: an unclassified product_group field reached the projection"
+            "{classes:?}: an unclassified product_group field reached the projection"
         );
     }
 }
@@ -75,7 +72,7 @@ fn a_carbon_footprint_class_projects_with_its_ruleset() {
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let json = serde_json::to_string(&submodels).expect("serialises");
 
@@ -130,7 +127,7 @@ fn the_point_1_conditions_and_safety_data_project() {
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let json = serde_json::to_string(&submodels).expect("serialises");
 
@@ -173,7 +170,7 @@ fn the_texts_keyed_by_language_project_as_multi_language_properties() {
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let json = serde_json::to_value(&submodels).expect("serialises");
     let battery = json
@@ -239,14 +236,14 @@ fn the_measured_figures_project_and_the_use_history_does_not() {
 
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
-    let projected = |audience| {
+    let projected = |classes| {
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+            build_aas_from_passport(&passport, identity_of(&passport), classes).expect("masking");
         serde_json::to_string(&submodels).expect("serialises")
     };
 
-    let interested = projected(Audience::LegitimateInterest);
-    let public = projected(Audience::Public);
+    let interested = projected(POINTS_2_AND_4);
+    let public = projected(DisclosureSet::PUBLIC);
     for id in [
         "remainingUsableEnergyKwh",
         "remainingCapacityAh",
@@ -292,13 +289,13 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
 
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
-    let projected = |audience| {
+    let projected = |classes| {
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+            build_aas_from_passport(&passport, identity_of(&passport), classes).expect("masking");
         serde_json::to_string(&submodels).expect("serialises")
     };
 
-    let public = projected(Audience::Public);
+    let public = projected(DisclosureSet::PUBLIC);
     for id in [
         "cycleLifeDischargeCRate",
         "certifiedUsableEnergyKwh",
@@ -310,11 +307,11 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
     }
     assert!(!public.contains("initialSelfDischargeRate"));
 
-    let interested = projected(Audience::LegitimateInterest);
+    let interested = projected(POINTS_2_AND_4);
     assert!(interested.contains("initialSelfDischargeRate"));
     assert!(interested.contains("percentPerMonth"));
-    for audience in [Audience::Public, Audience::LegitimateInterest] {
-        let json = projected(audience);
+    for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4] {
+        let json = projected(classes);
         assert!(!json.contains("dueDiligenceAssurances"));
         assert!(!json.contains("assurance.pdf"));
         assert!(!json.contains("carbonFootprintDeclaration"));
@@ -343,12 +340,12 @@ fn the_dismantling_documents_project_to_a_restricted_audience_only() {
     let mut passport = minimal_passport(ProductGroup::Battery);
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
 
-    let rendered = |audience| {
+    let rendered = |classes| {
         let (_, submodels) =
-            build_aas_from_passport(&passport, identity_of(&passport), audience).expect("masking");
+            build_aas_from_passport(&passport, identity_of(&passport), classes).expect("masking");
         serde_json::to_string(&submodels).expect("serialises")
     };
-    let restricted = rendered(Audience::LegitimateInterest);
+    let restricted = rendered(POINTS_2_AND_4);
     // One reference element for each document, with an idShort of its own.
     assert!(restricted.contains("dismantlingInformationDocument_0"));
     assert!(restricted.contains("dismantlingInformationDocument_1"));
@@ -356,7 +353,7 @@ fn the_dismantling_documents_project_to_a_restricted_audience_only() {
     assert!(restricted.contains("https://example.invalid/docs/exploded-view.pdf"));
     // Only the link projects: the integrity stays on the passport.
     assert!(!restricted.contains("sha256-"));
-    let public = rendered(Audience::Public);
+    let public = rendered(DisclosureSet::PUBLIC);
     assert!(!public.contains("dismantlingInformationDocument"));
     assert!(!public.contains("dismantling.pdf"));
 }

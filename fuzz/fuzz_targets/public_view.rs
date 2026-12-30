@@ -1,8 +1,8 @@
 #![no_main]
-//! What each audience is shown of a passport. The fuzzer rearranges a passport of any
+//! What each reader is shown of a passport. The fuzzer rearranges a passport of any
 //! product group, says it is of any schema version, and the target takes the view of every
-//! audience, typed (`redact_passport`) and as JSON (`filter_by_audience`).
-//! Property: no view holds a value the audience may not see. What it may see is read here
+//! set of classes a reader has, typed (`redact_passport`) and as JSON (`filter_by_classes`).
+//! Property: no view holds a value outside its classes. What it may hold is read here
 //! from the schema's own `x-disclosure` marks and the envelope's table, not from the policy
 //! the views are built with, so a mistake in that policy is not repeated in the check.
 
@@ -10,10 +10,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use arbitrary::Arbitrary;
-use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_audience, redact_passport};
+use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_classes, redact_passport};
 use dpp_domain::disclosure::PASSPORT_FIELD_DISCLOSURE;
 use dpp_domain::passport::PASSPORT_PROOF_FIELDS;
-use dpp_domain::{Audience, Passport, ProductGroup, ProductGroupCatalog};
+use dpp_domain::{Disclosure, DisclosureSet, Passport, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture, schema_for, with_restricted_envelope_members,
     with_restricted_members,
@@ -21,10 +21,27 @@ use dpp_tests::fixtures::{
 use libfuzzer_sys::fuzz_target;
 use serde_json::{Value, json};
 
-const AUDIENCES: [Audience; 3] = [
-    Audience::Public,
-    Audience::LegitimateInterest,
-    Audience::Authority,
+const AUTHORITY: DisclosureSet =
+    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]);
+/// The names of the classes a reader has.
+type Names = &'static [&'static str];
+/// What the readers of a battery see, and what a business reads of another product. The names are
+/// written out, so a mistake in `DisclosureSet` is not repeated in the check.
+const SETS: [(DisclosureSet, Names); 5] = [
+    (DisclosureSet::PUBLIC, &["public"]),
+    (
+        DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
+        &["public", "restricted", "individual"],
+    ),
+    (AUTHORITY, &["public", "restricted", "conformity"]),
+    (
+        DisclosureSet::of(&[Disclosure::Restricted]),
+        &["public", "restricted"],
+    ),
+    (
+        DisclosureSet::of(&[Disclosure::Individual]),
+        &["public", "individual"],
+    ),
 ];
 const UNKNOWN_VERSION: &str = "99.0.0";
 
@@ -32,7 +49,7 @@ const UNKNOWN_VERSION: &str = "99.0.0";
 struct Input {
     group: u8,
     version: u8,
-    audience: u8,
+    visible: u8,
     /// Which of the two views is taken. One a run: the typed one reads the schema each time.
     typed: bool,
     edits: Vec<Edit>,
@@ -128,25 +145,24 @@ static GROUPS: LazyLock<Vec<Group>> = LazyLock::new(|| {
         .collect()
 });
 
-/// What each audience should see is shown. A view that hid everything would pass every other
+/// What each reader should see is shown. A view that hid everything would pass every other
 /// check here.
 static SHOWN: LazyLock<()> = LazyLock::new(|| {
     for group in GROUPS.iter() {
         let key = &group.key;
         let passport: Passport =
             serde_json::from_value(group.passport.clone()).expect("the filled passport is one");
-        let public = redact_passport(&passport, Audience::Public).into_value();
+        let public = redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
         let data = public.get("productGroupData").and_then(Value::as_object);
         assert!(
             public.get("productName").is_some() && data.is_some_and(|data| data.len() > 1),
             "{key}: the public is shown no passport"
         );
         let policy = &group.schemas[&passport.schema_version].policy;
-        let shown = |audience| {
-            count(&filter_by_audience(&group.restricted, policy, audience).filtered_data)
-        };
+        let shown =
+            |visible| count(&filter_by_classes(&group.restricted, policy, visible).filtered_data);
         assert!(
-            shown(Audience::Authority) > shown(Audience::Public),
+            shown(AUTHORITY) > shown(DisclosureSet::PUBLIC),
             "{key}: an authority is shown no more than the public"
         );
     }
@@ -279,14 +295,9 @@ fn apply(document: &mut Value, edit: &Edit, names: &[String]) {
     }
 }
 
-/// The classes of `Disclosure`, by the audiences each is kept from.
-fn kept_from(class: &str, audience: Audience) -> bool {
-    match audience {
-        Audience::Public => class != "public",
-        Audience::LegitimateInterest => class == "conformity",
-        Audience::Authority => class == "individual",
-        _ => true,
-    }
+/// Whether a view for a reader of the classes `sees` must not hold what a schema marks `class`.
+fn kept_from(class: &str, sees: Names) -> bool {
+    !sees.contains(&class)
 }
 
 /// `node`, what its `$ref` names, and every branch it offers.
@@ -315,7 +326,7 @@ fn alternatives<'a>(root: &'a Value, node: &'a Value, found: &mut Vec<&'a Value>
 }
 
 /// Holds `value` to the marks of the schema nodes that describe it.
-fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, audience: Audience, path: &str) {
+fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, sees: Names, path: &str) {
     let mut described = Vec::new();
     for node in nodes {
         alternatives(root, node, &mut described);
@@ -331,7 +342,7 @@ fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, audience: Audienc
         Value::Array(items) => {
             let nodes: Vec<&Value> = described.iter().filter_map(|n| n.get("items")).collect();
             for item in items {
-                assert_shown(item, &nodes, root, audience, path);
+                assert_shown(item, &nodes, root, sees, path);
             }
         }
         Value::Object(map) => {
@@ -343,18 +354,18 @@ fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, audience: Audienc
                     .collect();
                 for class in nodes.iter().filter_map(|n| n.get("x-disclosure")?.as_str()) {
                     assert!(
-                        !kept_from(class, audience),
-                        "{audience:?} is shown {path}, which its schema marks {class}"
+                        !kept_from(class, sees),
+                        "a reader of {sees:?} is shown {path}, which its schema marks {class}"
                     );
                 }
-                assert_shown(child, &nodes, root, audience, &path);
+                assert_shown(child, &nodes, root, sees, &path);
             }
         }
         _ => {}
     }
 }
 
-fn assert_view(view: &Value, schema: &Value, audience: Audience) {
+fn assert_view(view: &Value, schema: &Value, sees: Names) {
     for proof in PASSPORT_PROOF_FIELDS {
         assert!(
             view.get(proof).is_none(),
@@ -369,29 +380,29 @@ fn assert_view(view: &Value, schema: &Value, audience: Audience) {
         let class = class.as_str().expect("a class is a word").to_lowercase();
         let is_opened = opened.is_some_and(|names| names.iter().any(|opened| opened == name));
         // A statement about personal data follows the field it is about, not a class.
-        let by_field = *name == "personalData" && audience != Audience::Public;
-        if kept_from(&class, audience) && !is_opened && !by_field {
+        let by_field = *name == "personalData" && sees != ["public"];
+        if kept_from(&class, sees) && !is_opened && !by_field {
             assert!(
                 view.get(name).is_none(),
-                "{audience:?} is shown the envelope's {name}, which is {class}"
+                "a reader of {sees:?} is shown the envelope's {name}, which is {class}"
             );
         }
     }
     if let Some(data) = view.get("productGroupData") {
-        assert_shown(data, &[schema], schema, audience, "productGroupData");
+        assert_shown(data, &[schema], schema, sees, "productGroupData");
     }
 }
 
 /// The JSON view of any document, under the policy of the version it declares.
-fn check_json_view(document: &Value, schema: Option<&Schema>, audience: Audience) {
+fn check_json_view(document: &Value, schema: Option<&Schema>, visible: DisclosureSet, sees: Names) {
     if let Some(schema) = schema {
-        let view = filter_by_audience(document, &schema.policy, audience).filtered_data;
-        assert_view(&view, &schema.root, audience);
+        let view = filter_by_classes(document, &schema.policy, visible).filtered_data;
+        assert_view(&view, &schema.root, sees);
     }
 }
 
 /// The view of a document that is a passport, under the policy its own fields name.
-fn check_typed_view(document: Value, audience: Audience) {
+fn check_typed_view(document: Value, visible: DisclosureSet, sees: Names) {
     let Ok(passport) = serde_json::from_value::<Passport>(document) else {
         return;
     };
@@ -399,7 +410,7 @@ fn check_typed_view(document: Value, audience: Audience) {
         .iter()
         .find(|group| group.key == passport.product_group.catalog_key())
         .and_then(|group| group.schemas.get(&passport.schema_version));
-    let view = redact_passport(&passport, audience).into_value();
+    let view = redact_passport(&passport, visible).into_value();
     assert!(view.get("lintResult").is_none(), "a view holds the lints");
     let shown = view.get("productGroupData").and_then(Value::as_object);
     let mut names = shown
@@ -410,11 +421,11 @@ fn check_typed_view(document: Value, audience: Audience) {
         assert_eq!(
             names.next(),
             None,
-            "{audience:?} is shown data of a version nobody classified"
+            "a reader of {sees:?} is shown data of a version nobody classified"
         );
         return;
     };
-    assert_view(&view, &schema.root, audience);
+    assert_view(&view, &schema.root, sees);
     // A field this version does not have at the top level is shown only if it has one of that
     // name deeper, and under the strictest class it marks that name with.
     for name in names {
@@ -423,8 +434,8 @@ fn check_typed_view(document: Value, audience: Audience) {
         }
         let classes = schema.classes.get(name);
         assert!(
-            classes.is_some_and(|found| found.iter().all(|class| !kept_from(class, audience))),
-            "{audience:?} is shown {name}, which the declared version marks {classes:?}"
+            classes.is_some_and(|found| found.iter().all(|class| !kept_from(class, sees))),
+            "a reader of {sees:?} is shown {name}, which the declared version marks {classes:?}"
         );
     }
 }
@@ -446,10 +457,10 @@ fuzz_target!(|input: Input| {
     for edit in input.edits.iter().take(16) {
         apply(&mut document, edit, &group.names);
     }
-    let audience = AUDIENCES[usize::from(input.audience) % AUDIENCES.len()];
+    let (visible, sees) = SETS[usize::from(input.visible) % SETS.len()];
     if input.typed {
-        check_typed_view(document, audience);
+        check_typed_view(document, visible, sees);
     } else {
-        check_json_view(&document, group.schemas.get(version), audience);
+        check_json_view(&document, group.schemas.get(version), visible, sees);
     }
 });

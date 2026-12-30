@@ -2,7 +2,7 @@
 
 use super::super::*;
 use super::common::*;
-use dpp_domain::Audience;
+use dpp_domain::DisclosureSet;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::unsold_goods::{DisclosureScope, LegalEntityIdentifier, UnsoldGoodsReport};
 use dpp_domain::{Gtin, ProductGroup, ProductGroupData, SteelData, SteelProductionRoute};
@@ -157,7 +157,7 @@ fn a_product_group_without_a_typed_mapper_still_carries_its_data() {
     }));
 
     let (_, submodels) =
-        build_aas_from_passport(&passport, identity_of(&passport), Audience::Public)
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
             .expect("masking");
     let product_group_submodel = submodels
         .iter()

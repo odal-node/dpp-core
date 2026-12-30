@@ -20,7 +20,7 @@ use dpp_digital_link::build_qr_url;
 use dpp_domain::access::redact_passport;
 use dpp_domain::compliance::{ComplianceFinding, ComplianceResult, ComplianceStatus};
 use dpp_domain::{
-    Audience, Passport, PassportStatus, ProductGroupCatalog, ProductGroupDescriptor,
+    Audience, DisclosureSet, Passport, PassportStatus, ProductGroupCatalog, ProductGroupDescriptor,
     personal_data_marks, validate_passport,
 };
 use dpp_plugin_traits::{
@@ -105,8 +105,11 @@ fn follow(group: &ProductGroupDescriptor, keys: &dyn KeyBackend) -> Outcome {
     passport.transition_to(PassportStatus::Published)?;
 
     // Everybody sees the public view. An authority sees more.
-    let public = serde_json::to_value(redact_passport(&passport, Audience::Public))?;
-    let authority = serde_json::to_value(redact_passport(&passport, Audience::Authority))?;
+    let public = serde_json::to_value(redact_passport(&passport, DisclosureSet::PUBLIC))?;
+    let authority = serde_json::to_value(redact_passport(
+        &passport,
+        Audience::Authority.disclosure_set(),
+    ))?;
     let (seen, all) = (members(&public), members(&authority));
     if seen >= all {
         return Err(format!("the public sees {seen} fields and an authority {all}").into());
@@ -125,7 +128,7 @@ fn follow(group: &ProductGroupDescriptor, keys: &dyn KeyBackend) -> Outcome {
     println!("  signed     verified, and a changed name is noticed");
 
     let identity = AssetIdentity::from_passport(&passport).ok_or("no identity")?;
-    let shell = build_aas_environment(&passport, identity, Audience::Public)?;
+    let shell = build_aas_environment(&passport, identity, DisclosureSet::PUBLIC)?;
     println!("  exported   {} AAS submodels\n", shell.submodels.len());
     Ok(())
 }

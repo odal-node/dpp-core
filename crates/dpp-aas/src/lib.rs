@@ -21,7 +21,7 @@
 //!
 //! [`build_aas_from_passport`] maps a typed [`Passport`](dpp_domain::Passport)
 //! plus an [`AssetIdentity`] into a complete `(AasShell, Vec<AasSubmodel>)` holding what
-//! the given audience may see. The shell references its submodels
+//! the given classes show. The shell references its submodels
 //! by ID following the IDTA AAS Part 2 API pattern — shell and submodels are
 //! served from separate endpoints.
 //!

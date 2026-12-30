@@ -2,9 +2,10 @@
 
 use serde_json::json;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::{POINTS_2_AND_3, POINTS_2_AND_4};
+use crate::{Disclosure, DisclosureSet};
 
-use super::super::filter::filter_by_audience;
+use super::super::filter::filter_by_classes;
 use super::super::policy::ProductGroupAccessPolicy;
 use super::common::{battery_policy, current_policy, filter_payload};
 
@@ -36,7 +37,7 @@ pub(super) fn sample_textile_data() -> serde_json::Value {
 fn public_tier_redacts_professional_and_confidential() {
     let policy = textile_policy();
     let data = sample_textile_data();
-    let decision = filter_payload(&data, &policy, Audience::Public);
+    let decision = filter_payload(&data, &policy, DisclosureSet::PUBLIC);
 
     assert!(decision.filtered_data["fibreComposition"].is_array());
     assert!(decision.filtered_data["countryOfOrigin"].is_string());
@@ -71,7 +72,7 @@ fn public_tier_redacts_professional_and_confidential() {
 fn professional_tier_sees_professional_fields() {
     let policy = textile_policy();
     let data = sample_textile_data();
-    let decision = filter_payload(&data, &policy, Audience::LegitimateInterest);
+    let decision = filter_payload(&data, &policy, POINTS_2_AND_4);
 
     assert!(decision.filtered_data["svhcSubstances"].is_array());
     assert!(decision.filtered_data["disassemblyInstructions"].is_string());
@@ -96,7 +97,7 @@ fn professional_tier_sees_professional_fields() {
 fn confidential_tier_sees_everything() {
     let policy = textile_policy();
     let data = sample_textile_data();
-    let decision = filter_payload(&data, &policy, Audience::Authority);
+    let decision = filter_payload(&data, &policy, POINTS_2_AND_3);
 
     assert!(decision.redacted_fields.is_empty());
     assert!(decision.filtered_data["svhcSubstances"].is_array());
@@ -145,7 +146,7 @@ fn battery_policy_public_keeps_point_1_and_drops_point_2() {
         "criticalRawMaterials": [{"casNumber": "7440-48-4", "name": "Cobalt"}],
         "disassemblyInstructionsUrl": "https://example.com/disassembly"
     });
-    let decision = filter_payload(&data, &policy, Audience::Public);
+    let decision = filter_payload(&data, &policy, DisclosureSet::PUBLIC);
     assert!(decision.filtered_data.get("productIdentifier").is_some());
     // Point 1 — must survive.
     assert!(
@@ -176,7 +177,7 @@ fn passport_policy_public_redacts_jws() {
         "jwsSignature": "a signature",
         "batchId": "BATCH-42"
     });
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert!(decision.filtered_data.get("productName").is_some());
     assert!(decision.filtered_data.get("jwsSignature").is_none());
     assert!(decision.filtered_data.get("batchId").is_none());
@@ -201,7 +202,7 @@ fn passport_default_keeps_lint_result_out_of_public_view() {
             "assessedAt": "2026-07-19T00:00:00Z"
         }
     });
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert!(
         decision.filtered_data.get("lintResult").is_none(),
         "lintResult is rewritten post-publish; it must not sit inside the signed public view"
@@ -225,7 +226,7 @@ fn passport_default_keeps_lint_result_out_of_public_view() {
 fn non_object_input_returned_unchanged() {
     let policy = textile_policy();
     let data = json!("just a string");
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert_eq!(decision.filtered_data, json!("just a string"));
     assert!(decision.redacted_fields.is_empty());
 }
@@ -251,7 +252,7 @@ fn custom_policy_overrides_defaults() {
         .insert("durabilityScore".into(), Disclosure::Restricted);
 
     let data = sample_textile_data();
-    let decision = filter_payload(&data, &policy, Audience::Public);
+    let decision = filter_payload(&data, &policy, DisclosureSet::PUBLIC);
     assert!(decision.filtered_data.get("durabilityScore").is_none());
     assert!(
         decision

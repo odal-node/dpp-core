@@ -1,10 +1,10 @@
-//! [`redact_passport`] — the audience-filtered view of a whole passport.
+//! [`redact_passport`] — the view of a whole passport for one set of classes.
 //!
 //! # Why this is not a method on `Passport`
 //!
 //! It was one, and that is how the leak happened. `Passport` sits below this
 //! module on the tier ladder, so an inherent `redact` could not reach
-//! [`filter_by_audience`] without pointing an import down the ladder. It
+//! [`filter_by_classes`] without pointing an import down the ladder. It
 //! therefore grew its own redaction — a second implementation of a
 //! compliance-critical rule, with nothing proving the two agreed. They did not:
 //! the copy served `seal`, `publicJwsSignature` and `disclosureSignatures` to
@@ -16,14 +16,16 @@
 
 use std::collections::BTreeSet;
 
-use crate::disclosure::Audience;
+use crate::disclosure::DisclosureSet;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
 use super::assessments::{LINT_RESULT, drop_input_hashes, may_see_noted_field, retain_notes};
 use super::policy::name_for_rules;
-use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
+use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes};
 
-/// Return an audience-filtered JSON view of `passport`.
+/// Return the JSON view of `passport` that shows `classes`.
+///
+/// The set of an audience is [`Audience::disclosure_set`](crate::Audience::disclosure_set).
 ///
 /// Six rules, in order:
 ///
@@ -83,7 +85,7 @@ use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 /// expose, so it exposes none. Envelope fields still apply, because they are
 /// version-independent.
 #[must_use]
-pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView {
+pub fn redact_passport(passport: &Passport, classes: DisclosureSet) -> PassportView {
     let value = match serde_json::to_value(passport) {
         Ok(v) => v,
         Err(_) => return PassportView(serde_json::Value::Null),
@@ -104,7 +106,7 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         .clone()
         .unwrap_or_else(ProductGroupAccessPolicy::passport_default);
 
-    let mut view = filter_by_audience(&value, &policy, audience).filtered_data;
+    let mut view = filter_by_classes(&value, &policy, classes).filtered_data;
 
     if let Some(obj) = view.as_object_mut() {
         // Rule 1. Unconditional, and last, so nothing above can reintroduce
@@ -145,10 +147,10 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         // kept, so the envelope class the filter applied can only ever have
         // removed statements, never decided which ones survive.
         obj.remove("personalData");
-        if audience != Audience::Public
+        if classes != DisclosureSet::PUBLIC
             && resolved.is_some()
             && let Some(visible) =
-                visible_statements(passport, &value["productGroupData"], &policy, audience)
+                visible_statements(passport, &value["productGroupData"], &policy, classes)
         {
             obj.insert("personalData".to_owned(), visible);
         }
@@ -156,13 +158,13 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
 
     // Rule 5. Without a policy nobody can say who may see a field, so only a note
     // about no single field is left.
-    drop_input_hashes(&mut view, audience);
+    drop_input_hashes(&mut view, classes);
     let data = ProductData::new(&value["productGroupData"]);
     retain_notes(&mut view, |_, steps| {
         steps.is_empty()
             || resolved
                 .as_ref()
-                .is_some_and(|policy| may_see_noted_field(policy, audience, &data, steps))
+                .is_some_and(|policy| may_see_noted_field(policy, classes, &data, steps))
     });
 
     PassportView(view)
@@ -201,35 +203,35 @@ impl<'a> ProductData<'a> {
             .map(|(key, _)| key.as_str())
     }
 
-    /// Whether a view for `audience` holds every member that `path` may be about.
+    /// Whether a view for `classes` holds every member that `path` may be about.
     ///
     /// A member that is not there counts as held: a finished view says nothing about what was left
     /// out of it, and has to stay as it was signed.
     pub(super) fn may_see_members_meant(
         &self,
         policy: &ProductGroupAccessPolicy,
-        audience: Audience,
+        classes: DisclosureSet,
         path: &str,
     ) -> bool {
         self.members_meant(path).all(|key| {
             let names = ["productGroupData", &*name_for_rules(key)];
             let class = policy.disclosure_for_names(&names, DocumentScope::ProductGroupData);
-            policy.accounts_for(key) && audience.may_see(class)
+            policy.accounts_for(key) && classes.contains(class)
         })
     }
 }
 
-/// Whether `audience` may see the field of `data` at the dotted path `field`:
+/// Whether a view for `classes` shows the field of `data` at the dotted path `field`:
 /// every key on the way to it must be visible, and the filter makes that same walk.
 /// A personal-data statement about a field is visible only when the field is. Shared
-/// with [`filter_by_audience`], so the two cannot disagree.
+/// with [`filter_by_classes`], so the two cannot disagree.
 pub(super) fn may_see_payload_field(
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
     data: &ProductData<'_>,
     field: &str,
 ) -> bool {
-    if !data.may_see_members_meant(policy, audience, field) {
+    if !data.may_see_members_meant(policy, classes, field) {
         return false;
     }
     let names: Vec<_> = std::iter::once("productGroupData")
@@ -243,29 +245,29 @@ pub(super) fn may_see_payload_field(
         } else {
             DocumentScope::ProductGroupData
         };
-        audience.may_see(policy.disclosure_for_names(&path[..depth], scope))
+        classes.contains(policy.disclosure_for_names(&path[..depth], scope))
     })
 }
 
-/// The passport's personal-data statements that `audience` may see, as JSON, or
+/// The passport's personal-data statements that a view for `classes` shows, as JSON, or
 /// `None` when it may see none.
 ///
 /// A statement is kept when the audience may see every key on the way to its
 /// field: `productGroupData` itself, classified as an envelope field, and then
 /// each segment of the field's dotted path inside it. That is the walk
-/// [`filter_by_audience`] makes, so a statement survives exactly when the field
+/// [`filter_by_classes`] makes, so a statement survives exactly when the field
 /// it describes would.
 fn visible_statements(
     passport: &Passport,
     payload: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> Option<serde_json::Value> {
     let data = ProductData::new(payload);
     let visible: serde_json::Map<String, serde_json::Value> = passport
         .personal_data
         .iter()
-        .filter(|(field, _)| may_see_payload_field(policy, audience, &data, field))
+        .filter(|(field, _)| may_see_payload_field(policy, classes, &data, field))
         .filter_map(|(field, statement)| {
             serde_json::to_value(statement)
                 .ok()

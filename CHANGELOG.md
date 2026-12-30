@@ -18,8 +18,26 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 - **`lintResult` is in no view and no SD-JWT credential.** It is the operator's own note on how plausible
   their data looks, and every repairer and authority received it. It may also be written again after
   publishing, and a signed view that held it no longer matched the passport then. `redact_passport` and
-  `without_revealing_details` leave it out. A view signed before keeps it, and `filter_by_audience` leaves
+  `without_revealing_details` leave it out. A view signed before keeps it, and `filter_by_classes` leaves
   such a view as it is. **Migration:** read it from the stored passport. (#989)
+
+- **A view is made for a set of classes, not for an audience.** The new `DisclosureSet` holds the public
+  class and what it is given. Who reads what does not change: `Audience::disclosure_set` turns an audience
+  into its set.
+
+  | Before | Now |
+  |---|---|
+  | `redact_passport(passport, audience)` | `redact_passport(passport, classes)` |
+  | `filter_by_audience`, `filter_by_audience_in_scope` | `filter_by_classes`, `filter_by_classes_in_scope` |
+  | `build_aas_from_passport(.., audience)`, `build_aas_environment(.., audience)` | the same names, with `classes` |
+  | `PolicyDecision::audience` | `PolicyDecision::classes` |
+  | `ResolutionRequest::audience: Option<Audience>` | `ResolutionRequest::classes: DisclosureSet` |
+  | `Audience::disclosure_set` returns `Vec<Disclosure>` | it returns `DisclosureSet` |
+  | `Audience::disclosure_key` | `audience.disclosure_set().key()` |
+  | `disclosure_key(&classes)` | `DisclosureSet::of(&classes).key()` |
+
+  **Migration:** pass `DisclosureSet::PUBLIC` for an anonymous reader and `audience.disclosure_set()` for any
+  other. The names views are signed under stay as they are. (#990)
 
 - **The Commission battery document states `digitalProductPassportId` as `urn:uuid:` and the id.**
   `project_battery` wrote the bare UUID. It now takes the id, the level and the content
