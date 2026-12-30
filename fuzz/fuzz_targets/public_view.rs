@@ -23,13 +23,25 @@ use serde_json::{Value, json};
 
 const AUTHORITY: DisclosureSet =
     DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]);
-/// What the readers of a battery see, and what a business reads of another product.
-const SETS: [DisclosureSet; 5] = [
-    DisclosureSet::PUBLIC,
-    DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
-    AUTHORITY,
-    DisclosureSet::of(&[Disclosure::Restricted]),
-    DisclosureSet::of(&[Disclosure::Individual]),
+/// The names of the classes a reader has.
+type Names = &'static [&'static str];
+/// What the readers of a battery see, and what a business reads of another product. The names are
+/// written out, so a mistake in `DisclosureSet` is not repeated in the check.
+const SETS: [(DisclosureSet, Names); 5] = [
+    (DisclosureSet::PUBLIC, &["public"]),
+    (
+        DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
+        &["public", "restricted", "individual"],
+    ),
+    (AUTHORITY, &["public", "restricted", "conformity"]),
+    (
+        DisclosureSet::of(&[Disclosure::Restricted]),
+        &["public", "restricted"],
+    ),
+    (
+        DisclosureSet::of(&[Disclosure::Individual]),
+        &["public", "individual"],
+    ),
 ];
 const UNKNOWN_VERSION: &str = "99.0.0";
 
@@ -283,10 +295,9 @@ fn apply(document: &mut Value, edit: &Edit, names: &[String]) {
     }
 }
 
-/// Whether a view for `visible` must not hold what a schema marks `class`. It reads the name of
-/// the set, not the method the filter asks.
-fn kept_from(class: &str, visible: DisclosureSet) -> bool {
-    !visible.key().split('+').any(|shown| shown == class)
+/// Whether a view for a reader of the classes `sees` must not hold what a schema marks `class`.
+fn kept_from(class: &str, sees: Names) -> bool {
+    !sees.contains(&class)
 }
 
 /// `node`, what its `$ref` names, and every branch it offers.
@@ -315,7 +326,7 @@ fn alternatives<'a>(root: &'a Value, node: &'a Value, found: &mut Vec<&'a Value>
 }
 
 /// Holds `value` to the marks of the schema nodes that describe it.
-fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, visible: DisclosureSet, path: &str) {
+fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, sees: Names, path: &str) {
     let mut described = Vec::new();
     for node in nodes {
         alternatives(root, node, &mut described);
@@ -331,7 +342,7 @@ fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, visible: Disclosu
         Value::Array(items) => {
             let nodes: Vec<&Value> = described.iter().filter_map(|n| n.get("items")).collect();
             for item in items {
-                assert_shown(item, &nodes, root, visible, path);
+                assert_shown(item, &nodes, root, sees, path);
             }
         }
         Value::Object(map) => {
@@ -343,18 +354,18 @@ fn assert_shown(value: &Value, nodes: &[&Value], root: &Value, visible: Disclosu
                     .collect();
                 for class in nodes.iter().filter_map(|n| n.get("x-disclosure")?.as_str()) {
                     assert!(
-                        !kept_from(class, visible),
-                        "{visible:?} is shown {path}, which its schema marks {class}"
+                        !kept_from(class, sees),
+                        "a reader of {sees:?} is shown {path}, which its schema marks {class}"
                     );
                 }
-                assert_shown(child, &nodes, root, visible, &path);
+                assert_shown(child, &nodes, root, sees, &path);
             }
         }
         _ => {}
     }
 }
 
-fn assert_view(view: &Value, schema: &Value, visible: DisclosureSet) {
+fn assert_view(view: &Value, schema: &Value, sees: Names) {
     for proof in PASSPORT_PROOF_FIELDS {
         assert!(
             view.get(proof).is_none(),
@@ -369,29 +380,29 @@ fn assert_view(view: &Value, schema: &Value, visible: DisclosureSet) {
         let class = class.as_str().expect("a class is a word").to_lowercase();
         let is_opened = opened.is_some_and(|names| names.iter().any(|opened| opened == name));
         // A statement about personal data follows the field it is about, not a class.
-        let by_field = *name == "personalData" && visible != DisclosureSet::PUBLIC;
-        if kept_from(&class, visible) && !is_opened && !by_field {
+        let by_field = *name == "personalData" && sees != ["public"];
+        if kept_from(&class, sees) && !is_opened && !by_field {
             assert!(
                 view.get(name).is_none(),
-                "{visible:?} is shown the envelope's {name}, which is {class}"
+                "a reader of {sees:?} is shown the envelope's {name}, which is {class}"
             );
         }
     }
     if let Some(data) = view.get("productGroupData") {
-        assert_shown(data, &[schema], schema, visible, "productGroupData");
+        assert_shown(data, &[schema], schema, sees, "productGroupData");
     }
 }
 
 /// The JSON view of any document, under the policy of the version it declares.
-fn check_json_view(document: &Value, schema: Option<&Schema>, visible: DisclosureSet) {
+fn check_json_view(document: &Value, schema: Option<&Schema>, visible: DisclosureSet, sees: Names) {
     if let Some(schema) = schema {
         let view = filter_by_classes(document, &schema.policy, visible).filtered_data;
-        assert_view(&view, &schema.root, visible);
+        assert_view(&view, &schema.root, sees);
     }
 }
 
 /// The view of a document that is a passport, under the policy its own fields name.
-fn check_typed_view(document: Value, visible: DisclosureSet) {
+fn check_typed_view(document: Value, visible: DisclosureSet, sees: Names) {
     let Ok(passport) = serde_json::from_value::<Passport>(document) else {
         return;
     };
@@ -410,11 +421,11 @@ fn check_typed_view(document: Value, visible: DisclosureSet) {
         assert_eq!(
             names.next(),
             None,
-            "{visible:?} is shown data of a version nobody classified"
+            "a reader of {sees:?} is shown data of a version nobody classified"
         );
         return;
     };
-    assert_view(&view, &schema.root, visible);
+    assert_view(&view, &schema.root, sees);
     // A field this version does not have at the top level is shown only if it has one of that
     // name deeper, and under the strictest class it marks that name with.
     for name in names {
@@ -423,8 +434,8 @@ fn check_typed_view(document: Value, visible: DisclosureSet) {
         }
         let classes = schema.classes.get(name);
         assert!(
-            classes.is_some_and(|found| found.iter().all(|class| !kept_from(class, visible))),
-            "{visible:?} is shown {name}, which the declared version marks {classes:?}"
+            classes.is_some_and(|found| found.iter().all(|class| !kept_from(class, sees))),
+            "a reader of {sees:?} is shown {name}, which the declared version marks {classes:?}"
         );
     }
 }
@@ -446,10 +457,10 @@ fuzz_target!(|input: Input| {
     for edit in input.edits.iter().take(16) {
         apply(&mut document, edit, &group.names);
     }
-    let visible = SETS[usize::from(input.visible) % SETS.len()];
+    let (visible, sees) = SETS[usize::from(input.visible) % SETS.len()];
     if input.typed {
-        check_typed_view(document, visible);
+        check_typed_view(document, visible, sees);
     } else {
-        check_json_view(&document, group.schemas.get(version), visible);
+        check_json_view(&document, group.schemas.get(version), visible, sees);
     }
 });
