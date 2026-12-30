@@ -4,6 +4,7 @@ use rand::RngExt;
 
 use super::super::store::{KeyRecord, KeyStore, default_algorithm};
 use super::common::*;
+use crate::keystore::KeyStoreTooOld;
 use crate::test_support::PASSPHRASE;
 
 #[test]
@@ -99,6 +100,10 @@ fn a_store_that_does_not_name_argon2id_is_refused_by_both_doors() {
             let Err(refused) = opened else {
                 panic!("{shape} opened");
             };
+            let refusal = refused
+                .downcast_ref::<KeyStoreTooOld>()
+                .unwrap_or_else(|| panic!("{shape}: refused as something else: {refused:#}"));
+            assert_eq!(refusal.path.file_name(), path.file_name());
             let message = refused.to_string();
             assert!(message.contains("does not name Argon2id"), "{message}");
             assert!(message.contains("dpp-crypto 0.26"), "{message}");
@@ -126,10 +131,7 @@ fn a_store_whose_key_derivation_was_removed_is_refused() {
     let Err(refused) = KeyStore::open_and_migrate(&path, &PASSPHRASE) else {
         panic!("a store with no key derivation opened");
     };
-    assert!(
-        refused.to_string().contains("does not name Argon2id"),
-        "{refused}"
-    );
+    assert!(refused.is::<KeyStoreTooOld>(), "{refused:#}");
 }
 
 #[test]

@@ -51,9 +51,11 @@ pub(crate) fn derive_integrity_key(passphrase: &str, salt: &[u8]) -> Result<[u8;
     // Take bytes 32..64 as the integrity key (first 32 would collide
     // with the AES key if params were identical, but the different output
     // length makes them independent).
-    let integrity_key: [u8; 32] = key_bytes[32..64].try_into().expect("32 bytes");
+    let integrity_key = key_bytes[32..64]
+        .try_into()
+        .context("take the integrity key from the derived bytes");
     key_bytes.zeroize();
-    Ok(integrity_key)
+    integrity_key
 }
 
 /// Compute HMAC-SHA256 over the full store envelope (`kdf`, `salt`, and `keys`).

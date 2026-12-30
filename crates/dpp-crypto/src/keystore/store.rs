@@ -17,7 +17,7 @@ use super::crypto::{
     compute_envelope_hmac, derive_aes_key_argon2, derive_integrity_key, verify_envelope_hmac,
 };
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
-use super::error::{KeyStoreMissing, KeyStoreTooNew};
+use super::error::{KeyStoreMissing, KeyStoreTooNew, KeyStoreTooOld};
 use super::lock::StoreLock;
 use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
@@ -162,7 +162,7 @@ impl PublicKeyInfo {
 /// On-disk envelope for the key store file.
 ///
 /// V2 adds `kdf` and `salt` fields. If `kdf` is missing (V1 format), the
-/// store was encrypted under bare SHA-256 and is refused: see [`not_argon2id`].
+/// store was encrypted under bare SHA-256 and is refused: see [`KeyStoreTooOld`].
 ///
 /// V3 adds `hmac` — an HMAC-SHA256 over the serialised `keys` map, keyed
 /// with a 32-byte integrity key derived separately from the passphrase.
@@ -216,18 +216,6 @@ impl UpgradeNeeded {
     }
 }
 
-/// A store that does not name Argon2id. The bare SHA-256 it was written under has no salt
-/// and no cost, so whoever copied the file could try passphrases at full speed.
-fn not_argon2id(path: &Path) -> anyhow::Error {
-    anyhow::anyhow!(
-        "key store {} does not name Argon2id as its key derivation. A store from before \
-         dpp-crypto 0.1.0 does not: its keys are encrypted under a bare SHA-256 of the \
-         passphrase, and it is no longer read. dpp-crypto 0.26 upgrades it: open it there \
-         once with `KeyStore::open_and_migrate`",
-        path.display()
-    )
-}
-
 /// Thread-safe store that loads, encrypts, and caches Ed25519 signing keys.
 ///
 /// Encryption key is derived from a passphrase using Argon2id with a random
@@ -236,7 +224,7 @@ fn not_argon2id(path: &Path) -> anyhow::Error {
 /// an HMAC-SHA256 over the serialised key map, protecting against file
 /// tampering. A store in an older format is refused by [`Self::open`] and
 /// upgraded in place by [`Self::open_and_migrate`]; see [`UpgradeNeeded`]. One from before
-/// Argon2id is refused by both. Both open a store that exists and
+/// Argon2id is refused by both, as [`KeyStoreTooOld`]. Both open a store that exists and
 /// refuse a path with no file as [`KeyStoreMissing`]; [`Self::create`] makes one.
 ///
 /// # One handle per file
@@ -321,8 +309,8 @@ impl KeyStore {
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
     /// in this process or another. [`KeyStoreMissing`] if no file is at `path`: an open
     /// never makes a store, [`Self::create`] does. [`KeyStoreTooNew`] if a later release
-    /// wrote the file. Names the specific property the store
-    /// predates, and points at `open_and_migrate`.
+    /// wrote the file, and [`KeyStoreTooOld`] if it does not name Argon2id. Otherwise names
+    /// the specific property the store predates, and points at `open_and_migrate`.
     pub fn open(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
         let lock = StoreLock::acquire(path.as_ref())?;
         Self::open_strictly(passphrase, lock)
@@ -409,18 +397,21 @@ impl KeyStore {
         if exists {
             let bytes = std::fs::read(&path).context("Failed to read key store file")?;
             refuse_later_format(path.as_ref(), &bytes)?;
+            let too_old = || KeyStoreTooOld {
+                path: path.as_ref().to_owned(),
+            };
 
             let envelope: StoreEnvelope = match serde_json::from_slice(&bytes) {
                 Ok(envelope) => envelope,
                 // From before there was an envelope, the file is a bare map of keys, and
                 // one of them can have the name of an envelope's field.
                 Err(_) if serde_json::from_slice::<KeyRecordMap>(&bytes).is_ok() => {
-                    return Err(not_argon2id(path.as_ref()));
+                    return Err(too_old().into());
                 }
                 Err(e) => return Err(e).context("Failed to deserialise key store"),
             };
             if envelope.kdf.as_deref() != Some("argon2id") {
-                return Err(not_argon2id(path.as_ref()));
+                return Err(too_old().into());
             }
             let records_bound = envelope.version.unwrap_or(0) >= STORE_VERSION;
 

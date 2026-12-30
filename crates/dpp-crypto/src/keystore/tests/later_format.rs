@@ -5,7 +5,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::common::*;
-use crate::keystore::{KeyStore, KeyStoreTooNew};
+use crate::keystore::{KeyStore, KeyStoreTooNew, KeyStoreTooOld};
 use crate::test_support::{PASSPHRASE, new_passphrase};
 
 /// A store with one key, closed, as the JSON of its file.
@@ -94,10 +94,6 @@ fn a_key_called_version_is_not_a_version() {
     let error = KeyStore::open(&path, &PASSPHRASE)
         .map(drop)
         .expect_err("a file of the oldest format");
-    assert!(
-        error.downcast_ref::<KeyStoreTooNew>().is_none(),
-        "{error:#}"
-    );
-    assert!(error.to_string().contains("Argon2id"), "{error:#}");
+    assert!(error.is::<KeyStoreTooOld>(), "{error:#}");
     let _ = std::fs::remove_file(&path);
 }
