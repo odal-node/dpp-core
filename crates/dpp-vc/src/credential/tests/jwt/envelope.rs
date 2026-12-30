@@ -32,6 +32,7 @@ pub(super) fn credential_from(issuer: &str) -> crate::credential::DppAccessCrede
             country: "DE".into(),
             product_groups: vec!["battery".into()],
             product_categories: Vec::new(),
+            passports: Vec::new(),
         },
     )
     .expires_in_days(30)
@@ -80,6 +81,7 @@ fn authentication_does_not_check_the_validity_window() {
             country: "DE".into(),
             product_groups: vec!["battery".into()],
             product_categories: Vec::new(),
+            passports: Vec::new(),
         },
     )
     .expires_at(chrono::Utc::now() - chrono::Duration::days(1))

@@ -281,23 +281,24 @@ fn record_disclosure(out: &mut Collected, key: String, class: Disclosure) {
     }
 }
 
-/// Conformity (authorities) and Individual (the individual) are the one pair of
-/// classes neither of which contains the other.
+/// Whether each of the two classes has readers that the other has not. `Individual` stands so
+/// beside `Restricted` and `Conformity`: a battery's purchaser reads neither of those, and a
+/// repairer or an authority does not read `Individual`.
 fn conflicting(a: Disclosure, b: Disclosure) -> bool {
+    use Disclosure::{Conformity, Individual, Restricted};
     matches!(
         (a, b),
-        (Disclosure::Conformity, Disclosure::Individual)
-            | (Disclosure::Individual, Disclosure::Conformity)
+        (Conformity | Restricted, Individual) | (Individual, Conformity | Restricted)
     )
 }
 
 /// Whether two rules that are one to the lookup, because it reads their names as the same, have
 /// conflicting classes.
 fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
-    let named = |wanted: Disclosure| -> BTreeSet<String> {
+    let named = |wanted: &[Disclosure]| -> BTreeSet<String> {
         classes
             .iter()
-            .filter(|(_, class)| **class == wanted)
+            .filter(|(_, class)| wanted.contains(class))
             .map(|(rule, _)| {
                 rule.chars()
                     .filter(|c| c.is_ascii_alphanumeric() || *c == '.')
@@ -306,7 +307,8 @@ fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
             })
             .collect()
     };
-    !named(Disclosure::Conformity).is_disjoint(&named(Disclosure::Individual))
+    !named(&[Disclosure::Conformity, Disclosure::Restricted])
+        .is_disjoint(&named(&[Disclosure::Individual]))
 }
 
 /// Subschema keywords [`collect_disclosures`] does not descend into, under both
@@ -749,17 +751,40 @@ impl ProductGroupAccessPolicy {
     /// composition that can disagree with itself.
     ///
     /// Returns `None` on the same terms as [`Self::for_schema_version`] — an
-    /// unknown product group or an unparseable version fails closed.
+    /// unknown product group or an unparseable version fails closed. So does a schema
+    /// that gives a field the name of an envelope field with other readers.
     #[must_use]
     pub fn for_passport(product_group_key: &str, version: &str) -> Option<Self> {
-        let product_group = Self::for_schema_version(product_group_key, version)?;
+        Self::for_schema_version(product_group_key, version)?.with_the_envelope()
+    }
+
+    /// The policy for a whole passport whose product data this policy, made from its schema,
+    /// describes.
+    pub(super) fn with_the_envelope(self) -> Option<Self> {
+        let product_group = self;
         let mut policy = Self::passport_default();
         policy.name = product_group.name.clone();
         policy.product_group = product_group.product_group.clone();
         policy.field_disclosure = product_group.field_disclosure;
         policy.language_map_paths = product_group.language_map_paths;
         policy.public_envelope_fields = product_group.public_envelope_fields;
-        Some(policy)
+        (!policy.changes_the_readers_of_a_field()).then_some(policy)
+    }
+
+    /// Whether the floor of the envelope takes a product field from the readers its schema
+    /// gives it and shows it to others.
+    ///
+    /// The floor holds for a name at any depth. A field marked `individual` and named
+    /// `serialNumber`, which is `restricted` in the envelope, would be `restricted`: data on
+    /// the individual item for every repairer and authority. No class is right for both, so
+    /// such a schema has no policy.
+    fn changes_the_readers_of_a_field(&self) -> bool {
+        self.field_disclosure.iter().any(|(field, class)| {
+            let path: Vec<_> = field.split('.').collect();
+            self.envelope_disclosure.iter().any(|(envelope, floor)| {
+                conflicting(*class, *floor) && path_suffix_depth(envelope, &path).is_some()
+            })
+        })
     }
 
     /// Build the policy from a **specific schema version's** own `x-disclosure`
@@ -810,7 +835,8 @@ impl ProductGroupAccessPolicy {
     ///
     /// Returns `None` if the schema is absent or is not a JSON object with
     /// `properties`, if it states no class at all, and if it states one that this
-    /// cannot read, that has no field to go by or that contradicts another. An
+    /// cannot read, that has no field to go by or that contradicts another, be it
+    /// the one a signature or an audit trail of that name has in every passport. An
     /// unparseable schema must not silently produce an all-public policy, and a
     /// misspelt class not a public field.
     #[must_use]
@@ -859,7 +885,7 @@ impl ProductGroupAccessPolicy {
             }
         }
 
-        Some(Self {
+        let policy = Self {
             name: format!("{product_group_key}-{version}"),
             product_group: product_group_key.to_owned(),
             field_disclosure,
@@ -867,7 +893,8 @@ impl ProductGroupAccessPolicy {
             envelope_disclosure: common_conformity(),
             default_disclosure: Disclosure::Public,
             public_envelope_fields,
-        })
+        };
+        (!policy.changes_the_readers_of_a_field()).then_some(policy)
     }
 
     /// Default access policy for top-level passport fields (product group-agnostic).

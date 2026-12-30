@@ -1,58 +1,23 @@
-//! [`Audience`] — who is asking for passport data.
+//! [`Audience`] — the kind of reader a credential attests.
 
 use serde::{Deserialize, Serialize};
 
-use super::{Disclosure, DisclosureSet};
-
-/// Who is asking for passport data.
+/// The kind of reader a credential attests, after the three that Article 77(2) of
+/// Regulation (EU) 2023/1542 names.
 ///
-/// Regulation (EU) 2023/1542 Art. 77(2) names three audiences and assigns each
-/// a set of Annex XIII data points:
-///
-/// | Audience | Annex XIII |
-/// |---|---|
-/// | (a) general public | 1 |
-/// | (b) notified bodies, market surveillance authorities, the Commission | 2 and 3 |
-/// | (c) persons with a legitimate interest | 2 and 4 |
-///
-/// **This is a lattice, not a ranking.** Point 3 (conformity test reports) is
-/// authority-only; point 4 (individual-item use history) is
-/// legitimate-interest-only. Neither audience contains the other, so no integer
-/// ordering can express the assignment: any `>=` comparison necessarily either
-/// hands authorities the individual-item data Art. 77(2)(b) withholds, or hides
-/// point-2 data from someone entitled to it.
+/// It decides **who may issue** a credential, and nothing else: whoever may attest a repairer
+/// may not for that reason attest an authority. It does not decide what a reader sees. A
+/// purchaser and a repairer both have a legitimate interest, in different data, so that is
+/// [`ProductGroup::classes_for`](crate::ProductGroup::classes_for), asked with the role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Audience {
     /// Anyone, with no credential. Art. 77(2)(a).
     Public,
-    /// A repairer, remanufacturer, second-life operator or recycler holding a
-    /// credential that proves the interest. Art. 77(2)(c).
+    /// Somebody with a legitimate interest, such as a repairer or the purchaser.
+    /// Art. 77(2)(c).
     LegitimateInterest,
-    /// Notified body, market surveillance authority, customs, or the
-    /// Commission. Art. 77(2)(b).
+    /// A public authority or a notified body. Art. 77(2)(b).
     Authority,
-}
-
-impl Audience {
-    /// The disclosure classes this audience may see.
-    ///
-    /// The whole Art. 77(2) assignment, in one table.
-    #[must_use]
-    pub const fn disclosure_set(self) -> DisclosureSet {
-        match self {
-            Self::Public => DisclosureSet::PUBLIC,
-            Self::LegitimateInterest => {
-                DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual])
-            }
-            Self::Authority => DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Conformity]),
-        }
-    }
-
-    /// Whether this audience may see a field of class `disclosure`.
-    #[must_use]
-    pub const fn may_see(self, disclosure: Disclosure) -> bool {
-        self.disclosure_set().contains(disclosure)
-    }
 }

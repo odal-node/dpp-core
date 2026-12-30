@@ -28,6 +28,7 @@ fn main() {
         country: "DE".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
 
     let credential =
@@ -42,12 +43,12 @@ fn main() {
     println!("  Expires: {}", credential.valid_until);
 
     // 2. Verify credential claims (structural + expiration — no signature check)
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     println!("\nVerification: {:?}", result);
     assert!(result.is_valid());
 
     // 3. Verify wrong product group is rejected
-    let out_of_scope = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let out_of_scope = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     println!("Out-of-scope check: {:?}", out_of_scope);
     assert!(!out_of_scope.is_valid());
 

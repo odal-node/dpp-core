@@ -10,6 +10,7 @@ pub(super) fn sample_subject() -> DppCredentialSubject {
         country: "DE".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     }
 }
 

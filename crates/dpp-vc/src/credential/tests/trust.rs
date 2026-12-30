@@ -57,10 +57,9 @@ fn credential_round_trip() {
 #[test]
 fn verify_valid_credential() {
     let cred = sample_credential();
-    let result = verify_credential_claims(&cred, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&cred, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
-    if let VerificationResult::Valid { audience, role, .. } = result {
-        assert_eq!(audience, Audience::LegitimateInterest);
+    if let VerificationResult::Valid { role, .. } = result {
         assert_eq!(role, CredentialRole::AuthorisedRepairer);
     }
 }
@@ -69,7 +68,7 @@ fn verify_valid_credential() {
 fn verify_expired_credential() {
     let mut cred = sample_credential();
     cred.valid_until = Utc::now() - Duration::hours(1);
-    let result = verify_credential_claims(&cred, None, Utc::now());
+    let result = verify_credential_claims(&cred, None, &[], Utc::now());
     assert!(matches!(result, VerificationResult::Expired { .. }));
 }
 
@@ -77,14 +76,14 @@ fn verify_expired_credential() {
 fn verify_future_issuance_rejected() {
     let mut cred = sample_credential();
     cred.valid_from = Utc::now() + Duration::hours(1);
-    let result = verify_credential_claims(&cred, None, Utc::now());
+    let result = verify_credential_claims(&cred, None, &[], Utc::now());
     assert!(matches!(result, VerificationResult::NotYetValid { .. }));
 }
 
 #[test]
 fn verify_wrong_product_group_out_of_scope() {
     let cred = sample_credential();
-    let result = verify_credential_claims(&cred, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&cred, Some("battery"), &[], Utc::now());
     assert!(matches!(result, VerificationResult::OutOfScope { .. }));
 }
 
@@ -93,19 +92,19 @@ fn verify_empty_product_groups_matches_all() {
     let mut subject = sample_subject();
     subject.product_groups = vec![];
     let cred = CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
-    let result = verify_credential_claims(&cred, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&cred, Some("battery"), &[], Utc::now());
     assert!(result.is_valid());
 }
 
 #[test]
-fn authority_role_grants_confidential_tier() {
+fn a_valid_credential_states_the_role_of_its_holder() {
     let mut subject = sample_subject();
     subject.role = CredentialRole::MarketSurveillanceAuthority;
     subject.product_groups = vec![];
     let cred = CredentialBuilder::new("did:web:surveillance.europa.eu".into(), subject).build();
-    let result = verify_credential_claims(&cred, None, Utc::now());
-    if let VerificationResult::Valid { audience, .. } = result {
-        assert_eq!(audience, Audience::Authority);
+    let result = verify_credential_claims(&cred, None, &[], Utc::now());
+    if let VerificationResult::Valid { role, .. } = result {
+        assert_eq!(role, CredentialRole::MarketSurveillanceAuthority);
     } else {
         panic!("expected Valid result");
     }
@@ -150,7 +149,7 @@ fn revoked_credential_is_detected() {
     let list = StatusList::from_bitstring(vec![0b0000_0100]);
     assert_eq!(check_revocation(&cred, &list), RevocationOutcome::Revoked);
     assert_eq!(
-        verify_credential_with_revocation(&cred, None, Utc::now(), Some(&list)),
+        verify_credential_with_revocation(&cred, None, &[], Utc::now(), Some(&list)),
         VerificationResult::Revoked
     );
 }
@@ -163,14 +162,16 @@ fn unrevoked_credential_passes() {
         check_revocation(&cred, &list),
         RevocationOutcome::NotRevoked
     );
-    assert!(verify_credential_with_revocation(&cred, None, Utc::now(), Some(&list)).is_valid());
+    assert!(
+        verify_credential_with_revocation(&cred, None, &[], Utc::now(), Some(&list)).is_valid()
+    );
 }
 
 #[test]
 fn fail_closed_when_status_list_unavailable() {
     let cred = credential_with_status_index("5");
     assert_eq!(
-        verify_credential_with_revocation(&cred, None, Utc::now(), None),
+        verify_credential_with_revocation(&cred, None, &[], Utc::now(), None),
         VerificationResult::RevocationIndeterminate
     );
 }
@@ -178,7 +179,7 @@ fn fail_closed_when_status_list_unavailable() {
 #[test]
 fn no_status_means_revocation_not_applicable() {
     let cred = sample_credential();
-    assert!(verify_credential_with_revocation(&cred, None, Utc::now(), None).is_valid());
+    assert!(verify_credential_with_revocation(&cred, None, &[], Utc::now(), None).is_valid());
 }
 
 #[test]
@@ -190,7 +191,7 @@ fn indeterminate_index_fails_closed() {
         RevocationOutcome::Indeterminate
     );
     assert_eq!(
-        verify_credential_with_revocation(&cred, None, Utc::now(), Some(&list)),
+        verify_credential_with_revocation(&cred, None, &[], Utc::now(), Some(&list)),
         VerificationResult::RevocationIndeterminate
     );
 }
@@ -201,30 +202,9 @@ fn expired_credential_short_circuits_before_revocation() {
     cred.valid_until = Utc::now() - Duration::hours(1);
     let list = StatusList::from_bitstring(vec![0b0000_0000]);
     assert!(matches!(
-        verify_credential_with_revocation(&cred, None, Utc::now(), Some(&list)),
+        verify_credential_with_revocation(&cred, None, &[], Utc::now(), Some(&list)),
         VerificationResult::Expired { .. }
     ));
-}
-
-#[test]
-fn credential_role_disclosure() {
-    assert_eq!(
-        CredentialRole::AuthorisedRepairer.audience(),
-        Audience::LegitimateInterest
-    );
-    assert_eq!(
-        CredentialRole::Recycler.audience(),
-        Audience::LegitimateInterest
-    );
-    assert_eq!(
-        CredentialRole::MarketSurveillanceAuthority.audience(),
-        Audience::Authority
-    );
-    assert_eq!(
-        CredentialRole::CustomsAuthority.audience(),
-        Audience::Authority
-    );
-    assert_eq!(CredentialRole::NotifiedBody.audience(), Audience::Authority);
 }
 
 // ── Issuer trust anchor ────────────────────────────────────────────
@@ -233,8 +213,14 @@ fn credential_role_disclosure() {
 fn trusted_issuer_passes() {
     let cred = sample_credential();
     let trusted = StaticTrustedIssuers::single(cred.issuer.clone());
-    let result =
-        verify_credential_claims_with_trust(&cred, Some("textile"), None, Utc::now(), &trusted);
+    let result = verify_credential_claims_with_trust(
+        &cred,
+        Some("textile"),
+        None,
+        &[],
+        Utc::now(),
+        &trusted,
+    );
     assert!(result.is_valid(), "trusted issuer must pass");
 }
 
@@ -242,8 +228,14 @@ fn trusted_issuer_passes() {
 fn untrusted_issuer_is_rejected() {
     let cred = sample_credential();
     let trusted = StaticTrustedIssuers::single("did:web:some-other-authority.example.com");
-    let result =
-        verify_credential_claims_with_trust(&cred, Some("textile"), None, Utc::now(), &trusted);
+    let result = verify_credential_claims_with_trust(
+        &cred,
+        Some("textile"),
+        None,
+        &[],
+        Utc::now(),
+        &trusted,
+    );
     assert!(
         matches!(result, VerificationResult::UntrustedIssuer { .. }),
         "unknown issuer must be rejected, got {result:?}"
@@ -257,6 +249,7 @@ fn allow_all_issuers_accepts_any_did() {
         &cred,
         Some("textile"),
         None,
+        &[],
         Utc::now(),
         &AllowAllIssuers,
     );
@@ -272,7 +265,7 @@ fn professional_only_issuer_cannot_grant_confidential_tier() {
     let cred = CredentialBuilder::new(issuer_did.into(), subject).build();
 
     let trusted = StaticTrustedIssuers::new([issuer_did], std::iter::empty::<&str>());
-    let result = verify_credential_claims_with_trust(&cred, None, None, Utc::now(), &trusted);
+    let result = verify_credential_claims_with_trust(&cred, None, None, &[], Utc::now(), &trusted);
     assert!(
         matches!(result, VerificationResult::UntrustedIssuer { .. }),
         "a legitimate-interest-only issuer cannot grant Audience::Authority"
@@ -283,8 +276,14 @@ fn professional_only_issuer_cannot_grant_confidential_tier() {
 fn confidential_issuer_can_also_grant_professional() {
     let cred = sample_credential();
     let trusted = StaticTrustedIssuers::new(std::iter::empty::<&str>(), [cred.issuer.as_str()]);
-    let result =
-        verify_credential_claims_with_trust(&cred, Some("textile"), None, Utc::now(), &trusted);
+    let result = verify_credential_claims_with_trust(
+        &cred,
+        Some("textile"),
+        None,
+        &[],
+        Utc::now(),
+        &trusted,
+    );
     assert!(
         result.is_valid(),
         "Confidential issuer can grant Professional"
@@ -298,14 +297,21 @@ fn product_category_scope_enforced() {
     let cred = CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
     let trusted = StaticTrustedIssuers::single("did:web:authority.example.com");
 
-    let ok =
-        verify_credential_claims_with_trust(&cred, None, Some("smartphone"), Utc::now(), &trusted);
+    let ok = verify_credential_claims_with_trust(
+        &cred,
+        None,
+        Some("smartphone"),
+        &[],
+        Utc::now(),
+        &trusted,
+    );
     assert!(ok.is_valid(), "matching product category must pass");
 
     let bad = verify_credential_claims_with_trust(
         &cred,
         None,
         Some("washing-machine"),
+        &[],
         Utc::now(),
         &trusted,
     );
@@ -323,6 +329,7 @@ fn empty_product_categories_covers_all() {
         &cred,
         None,
         Some("any-category"),
+        &[],
         Utc::now(),
         &trusted,
     );
@@ -342,6 +349,7 @@ fn trust_check_with_revocation_full_pipeline() {
         &cred,
         None,
         None,
+        &[],
         Utc::now(),
         Some(&list_clear),
         &trusted,
@@ -353,6 +361,7 @@ fn trust_check_with_revocation_full_pipeline() {
         &cred,
         None,
         None,
+        &[],
         Utc::now(),
         Some(&list_set),
         &trusted,
@@ -375,7 +384,7 @@ fn builder_expires_at_sets_exact_expiration() {
 fn missing_verifiable_credential_type_is_malformed() {
     let mut cred = sample_credential();
     cred.credential_type = vec!["DppAccessCredential".into()]; // no "VerifiableCredential"
-    let result = verify_credential_claims(&cred, None, Utc::now());
+    let result = verify_credential_claims(&cred, None, &[], Utc::now());
     assert_eq!(
         result,
         VerificationResult::MalformedCredential(MalformedCredentialReason::MissingCredentialType)
@@ -397,7 +406,7 @@ fn with_trust_short_circuits_on_invalid_base() {
     let mut cred = sample_credential();
     cred.valid_until = Utc::now() - Duration::hours(1);
     let result =
-        verify_credential_claims_with_trust(&cred, None, None, Utc::now(), &AllowAllIssuers);
+        verify_credential_claims_with_trust(&cred, None, None, &[], Utc::now(), &AllowAllIssuers);
     assert!(matches!(result, VerificationResult::Expired { .. }));
 }
 
@@ -411,6 +420,7 @@ fn revocation_and_trust_short_circuits_on_invalid_base() {
         &cred,
         None,
         None,
+        &[],
         Utc::now(),
         Some(&list),
         &trusted,
@@ -427,6 +437,7 @@ fn revocation_and_trust_passes_when_no_status_present() {
         &cred,
         Some("textile"),
         None,
+        &[],
         Utc::now(),
         None,
         &trusted,
@@ -439,8 +450,15 @@ fn revocation_and_trust_fails_closed_without_status_list() {
     // Has a credentialStatus but no list supplied → fail closed (RevocationIndeterminate).
     let cred = credential_with_status_index("5");
     let trusted = StaticTrustedIssuers::single(cred.issuer.clone());
-    let result =
-        verify_credential_with_revocation_and_trust(&cred, None, None, Utc::now(), None, &trusted);
+    let result = verify_credential_with_revocation_and_trust(
+        &cred,
+        None,
+        None,
+        &[],
+        Utc::now(),
+        None,
+        &trusted,
+    );
     assert_eq!(result, VerificationResult::RevocationIndeterminate);
 }
 

@@ -16,13 +16,13 @@ use dpp_aas::map_dpp_to_aas_submodel;
 use dpp_digital_link::DigitalLink;
 use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope};
 use dpp_domain::{
-    CarbonFootprint, FibreEntry, Gtin, ManufacturerInfo, MaterialEntry, Passport, ProductGroup,
-    ProductGroupData, RepairabilityScore, SvhcSubstance, TextileData,
+    CarbonFootprint, DisclosureSet, FibreEntry, Gtin, ManufacturerInfo, MaterialEntry, Passport,
+    ProductGroup, ProductGroupData, RepairabilityScore, SvhcSubstance, TextileData,
     identifier::ProductIdentifier,
 };
-use dpp_tests::fixtures::base_passport;
+use dpp_tests::fixtures::{POINTS_2_AND_4, base_passport};
 use dpp_vc::credential::verify_credential_claims;
-use dpp_vc::credential::{Audience, CredentialBuilder, CredentialRole, DppCredentialSubject};
+use dpp_vc::credential::{CredentialBuilder, CredentialRole, DppCredentialSubject};
 
 /// Build a realistic textile passport for testing.
 fn make_textile_passport() -> Passport {
@@ -200,7 +200,7 @@ fn credential_issuance_and_audience_filtering() {
     let public_decision = filter_by_classes_in_scope(
         &textile_fields,
         &policy,
-        Audience::Public.disclosure_set(),
+        DisclosureSet::PUBLIC,
         DocumentScope::ProductGroupData,
     );
     // The public audience must NOT see restricted fields
@@ -235,23 +235,25 @@ fn credential_issuance_and_audience_filtering() {
         country: "DE".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential = CredentialBuilder::new("did:web:authority.example.com".into(), subject)
         .expires_in_days(365)
         .build();
 
     // Verify the credential
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid(), "credential should be valid");
 
-    // The credential grants Audience::LegitimateInterest
-    if let dpp_vc::credential::VerificationResult::Valid { audience, .. } = &result {
-        assert_eq!(*audience, Audience::LegitimateInterest);
+    // A repairer reads the restricted classes of a textile
+    if let dpp_vc::credential::VerificationResult::Valid { role, .. } = &result {
+        let classes = ProductGroup::Textile.classes_for(role);
+        assert_eq!(classes, POINTS_2_AND_4);
 
         let pro_decision = filter_by_classes_in_scope(
             &textile_fields,
             &policy,
-            audience.disclosure_set(),
+            classes,
             DocumentScope::ProductGroupData,
         );
         // Professional MUST see SVHC and disassembly data
@@ -280,13 +282,14 @@ fn expired_credential_denied_access() {
         country: "FR".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let mut credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
     // Force expiration in the past
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(
             result,
@@ -305,12 +308,13 @@ fn wrong_product_group_credential_out_of_scope() {
         country: "NL".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
     // Attempt to use a battery credential for textile data
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(
             result,

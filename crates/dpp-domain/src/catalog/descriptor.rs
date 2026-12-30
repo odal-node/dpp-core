@@ -43,8 +43,9 @@ pub struct ProductGroupDescriptor {
     pub product_categories: Vec<String>,
     /// Per-field [`Disclosure`](crate::disclosure::Disclosure) class for
     /// this product group's data: field name → class; unlisted fields default to
-    /// public. Not an ordering — a class names which audiences may see the
-    /// field, and the audiences do not nest. Universal conformity fields
+    /// public. Not an ordering — a class says what kind of data the field
+    /// is, and who reads which classes is
+    /// [`ProductGroup::classes_for`](crate::ProductGroup::classes_for). Universal conformity fields
     /// (signatures, audit trails) are folded in by the access-policy engine, so
     /// they are not repeated per product group here.
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]

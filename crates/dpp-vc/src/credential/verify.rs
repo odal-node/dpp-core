@@ -1,9 +1,10 @@
 use chrono::{DateTime, Utc};
+use dpp_domain::PassportId;
 
 use super::jwt::AuthenticationFailure;
 use super::revocation::{RevocationOutcome, check_revocation};
 use super::trust::TrustedIssuerRegistry;
-use super::types::{Audience, CredentialRole, DppAccessCredential};
+use super::types::{CredentialRole, DppAccessCredential, DppCredentialSubject};
 use crate::status_list::StatusList;
 
 // ─── Verification result ────────────────────────────────────────────────────
@@ -11,9 +12,10 @@ use crate::status_list::StatusList;
 /// Result of verifying a DPP access credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationResult {
-    /// Credential is valid — the granted audience is returned.
+    /// Credential is valid. What its holder may read of a passport is
+    /// [`ProductGroup::classes_for`](dpp_domain::ProductGroup::classes_for), asked of the
+    /// passport's product group with this role.
     Valid {
-        audience: Audience,
         role: CredentialRole,
         holder_did: String,
     },
@@ -76,9 +78,23 @@ impl VerificationResult {
 /// Signature verification requires the issuer's public key and is done
 /// separately via the JWS verifier. This function handles the credential-
 /// level checks: type, expiration, and scope.
+///
+/// # Which passport
+///
+/// `passport_ids` is the passport that is asked for: its own id, and the ids of the passports
+/// it replaces. A correction makes a new passport with a new id
+/// ([`Passport::supersedes_id`](dpp_domain::Passport::supersedes_id)), and a credential given
+/// out before the correction names the old one. With its own id alone such a credential is
+/// refused.
+///
+/// This check has no `None`. With no id, a credential that names passports is
+/// [`OutOfScope`](VerificationResult::OutOfScope), and so is every credential whose role is
+/// [for named passports](CredentialRole::is_for_named_passports). Any other credential is not
+/// limited to some passports, and `&[]` changes nothing for it.
 pub fn verify_credential_claims(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
+    passport_ids: &[PassportId],
     now: DateTime<Utc>,
 ) -> VerificationResult {
     if !credential
@@ -116,13 +132,32 @@ pub fn verify_credential_claims(
         }
     }
 
-    let role = credential.credential_subject.role.clone();
-    let audience = role.audience();
+    if let Some(reason) = not_for_this_passport(&credential.credential_subject, passport_ids) {
+        return VerificationResult::OutOfScope { reason };
+    }
+
     VerificationResult::Valid {
-        audience,
-        role,
+        role: credential.credential_subject.role.clone(),
         holder_did: credential.credential_subject.id.clone(),
     }
+}
+
+/// Why the credential does not cover the passport with these ids, or `None` where it does.
+fn not_for_this_passport(
+    subject: &DppCredentialSubject,
+    passport_ids: &[PassportId],
+) -> Option<String> {
+    let named = &subject.passports;
+    if named.is_empty() {
+        return subject.role.is_for_named_passports().then(|| {
+            format!(
+                "The role {:?} covers only the passports a credential names, and this one names none",
+                subject.role
+            )
+        });
+    }
+    (!passport_ids.iter().any(|id| named.contains(id)))
+        .then(|| "The credential names other passports than the one requested".to_owned())
 }
 
 /// The checks of [`verify_credential_claims`] **and revocation**, with a fail-closed
@@ -138,13 +173,16 @@ pub fn verify_credential_claims(
 /// **Fail-closed:** a credential that *declares* a revocation status whose list
 /// is unavailable, or cannot answer for its entry, is `RevocationIndeterminate`,
 /// which is not valid. Only a set status bit is `Revoked`.
+///
+/// `passport_ids` is the passport that is asked for, as in [`verify_credential_claims`].
 pub fn verify_credential_with_revocation(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
+    passport_ids: &[PassportId],
     now: DateTime<Utc>,
     status_list: Option<&StatusList>,
 ) -> VerificationResult {
-    let base = verify_credential_claims(credential, required_product_group, now);
+    let base = verify_credential_claims(credential, required_product_group, passport_ids, now);
     if !base.is_valid() {
         return base;
     }
@@ -189,14 +227,17 @@ fn apply_revocation_check(
 /// [`ProductGroupData::product_category`](dpp_domain::ProductGroupData::product_category), which
 /// is `None` for a product that has none, and a credential that names categories does not cover
 /// such a product: refuse it before you call this.
+///
+/// The passport cannot be skipped so. `passport_ids` is as in [`verify_credential_claims`].
 pub fn verify_credential_claims_with_trust(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
     required_product_category: Option<&str>,
+    passport_ids: &[PassportId],
     now: DateTime<Utc>,
     trusted_issuers: &dyn TrustedIssuerRegistry,
 ) -> VerificationResult {
-    let base = verify_credential_claims(credential, required_product_group, now);
+    let base = verify_credential_claims(credential, required_product_group, passport_ids, now);
     if !base.is_valid() {
         return base;
     }
@@ -227,11 +268,13 @@ pub fn verify_credential_claims_with_trust(
 /// with a fail-closed policy.
 ///
 /// `None` for the product group or the category skips that one check, as in
-/// [`verify_credential_claims_with_trust`].
+/// [`verify_credential_claims_with_trust`]. `passport_ids` is the passport that is asked for, as
+/// in [`verify_credential_claims`].
 pub fn verify_credential_with_revocation_and_trust(
     credential: &DppAccessCredential,
     required_product_group: Option<&str>,
     required_product_category: Option<&str>,
+    passport_ids: &[PassportId],
     now: DateTime<Utc>,
     status_list: Option<&StatusList>,
     trusted_issuers: &dyn TrustedIssuerRegistry,
@@ -240,6 +283,7 @@ pub fn verify_credential_with_revocation_and_trust(
         credential,
         required_product_group,
         required_product_category,
+        passport_ids,
         now,
         trusted_issuers,
     );

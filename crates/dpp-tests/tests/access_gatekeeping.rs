@@ -1,39 +1,34 @@
 //! Integration test: audience gatekeeping.
 //!
 //! Exercises the full credential → policy → data-filtering pipeline
-//! that protects DPP data behind the Art. 77(2) audience model.
+//! that protects DPP data behind a reader's role.
 //!
 //! 1. Build a textile DPP JSON payload with fields across all disclosure classes.
-//! 2. Create credentials for public, legitimate-interest and authority roles.
+//! 2. Create credentials for a business and for an authority.
 //! 3. Verify each credential and apply the ProductGroupAccessPolicy.
-//! 4. Assert that each audience sees only the fields it is allowed to see.
+//! 4. Assert that each reader sees only the fields they are allowed to see.
 //! 5. Test edge cases: expired credentials, wrong-product group credentials,
 //!    custom policies, and authority access.
 
 use chrono::Utc;
-use dpp_domain::Disclosure;
 use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope};
+use dpp_domain::{Disclosure, DisclosureSet, ProductGroup};
+use dpp_tests::fixtures::{POINTS_2_AND_3, POINTS_2_AND_4, make_subject};
 
 /// Every case here filters a **bare textile payload** — a document already
 /// inside `productGroupData`, which is the second of the two passes the resolver
 /// makes. Said explicitly: a payload filtered as an envelope would have none of
 /// the product group's classes applied and would serve every restricted field.
-fn filter_by_audience(
+fn filter_by_classes(
     data: &serde_json::Value,
     policy: &ProductGroupAccessPolicy,
-    audience: Audience,
+    classes: DisclosureSet,
 ) -> dpp_domain::access::PolicyDecision {
-    filter_by_classes_in_scope(
-        data,
-        policy,
-        audience.disclosure_set(),
-        DocumentScope::ProductGroupData,
-    )
+    filter_by_classes_in_scope(data, policy, classes, DocumentScope::ProductGroupData)
 }
 
-use dpp_tests::fixtures::make_subject;
 use dpp_vc::credential::{
-    Audience, CredentialBuilder, CredentialRole, CredentialStatus, VerificationResult,
+    CredentialBuilder, CredentialRole, CredentialStatus, VerificationResult,
     verify_credential_claims,
 };
 use serde_json::json;
@@ -86,7 +81,7 @@ fn public_tier_sees_only_public_fields() {
     let policy = ProductGroupAccessPolicy::for_schema_version("textile", "1.2.0")
         .expect("textile in catalog");
 
-    let decision = filter_by_audience(&data, &policy, Audience::Public);
+    let decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
 
     // Public fields present
     assert!(decision.filtered_data.get("fibreComposition").is_some());
@@ -151,20 +146,19 @@ fn professional_tier_via_repairer_credential() {
         .expires_in_days(180)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
 
     if let VerificationResult::Valid {
-        audience,
-        role,
-        holder_did,
+        role, holder_did, ..
     } = &result
     {
-        assert_eq!(*audience, Audience::LegitimateInterest);
+        let classes = ProductGroup::Textile.classes_for(role);
+        assert_eq!(classes, POINTS_2_AND_4);
         assert_eq!(*role, CredentialRole::AuthorisedRepairer);
         assert_eq!(holder_did, "did:web:greenfix.example.com");
 
-        let decision = filter_by_audience(&data, &policy, *audience);
+        let decision = filter_by_classes(&data, &policy, classes);
 
         // Professional sees public + professional fields
         assert!(decision.filtered_data.get("fibreComposition").is_some());
@@ -196,10 +190,10 @@ fn professional_tier_via_recycler_credential() {
         .expires_in_days(365)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
-    if let VerificationResult::Valid { audience, .. } = result {
-        assert_eq!(audience, Audience::LegitimateInterest);
+    if let VerificationResult::Valid { role, .. } = result {
+        assert_eq!(ProductGroup::Textile.classes_for(&role), POINTS_2_AND_4);
     }
 }
 
@@ -226,14 +220,15 @@ fn confidential_tier_via_market_surveillance_authority() {
         })
         .build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(result.is_valid());
 
-    if let VerificationResult::Valid { audience, role, .. } = &result {
-        assert_eq!(*audience, Audience::Authority);
+    if let VerificationResult::Valid { role, .. } = &result {
+        let classes = ProductGroup::Textile.classes_for(role);
+        assert_eq!(classes, POINTS_2_AND_3);
         assert_eq!(*role, CredentialRole::MarketSurveillanceAuthority);
 
-        let decision = filter_by_audience(&data, &policy, *audience);
+        let decision = filter_by_classes(&data, &policy, classes);
 
         // Confidential sees EVERYTHING
         assert!(decision.redacted_fields.is_empty());
@@ -256,9 +251,9 @@ fn customs_authority_gets_confidential_access() {
     );
     let credential = CredentialBuilder::new("did:web:bafin.de".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, None, Utc::now());
-    if let VerificationResult::Valid { audience, .. } = result {
-        assert_eq!(audience, Audience::Authority);
+    let result = verify_credential_claims(&credential, None, &[], Utc::now());
+    if let VerificationResult::Valid { role, .. } = result {
+        assert_eq!(ProductGroup::Textile.classes_for(&role), POINTS_2_AND_3);
     } else {
         panic!("customs authority credential should be valid");
     }
@@ -278,7 +273,7 @@ fn expired_credential_denied() {
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(matches!(result, VerificationResult::Expired { .. }));
 }
 
@@ -293,7 +288,7 @@ fn wrong_product_group_credential_rejected() {
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, Some("textile"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("textile"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::OutOfScope { .. }),
         "battery-scoped credential must not work for textile"
@@ -311,7 +306,7 @@ fn custom_policy_restricts_additional_fields() {
         .field_disclosure
         .insert("durabilityScore".into(), Disclosure::Restricted);
 
-    let public_decision = filter_by_audience(&data, &policy, Audience::Public);
+    let public_decision = filter_by_classes(&data, &policy, DisclosureSet::PUBLIC);
     assert!(
         public_decision
             .filtered_data
@@ -326,40 +321,6 @@ fn custom_policy_restricts_additional_fields() {
     );
 
     // Professional should still see it
-    let pro_decision = filter_by_audience(&data, &policy, Audience::LegitimateInterest);
+    let pro_decision = filter_by_classes(&data, &policy, POINTS_2_AND_4);
     assert!(pro_decision.filtered_data.get("durabilityScore").is_some());
-}
-
-#[test]
-fn all_credential_roles_map_to_correct_tiers() {
-    // Professional roles
-    let professional_roles = vec![
-        CredentialRole::AuthorisedRepairer,
-        CredentialRole::Recycler,
-        CredentialRole::Remanufacturer,
-        CredentialRole::PreparerForReuse,
-        CredentialRole::Distributor,
-        CredentialRole::Custom("textile_auditor".into()),
-    ];
-    for role in professional_roles {
-        assert_eq!(
-            role.audience(),
-            Audience::LegitimateInterest,
-            "{role:?} should map to Audience::LegitimateInterest"
-        );
-    }
-
-    // Confidential roles
-    let confidential_roles = vec![
-        CredentialRole::MarketSurveillanceAuthority,
-        CredentialRole::CustomsAuthority,
-        CredentialRole::NotifiedBody,
-    ];
-    for role in confidential_roles {
-        assert_eq!(
-            role.audience(),
-            Audience::Authority,
-            "{role:?} should map to Audience::Authority"
-        );
-    }
 }

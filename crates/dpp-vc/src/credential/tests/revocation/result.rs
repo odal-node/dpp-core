@@ -23,21 +23,20 @@ fn assert_both_answer(
 ) {
     let trusted = StaticTrustedIssuers::single(cred.issuer.clone());
     assert_eq!(
-        verify_credential_with_revocation(cred, None, now, list),
+        verify_credential_with_revocation(cred, None, &[], now, list),
         expected,
         "verify_credential_with_revocation"
     );
     assert_eq!(
-        verify_credential_with_revocation_and_trust(cred, None, None, now, list, &trusted),
+        verify_credential_with_revocation_and_trust(cred, None, None, &[], now, list, &trusted),
         expected,
         "verify_credential_with_revocation_and_trust"
     );
 }
 
-/// The `Valid` result for `sample_credential`, which grants a legitimate interest.
+/// The `Valid` result for `sample_credential`.
 fn valid_result(cred: &DppAccessCredential) -> VerificationResult {
     VerificationResult::Valid {
-        audience: Audience::LegitimateInterest,
         role: CredentialRole::AuthorisedRepairer,
         holder_did: cred.credential_subject.id.clone(),
     }

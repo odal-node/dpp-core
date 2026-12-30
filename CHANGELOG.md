@@ -15,6 +15,37 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **Who reads what in a battery passport follows Article 77(2) of the Battery Regulation.** Every
+  credential that was not an authority's opened points 2 and 4 of Annex XIII together, a distributor's
+  and a `Custom` role's included, and customs read points 2 and 3. Now repairers, remanufacturers,
+  preparers for re-use and recyclers read point 2, the purchaser and whoever acts for them read point 4,
+  and notified bodies and market surveillance authorities read points 2 and 3. A distributor, customs and
+  a `Custom` role read what everybody reads. This holds for stored passports too. The roles that
+  existed read every other product group as before.
+  `ProductGroup::classes_for` turns a role into the classes it reads. `VerificationResult::Valid` has the
+  role and no `audience`, and `Audience::may_see`, `disclosure_set` and `disclosure_key` are gone.
+  `Audience` stays for one question: which issuers may attest a role. `CredentialRole` moves to
+  `dpp-domain`, `dpp-vc` still exports it, and it is `#[non_exhaustive]`. A schema that puts one field in
+  both `restricted` and `individual` is refused, because the two no longer share a reader. So is one that
+  gives a field one of these classes and the name of a passport field with the other, `serialNumber` for
+  example. No embedded schema does either. **Migration:** for a reader with a credential, take
+  `passport.product_group.classes_for(&role)`. For batteries, sign the views `public+restricted`,
+  `public+individual` and `public+restricted+conformity`. The view `public+restricted+individual` has no
+  reader there any more. A battery passport published before has no signature over the first two.
+  `disclosureSignatures` may be written after publishing, so sign them for stored passports as well. Until
+  then such a reader gets a view without a proof. (#991)
+
+- **An access credential can name the passports it is for, and a purchaser's must.** A purchaser may read
+  the data on the battery they bought and on no other. `DppCredentialSubject` has a new `passports`, written
+  as `urn:uuid:` IRIs. A credential that names some is `OutOfScope` for every other passport. One that names
+  none covers all of its groups and categories as before, but with the role `Purchaser` or
+  `PurchaserRepresentative` it opens nothing. The four `verify_credential_*` functions of
+  `dpp_vc::credential` take a new `passport_ids: &[PassportId]`, before `now`: the passport that is asked
+  for, by its own id and by the ids of those it replaces. **Migration:** pass the passport's `id` and the
+  chain of its `supersedes_id`. Set `passports: vec![]` for a role that is not limited to some. A build
+  before this one does not know `passports`, so it takes a repairer's credential that names some for one
+  without a limit. (#991)
+
 - **`lintResult` is in no view and no SD-JWT credential.** It is the operator's own note on how plausible
   their data looks, and every repairer and authority received it. It may also be written again after
   publishing, and a signed view that held it no longer matched the passport then. `redact_passport` and
@@ -22,8 +53,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   such a view as it is. **Migration:** read it from the stored passport. (#989)
 
 - **A view is made for a set of classes, not for an audience.** The new `DisclosureSet` holds the public
-  class and what it is given. Who reads what does not change: `Audience::disclosure_set` turns an audience
-  into its set.
+  class and what it is given.
 
   | Before | Now |
   |---|---|
@@ -32,12 +62,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   | `build_aas_from_passport(.., audience)`, `build_aas_environment(.., audience)` | the same names, with `classes` |
   | `PolicyDecision::audience` | `PolicyDecision::classes` |
   | `ResolutionRequest::audience: Option<Audience>` | `ResolutionRequest::classes: DisclosureSet` |
-  | `Audience::disclosure_set` returns `Vec<Disclosure>` | it returns `DisclosureSet` |
-  | `Audience::disclosure_key` | `audience.disclosure_set().key()` |
   | `disclosure_key(&classes)` | `DisclosureSet::of(&classes).key()` |
 
-  **Migration:** pass `DisclosureSet::PUBLIC` for an anonymous reader and `audience.disclosure_set()` for any
-  other. The names views are signed under stay as they are. (#990)
+  **Migration:** pass `DisclosureSet::PUBLIC` for an anonymous reader and the set of the proven role for any
+  other. The names views are signed under are made as before. (#990)
 
 - **The Commission battery document states `digitalProductPassportId` as `urn:uuid:` and the id.**
   `project_battery` wrote the bare UUID. It now takes the id, the level and the content
@@ -53,6 +81,12 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `dpp-crypto` 0.26, through `KeyStore::open_and_migrate`, before you take this release. (#988)
 
 ### Added
+
+- **A battery's purchaser has a role.** `CredentialRole::Purchaser` and
+  `CredentialRole::PurchaserRepresentative`, written `purchaser` and `purchaser_representative`, read the
+  data on the individual battery they bought. No act of another product group names a purchaser yet, so
+  there they read what everybody reads. A build before this one refuses a credential with either role.
+  (#991)
 
 - **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
   EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,

@@ -277,9 +277,10 @@ async fn follow(group: &str, data: &Value, algorithm: KeyAlgorithm, store: &Arc<
         let token = sign_access_credential(&credential, store.as_ref(), key_id).expect("a token");
         let read = authenticate_access_credential(&token, &did_document)
             .unwrap_or_else(|e| panic!("{case}: {e:?}"));
-        match verify_credential_claims(&read, Some(group), Utc::now()) {
-            VerificationResult::Valid { audience, .. } => {
-                serde_json::to_value(redact_passport(&passport, audience.disclosure_set())).unwrap()
+        match verify_credential_claims(&read, Some(group), &[], Utc::now()) {
+            VerificationResult::Valid { role, .. } => {
+                let classes = passport.product_group.classes_for(&role);
+                serde_json::to_value(redact_passport(&passport, classes)).unwrap()
             }
             other => panic!("{case}: {other:?}"),
         }

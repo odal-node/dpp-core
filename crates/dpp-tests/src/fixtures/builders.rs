@@ -136,6 +136,7 @@ pub fn make_subject(
         country: "DE".into(),
         product_groups,
         product_categories: vec![],
+        passports: vec![],
     }
 }
 

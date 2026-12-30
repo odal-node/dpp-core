@@ -12,7 +12,7 @@
 
 use serde_json::Value;
 
-use crate::disclosure::{Audience, Disclosure, DisclosureSet};
+use crate::disclosure::{Disclosure, DisclosureSet};
 use crate::passport::PASSPORT_PROOF_FIELDS;
 
 use super::filter::PERSONAL_DATA;
@@ -141,7 +141,7 @@ pub(super) fn may_see_noted_field(
 /// yet. It keeps none of the passport's signatures ([`PASSPORT_PROOF_FIELDS`]), because each
 /// one contains the whole text it signs, hidden fields included. It keeps no hash over the
 /// product data, no `lintResult`, no field of the product data that `policy` does not classify,
-/// and a note only where everybody who sees the note may see its field.
+/// and a note only where the class that shows the note is enough to see its field.
 /// [`redact_passport`](super::redact_passport) does the same for one set of classes.
 #[must_use]
 pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPolicy) -> Value {
@@ -164,16 +164,9 @@ pub fn without_revealing_details(document: &Value, policy: &ProductGroupAccessPo
     }
     drop_input_hashes(&mut document, DisclosureSet::PUBLIC);
     retain_notes(&mut document, |holder, steps| {
+        // Not the readers of today: the text is made once, and who reads what can change after it.
         let class = policy.disclosure_for_path(&[holder], DocumentScope::Envelope);
-        [
-            Audience::Public,
-            Audience::LegitimateInterest,
-            Audience::Authority,
-        ]
-        .into_iter()
-        .map(Audience::disclosure_set)
-        .filter(|classes| classes.contains(class))
-        .all(|classes| may_see_noted_field(policy, classes, &data, steps))
+        may_see_noted_field(policy, DisclosureSet::of(&[class]), &data, steps)
     });
     document
 }

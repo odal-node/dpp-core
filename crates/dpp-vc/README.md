@@ -46,11 +46,11 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 | Concern | Where it lives | Why not here |
 |---|---|---|
 | Cryptographic primitives: JWS, COSE, JAdES construction, keys and keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
-| The disclosure contract: `Audience`, `Disclosure`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
+| The disclosure contract: `Disclosure`, `DisclosureSet`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
 | Projections: GS1, AAS | `dpp-digital-link`, `dpp-aas` | Rendering a passport for an ecosystem says nothing about trust |
 
-The boundary: **a credential establishes which `Audience` a caller holds; the
-disclosure policy maps that `Audience` to fields.** Two questions, two places.
+The boundary: **a credential proves the role of a caller; the passport's product group says
+which classes that role reads** (`ProductGroup::classes_for`). Two questions, two places.
 
 ## Example
 
@@ -64,6 +64,9 @@ let subject = DppCredentialSubject {
     country: "DE".into(),
     product_groups: vec!["battery".into()],
     product_categories: vec![],
+    // Not limited to some passports. For a purchaser this lists what they bought, and an
+    // empty list opens nothing.
+    passports: vec![],
 };
 
 let credential = CredentialBuilder::new(
@@ -84,9 +87,10 @@ with yes:
 
 1. **Did the issuer sign it?** `authenticate_access_credential` checks the token against the
    issuer's DID document.
-2. **Do you trust that issuer for this audience?** Anybody with a domain can sign a
-   credential. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
-3. **Is it valid now, for this product group and category, and not revoked?**
+2. **Do you trust that issuer for this kind of reader?** Anybody with a domain can sign a
+   credential. Trust is given per `Audience`: who may attest a repairer may not attest an
+   authority. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
+3. **Is it valid now, for this passport, its product group and its category, and not revoked?**
 
 `verify_credential_with_revocation_and_trust` answers 2 and 3. It does **not** check the
 signature, and neither does any other `verify_credential_*` function that takes a
@@ -94,7 +98,7 @@ signature, and neither does any other `verify_credential_*` function that takes 
 
 ```rust
 use chrono::{DateTime, Utc};
-use dpp_domain::{Audience, Passport, ProductGroupData};
+use dpp_domain::{DisclosureSet, Passport, PassportId, ProductGroupData};
 use dpp_vc::credential::{
     StaticTrustedIssuers, VerificationResult, authenticate_access_credential,
     verify_credential_with_revocation_and_trust,
@@ -102,34 +106,38 @@ use dpp_vc::credential::{
 use dpp_vc::status_list::StatusList;
 use serde_json::Value;
 
-/// What the holder of `token` may see of `passport`.
-fn audience_of(
+/// What the holder of `token` may see of `passport`, which replaces the passports `replaced`.
+fn classes_of(
     token: &str,
     issuer_did_document: &Value,
     passport: &Passport,
+    replaced: &[PassportId],
     trusted: &StaticTrustedIssuers,
     status_list: Option<&StatusList>,
     now: DateTime<Utc>,
-) -> Audience {
+) -> DisclosureSet {
     let Ok(credential) = authenticate_access_credential(token, issuer_did_document) else {
-        return Audience::Public;
+        return DisclosureSet::PUBLIC;
     };
     let data = passport.product_group_data.as_ref();
     let category = data.and_then(ProductGroupData::product_category);
     // A credential for some categories does not cover a product that states none.
     if category.is_none() && !credential.credential_subject.product_categories.is_empty() {
-        return Audience::Public;
+        return DisclosureSet::PUBLIC;
     }
+    let mut passport_ids = vec![passport.id];
+    passport_ids.extend_from_slice(replaced);
     match verify_credential_with_revocation_and_trust(
         &credential,
         Some(passport.product_group.catalog_key()),
         category,
+        &passport_ids,
         now,
         status_list,
         trusted,
     ) {
-        VerificationResult::Valid { audience, .. } => audience,
-        _ => Audience::Public,
+        VerificationResult::Valid { role, .. } => passport.product_group.classes_for(&role),
+        _ => DisclosureSet::PUBLIC,
     }
 }
 ```
@@ -137,6 +145,15 @@ fn audience_of(
 The group and the category are the passport's own. **`None` for one of them skips that check**,
 and only that one: without the category, a credential for the batteries of light means of
 transport alone could open the passport of any battery.
+
+**A purchaser reads the data on the battery they bought and on no other.** So the credential of
+a `Purchaser` or a `PurchaserRepresentative` names its `passports`, and is `OutOfScope` for any
+other passport, and for every passport if it names none. A correction makes a new passport with a
+new id, and the credential names the old one: `replaced` is the chain of `supersedes_id`, which
+your application follows in its store. Without it the credential is refused after a correction.
+
+None of this proves that whoever sends the token is its holder. A valid result has their DID,
+`holder_did`, and your application checks that the caller controls it.
 
 Your application fetches the DID document and the status list, and verifies the credential
 the list comes in. A credential that names a status list is refused when the list is missing
@@ -435,7 +452,7 @@ Four more are the COSE form's:
 
 | Crate | Role |
 |---|---|
-| `dpp-domain` | Provides `Audience`, `Disclosure`, `PassportId` and `IdentityPort`; required |
+| `dpp-domain` | Provides `CredentialRole`, `Audience`, `PassportId` and `IdentityPort`; required |
 | `dpp-crypto` | Provides JWS signing and verification and the keystore; required |
 | `dpp-vocab` | Holds the record of every external vocabulary the JSON-LD context uses; required |
 

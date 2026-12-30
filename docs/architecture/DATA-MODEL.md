@@ -102,13 +102,13 @@ as its last edit; if the two disagree, the constant is right.
 | `compliance_result` | `Option<ComplianceResult>` | `"complianceResult"` | Outcome of the last determination |
 | `lint_result` | `Option<LintResult>` | `"lintResult"` | Advisory findings, for the operator. `None` until a lint pass has run. In no view of the passport |
 | `product_group_data` | `Option<ProductGroupData>` | `"productGroupData"` | Typed product-group-specific data (tagged enum) |
-| `personal_data` | `BTreeMap<String, PersonalDataStatement>` | `"personalData"` | The operator's statement about personal data for each field its schema marks `x-personal-data`, keyed by the field's dotted path. A marked field with a value is refused at write time without one. The personal data itself is never in the passport: a statement says nothing is held, or names an erasable record held outside it and its GDPR Art. 6(1) basis. Shown only to audiences that see the field, never to the public. Omitted when empty |
+| `personal_data` | `BTreeMap<String, PersonalDataStatement>` | `"personalData"` | The operator's statement about personal data for each field its schema marks `x-personal-data`, keyed by the field's dotted path. A marked field with a value is refused at write time without one. The personal data itself is never in the passport: a statement says nothing is held, or names an erasable record held outside it and its GDPR Art. 6(1) basis. Shown only to readers that see the field, never to the public. Omitted when empty |
 | `status` | `PassportStatus` | `"status"` | Lifecycle state (see §2) |
 | `qr_code_url` | `Option<String>` | `"qrCodeUrl"` | Public URL for QR code resolution |
 | `carrier_serial` | `Option<String>` | `"carrierSerial"` | The serial the label prints as GS1 AI 21, one to twenty CSET 82 characters. `None` means the default, twenty hex characters from the passport id. A successor carries its predecessor's here, so a printed label finds every version. Public |
 | `jws_signature` | `Option<String>` | `"jwsSignature"` | Compact JWS over the **full** canonical payload, using the signing key's algorithm |
 | `public_jws_signature` | `Option<String>` | `"publicJwsSignature"` | JWS over the **public projection**, a different redaction, so never interchangeable with the above |
-| `disclosure_signatures` | `BTreeMap<String, String>` | `"disclosureSignatures"` | Signatures over the non-public views, keyed by disclosure set (e.g. `public+restricted`), never by audience name |
+| `disclosure_signatures` | `BTreeMap<String, String>` | `"disclosureSignatures"` | Signatures over the non-public views, keyed by disclosure set (e.g. `public+restricted`), never by the name of a reader |
 | `created_at` | `DateTime<Utc>` | `"createdAt"` | Record creation timestamp |
 | `updated_at` | `DateTime<Utc>` | `"updatedAt"` | Last modification timestamp |
 | `published_at` | `Option<DateTime<Utc>>` | `"publishedAt"` | First publish timestamp |
@@ -340,18 +340,18 @@ second-life exemption. So the placing date (`placedOnMarketDate`, on the envelop
 here) and, from that date, the declaration are facts the publish gate needs. When one is
 absent it refuses, naming the fact and the fields waiting on it, rather than guessing.
 The declaration is labelled `conformity`: it is the operator's statement of its own
-position, for authorities to verify, and no point of Annex XIII places it in a wider
-tier.
+position, for authorities to verify, and no point of Annex XIII shows it to anybody
+else.
 
-**Shape.** The fields group by the Annex XIII tier that governs who may see them, which
+**Shape.** The fields group by the Annex XIII point that governs who may see them, which
 is also what `x-disclosure` records:
 
-| Tier | Annex XIII | Audience | Examples |
+| Class | Annex XIII | Reader | Examples |
 |---|---|---|---|
 | `public` | point 1, including Annex VI Part A via 1(a) | anyone | chemistry, voltages, recycled content, place and date of manufacture |
-| `restricted` | point 2 | authorities **and** legitimate interest | cathode, anode and electrolyte composition, dismantling, safety measures |
+| `restricted` | point 2 | authorities, and repairers, remanufacturers, second-life operators and recyclers | cathode, anode and electrolyte composition, dismantling, safety measures |
 | `conformity` | point 3 | authorities only | test report results |
-| `individual` | point 4 | legitimate interest only | measured performance, state of health, status, use history |
+| `individual` | point 4 | the battery's purchaser, and whoever acts for them | measured performance, state of health, status, use history |
 
 Point 4 is per **item** rather than per model, so those fields nest into
 `DynamicPerformance`, `StateOfHealth`, `UsageHistory` and `ExpectedLifetime` instead of
@@ -768,7 +768,7 @@ domain enforces lifecycle rules and retention locks but does not define audit st
 On publish, the passport is serialised to canonical JSON (RFC 8785) and signed with the
 operator's configured key as a compact JWS. The JWS `alg` is the algorithm bound to that
 key. The result is one signature over the full
-passport, one over the public view and one per audience view, each over a different view,
+passport, one over the public view and one per further view, each over a different view,
 so none can stand in for another:
 
 | Field | Signs |

@@ -1,5 +1,5 @@
 //! Battery Annex VII: the Part A state-of-health lists and the Part B expected
-//! lifetime items, and which audience each reaches.
+//! lifetime items, and which reader each reaches.
 
 // ── Annex VII Part A state of health ─────────────────────────────────────────
 
@@ -79,7 +79,8 @@ fn state_of_health_is_withheld_from_authorities() {
     // surveillance. Before this change the field was unclassified and therefore
     // public — this asserts the classification, through the catalog.
     use crate::catalog::ProductGroupCatalog;
-    use crate::disclosure::{Audience, Disclosure};
+    use crate::disclosure::{CredentialRole, Disclosure};
+    use crate::product_group::ProductGroup;
 
     let catalog = ProductGroupCatalog::new();
     let battery = catalog.get("battery").expect("battery in catalog");
@@ -90,9 +91,12 @@ fn state_of_health_is_withheld_from_authorities() {
             "{field} must be individual-battery data"
         );
     }
-    assert!(!Audience::Public.may_see(Disclosure::Individual));
-    assert!(!Audience::Authority.may_see(Disclosure::Individual));
-    assert!(Audience::LegitimateInterest.may_see(Disclosure::Individual));
+    let reads = |role| {
+        let classes = ProductGroup::Battery.classes_for(&role);
+        classes.contains(Disclosure::Individual)
+    };
+    assert!(!reads(CredentialRole::MarketSurveillanceAuthority));
+    assert!(reads(CredentialRole::Purchaser));
 }
 
 // ── Annex VII Part B expected lifetime ───────────────────────────────────────
@@ -163,7 +167,8 @@ fn measured_lifetime_is_individual_but_the_design_figure_stays_public() {
     // two different classes — collapsing them would either hide a public figure
     // or publish an individual battery's usage history.
     use crate::catalog::ProductGroupCatalog;
-    use crate::disclosure::{Audience, Disclosure};
+    use crate::disclosure::{CredentialRole, Disclosure};
+    use crate::product_group::ProductGroup;
 
     let catalog = ProductGroupCatalog::new();
     let battery = catalog.get("battery").expect("battery in catalog");
@@ -178,6 +183,10 @@ fn measured_lifetime_is_individual_but_the_design_figure_stays_public() {
         None,
         "the model-level design figure is public under Annex XIII point 1(j)"
     );
-    assert!(!Audience::Authority.may_see(Disclosure::Individual));
-    assert!(Audience::LegitimateInterest.may_see(Disclosure::Individual));
+    let reads = |role| {
+        let classes = ProductGroup::Battery.classes_for(&role);
+        classes.contains(Disclosure::Individual)
+    };
+    assert!(!reads(CredentialRole::MarketSurveillanceAuthority));
+    assert!(reads(CredentialRole::Purchaser));
 }

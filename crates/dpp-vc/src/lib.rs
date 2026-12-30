@@ -15,15 +15,15 @@
 //! - **Cryptographic primitives** — JWS, keys, the keystore — are
 //!   [`dpp_crypto`], which this crate depends on. Signing bytes is a different
 //!   job from deciding whose signature means what.
-//! - **The disclosure contract** — `Audience`, `Disclosure`, the per-field
+//! - **The disclosure contract** — `Disclosure`, `DisclosureSet`, the per-field
 //!   disclosure map and the filter that applies it — describes what a passport
 //!   *is*, not who is asking. It lives in `dpp-domain`.
 //! - **Projections** — GS1, AAS — render a passport for an ecosystem. They say
 //!   nothing about trust.
 //!
-//! The seam this crate sits on: **a credential establishes which `Audience` a
-//! caller holds; the disclosure policy maps that `Audience` to fields.** Those
-//! are two questions and they are answered in two places.
+//! The seam this crate sits on: **a credential proves the role of its holder; the
+//! passport's product group says which classes that role reads.** Those are two
+//! questions and they are answered in two places.
 
 mod common;
 pub mod credential;

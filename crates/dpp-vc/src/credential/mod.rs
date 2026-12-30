@@ -2,29 +2,31 @@
 //!
 //! This module implements VC issuance and verification following the
 //! W3C Verifiable Credentials Data Model v2.0 specification, adapted
-//! to the EU Digital Product Passport audience model.
+//! to the readers of an EU Digital Product Passport.
 //!
-//! ## Audiences
+//! ## Roles and audiences
 //!
-//! Reg. (EU) 2023/1542 Art. 77(2) names three audiences, and the credential
-//! establishes which one a caller belongs to:
-//! - **Public**: no credential required.
-//! - **LegitimateInterest**: a VC proving the holder's role (repairer,
-//!   remanufacturer, second-life operator, recycler).
-//! - **Authority**: an institutional DID (notified body, market surveillance
-//!   authority, customs, the Commission).
+//! A credential attests the **role** of its holder ([`CredentialRole`]): a repairer, the
+//! purchaser, a market surveillance authority. Two questions follow from it, with an answer
+//! each:
 //!
-//! These do not form a ranking. An `Authority` sees conformity test reports
-//! that a `LegitimateInterest` holder does not, and a `LegitimateInterest`
-//! holder sees individual-item data that an `Authority` does not. See
-//! [`Audience::may_see`].
+//! - **What may they read?** [`ProductGroup::classes_for`](dpp_domain::ProductGroup::classes_for),
+//!   asked of the passport's product group. The act of the group decides that, so a repairer
+//!   and the purchaser of a battery read different parts of it.
+//! - **Who may issue the credential?** The role's [`Audience`], one of the three kinds of
+//!   reader in Reg. (EU) 2023/1542 Art. 77(2). A [`TrustedIssuerRegistry`] names the issuers
+//!   for each.
+//!
+//! A third follows for whoever bought a product: **which one?** Their credential names its
+//! passports ([`DppCredentialSubject::passports`]). It is good for those and for the passports
+//! that replace them, and for no other ([`CredentialRole::is_for_named_passports`]).
 //!
 //! ## Credential lifecycle
 //!
 //! 1. An authority issues a `DppAccessCredential` to an operator.
 //! 2. The credential is signed into its VC-JWT wire form — see [`jwt`] for the
 //!    envelope contract, which binds every issuer that produces one.
-//! 3. When requesting professional/confidential data, the holder presents the VC.
+//! 3. When requesting data that is not public, the holder presents the VC.
 //! 4. The verifier checks the JWS, expiration, revocation status, and scope.
 
 mod builder;

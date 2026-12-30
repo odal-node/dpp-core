@@ -1,5 +1,6 @@
 //! Restricted product-group values must not reach public JSON, credential, or AAS views.
 
+use dpp_tests::fixtures::reader_sets;
 use std::path::Path;
 
 use base64::Engine;
@@ -10,9 +11,7 @@ use dpp_domain::access::{
     DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope, redact_passport,
 };
 use dpp_domain::compliance::{ComplianceFinding, ComplianceResult};
-use dpp_domain::{
-    Audience, Disclosure, DisclosureSet, Passport, ProductGroup, ProductGroupCatalog,
-};
+use dpp_domain::{Disclosure, DisclosureSet, Passport, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture, schema_for, with_restricted_envelope_members,
     with_restricted_members,
@@ -347,24 +346,20 @@ fn contains_value(tree: &Value, needle: &Value) -> bool {
     }
 }
 
-fn allowed_audience(policy: &ProductGroupAccessPolicy, canary: &Canary) -> Audience {
-    let preferred = match canary.class {
-        Disclosure::Individual => [Audience::LegitimateInterest, Audience::Authority],
-        Disclosure::Restricted | Disclosure::Conformity => {
-            [Audience::Authority, Audience::LegitimateInterest]
-        }
-        _ => panic!("a canary must have a non-public class"),
-    };
-    preferred
+/// What some reader of this product group sees who may see `canary`.
+fn a_reader_of(policy: &ProductGroupAccessPolicy, canary: &Canary) -> DisclosureSet {
+    assert_ne!(canary.class, Disclosure::Public, "no canary is public");
+    reader_sets(&ProductGroup::from_wire_tag(&policy.product_group))
         .into_iter()
-        .find(|audience| {
+        .find(|classes| {
             (1..=canary.path.len()).all(|depth| {
                 let borrowed: Vec<_> = canary.path[..depth].iter().map(String::as_str).collect();
-                audience
-                    .may_see(policy.disclosure_for_path(&borrowed, DocumentScope::ProductGroupData))
+                classes.contains(
+                    policy.disclosure_for_path(&borrowed, DocumentScope::ProductGroupData),
+                )
             })
         })
-        .expect("each restricted path has a non-public audience")
+        .unwrap_or_else(|| panic!("nobody reads {:?}", canary.path))
 }
 
 fn assert_no_canaries(value: &Value, canaries: &[Canary], context: &str) {
@@ -392,18 +387,14 @@ fn assert_canaries_visible(
     context: &str,
 ) {
     for canary in canaries {
-        let audience = allowed_audience(policy, canary);
-        let decision = filter_by_classes_in_scope(
-            value,
-            policy,
-            audience.disclosure_set(),
-            DocumentScope::ProductGroupData,
-        );
+        let classes = a_reader_of(policy, canary);
+        let decision =
+            filter_by_classes_in_scope(value, policy, classes, DocumentScope::ProductGroupData);
         let mut found = Vec::new();
         values_at_path(&decision.filtered_data, &canary.path, &mut found);
         assert!(
             !found.is_empty(),
-            "{context}: positive control hid {:?} from {audience:?}",
+            "{context}: positive control hid {:?} from {classes:?}",
             canary.path
         );
         for marker in &canary.values {
@@ -720,7 +711,7 @@ fn schema_instance(
 /// [`with_restricted_members`] writes the string `"restricted"` whatever a field's type,
 /// which a typed `Passport` does not deserialise, so each restricted top-level property is
 /// built from the schema instead. A property is kept only if the passport still
-/// deserialises, and a canary only if an audience allowed to see its field sees it in the
+/// deserialises, and a canary only if a reader allowed to see its field sees it in the
 /// typed view: a value the typed model drops is never counted as tested.
 fn typed_payload_with_canaries(
     key: &str,
@@ -769,9 +760,9 @@ fn typed_payload_with_canaries(
             }
         };
         let (visible, dropped): (Vec<_>, Vec<_>) = planted.into_iter().partition(|canary| {
-            let audience = allowed_audience(policy, canary);
+            let classes = a_reader_of(policy, canary);
             contains_value(
-                &redact_passport(&passport, audience.disclosure_set()).into_value(),
+                &redact_passport(&passport, classes).into_value(),
                 &canary.values[0],
             )
         });
@@ -914,13 +905,11 @@ fn a_determination_gives_away_no_hidden_field() {
                 "{key} {version}: a note is in the {way}"
             );
         }
-        for audience in [Audience::LegitimateInterest, Audience::Authority] {
-            let view = redact_passport(&passport, audience.disclosure_set())
-                .into_value()
-                .to_string();
+        for classes in reader_sets(&passport.product_group) {
+            let view = redact_passport(&passport, classes).into_value().to_string();
             assert!(
                 !view.contains(hash),
-                "{key} {version}: {audience:?} gets the hash"
+                "{key} {version}: {classes:?} gets the hash"
             );
         }
     }

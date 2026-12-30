@@ -6,7 +6,11 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::catalog::ProductGroupCatalog;
+use crate::disclosure::{CredentialRole, DisclosureSet};
 use crate::schemas::VersionedSchemaRegistry;
+
+use super::data::battery;
+use super::readers::until_an_act_says;
 
 /// The regulated product group a passport belongs to.
 ///
@@ -116,6 +120,32 @@ impl ProductGroup {
     /// and there is nobody to ask when there is no data.
     pub(crate) fn has_mandatory_content(&self) -> bool {
         matches!(self, Self::Battery)
+    }
+
+    /// The classes a reader with `role` sees of a passport of this group.
+    ///
+    /// Ask the group of the **passport**. A credential names the groups it covers, and that is
+    /// checked when the credential is verified.
+    #[must_use]
+    pub fn classes_for(&self, role: &CredentialRole) -> DisclosureSet {
+        match self {
+            Self::Battery => battery::readers::classes_for(role),
+            Self::Textile
+            | Self::Steel
+            | Self::Electronics
+            | Self::Construction
+            | Self::Tyre
+            | Self::Toy
+            | Self::Aluminium
+            | Self::Furniture
+            | Self::Mattress
+            | Self::Detergent => until_an_act_says(role),
+            // One that was built by hand can hold the key of a group that has an answer.
+            Self::Other(key) => match Self::from_wire_tag(key) {
+                Self::Other(_) => until_an_act_says(role),
+                known => known.classes_for(role),
+            },
+        }
     }
 
     /// The values a new passport in this product group may state as its

@@ -14,6 +14,7 @@
 //! - [`payload`] — the questions each product group answers in its own file, its rules
 //!   included. Shared code asks them and never reads a group's fields.
 //! - [`content_rules`] — what an act has a passport state before its first publish.
+//! - `readers` — who reads what, for a group whose act has not said so.
 //!
 //! Adding a product group: add `data/{product group}.rs`, a variant to [`ProductGroupData`], an arm
 //! to [`ProductGroup`], and (for a type that several groups share) an entry in `data/common/`.
@@ -23,6 +24,7 @@ pub mod content_rules;
 pub mod data;
 pub mod group;
 pub mod payload;
+mod readers;
 pub mod repairability_score;
 #[cfg(test)]
 mod tests;

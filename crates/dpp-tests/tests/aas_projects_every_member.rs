@@ -1,17 +1,18 @@
-//! What an audience may see of a passport is in its Asset Administration Shell.
+//! What a reader may see of a passport is in its Asset Administration Shell.
 //!
 //! A typed mapper writes each member by hand, so a member added to the type later was not
-//! written and nobody was told: textile had lost twelve that way. Here every member the
-//! audience is shown has to have an element, for the document of each product group that
+//! written and nobody was told: textile had lost twelve that way. Here every member a
+//! reader is shown has to have an element, for the document of each product group that
 //! states every field its group has.
 
+use dpp_tests::fixtures::reader_sets;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use dpp_aas::{AasDataType, AasSubmodel, AasSubmodelElement, AssetIdentity, build_aas_environment};
 use dpp_domain::access::redact_passport;
 use dpp_domain::schemas::VersionedSchemaRegistry;
-use dpp_domain::{Audience, Passport, ProductGroupCatalog};
+use dpp_domain::{Passport, ProductGroupCatalog};
 use serde_json::{Value, json};
 
 /// The battery members that do not project, each a document, a contact, a legacy figure or
@@ -172,10 +173,8 @@ fn every_date_has_the_type_of_one() {
         let mut dates = BTreeSet::new();
         dates_of(&schema, "", &mut dates);
 
-        for audience in [Audience::LegitimateInterest, Audience::Authority] {
-            let mut shown =
-                serde_json::to_value(redact_passport(&passport, audience.disclosure_set()))
-                    .unwrap();
+        for classes in reader_sets(&passport.product_group) {
+            let mut shown = serde_json::to_value(redact_passport(&passport, classes)).unwrap();
             let data = shown["productGroupData"].as_object_mut().expect("data");
             if group == "battery" {
                 data.retain(|name, _| !NOT_TECHNICAL_DATA.split(", ").any(|not| not == name));
@@ -184,8 +183,7 @@ fn every_date_has_the_type_of_one() {
             stated_dates(&shown["productGroupData"], &dates, &mut stated);
 
             let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
-            let shell = build_aas_environment(&passport, identity, audience.disclosure_set())
-                .expect("a shell");
+            let shell = build_aas_environment(&passport, identity, classes).expect("a shell");
             let mut found = Vec::new();
             let of_the_group = shell.submodels.last().expect("a submodel");
             properties(&of_the_group.submodel_elements, &mut found);
@@ -196,7 +194,7 @@ fn every_date_has_the_type_of_one() {
                 .collect();
             stated.sort_by(|a, b| a.0.cmp(&b.0));
             found.sort_by(|a, b| a.0.cmp(&b.0));
-            assert_eq!(found, stated, "{group}, {audience:?}");
+            assert_eq!(found, stated, "{group}, {classes:?}");
             seen.extend(stated.into_iter().map(|(name, _)| name));
         }
     }
@@ -214,20 +212,14 @@ fn every_date_has_the_type_of_one() {
 }
 
 #[test]
-fn every_member_an_audience_may_see_has_an_element() {
+fn every_member_a_reader_may_see_has_an_element() {
     let mut followed = 0;
     for (group, data) in documents() {
         let passport = passport(&group, data);
-        for audience in [
-            Audience::Public,
-            Audience::LegitimateInterest,
-            Audience::Authority,
-        ] {
-            let shown = serde_json::to_value(redact_passport(&passport, audience.disclosure_set()))
-                .unwrap();
+        for classes in reader_sets(&passport.product_group) {
+            let shown = serde_json::to_value(redact_passport(&passport, classes)).unwrap();
             let identity = AssetIdentity::from_passport(&passport).expect("an identifier");
-            let shell = build_aas_environment(&passport, identity, audience.disclosure_set())
-                .expect("a shell");
+            let shell = build_aas_environment(&passport, identity, classes).expect("a shell");
             let submodel = |id_short: &str| {
                 let found = shell.submodels.iter().find(|s| s.id_short == id_short);
                 elements(found.expect("the submodel"))
@@ -243,16 +235,16 @@ fn every_member_an_audience_may_see_has_an_element() {
                 expected = NOT_TECHNICAL_DATA.split(", ").collect();
                 expected.retain(|name| shown["productGroupData"].get(name).is_some());
             }
-            assert_eq!(missing, expected, "{group}, {audience:?}");
+            assert_eq!(missing, expected, "{group}, {classes:?}");
 
             let of_the_maker = submodel("ManufacturerInformation");
             for name in members(&shown["manufacturer"]) {
-                assert!(of_the_maker.contains(name), "{group}, {audience:?}: {name}");
+                assert!(of_the_maker.contains(name), "{group}, {classes:?}: {name}");
             }
             assert_eq!(
                 of_the_maker.contains("facility"),
                 shown.get("facility").is_some(),
-                "{group}, {audience:?}"
+                "{group}, {classes:?}"
             );
             assert!(submodel("ProductIdentification").contains("productIdentifier"));
         }

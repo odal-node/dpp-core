@@ -6,5 +6,6 @@ mod common;
 mod conformance;
 mod data;
 mod group;
+mod readers;
 mod schema_parity;
 mod serde;

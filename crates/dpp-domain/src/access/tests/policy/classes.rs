@@ -4,7 +4,7 @@ use serde_json::json;
 
 use crate::Disclosure;
 
-use super::super::super::policy::ProductGroupAccessPolicy;
+use super::super::super::policy::{DocumentScope, ProductGroupAccessPolicy};
 
 /// A class nobody can read refuses the schema. Read past, one transposed character would publish
 /// a field that was meant to be withheld, and nothing that uses the policy would notice.
@@ -128,8 +128,8 @@ fn a_class_behind_an_alias_under_an_unread_keyword_refuses_the_schema() {
     assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &circle).is_some());
 }
 
-/// The rules do not tell two spellings of one name apart. Authorities may see one of these and
-/// holders of a legitimate interest the other, so no class is right for both.
+/// The rules do not tell two spellings of one name apart. Where each has readers the other has
+/// not, no class is right for both.
 #[test]
 fn two_spellings_of_one_name_with_opposite_classes_refuse_the_schema() {
     let read = |other: &str, class: &str| {
@@ -141,6 +141,12 @@ fn two_spellings_of_one_name_with_opposite_classes_refuse_the_schema() {
         ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string())
     };
     assert!(read("s-e-c-r-e-t", "individual").is_none());
+    let model_and_item = json!({ "properties": {
+        "secret": { "x-disclosure": "restricted" },
+        "s_ecret": { "x-disclosure": "individual" },
+    }});
+    let model_and_item = model_and_item.to_string();
+    assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &model_and_item).is_none());
     assert!(read("secrets", "individual").is_some());
     let policy = read("s-e-c-r-e-t", "public").expect("the strictest class holds");
     assert_eq!(
@@ -157,14 +163,60 @@ fn a_schema_without_any_class_is_refused() {
     assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema).is_none());
 }
 
-/// A signature or a seal is evidence for authorities, whatever class a schema gives it.
+/// A signature or an audit trail is evidence for authorities, and data on an individual item is
+/// for others. A schema that gives the one the class of the other is refused.
 #[test]
 fn a_schema_does_not_hand_conformity_evidence_to_another_audience() {
-    let schema = json!({ "properties": { "jwsSignature": { "x-disclosure": "individual" } } });
-    let policy =
-        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string()).expect("a policy");
+    let read = |class: &str| {
+        let schema = json!({ "properties": { "jwsSignature": { "x-disclosure": class } } });
+        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string())
+    };
+    assert!(read("individual").is_none());
+    let policy = read("restricted").expect("the stricter class holds");
     assert_eq!(
         policy.disclosure_for_field("jwsSignature"),
         Disclosure::Conformity
     );
+}
+
+/// The class of an envelope field holds for its name everywhere in a passport. So a product
+/// field of that name that other readers see has no class that is right for it, at the top or
+/// inside another field, however the name is spelled.
+#[test]
+fn a_product_field_named_like_an_envelope_field_with_other_readers_has_no_policy() {
+    let whole = |properties: serde_json::Value| {
+        let schema = json!({ "properties": properties }).to_string();
+        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema)
+            .expect("the payload alone is no contradiction")
+            .with_the_envelope()
+    };
+    for (name, class) in [
+        ("serialNumber", "individual"),
+        ("serial_number", "individual"),
+        ("batchId", "individual"),
+        ("retentionLocked", "individual"),
+        ("lifeStatus", "restricted"),
+        ("lifeStatus", "conformity"),
+    ] {
+        let field = json!({ "x-disclosure": class });
+        assert!(whole(json!({ name: field })).is_none(), "{name}: {class}");
+        let inside = json!({ "cell": { "x-disclosure": class, "properties": { name: field } } });
+        assert!(whole(inside).is_none(), "cell.{name}: {class}");
+    }
+
+    let policy = whole(json!({
+        "serialNumber": { "x-disclosure": "restricted" },
+        "stateOfHealth": { "x-disclosure": "individual" },
+    }))
+    .expect("these agree with the envelope");
+    for (name, class) in [
+        ("serialNumber", Disclosure::Restricted),
+        ("stateOfHealth", Disclosure::Individual),
+    ] {
+        assert_eq!(
+            policy.disclosure_for_path(&[name], DocumentScope::ProductGroupData),
+            class,
+            "{name}"
+        );
+    }
 }

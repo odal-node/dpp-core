@@ -10,25 +10,27 @@
 //! 3. Map the passport to the AAS shell + submodels (dpp-digital-link::aas)
 //! 4. Parse a GS1 Digital Link for the battery (dpp-digital-link)
 //! 5. Issue a Verifiable Credential for a recycler (dpp-crypto)
-//! 6. Verify the credential and apply audience filtering (dpp-crypto)
-//! 7. Filter product group data by audience through the one access filter (dpp-domain)
+//! 6. Verify the credential and filter by what its holder may read (dpp-crypto)
+//! 7. Filter product group data by classes through the one access filter (dpp-domain)
 
 use chrono::Utc;
 use dpp_aas::AssetIdentity;
 use dpp_aas::build_aas_from_passport;
 use dpp_digital_link::DigitalLink;
-use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope};
+use dpp_domain::access::{
+    DocumentScope, ProductGroupAccessPolicy, filter_by_classes_in_scope, redact_passport,
+};
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
     BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
-    ChemicalSymbols, DocumentList, DocumentReference, Gtin, HazardSymbol, LocalizedText,
-    ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup, ProductGroupData,
-    RepairabilityScore,
+    ChemicalSymbols, DisclosureSet, DocumentList, DocumentReference, Gtin, HazardSymbol,
+    LocalizedText, ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup,
+    ProductGroupData, RepairabilityScore, run_lint_pack,
 };
-use dpp_tests::fixtures::base_passport;
+use dpp_tests::fixtures::{base_passport, every_role, make_subject};
 use dpp_vc::credential::{
-    Audience, CredentialBuilder, CredentialRole, DppCredentialSubject, VerificationResult,
+    CredentialBuilder, CredentialRole, DppCredentialSubject, VerificationResult,
     verify_credential_claims,
 };
 
@@ -401,12 +403,9 @@ fn battery_passport_serialisation_round_trip() {
 #[test]
 fn battery_passport_maps_to_aas_shell() {
     let passport = make_battery_passport();
-    let (shell, submodels) = build_aas_from_passport(
-        &passport,
-        identity_of(&passport),
-        Audience::Public.disclosure_set(),
-    )
-    .expect("masking");
+    let (shell, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+            .expect("masking");
 
     // Shell wiring: GTIN becomes the global asset id, and the passport id is a
     // specific asset id.
@@ -489,7 +488,7 @@ fn recycler_credential_unlocks_professional_battery_fields() {
     let public = filter_by_classes_in_scope(
         &battery_fields,
         &policy,
-        Audience::Public.disclosure_set(),
+        DisclosureSet::PUBLIC,
         DocumentScope::ProductGroupData,
     );
     // Public sees the basics...
@@ -522,20 +521,21 @@ fn recycler_credential_unlocks_professional_battery_fields() {
         country: "NL".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential = CredentialBuilder::new("did:web:battery-authority.eu".into(), subject)
         .expires_in_days(365)
         .build();
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(result.is_valid(), "recycler credential should be valid");
 
-    if let VerificationResult::Valid { audience, .. } = &result {
-        assert_eq!(*audience, Audience::LegitimateInterest);
+    if let VerificationResult::Valid { role, .. } = &result {
+        let classes = ProductGroup::Battery.classes_for(role);
         let pro = filter_by_classes_in_scope(
             &battery_fields,
             &policy,
-            audience.disclosure_set(),
+            classes,
             DocumentScope::ProductGroupData,
         );
         assert!(pro.filtered_data.get("dueDiligenceUrl").is_some());
@@ -554,15 +554,14 @@ fn recycler_credential_unlocks_professional_battery_fields() {
 /// It is gone; the assertions are not, because what they pin is the regulation
 /// rather than the function — and one of them is a recorded correction.
 #[test]
-fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
+fn battery_annex_xiii_points_hold_through_the_filter() {
     let passport = make_battery_passport();
     let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
         .expect("the battery schema version this fixture declares is registered");
     let data = serde_json::to_value(passport.product_group_data.as_ref().unwrap())
         .expect("product group data serialises");
 
-    let at = |audience: Audience| {
-        let classes = audience.disclosure_set();
+    let at = |classes| {
         filter_by_classes_in_scope(&data, &policy, classes, DocumentScope::ProductGroupData)
             .filtered_data
     };
@@ -571,7 +570,7 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     // (point 1(d)) and `criticalRawMaterials` (point 1(b), and Annex VI Part A
     // point 10 via point 1(a)) are on the public tier — this test asserted the
     // opposite until the annex was read against it.
-    let public = at(Audience::Public);
+    let public = at(DisclosureSet::PUBLIC);
     let public_obj = public.as_object().expect("filtered data is an object");
     assert!(public_obj.contains_key("productIdentifier"));
     assert!(public_obj.contains_key("dueDiligenceUrl"));
@@ -579,19 +578,20 @@ fn battery_annex_xiii_tiers_hold_through_the_audience_filter() {
     assert!(!public_obj.contains_key("disassemblyInstructionsUrl"));
 
     // Authority sees Restricted and Conformity fields. It does *not* see
-    // `Individual` ones — Annex XIII point 4 is legitimate-interest-only, which
-    // is why this is a lattice and not a ranking.
-    let authority = at(Audience::Authority);
+    // `Individual` ones — Annex XIII point 4 is for the battery's purchaser, which
+    // is why these are sets and not a ranking.
+    let authority =
+        at(ProductGroup::Battery.classes_for(&CredentialRole::MarketSurveillanceAuthority));
     let conf_obj = authority.as_object().unwrap();
     assert!(conf_obj.contains_key("disassemblyInstructionsUrl"));
     assert!(conf_obj.contains_key("dueDiligenceUrl"));
 }
 
-/// What the individual-battery tier of this schema version adds is served to a reader with a
-/// legitimate interest and to no other: not to the public, and, as Annex XIII point 4 has it,
-/// not to an authority.
+/// What this schema version adds on the individual battery is served to its purchaser and
+/// whoever acts for them, and to no other: not to the public, not to an authority, and not to a
+/// repairer or a recycler, whose interest Art. 77(2) puts in the model.
 #[test]
-fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
+fn the_state_and_usage_members_are_served_to_the_purchaser_only() {
     let passport = make_battery_passport();
     let policy = ProductGroupAccessPolicy::for_schema_version("battery", &passport.schema_version)
         .expect("the battery schema version this fixture declares is registered");
@@ -626,12 +626,11 @@ fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
         "the fixture, with the stationary set, is valid under its declared version: {verdict:?}"
     );
 
-    let at = |audience: Audience| {
-        let classes = audience.disclosure_set();
+    let at = |classes| {
         filter_by_classes_in_scope(&data, &policy, classes, DocumentScope::ProductGroupData)
             .filtered_data
     };
-    let interested = at(Audience::LegitimateInterest);
+    let interested = at(ProductGroup::Battery.classes_for(&CredentialRole::Purchaser));
     assert_eq!(
         interested["stateOfHealth"]["remainingCapacityAh"],
         serde_json::json!(88.5)
@@ -657,20 +656,122 @@ fn the_state_and_usage_members_are_served_to_a_legitimate_interest_only() {
         serde_json::json!(2)
     );
 
-    for audience in [Audience::Public, Audience::Authority] {
-        let view = at(audience);
+    for role in every_role() {
+        if matches!(
+            role,
+            CredentialRole::Purchaser | CredentialRole::PurchaserRepresentative
+        ) {
+            continue;
+        }
+        let view = at(ProductGroup::Battery.classes_for(&role));
         for key in [
             "stateOfHealth",
             "dynamicPerformance",
             "usageHistory",
             "expectedLifetime",
         ] {
-            assert!(
-                view.get(key).is_none(),
-                "{key} is withheld from {audience:?}"
-            );
+            assert!(view.get(key).is_none(), "{key} is withheld from {role:?}");
         }
     }
+}
+
+/// Everybody shows a credential and gets a view of the whole passport. Whom Art. 77(2) does not
+/// name gets exactly what everybody sees, credential or not, and `lintResult` is in no view.
+#[test]
+fn each_holder_of_a_credential_sees_their_part_of_a_battery_passport() {
+    use CredentialRole as Role;
+    let mut passport = make_battery_passport();
+    let Some(ProductGroupData::Battery(battery)) = &mut passport.product_group_data else {
+        panic!("a battery");
+    };
+    battery.test_report_results = Some("Report 42: pass".into());
+    passport.lint_result = passport.product_group_data.as_ref().map(run_lint_pack);
+    let public = redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
+
+    for role in every_role() {
+        let mut subject = make_subject(
+            "did:web:reader.example.com",
+            "Reader",
+            role.clone(),
+            vec!["battery".into()],
+        );
+        if role.is_for_named_passports() {
+            subject.passports = vec![passport.id];
+        }
+        let credential =
+            CredentialBuilder::new("did:web:issuer.example.com".into(), subject).build();
+        let VerificationResult::Valid { role: proven, .. } =
+            verify_credential_claims(&credential, Some("battery"), &[passport.id], Utc::now())
+        else {
+            panic!("{role:?}: the credential is valid");
+        };
+        let classes = passport.product_group.classes_for(&proven);
+        let view = redact_passport(&passport, classes).into_value();
+        let sees = |field: &str| view["productGroupData"].get(field).is_some();
+
+        let (model, tests, item) = match role {
+            Role::AuthorisedRepairer
+            | Role::Remanufacturer
+            | Role::PreparerForReuse
+            | Role::Recycler => (true, false, false),
+            Role::Purchaser | Role::PurchaserRepresentative => (false, false, true),
+            Role::MarketSurveillanceAuthority | Role::NotifiedBody => (true, true, false),
+            _ => {
+                assert_eq!(view, public, "{role:?}");
+                (false, false, false)
+            }
+        };
+        assert_eq!(sees("cathodeMaterial"), model, "{role:?}: point 2");
+        assert_eq!(sees("testReportResults"), tests, "{role:?}: point 3");
+        assert_eq!(sees("dynamicPerformance"), item, "{role:?}: point 4");
+        assert!(view.get("lintResult").is_none(), "{role:?}");
+    }
+}
+
+/// Two batteries of one model and one category, and somebody who bought the first. They read the
+/// data on the first and nothing but the public data of the second. When the first is corrected
+/// they read its new passport too.
+#[test]
+fn whoever_bought_one_battery_reads_nothing_more_of_the_next_one() {
+    let bought = make_battery_passport();
+    let next = Passport {
+        id: dpp_domain::PassportId::new(),
+        ..bought.clone()
+    };
+    let corrected = Passport {
+        id: dpp_domain::PassportId::new(),
+        supersedes_id: Some(bought.id),
+        ..bought.clone()
+    };
+    let mut subject = make_subject(
+        "did:web:rider.example.com",
+        "Rider",
+        CredentialRole::Purchaser,
+        vec!["battery".into()],
+    );
+    subject.passports = vec![bought.id];
+    let credential = CredentialBuilder::new("did:web:shop.example.com".into(), subject).build();
+
+    let view_of = |passport: &Passport| {
+        let ids: Vec<_> = [Some(passport.id), passport.supersedes_id]
+            .into_iter()
+            .flatten()
+            .collect();
+        let classes = match verify_credential_claims(&credential, Some("battery"), &ids, Utc::now())
+        {
+            VerificationResult::Valid { role, .. } => passport.product_group.classes_for(&role),
+            _ => DisclosureSet::PUBLIC,
+        };
+        redact_passport(passport, classes).into_value()
+    };
+    let individual =
+        |view: &serde_json::Value| view["productGroupData"].get("dynamicPerformance").is_some();
+    assert!(individual(&view_of(&bought)));
+    assert!(individual(&view_of(&corrected)));
+    assert_eq!(
+        view_of(&next),
+        redact_passport(&next, DisclosureSet::PUBLIC).into_value()
+    );
 }
 
 /// Every member of the two histograms, reached through the shared bin definition, carries its
@@ -709,12 +810,13 @@ fn expired_battery_credential_denied() {
         country: "DE".into(),
         product_groups: vec!["battery".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let mut credential =
         CredentialBuilder::new("did:web:battery-authority.eu".into(), subject).build();
     credential.valid_until = Utc::now() - chrono::Duration::hours(1);
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::Expired { .. }),
         "expired battery credential must be rejected"
@@ -730,11 +832,12 @@ fn textile_credential_out_of_scope_for_battery() {
         country: "FR".into(),
         product_groups: vec!["textile".into()],
         product_categories: vec![],
+        passports: vec![],
     };
     let credential =
         CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
 
-    let result = verify_credential_claims(&credential, Some("battery"), Utc::now());
+    let result = verify_credential_claims(&credential, Some("battery"), &[], Utc::now());
     assert!(
         matches!(result, VerificationResult::OutOfScope { .. }),
         "textile-scoped credential must not grant battery access"

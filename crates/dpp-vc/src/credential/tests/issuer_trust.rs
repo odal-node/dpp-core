@@ -22,13 +22,13 @@ fn authority_allowlisted_issuer_can_issue_authority_credential() {
     let cred = CredentialBuilder::new(issuer_did.into(), subject).build();
     let trusted = StaticTrustedIssuers::new(std::iter::empty::<&str>(), [issuer_did]);
 
-    let result = verify_credential_claims_with_trust(&cred, None, None, Utc::now(), &trusted);
+    let result = verify_credential_claims_with_trust(&cred, None, None, &[], Utc::now(), &trusted);
 
     assert!(
         matches!(
             result,
             VerificationResult::Valid {
-                audience: Audience::Authority,
+                role: CredentialRole::MarketSurveillanceAuthority,
                 ..
             }
         ),
