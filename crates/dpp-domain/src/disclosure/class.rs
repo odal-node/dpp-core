@@ -67,8 +67,9 @@ pub const PASSPORT_FIELD_DISCLOSURE: &[(&str, Disclosure)] = &[
     // public view and away from authorities, who do not see those fields either.
     ("personalData", Disclosure::Individual),
     // Advisory plausibility output, re-computable after publish and carrying
-    // free-text findings about our own data quality — operator- and
-    // auditor-facing, not consumer-facing.
+    // free-text findings about the operator's own data quality. `redact_passport`
+    // puts it in no view at all. The class is for a view signed before it did,
+    // which the filter must leave as it was signed.
     ("lintResult", Disclosure::Restricted),
     // The four proof fields. `Passport::redact` strips these unconditionally —
     // see `PASSPORT_PROOF_FIELDS` for why no class can be the whole answer. They

@@ -19,13 +19,13 @@ use std::collections::BTreeSet;
 use crate::disclosure::Audience;
 use crate::passport::{PASSPORT_PROOF_FIELDS, Passport, PassportView};
 
-use super::assessments::{drop_input_hashes, may_see_noted_field, retain_notes};
+use super::assessments::{LINT_RESULT, drop_input_hashes, may_see_noted_field, retain_notes};
 use super::policy::name_for_rules;
 use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 
 /// Return an audience-filtered JSON view of `passport`.
 ///
-/// Five rules, in order:
+/// Six rules, in order:
 ///
 /// 1. **Proofs never travel in a view.** Every key in
 ///    [`PASSPORT_PROOF_FIELDS`] is removed for every audience, without
@@ -51,9 +51,14 @@ use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_audience};
 ///    see.** `complianceResult.inputHash` covers the whole of
 ///    `productGroupData`, so it is in no view: with the rest of the data at
 ///    hand, a hidden value can be guessed and checked against it. A note about
-///    one field, in `complianceResult` or `lintResult`, goes where the field
+///    one field, in `complianceResult`, goes where the field
 ///    goes. A passport published before this rule keeps what its signature
 ///    covers.
+/// 6. **`lintResult` is in no view.** It is the operator's own note on how plausible
+///    their data looks, and no act makes it part of a passport. It may also be
+///    written again after publishing
+///    ([`RETENTION_MUTABLE_FIELDS`](crate::RETENTION_MUTABLE_FIELDS)), and a signed
+///    view that holds it would then no longer match the passport.
 ///
 /// # Why there is no `catalog` parameter
 ///
@@ -107,6 +112,9 @@ pub fn redact_passport(passport: &Passport, audience: Audience) -> PassportView 
         for proof in PASSPORT_PROOF_FIELDS {
             obj.remove(*proof);
         }
+
+        // Rule 6.
+        obj.remove(LINT_RESULT);
 
         // `product_group_data` is `Option` with no skip, so `None` serialises
         // as an explicit `null`. A view should not carry a key whose value is

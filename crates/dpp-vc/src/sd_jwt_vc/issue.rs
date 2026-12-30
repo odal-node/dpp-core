@@ -94,6 +94,7 @@ pub struct Issuance<'a> {
 ///
 /// - The passport's own signatures and its seal. A signature contains the text it signs, so one
 ///   that is disclosed shows every field in that text. The credential has a signature of its own.
+/// - `lintResult`, the operator's own note on how plausible the data looks. It is in no view either.
 /// - The hash over the product data in `complianceResult`, and each note about a field that not
 ///   everybody who sees the note may see: a reader could work a concealed value out from either.
 /// - The `inputHash` in a calculation's `receipt`, for the same reason. What a credential carries of

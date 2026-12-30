@@ -225,7 +225,7 @@ fn some_group_carries_an_sd_array_below_the_root() {
 }
 
 /// Decoys read back as nothing: every credential gives back the passport it was made from, all
-/// but its signatures, which no credential carries.
+/// but its signatures and the operator's lints, which no credential carries.
 #[test]
 fn a_credential_padded_to_its_schema_reads_back_to_the_passport() {
     let (store, path) = store();
@@ -234,6 +234,7 @@ fn a_credential_padded_to_its_schema_reads_back_to_the_passport() {
             let mut issued = issue_for(&store, &key, &version, carry);
             if let Some(members) = issued.passport.as_object_mut() {
                 members.retain(|name, _| !PASSPORT_PROOF_FIELDS.contains(&name.as_str()));
+                members.remove("lintResult");
             }
             let read = issued
                 .credential

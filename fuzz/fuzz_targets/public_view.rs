@@ -400,6 +400,7 @@ fn check_typed_view(document: Value, audience: Audience) {
         .find(|group| group.key == passport.product_group.catalog_key())
         .and_then(|group| group.schemas.get(&passport.schema_version));
     let view = redact_passport(&passport, audience).into_value();
+    assert!(view.get("lintResult").is_none(), "a view holds the lints");
     let shown = view.get("productGroupData").and_then(Value::as_object);
     let mut names = shown
         .into_iter()
