@@ -39,6 +39,7 @@ store"). Delete that file: it is a copy of your keys, under the passphrase it wa
 | `KeyStoreLocked` | Another handle has it open, here or in another process | Wait for the old process to end, then open it again. Nothing retries for you |
 | `KeyStoreTooNew` | A later release wrote it | Run that release or a later one. The file is unchanged |
 | A store that "predates" a protection | An earlier release wrote it, and `open` does not accept it | `KeyStore::open_and_migrate`, which upgrades it in place |
+| `KeyStoreTooOld` | It does not name Argon2id as its key derivation: it is from before 0.1.0, or the file was changed. Its keys are encrypted under a bare SHA-256 of the passphrase, which is fast to guess, so it is no longer read | If it is that old, open it once with `dpp-crypto` 0.26, through `KeyStore::open_and_migrate`, and it opens here. If it is not, restore the back-up |
 | "key store integrity check failed" | The passphrase is wrong, **or** the file was changed. The two cannot be told apart, although the text speaks of tampering | Try the right passphrase, then the back-up |
 
 An application opens its store like this:

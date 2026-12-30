@@ -7,7 +7,7 @@ use aes_gcm::{
     aead::{Aead, KeyInit, consts::U12},
 };
 use ed25519_dalek::SigningKey;
-use rand::Rng;
+use rand::RngExt;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 
@@ -66,16 +66,14 @@ fn migration_refuses_a_public_key_that_does_not_match_its_private_key() {
     // public half: migration reads it, and must refuse it before re-tagging.
     let path = temp_path("mismatch");
     let passphrase = PASSPHRASE.as_str();
-    let mut salt = [0u8; 16];
-    crate::os_rng().fill_bytes(&mut salt);
+    let salt: [u8; 16] = crate::os_rng().random();
     let cipher = Aes256Gcm::new(
         &super::super::crypto::derive_aes_key_argon2(passphrase, &salt).expect("derive aes key"),
     );
 
     let signing_key = SigningKey::generate(&mut crate::os_rng());
     let other = SigningKey::generate(&mut crate::os_rng()).verifying_key();
-    let mut nonce_bytes = [0u8; 12];
-    crate::os_rng().fill_bytes(&mut nonce_bytes);
+    let nonce_bytes: [u8; 12] = crate::os_rng().random();
     let nonce = <&Nonce<U12>>::from(&nonce_bytes);
     let mut raw = signing_key.to_bytes();
     let encrypted = cipher.encrypt(nonce, raw.as_ref()).expect("encrypt");
@@ -124,8 +122,7 @@ fn a_store_with_unbound_records_is_refused_then_upgraded() {
     let path = temp_path("unbound");
     let passphrase = PASSPHRASE.as_str();
 
-    let mut salt = [0u8; 16];
-    crate::os_rng().fill_bytes(&mut salt);
+    let salt: [u8; 16] = crate::os_rng().random();
     let cipher_key =
         super::super::crypto::derive_aes_key_argon2(passphrase, &salt).expect("derive aes key");
     let cipher = Aes256Gcm::new(&cipher_key);
@@ -134,8 +131,7 @@ fn a_store_with_unbound_records_is_refused_then_upgraded() {
     let verifying_key = signing_key.verifying_key();
     let fingerprint = hex::encode(Sha256::digest(verifying_key.as_bytes()));
 
-    let mut nonce_bytes = [0u8; 12];
-    crate::os_rng().fill_bytes(&mut nonce_bytes);
+    let nonce_bytes: [u8; 12] = crate::os_rng().random();
     let nonce = <&Nonce<U12>>::from(&nonce_bytes);
     let mut raw = signing_key.to_bytes();
     // No associated data — this is what V3 wrote.
@@ -182,6 +178,18 @@ fn a_store_with_unbound_records_is_refused_then_upgraded() {
         upgraded.load_key("iss").expect("load").fingerprint,
         fingerprint,
         "the key survives the upgrade unchanged"
+    );
+
+    // The lock was held through the upgrade and the re-open, and the handle that came
+    // back still holds it: a second handle is refused.
+    let Err(second) = KeyStore::open(&path, passphrase) else {
+        panic!("a second handle opened a store that an upgraded handle holds");
+    };
+    assert!(
+        second
+            .downcast_ref::<super::super::KeyStoreLocked>()
+            .is_some(),
+        "{second:#}"
     );
     drop(upgraded);
     KeyStore::open(&path, passphrase).expect("opens strictly once upgraded");

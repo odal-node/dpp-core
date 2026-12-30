@@ -13,7 +13,8 @@
 //! - `error`: [`PrivateJwkError`], why a JWK was refused as a private key,
 //!   [`KeyStoreLocked`], why a store was refused because it is open elsewhere,
 //!   [`KeyStoreMissing`], why an open found no store, [`KeyStoreTooNew`], why a store
-//!   written by a later release was refused,
+//!   written by a later release was refused, [`KeyStoreTooOld`], why one from before
+//!   Argon2id was,
 //!   [`KeyRemoved`], why an entry refused to sign because its key was replaced, and
 //!   [`KeyStoreClosed`], why one refused because its store was dropped.
 //! - `revocation`: the cells through which a revocation, a replacement and the drop of a file
@@ -43,7 +44,8 @@
 //!
 //! Neither door opens a file of a later format than this build writes. It is refused with
 //! [`KeyStoreTooNew`] and left as it is, so a host that goes back to an earlier release
-//! learns that, and loses nothing.
+//! learns that, and loses nothing. Nor does either open one from before Argon2id: that is
+//! [`KeyStoreTooOld`], and the error says how to upgrade it.
 //!
 //! ## One handle per file
 //!
@@ -75,7 +77,7 @@ pub use entry::KeyEntry;
 pub(crate) use entry::SigningMaterial;
 pub use error::{
     KeyRemoved, KeyRevoked, KeyStoreClosed, KeyStoreLocked, KeyStoreMissing, KeyStoreTooNew,
-    PrivateJwkError, SignError,
+    KeyStoreTooOld, PrivateJwkError, SignError,
 };
 #[cfg(any(test, feature = "test-utils"))]
 pub use memory::MemoryKeyStore;

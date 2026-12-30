@@ -134,7 +134,7 @@ and `KeyStore::open_and_migrate` **read a store that exists, and refuse a path w
 file** with `KeyStoreMissing`, so a mistyped path or a volume that is not mounted fails
 at the open, and does not become a new, empty store the next `generate_key` fills. A file
 that a later release wrote in a newer format is refused with `KeyStoreTooNew` and left as
-it is. Choose
+it is, and so is one from before 0.1.0, with `KeyStoreTooOld`. Choose
 the path deliberately and keep it outside the source tree. The directory has to exist.
 On Unix the file is written readable by its owner alone (`0600`).
 
