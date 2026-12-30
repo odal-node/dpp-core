@@ -376,6 +376,10 @@ jobs:
         run: |
           bash scripts/vocabulary-check.sh
           bash scripts/vocabulary-check.test.sh
+      - name: No key, token or passphrase is written into a file
+        run: |
+          bash scripts/no-written-secrets.sh
+          bash scripts/no-written-secrets.test.sh
 
   check-tree:
     name: Pre-commit hook self-test

@@ -14,6 +14,7 @@ use zeroize::Zeroize;
 use super::super::crypto::derive_aes_key_sha256;
 use super::super::store::{KeyRecord, KeyRecordMap, KeyStore, default_algorithm};
 use super::common::*;
+use crate::test_support::PASSPHRASE;
 
 #[test]
 fn generate_then_load_roundtrip() {
@@ -26,7 +27,7 @@ fn generate_then_load_roundtrip() {
 
 #[test]
 fn stored_bytes_differ_from_plaintext() {
-    let (store, path) = temp_store_at("enc", "test-passphrase");
+    let (store, path) = temp_store_at("enc");
     let key = store.generate_key("issuer-enc").expect("generate");
 
     let raw_file = std::fs::read_to_string(&path).expect("read file");
@@ -39,7 +40,7 @@ fn stored_bytes_differ_from_plaintext() {
 
 #[test]
 fn store_file_contains_argon2id_kdf_marker() {
-    let (store, path) = temp_store_at("kdf", "test-passphrase");
+    let (store, path) = temp_store_at("kdf");
     store.generate_key("issuer-kdf").expect("generate");
 
     let raw_file = std::fs::read_to_string(&path).expect("read file");
@@ -55,12 +56,12 @@ fn store_file_contains_argon2id_kdf_marker() {
 
 #[test]
 fn reopen_store_from_disk_with_argon2id() {
-    let (store, path) = temp_store_at("reopen", "my-passphrase");
+    let (store, path) = temp_store_at("reopen");
     let generated = store.generate_key("issuer-reopen").expect("generate");
     drop(store);
 
     // Re-open from disk.
-    let store2 = KeyStore::open(&path, "my-passphrase").expect("reopen");
+    let store2 = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     let loaded = store2.load_key("issuer-reopen").expect("load");
     assert_eq!(generated.fingerprint, loaded.fingerprint);
 }
@@ -71,7 +72,7 @@ fn legacy_sha256_store_can_be_opened_and_migrated() {
     let path = temp_path("legacy");
 
     // Create a legacy-format store by directly writing the old format.
-    let passphrase = "legacy-pass";
+    let passphrase = PASSPHRASE.as_str();
     let legacy_key = derive_aes_key_sha256(passphrase);
     let cipher = Aes256Gcm::new(&legacy_key);
 
@@ -158,7 +159,7 @@ fn malformed_nonce_returns_error_not_panic() {
     // Reached through the migration door, since a raw-map store is legacy by
     // definition. Migration itself fails on the malformed record, so the check
     // is on the permissive open that precedes it.
-    let store = KeyStore::open_permissively(&path, "any-pass").expect("open legacy store");
+    let store = KeyStore::open_permissively(&path, &PASSPHRASE).expect("open legacy store");
     assert!(
         store.load_key("bad-key").is_err(),
         "malformed nonce must return Err, not panic"
@@ -186,7 +187,7 @@ fn a_legacy_store_keeps_its_keys_in_either_shape() {
     ] {
         let path = temp_path(&format!("legacy-{shape}"));
         std::fs::write(&path, content.to_string()).expect("write");
-        let store = KeyStore::open_permissively(&path, "any-pass").expect("open");
+        let store = KeyStore::open_permissively(&path, &PASSPHRASE).expect("open");
         assert!(store.has_key("old-key"), "{shape}");
     }
 }

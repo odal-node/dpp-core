@@ -57,7 +57,7 @@ pub(crate) fn sample_payload() -> RegistrationPayload {
         schema_version: "1.1.0".into(),
         digital_link_url: "https://id.ecotextile.de/01/09506000134352/21/ABC123".into(),
         published_at: Utc::now(),
-        jws_signature: Some("eyJhbGciOiJFZERTQSJ9...".into()),
+        jws_signature: Some("a signature".into()),
         commodity_code: Some("85076000".into()),
         backup_url: Some("https://backup.example.com/dpp/abc.json".into()),
         service_provider: Some(ServiceProviderRef::named("Example Backup GmbH")),

@@ -477,7 +477,8 @@ fn public_only_groups_are_documented() {
 fn key_store() -> (KeyStore, std::path::PathBuf) {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("audience-canaries-{}.json", uuid::Uuid::now_v7()));
-    let store = KeyStore::create(&path, "test-password").expect("create issuer key store");
+    let store = KeyStore::create(&path, &uuid::Uuid::now_v7().to_string())
+        .expect("create issuer key store");
     store.generate_key(KEY_ID).expect("generate issuer key");
     (store, path)
 }

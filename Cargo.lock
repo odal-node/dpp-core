@@ -716,6 +716,7 @@ dependencies = [
  "flate2",
  "serde_json",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]

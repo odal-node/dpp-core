@@ -153,13 +153,14 @@ fn produce(scenario: &Scenario) -> Value {
                 "test-did-suite-input-{}.json",
                 uuid::Uuid::now_v7()
             ));
-            let store = KeyStore::create(&path, "test-pass").expect("open the keystore");
+            let store = KeyStore::create(&path, &uuid::Uuid::now_v7().to_string())
+                .expect("open the keystore");
             (store, path)
         }
         Start::RevokedCurrent { with_archived_key } => {
             let path =
                 legacy_store::with_revoked_current("did-suite-input", KEY_ID, with_archived_key);
-            let store = KeyStore::open_and_migrate(&path, legacy_store::PASSPHRASE)
+            let store = KeyStore::open_and_migrate(&path, &legacy_store::PASSPHRASE)
                 .expect("open and seal the keystore");
             (store, path)
         }

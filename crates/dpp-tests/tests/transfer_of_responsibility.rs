@@ -30,7 +30,7 @@ fn make_transfer(
         from_operator: from.clone(),
         to_operator: to.clone(),
         reason,
-        from_signature: Some("eyJhbGciOiJFZERTQSJ9.from-sig".into()),
+        from_signature: Some("the outgoing operator's signature".into()),
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
         effective_at: None,
@@ -43,7 +43,7 @@ fn make_transfer(
 }
 
 fn complete_transfer(record: &mut TransferRecord) {
-    record.node_acceptance_attestation = Some("eyJhbGciOiJFZERTQSJ9.to-sig".into());
+    record.node_acceptance_attestation = Some("an acceptance marker".into());
     record.completed_at = Some(Utc::now());
 }
 
@@ -91,7 +91,7 @@ fn full_transfer_lifecycle_manufacturer_to_remanufacturer_to_distributor() {
 
     // Step 3: Complete transfer (a host attests that the incoming operator accepted)
     let last = chain
-        .complete_pending("eyJhbGciOiJFZERTQSJ9.to-sig".into())
+        .complete_pending("an acceptance marker".into())
         .unwrap();
     assert_eq!(last.status(), TransferStatus::Completed);
 
