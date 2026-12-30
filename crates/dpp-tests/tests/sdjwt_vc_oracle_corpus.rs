@@ -595,9 +595,13 @@ fn the_verify_check_fails_on_a_mismatch() {
     // A bound credential, presented for one challenge: read under it, and refused
     // under another, or when it carries none.
     let bound = issue_for(&issuer, &passport, &policy, &vct, true);
+    let (nonce, another) = (
+        uuid::Uuid::now_v7().to_string(),
+        uuid::Uuid::now_v7().to_string(),
+    );
     let binding = KeyBinding {
         audience: AUDIENCE.to_owned(),
-        nonce: "nonce-case".to_owned(),
+        nonce: nonce.clone(),
         issued_at: ISSUED_AT + 60,
     };
     let bound_token = bound
@@ -612,9 +616,9 @@ fn the_verify_check_fails_on_a_mismatch() {
         }
         json!({ "publicKey": issuer.public_key_b64, "now": ISSUED_AT + 60, "cases": [case] })
     };
-    assert!(disagreements(&bound_file("accept", Some(challenge("nonce-case")))).is_empty());
+    assert!(disagreements(&bound_file("accept", Some(challenge(&nonce)))).is_empty());
     assert_eq!(
-        disagreements(&bound_file("accept", Some(challenge("another nonce")))).len(),
+        disagreements(&bound_file("accept", Some(challenge(&another)))).len(),
         1,
         "a bound credential read under the wrong challenge must be reported"
     );

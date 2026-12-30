@@ -1,6 +1,8 @@
 //! Key Binding for SD-JWT VCs: a Holder key named at issuance, and a policy at
 //! verification.
 
+use std::sync::LazyLock;
+
 use serde_json::{Map, Value, json};
 
 use dpp_crypto::jws::KeyAlgorithm;
@@ -16,7 +18,8 @@ use super::common::*;
 use crate::test_support::{memory_key, temp_store};
 
 const AUDIENCE: &str = "https://verifier.example";
-const NONCE: &str = "n-0S6_WzA2Mj";
+/// The Verifier's challenge, new at each run.
+static NONCE: LazyLock<String> = LazyLock::new(|| uuid::Uuid::now_v7().to_string());
 
 fn vct() -> String {
     vct_for(ProductGroup::Battery, SCHEMA_VERSION)
@@ -59,7 +62,7 @@ fn binding(nonce: &str) -> KeyBinding {
 fn key_binding_policy() -> KeyBindingPolicy {
     KeyBindingPolicy {
         audience: AUDIENCE.to_owned(),
-        nonce: NONCE.to_owned(),
+        nonce: NONCE.clone(),
         now: ISSUED_AT + 60,
         max_age: 300,
         leeway: 5,
@@ -123,7 +126,7 @@ fn a_bound_presentation_verifies_under_the_policy_and_reads_to_what_was_chosen()
     let reveal = digests(&credential, &["cathodeMaterial"]);
     let reveal: Vec<&str> = reveal.iter().map(String::as_str).collect();
     let presentation = credential
-        .present_with_key_binding(&reveal, &binding(NONCE), &holder)
+        .present_with_key_binding(&reveal, &binding(&NONCE), &holder)
         .expect("the Holder binds its presentation")
         .serialise();
 
@@ -148,7 +151,7 @@ fn a_reader_that_asks_for_no_key_binding_refuses_a_token_that_carries_one() {
     let store = temp_store("sd-jwt-vc-kb", KEY_ID);
     let holder = holder();
     let presentation = bound(&store, &holder)
-        .present_with_key_binding(&[], &binding(NONCE), &holder)
+        .present_with_key_binding(&[], &binding(&NONCE), &holder)
         .unwrap()
         .serialise();
 
@@ -184,7 +187,7 @@ fn a_policy_refuses_a_credential_that_names_no_holder_key() {
     // A valid Key Binding JWT, from a bound presentation, attached to a credential
     // that names no key: there is nothing to check its signature against.
     let bound_token = bound(&store, &holder)
-        .present_with_key_binding(&[], &binding(NONCE), &holder)
+        .present_with_key_binding(&[], &binding(&NONCE), &holder)
         .unwrap()
         .serialise();
     let kb_jwt = bound_token.rsplit('~').next().unwrap();
@@ -204,7 +207,7 @@ fn a_key_binding_jwt_for_another_transaction_is_refused() {
     let store = temp_store("sd-jwt-vc-kb", KEY_ID);
     let holder = holder();
     let replayed = bound(&store, &holder)
-        .present_with_key_binding(&[], &binding("an earlier nonce"), &holder)
+        .present_with_key_binding(&[], &binding(&uuid::Uuid::now_v7().to_string()), &holder)
         .unwrap()
         .serialise();
 

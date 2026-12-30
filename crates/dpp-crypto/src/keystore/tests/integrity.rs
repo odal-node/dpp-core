@@ -77,7 +77,7 @@ fn reopen_with_hmac_succeeds() {
 /// HMAC digests, falsely rejecting a valid store as tampered after restart.
 #[test]
 fn hmac_is_stable_across_map_insertion_order() {
-    let integrity_key = [42u8; 32];
+    let integrity_key: [u8; 32] = rand::random();
 
     let make_record = |n: u8| KeyRecord {
         encrypted_signing_key: vec![n; 48],

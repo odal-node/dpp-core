@@ -42,7 +42,8 @@ impl TestKey {
 
 /// One record: `key`'s private half encrypted under [`PASSPHRASE`], its public half
 /// and fingerprint in plaintext beside it, and `revoked` as given.
-fn record(key: &TestKey, revoked: bool, nonce: [u8; 12]) -> Value {
+fn record(key: &TestKey, revoked: bool) -> Value {
+    let nonce: [u8; 12] = rand::random();
     let digest = Sha256::digest(PASSPHRASE.as_bytes());
     let cipher_key = Key::<Aes256Gcm>::try_from(digest.as_slice()).expect("a 32-byte key");
     let cipher = Aes256Gcm::new(&cipher_key);
@@ -66,14 +67,11 @@ fn record(key: &TestKey, revoked: bool, nonce: [u8; 12]) -> Value {
 /// `KeyStore::open_and_migrate` and [`PASSPHRASE`].
 pub fn with_revoked_current(label: &str, key_id: &str, with_archived: bool) -> PathBuf {
     let mut records = Map::new();
-    records.insert(
-        key_id.to_owned(),
-        record(&TestKey::generate(), true, [1; 12]),
-    );
+    records.insert(key_id.to_owned(), record(&TestKey::generate(), true));
     if with_archived {
         records.insert(
             format!("{key_id}#archived-0"),
-            record(&TestKey::generate(), false, [2; 12]),
+            record(&TestKey::generate(), false),
         );
     }
 
