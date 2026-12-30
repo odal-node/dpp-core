@@ -882,6 +882,7 @@ version = "0.26.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
+ "argon2",
  "async-trait",
  "base64",
  "bs58",

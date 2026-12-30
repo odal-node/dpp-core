@@ -13,6 +13,15 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ## [Unreleased]
 
+### Breaking
+
+- **A key store from before 0.1.0 is no longer read.** Its private keys are encrypted under a bare SHA-256 of
+  the passphrase, with no salt and no cost, so whoever had a copy of the file could try passphrases at full
+  speed. `KeyStore::open_and_migrate` read one in order to upgrade it. Both doors now refuse a file that does
+  not name Argon2id, say so and leave it as it is, and `UpgradeNeeded::LegacyKdf` is gone. Every store written
+  since 0.1.0 opens or upgrades as before. **Migration:** open such a store once with `dpp-crypto` 0.26, through
+  `KeyStore::open_and_migrate`, before you take this release. (#988)
+
 ## [0.26.0] - 2026-12-29
 
 ### Breaking

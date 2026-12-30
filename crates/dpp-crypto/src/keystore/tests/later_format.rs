@@ -98,6 +98,6 @@ fn a_key_called_version_is_not_a_version() {
         error.downcast_ref::<KeyStoreTooNew>().is_none(),
         "{error:#}"
     );
-    assert!(error.to_string().contains("legacy"), "{error:#}");
+    assert!(error.to_string().contains("Argon2id"), "{error:#}");
     let _ = std::fs::remove_file(&path);
 }
