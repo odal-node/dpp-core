@@ -142,6 +142,10 @@ fn a_data_carrier_link_that_names_something_else_is_refused() {
         (Item, "https://id.example/01/09506000134352/21/"),
         (Item, "https://id.example/01/04012345000009/21/A1"),
         (Item, "https://id.example/passport/A1"),
+        (Item, "not-a-url/01/09506000134352/21/A1"),
+        (Item, "ftp://id.example/01/09506000134352/21/A1"),
+        (Item, "https:///01/09506000134352/21/A1"),
+        (Item, "https://01/09506000134352/21/A1"),
     ] {
         let mut passport = published();
         passport.granularity = Some(level);

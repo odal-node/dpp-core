@@ -206,7 +206,7 @@ fn check_carrier_link(
         {
             Err(PassportHeaderError::Contradiction {
                 member: "uniqueProductIdentifier",
-                reason: "`qrCodeUrl` does not name the passport's GTIN at the level of the header",
+                reason: "`qrCodeUrl` is no web address that names the passport's GTIN at the level of the header",
             })
         }
         _ => Ok(()),
