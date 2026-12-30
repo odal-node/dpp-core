@@ -22,6 +22,7 @@ jobs:
   verify:
     name: The tag names the published release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Full history: the check asks whether the tagged commit is on main, and a
       # shallow checkout holds no main to ask.
