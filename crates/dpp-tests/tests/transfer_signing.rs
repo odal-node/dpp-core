@@ -2,7 +2,7 @@
 
 use chrono::{Duration, Utc};
 use dpp_crypto::jws::PublicKey;
-use dpp_crypto::keystore::KeyEntry;
+use dpp_crypto::keystore::{KeyBackend, KeyEntry, MemoryKeyStore};
 use dpp_domain::{OperatorRole, PassportId, TransferEvidenceRef, TransferReason, TransferRecord};
 use serde_json::json;
 use uuid::Uuid;
@@ -48,14 +48,9 @@ fn legacy_transfer_record_signature_still_verifies_byte_for_byte() {
 }
 
 fn signing_key() -> KeyEntry {
-    KeyEntry::from_private_jwk(&json!({
-        "alg": "EdDSA",
-        "crv": "Ed25519",
-        "d": "cbxP1TvbhLteRSspEvwxEuFKRDHWpGmPla8ePI0cmv8",
-        "kty": "OKP",
-        "x": "NvUhsjZe7Mdv8Esoc60o3ma1U5j2tFUTDsOQd39xMnI"
-    }))
-    .expect("transfer signing test key")
+    MemoryKeyStore::new()
+        .generate_key("transfer-signing-test")
+        .expect("generate a transfer signing key")
 }
 
 fn extended_record() -> TransferRecord {

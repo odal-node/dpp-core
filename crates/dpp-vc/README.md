@@ -339,12 +339,8 @@ assert!(hidden["credentialSubject"].get("name").is_none());
 # }
 #
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-#     let key = KeyEntry::from_private_jwk(&json!({
-#         "kty": "OKP",
-#         "crv": "Ed25519",
-#         "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
-#         "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
-#     }))?;
+#     use dpp_crypto::keystore::{KeyBackend, MemoryKeyStore};
+#     let key = MemoryKeyStore::new().generate_key("issuer")?;
 #     demo(&key, &key, 1_800_000_000)
 # }
 ```

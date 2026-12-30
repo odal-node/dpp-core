@@ -6,10 +6,11 @@ use serde_json::{Value, json};
 
 use super::common::*;
 use crate::keystore::{KeyStore, KeyStoreTooNew};
+use crate::test_support::{PASSPHRASE, new_passphrase};
 
 /// A store with one key, closed, as the JSON of its file.
 fn closed_store(label: &str) -> (Value, std::path::PathBuf) {
-    let (store, path) = temp_store_at(label, "later-format");
+    let (store, path) = temp_store_at(label);
     store.generate_key("issuer").expect("a key");
     drop(store);
     let file = serde_json::from_slice(&std::fs::read(&path).expect("the file")).expect("JSON");
@@ -70,8 +71,8 @@ fn a_file_of_a_later_format_is_refused_by_both_doors_and_left_as_it_is() {
         let bytes = file.into_bytes();
         std::fs::write(&path, &bytes).expect("write the file");
         // The passphrase does not matter: the format is asked first.
-        for passphrase in ["later-format", "another"] {
-            for error in both_doors(&path, passphrase) {
+        for passphrase in [PASSPHRASE.clone(), new_passphrase()] {
+            for error in both_doors(&path, &passphrase) {
                 let refusal = error
                     .downcast_ref::<KeyStoreTooNew>()
                     .unwrap_or_else(|| panic!("refused as something else: {error:#}"));
@@ -90,7 +91,7 @@ fn a_key_called_version_is_not_a_version() {
     let (current, path) = closed_store("key-called-version");
     let bare = json!({ "version": current["keys"]["issuer"] });
     std::fs::write(&path, bare.to_string()).expect("write the file");
-    let error = KeyStore::open(&path, "later-format")
+    let error = KeyStore::open(&path, &PASSPHRASE)
         .map(drop)
         .expect_err("a file of the oldest format");
     assert!(

@@ -27,7 +27,7 @@ pub(super) fn sample_textile_data() -> serde_json::Value {
         ],
         "disassemblyInstructions": "Remove buttons, separate layers by colour",
         "sparePartsAvailable": true,
-        "jwsSignature": "eyJhbGciOiJFZERTQSJ9...",
+        "jwsSignature": "a signature",
         "complianceReport": { "status": "compliant", "auditor": "TUV" }
     })
 }
@@ -173,7 +173,7 @@ fn passport_policy_public_redacts_jws() {
         "id": "abc-123",
         "productName": "Widget",
         "status": "active",
-        "jwsSignature": "eyJhbGciOiJFZERTQSJ9...",
+        "jwsSignature": "a signature",
         "batchId": "BATCH-42"
     });
     let decision = filter_by_audience(&data, &policy, Audience::Public);

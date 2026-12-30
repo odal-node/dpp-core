@@ -13,6 +13,7 @@
 //! is written and are not kept, so no key material is committed.
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use aes_gcm::aead::{Aead, KeyInit, consts::U12};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
@@ -20,8 +21,8 @@ use ed25519_dalek::SigningKey;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-/// The passphrase every store here is written under.
-pub const PASSPHRASE: &str = "test-pass";
+/// The passphrase every store here is written under, new at each run.
+pub static PASSPHRASE: LazyLock<String> = LazyLock::new(|| uuid::Uuid::now_v7().to_string());
 
 /// An Ed25519 key pair made for one store and thrown away with it.
 struct TestKey {

@@ -56,7 +56,7 @@ fn sample_textile_payload() -> serde_json::Value {
         "sparePartsAvailable": true,
 
         // ── Conformity fields (market surveillance) ──
-        "jwsSignature": "eyJhbGciOiJFZERTQSJ9.payload.signature",
+        "jwsSignature": "a signature",
         "complianceReport": {
             "status": "compliant",
             "auditor": "TÜV SÜD",

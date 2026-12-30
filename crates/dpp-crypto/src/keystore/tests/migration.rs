@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use super::super::crypto::compute_envelope_hmac;
 use super::super::store::{KeyRecord, KeyRecordMap, KeyStore, default_algorithm};
 use super::common::*;
+use crate::test_support::PASSPHRASE;
 
 /// Strip a field from a store file, producing an older shape on disk.
 fn strip_field(path: &PathBuf, field: &str) {
@@ -37,18 +38,18 @@ fn strip_field(path: &PathBuf, field: &str) {
 /// migration door must not be a way to authenticate what was changed.
 #[test]
 fn a_current_store_with_no_integrity_tag_is_refused_by_both_doors() {
-    let (store, path) = temp_store_at("nohmac", "pw");
+    let (store, path) = temp_store_at("nohmac");
     store.generate_key("iss").expect("generate");
     drop(store);
 
     strip_field(&path, "hmac");
 
-    let Err(refused) = KeyStore::open(&path, "pw") else {
+    let Err(refused) = KeyStore::open(&path, &PASSPHRASE) else {
         panic!("a store with no integrity tag must not open");
     };
     assert!(refused.to_string().contains("integrity tag"), "{refused}");
 
-    let Err(refused) = KeyStore::open_and_migrate(&path, "pw") else {
+    let Err(refused) = KeyStore::open_and_migrate(&path, &PASSPHRASE) else {
         panic!("migration must not authenticate a store with no integrity tag");
     };
     assert!(refused.to_string().contains("integrity tag"), "{refused}");
@@ -64,7 +65,7 @@ fn migration_refuses_a_public_key_that_does_not_match_its_private_key() {
     // An unbound store with a valid tag over records that carry another key's
     // public half: migration reads it, and must refuse it before re-tagging.
     let path = temp_path("mismatch");
-    let passphrase = "pw";
+    let passphrase = PASSPHRASE.as_str();
     let mut salt = [0u8; 16];
     crate::os_rng().fill_bytes(&mut salt);
     let cipher = Aes256Gcm::new(
@@ -121,7 +122,7 @@ fn migration_refuses_a_public_key_that_does_not_match_its_private_key() {
 #[test]
 fn a_store_with_unbound_records_is_refused_then_upgraded() {
     let path = temp_path("unbound");
-    let passphrase = "pw";
+    let passphrase = PASSPHRASE.as_str();
 
     let mut salt = [0u8; 16];
     crate::os_rng().fill_bytes(&mut salt);
@@ -199,7 +200,7 @@ fn a_store_with_unbound_records_is_refused_then_upgraded() {
 /// only works in aggregate fails differently from one that works per record.
 #[test]
 fn a_record_ciphertext_cannot_be_moved_onto_another_identity() {
-    let (store, path) = temp_store_at("graft", "pw");
+    let (store, path) = temp_store_at("graft");
     store.generate_key("alice").expect("generate alice");
     store.generate_key("bob").expect("generate bob");
     drop(store);
@@ -220,7 +221,7 @@ fn a_record_ciphertext_cannot_be_moved_onto_another_identity() {
     let keys: KeyRecordMap = serde_json::from_value(envelope["keys"].clone()).expect("keys parse");
     let salt_b64 = envelope["salt"].as_str().expect("salt").to_owned();
     let integrity_key = super::super::crypto::derive_integrity_key(
-        "pw",
+        &PASSPHRASE,
         &base64::Engine::decode(
             &base64::engine::general_purpose::STANDARD,
             salt_b64.as_str(),
@@ -233,7 +234,7 @@ fn a_record_ciphertext_cannot_be_moved_onto_another_identity() {
     );
     std::fs::write(&path, serde_json::to_vec(&envelope).expect("serialize")).expect("write");
 
-    let store = KeyStore::open(&path, "pw").expect("envelope is internally consistent");
+    let store = KeyStore::open(&path, &PASSPHRASE).expect("envelope is internally consistent");
     assert!(
         store.load_key("bob").is_err(),
         "a ciphertext bound to another fingerprint must not decrypt"

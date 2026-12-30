@@ -65,7 +65,8 @@ fn credential_with_status_at_index(index: &str) -> dpp_vc::DppAccessCredential {
 
 fn temp_key_store() -> dpp_crypto::keystore::KeyStore {
     let path = std::env::temp_dir().join(format!("adv-test-{}.json", Uuid::now_v7()));
-    let store = dpp_crypto::keystore::KeyStore::create(path, "test").expect("open store");
+    let store = dpp_crypto::keystore::KeyStore::create(path, &uuid::Uuid::now_v7().to_string())
+        .expect("open store");
     store.generate_key("key").expect("generate key");
     store
 }
@@ -344,7 +345,7 @@ fn nested_confidential_field_cannot_bypass_via_nesting() {
         "countryOfOrigin": "DE",
         "productGroupData": {
             "careInstructions": "cold wash",
-            "jwsSignature": "eyJhbGciOiJFZERTQSJ9.nested-leak-attempt",
+            "jwsSignature": "a signature",
         }
     });
 

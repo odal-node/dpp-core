@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use super::super::crypto::compute_envelope_hmac;
 use super::super::store::{KeyRecord, KeyRecordMap, KeyStore, default_algorithm};
 use super::common::*;
+use crate::test_support::PASSPHRASE;
 
 #[test]
 fn store_file_contains_hmac() {
-    let (store, path) = temp_store_at("hmac", "hmac-test");
+    let (store, path) = temp_store_at("hmac");
     store.generate_key("issuer-hmac").expect("generate");
 
     let raw = std::fs::read_to_string(&path).expect("read file");
@@ -25,7 +26,7 @@ fn store_file_contains_hmac() {
 
 #[test]
 fn tampered_store_file_rejected_on_open() {
-    let (store, path) = temp_store_at("tamper", "tamper-test");
+    let (store, path) = temp_store_at("tamper");
     store.generate_key("issuer-tamper").expect("generate");
     drop(store);
 
@@ -43,7 +44,7 @@ fn tampered_store_file_rejected_on_open() {
     std::fs::write(&path, &raw).expect("write tampered file");
 
     // Re-opening should fail due to HMAC mismatch.
-    let result = KeyStore::open(&path, "tamper-test");
+    let result = KeyStore::open(&path, &PASSPHRASE);
     assert!(
         result.is_err(),
         "tampered store should fail integrity check"
@@ -60,12 +61,12 @@ fn tampered_store_file_rejected_on_open() {
 
 #[test]
 fn reopen_with_hmac_succeeds() {
-    let (store, path) = temp_store_at("hmac-ok", "hmac-ok");
+    let (store, path) = temp_store_at("hmac-ok");
     store.generate_key("issuer-ok").expect("generate");
     drop(store);
 
     // Re-open — should pass HMAC verification.
-    let store2 = KeyStore::open(&path, "hmac-ok").expect("reopen");
+    let store2 = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     let loaded = store2.load_key("issuer-ok").expect("load");
     assert!(!loaded.fingerprint.is_empty());
 }

@@ -17,7 +17,10 @@ fn main() {
     // way out.
     let path = std::env::temp_dir().join(format!("odal-example-{}.json", std::process::id()));
 
-    let store = KeyStore::create(&path, "correct-horse-battery-staple").expect("create keystore");
+    // A deployment reads its passphrase from wherever it keeps secrets, and never from its
+    // source. This store lives for one run, so it gets a new one.
+    let passphrase = uuid::Uuid::now_v7().to_string();
+    let store = KeyStore::create(&path, &passphrase).expect("create keystore");
     store.generate_key("issuer").expect("generate key");
 
     println!("=== Keystore ===\n");

@@ -7,8 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::keystore::KeyStore;
-
-const PASSPHRASE: &str = "test-passphrase";
+use crate::test_support::PASSPHRASE;
 
 /// A new directory for one test's store, so its temp file is its own.
 fn store_dir(label: &str) -> PathBuf {
@@ -42,7 +41,7 @@ fn temp_of(store: &Path) -> PathBuf {
 fn a_store_is_written_owner_only_and_a_wider_mode_is_narrowed_by_the_next_save() {
     let dir = store_dir("owner-only");
     let path = dir.join("keys.json");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("create");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("create");
     assert_eq!(mode(&path), 0o600, "as made");
     store.generate_key("issuer").expect("generate");
     assert_eq!(mode(&path), 0o600, "after a save");
@@ -60,7 +59,7 @@ fn a_store_is_written_owner_only_and_a_wider_mode_is_narrowed_by_the_next_save()
 fn a_temp_file_a_crashed_save_left_is_replaced_and_not_reused() {
     let dir = store_dir("owner-only-stale");
     let path = dir.join("keys.json");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("create");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("create");
     let temp = temp_of(&path);
     std::fs::write(&temp, b"left by a crash").expect("write");
     set_mode(&temp, 0o644);
@@ -69,7 +68,7 @@ fn a_temp_file_a_crashed_save_left_is_replaced_and_not_reused() {
     assert!(!temp.exists(), "the temp file became the store");
     assert_eq!(mode(&path), 0o600);
     drop(store);
-    let reopened = KeyStore::open(&path, PASSPHRASE).expect("open");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("open");
     assert!(reopened.has_key("issuer"));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -80,7 +79,7 @@ fn a_temp_file_a_crashed_save_left_is_replaced_and_not_reused() {
 fn a_save_never_writes_through_a_symlink_at_its_temp_path() {
     let dir = store_dir("owner-only-link");
     let path = dir.join("keys.json");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("create");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("create");
     let victim = dir.join("victim.txt");
     std::fs::write(&victim, b"untouched").expect("write");
     std::os::unix::fs::symlink(&victim, temp_of(&path)).expect("link");
