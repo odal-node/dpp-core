@@ -8,15 +8,17 @@
 #
 # # What counts
 #
-# In every file git tracks:
+# In every file git tracks, a binary one too:
 #
-# 1. A signed token: a base64url JSON header and a dot.
-# 2. A private key: a PEM block, or the `d` member of a JWK.
+# 1. A signed token: a base64url JSON header and a dot. White space after the brace of
+#    the header changes its first letters, and it is a header all the same.
+# 2. A private key: a PEM block, or the `d` member of a JWK. Its quotes may be escaped,
+#    as in a string, and its value may be on a later line.
 #
 # In Rust, in a document's examples too:
 #
-# 3. A passphrase: a string literal handed straight to `KeyStore::create` or an
-#    `open`. One that reaches the call through a name is not seen here.
+# 3. A passphrase: a string literal, raw or not, handed straight to `KeyStore::create`
+#    or an `open`. One that reaches the call through a name is not seen here.
 #
 # # What is exempt
 #
@@ -38,14 +40,14 @@ exempt=(
   "fuzz/seeds/|what the fuzz targets start from: a parser's input has to be the token"
 )
 
+# What a JSON header begins with in base64url: `{"` and a letter, or `{`, white space, and
+# then white space or a quote.
+header='(?:eyJ|(?:eyA|ew[ko0])[giJKN])'
 patterns=(
-  'eyJ[A-Za-z0-9_-]{8,}\.'
+  "$header"'[A-Za-z0-9_-]{8,}\.'
   '-----BEGIN [A-Z ]*PRIVATE KEY-----'
-  '"d" *: *"[A-Za-z0-9_-]{20,}"'
+  '\\*"d\\*"\s*:\s*\\*"[A-Za-z0-9_-]{20,}\\*"'
 )
-
-arguments=()
-for pattern in "${patterns[@]}"; do arguments+=(-e "$pattern"); done
 
 excluded=()
 for entry in "${exempt[@]}"; do
@@ -57,36 +59,44 @@ for entry in "${exempt[@]}"; do
   excluded+=(":(exclude)$path")
 done
 
-# grep and `git grep` answer 0 for a match, 1 for none, and anything else when the
-# search did not run.
-refuse_a_match() {
-  case "$1" in
+# search <pattern> <what it finds> <path>...
+#
+# Each file is read whole, since what is searched for may span lines, and as bytes, since
+# it may be in a binary file. A file deleted and not yet staged is passed over.
+search() {
+  local pattern="$1" what="$2" file files=() found=0
+  shift 2
+  while IFS= read -r -d '' file; do
+    if [ -f "$file" ]; then files+=("$file"); fi
+  done < <(git ls-files -z -- "$@")
+  if [ "${#files[@]}" -eq 0 ]; then
+    echo "ERROR: no file to search for $what" >&2
+    exit 1
+  fi
+  # grep answers 0 for a match, 1 for none, and anything else when it did not run.
+  LC_ALL=C grep -PzoaH -e "$pattern" -- "${files[@]}" | tr '\0' '\n' || found=$?
+  case "$found" in
     0)
-      echo "ERROR: the lines above write $2 into a file. Make it when the test runs." >&2
+      echo "ERROR: the lines above write $what into a file. Make it when the test runs." >&2
       exit 1
       ;;
     1) ;;
     *)
-      echo "ERROR: the search for $2 did not run (exit $1)" >&2
+      echo "ERROR: the search for $what did not run (exit $found)" >&2
       exit 1
       ;;
   esac
 }
 
-found=0
-git grep -nIoE "${arguments[@]}" -- . "${excluded[@]}" || found=$?
-refuse_a_match "$found" "a key or a token"
+search "$(IFS='|' && echo "${patterns[*]}")" "a key or a token" . "${excluded[@]}"
 
-# The call may span lines, so each file is read whole. In the pattern: a first argument,
-# whose own parentheses are balanced, then a literal as the last one.
-mapfile -d '' -t sources < <(git ls-files -z -- '*.rs' '*.md')
-if [ "${#sources[@]}" -eq 0 ]; then
-  echo "ERROR: no Rust source found; passphrases were not checked" >&2
-  exit 1
-fi
-call='KeyStore::(?:create|open)\w*\((?:[^()"]|"[^"]*"|(\((?:[^()"]|"[^"]*"|(?1))*\)))*?,\s*&?"[^"]*"\s*,?\s*\)'
-found=0
-grep -PzoH "$call" -- "${sources[@]}" | tr '\0' '\n' || found=$?
-refuse_a_match "$found" "a passphrase"
+# In the pattern: a first argument, whose own parentheses are balanced, then a literal as
+# the last one. White space or a comment may stand on either side of the literal.
+comment='//[^\n]*|/\*(?s:.*?)\*/'
+string='"(?:[^"\\]|\\(?s:.))*"'
+piece="$comment|[^()\"]|$string"
+gap="(?:\\s|$comment)*"
+call="KeyStore::(?:create|open)\\w*\\((?:$piece|(\\((?:$piece|(?1))*\\)))*?,$gap&?$gap(?:$string|r(#*)\"(?s:.*?)\"\\g{-1})$gap,?$gap\\)"
+search "$call" "a passphrase" '*.rs' '*.md'
 
 echo "no-written-secrets: no key, token or passphrase is written into a file"
