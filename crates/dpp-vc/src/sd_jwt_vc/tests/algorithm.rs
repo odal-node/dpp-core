@@ -2,6 +2,8 @@
 //! audience a presentation is held to, and the issuer metadata a verifier reads the
 //! issuer key from.
 
+use std::sync::LazyLock;
+
 use base64::Engine;
 use serde_json::{Value, json};
 
@@ -17,7 +19,8 @@ use super::common::*;
 use crate::test_support::{EVERY_ALGORITHM, memory_key, temp_store, temp_store_with};
 
 const AUDIENCE: &str = "https://verifier.example";
-const NONCE: &str = "n-SdJwtVcAlg";
+/// The Verifier's challenge, new at each run.
+static NONCE: LazyLock<String> = LazyLock::new(|| uuid::Uuid::now_v7().to_string());
 
 /// The EC curves, each with the JWK it is published under: `kty`, `crv` and `alg`.
 const EC_SHAPES: [(KeyAlgorithm, &str, &str, &str); 3] = [
@@ -38,7 +41,7 @@ fn holder_key(algorithm: KeyAlgorithm) -> KeyEntry {
 fn binding() -> KeyBinding {
     KeyBinding {
         audience: AUDIENCE.to_owned(),
-        nonce: NONCE.to_owned(),
+        nonce: NONCE.clone(),
         issued_at: ISSUED_AT + 60,
     }
 }
@@ -47,7 +50,7 @@ fn binding() -> KeyBinding {
 fn key_binding_policy() -> KeyBindingPolicy {
     KeyBindingPolicy {
         audience: AUDIENCE.to_owned(),
-        nonce: NONCE.to_owned(),
+        nonce: NONCE.clone(),
         now: ISSUED_AT + 60,
         max_age: 300,
         leeway: 5,

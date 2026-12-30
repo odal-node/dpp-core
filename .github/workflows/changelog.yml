@@ -18,6 +18,7 @@ jobs:
   entry:
     name: CHANGELOG entry for this pull request
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Full history: the gate compares with the base by commit, and CI's
       # checkout of a pull request has no `origin/main`.

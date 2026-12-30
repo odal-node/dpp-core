@@ -12,7 +12,7 @@ use super::super::signer;
 use super::super::verifier::verify_jws;
 use super::common::{B64, rfc7515_key};
 use crate::keystore::SigningMaterial;
-use crate::test_support::{temp_path, temp_store};
+use crate::test_support::{PASSPHRASE, temp_path, temp_store};
 
 // ── Algorithm confusion ───────────────────────────────────────────────────────
 
@@ -181,7 +181,7 @@ fn a_compressed_p256_key_is_the_same_key() {
 fn a_p256_key_round_trips_through_the_encrypted_store() {
     let path = temp_path("es256-store");
     let generated = {
-        let store = crate::keystore::KeyStore::create(&path, "pass").expect("open");
+        let store = crate::keystore::KeyStore::create(&path, &PASSPHRASE).expect("open");
         store
             .generate_key_with("issuer", KeyAlgorithm::EcdsaP256)
             .expect("generate")
@@ -199,7 +199,7 @@ fn a_p256_key_round_trips_through_the_encrypted_store() {
         "65 bytes, SEC1 uncompressed"
     );
 
-    let store = crate::keystore::KeyStore::open(&path, "pass").expect("reopen");
+    let store = crate::keystore::KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     let loaded = store.load_key("issuer").expect("load");
     assert_eq!(loaded.algorithm(), KeyAlgorithm::EcdsaP256);
     assert_eq!(loaded.public_key(), generated);

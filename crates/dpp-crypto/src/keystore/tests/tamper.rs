@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::super::store::KeyStore;
 use super::common::temp_store_at;
+use crate::test_support::PASSPHRASE;
 
 fn collect_leaf_paths(value: &Value, path: &mut Vec<String>, paths: &mut Vec<Vec<String>>) {
     match value {
@@ -59,17 +60,17 @@ fn different_value(value: &Value) -> Value {
     }
 }
 
-fn assert_rejected(path: &std::path::Path, passphrase: &str, bytes: &[u8], change: &str) {
+fn assert_rejected(path: &std::path::Path, bytes: &[u8], change: &str) {
     std::fs::write(path, bytes).expect("write tampered envelope");
     assert!(
-        KeyStore::open(path, passphrase).is_err(),
+        KeyStore::open(path, &PASSPHRASE).is_err(),
         "opening must reject tampered {change} without panicking"
     );
 }
 
 #[test]
 fn every_integrity_covered_leaf_and_truncated_file_is_rejected() {
-    let (store, path) = temp_store_at("tamper-matrix", "tamper-matrix-test");
+    let (store, path) = temp_store_at("tamper-matrix");
     store.generate_key("issuer-one").expect("first key");
     store.generate_key("issuer-two").expect("second key");
     drop(store);
@@ -89,20 +90,19 @@ fn every_integrity_covered_leaf_and_truncated_file_is_rejected() {
         let leaf = leaf_mut(&mut tampered, &leaf_path);
         *leaf = different_value(leaf);
         let bytes = serde_json::to_vec(&tampered).expect("serialize tampered envelope");
-        assert_rejected(&path, "tamper-matrix-test", &bytes, &leaf_path.join("."));
+        assert_rejected(&path, &bytes, &leaf_path.join("."));
         std::fs::write(&path, &original).expect("restore envelope bytes");
     }
 
     let mut downgraded = envelope;
     downgraded["kdf"] = Value::Null;
     let bytes = serde_json::to_vec(&downgraded).expect("serialize downgraded envelope");
-    assert_rejected(&path, "tamper-matrix-test", &bytes, "kdf=null");
+    assert_rejected(&path, &bytes, "kdf=null");
 
     for step in 1..=8 {
         let offset = original.len() * step / 9;
         assert_rejected(
             &path,
-            "tamper-matrix-test",
             &original[..offset],
             &format!("truncation at {offset}"),
         );

@@ -55,12 +55,6 @@ impl KeyStore {
     /// Archive the current key under a timestamped key so it can still be used
     /// to verify older signatures after rotation.
     pub fn archive_key(&self, key_id: &str) -> Result<()> {
-        if *self.needs_migration.read().expect("lock") {
-            anyhow::bail!(
-                "key store requires KDF migration before writes are allowed — \
-                 open it with `KeyStore::open_and_migrate`"
-            );
-        }
         let mut map = self.records.write().expect("key store write lock poisoned");
         if let Some(record) = map.get(key_id).cloned() {
             let mut proposed = map.clone();
@@ -121,12 +115,6 @@ impl KeyStore {
         algorithm: Option<KeyAlgorithm>,
     ) -> Result<KeyEntry> {
         check_key_id(key_id)?;
-        if *self.needs_migration.read().expect("lock") {
-            anyhow::bail!(
-                "key store requires KDF migration before writes are allowed — \
-                 open it with `KeyStore::open_and_migrate`"
-            );
-        }
 
         // Each attempt picks the algorithm, then generates and seals the new key
         // with no lock held, so an RNG failure cannot poison the store, and only

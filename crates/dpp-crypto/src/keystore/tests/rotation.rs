@@ -2,6 +2,7 @@
 
 use super::super::store::KeyStore;
 use super::common::*;
+use crate::test_support::PASSPHRASE;
 
 #[test]
 fn archive_key_creates_archived_entry() {
@@ -153,13 +154,13 @@ fn rotating_a_revoked_current_key_keeps_it_revoked() {
 
 #[test]
 fn revoked_state_persists_across_reopen() {
-    let (store, path) = temp_store_at("revoke", "rev");
+    let (store, path) = temp_store_at("revoke");
     store.generate_key("iss").expect("gen");
     let revoked_fp = store.load_key("iss").unwrap().fingerprint.clone();
     store.revoke_and_rotate("iss").expect("revoke+rotate");
     drop(store);
 
-    let store2 = KeyStore::open(&path, "rev").expect("reopen");
+    let store2 = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     let archived = store2.load_archived_keys("iss");
     assert!(
         archived

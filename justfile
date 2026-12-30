@@ -378,6 +378,13 @@ ci-guard-check:
 ci-guard-check-self-test:
     bash scripts/ci-guard-check.test.sh
 
+# Every CI tool and compiler is named by version, and every job has a time limit.
+ci-pins-check:
+    bash scripts/ci-pins-check.sh
+
+ci-pins-check-self-test:
+    bash scripts/ci-pins-check.test.sh
+
 # Record the tree id of the current working tree.
 #
 # Runs at the end of `just check` so the pre-commit hook can prove the committed
@@ -405,6 +412,14 @@ vocabulary-check:
 
 vocabulary-check-self-test:
     bash scripts/vocabulary-check.test.sh
+
+# No private key, signed token or key-store passphrase is written into a file: a test
+# makes its own when it runs.
+no-written-secrets:
+    bash scripts/no-written-secrets.sh
+
+no-written-secrets-self-test:
+    bash scripts/no-written-secrets.test.sh
 
 # Prove the vacuous-pass guards actually bite.
 #
@@ -489,7 +504,7 @@ jades-oracle:
 # The private-material scan is deliberately absent: it was removed pending a
 # redesign, so nothing here checks for a leak into this public repository.
 # `check-tree` runs last so it only records the tree when every other gate passed.
-check: fmt-check lint fmt-check-plugins (fmt-check-plugins "example") lint-plugins (lint-plugins "example") test test-doc examples test-plugins (test-plugins "example") plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test oracle-verdicts-self-test ci-guard-check ci-guard-check-self-test vocabulary-check vocabulary-check-self-test doc lock-check audit check-tree-self-test check-tree
+check: fmt-check lint fmt-check-plugins (fmt-check-plugins "example") lint-plugins (lint-plugins "example") test test-doc examples test-plugins (test-plugins "example") plugin-gates-self-test changelog-check-self-test release-checks-self-test schema-freeze-check schema-freeze-check-self-test fuzz-targets-check fuzz-targets-check-self-test oracle-verdicts-self-test ci-guard-check ci-guard-check-self-test ci-pins-check ci-pins-check-self-test vocabulary-check vocabulary-check-self-test no-written-secrets no-written-secrets-self-test doc lock-check audit check-tree-self-test check-tree
 
 # `check` is a subset of CI: it never cross-compiles, so the two WASM jobs and
 # the orphaned-tests guard can fail in CI on a change that passed locally. That

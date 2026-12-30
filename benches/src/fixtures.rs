@@ -24,8 +24,9 @@ pub const GTIN: &str = "09506000134352";
 /// for as long as it uses the store.
 pub fn keystore(key_id: &str) -> (KeyStore, TempDir) {
     let dir = tempfile::tempdir().expect("a temporary directory");
+    let passphrase = uuid::Uuid::now_v7().to_string();
     let store =
-        KeyStore::create(dir.path().join("keystore.json"), "bench-pass").expect("open store");
+        KeyStore::create(dir.path().join("keystore.json"), &passphrase).expect("open store");
     store.generate_key(key_id).expect("generate key");
     (store, dir)
 }

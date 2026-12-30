@@ -391,7 +391,7 @@ fn constructors_refuse_reserved_claim_names() {
             Err(DisclosureError::ReservedClaimName)
         );
         assert_eq!(
-            Disclosure::with_salt("salt".to_owned(), name, json!(1)),
+            Disclosure::with_salt(uuid::Uuid::now_v7().to_string(), name, json!(1)),
             Err(DisclosureError::ReservedClaimName)
         );
     }

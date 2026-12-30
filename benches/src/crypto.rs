@@ -90,7 +90,8 @@ fn crypto_benchmarks(c: &mut Criterion) {
 fn keystore_benchmarks(c: &mut Criterion) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = dir.path().join("keystore.json");
-    KeyStore::create(&path, "bench-pass")
+    let passphrase = uuid::Uuid::now_v7().to_string();
+    KeyStore::create(&path, &passphrase)
         .expect("create store")
         .generate_key("bench")
         .expect("generate key");
@@ -101,7 +102,7 @@ fn keystore_benchmarks(c: &mut Criterion) {
         // Dropped inside the routine. A store holds its file's lock until it is
         // dropped, and `iter` keeps what the routine returns alive until the batch
         // ends, so returning it would make the second open of the batch refuse.
-        b.iter(|| drop(KeyStore::open(&path, "bench-pass").unwrap()));
+        b.iter(|| drop(KeyStore::open(&path, &passphrase).unwrap()));
     });
     group.finish();
 }

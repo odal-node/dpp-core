@@ -53,7 +53,7 @@ fn make_test_passport() -> Passport {
         co2e_per_unit: Some(CarbonFootprint::from_kg(3.5)),
         repairability_score: Some(RepairabilityScore::from_scalar(7.0)),
         status: PassportStatus::Published,
-        jws_signature: Some("eyJ0eXAiOiJKV1QifQ.test.signature".into()),
+        jws_signature: Some("a signature".into()),
         published_at: Some(Utc::now()),
         placed_on_market_date: None,
         retention_locked: true,

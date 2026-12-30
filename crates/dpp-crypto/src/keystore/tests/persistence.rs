@@ -1,19 +1,11 @@
 //! A store written to disk and read back.
 
-use std::collections::HashMap;
+use rand::RngExt;
 
-use aes_gcm::{
-    Aes256Gcm, Nonce,
-    aead::{Aead, KeyInit, consts::U12},
-};
-use ed25519_dalek::SigningKey;
-use rand::Rng;
-use sha2::{Digest, Sha256};
-use zeroize::Zeroize;
-
-use super::super::crypto::derive_aes_key_sha256;
-use super::super::store::{KeyRecord, KeyRecordMap, KeyStore, default_algorithm};
+use super::super::store::{KeyRecord, KeyStore, default_algorithm};
 use super::common::*;
+use crate::keystore::KeyStoreTooOld;
+use crate::test_support::PASSPHRASE;
 
 #[test]
 fn generate_then_load_roundtrip() {
@@ -26,7 +18,7 @@ fn generate_then_load_roundtrip() {
 
 #[test]
 fn stored_bytes_differ_from_plaintext() {
-    let (store, path) = temp_store_at("enc", "test-passphrase");
+    let (store, path) = temp_store_at("enc");
     let key = store.generate_key("issuer-enc").expect("generate");
 
     let raw_file = std::fs::read_to_string(&path).expect("read file");
@@ -39,7 +31,7 @@ fn stored_bytes_differ_from_plaintext() {
 
 #[test]
 fn store_file_contains_argon2id_kdf_marker() {
-    let (store, path) = temp_store_at("kdf", "test-passphrase");
+    let (store, path) = temp_store_at("kdf");
     store.generate_key("issuer-kdf").expect("generate");
 
     let raw_file = std::fs::read_to_string(&path).expect("read file");
@@ -55,138 +47,112 @@ fn store_file_contains_argon2id_kdf_marker() {
 
 #[test]
 fn reopen_store_from_disk_with_argon2id() {
-    let (store, path) = temp_store_at("reopen", "my-passphrase");
+    let (store, path) = temp_store_at("reopen");
     let generated = store.generate_key("issuer-reopen").expect("generate");
     drop(store);
 
     // Re-open from disk.
-    let store2 = KeyStore::open(&path, "my-passphrase").expect("reopen");
+    let store2 = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     let loaded = store2.load_key("issuer-reopen").expect("load");
     assert_eq!(generated.fingerprint, loaded.fingerprint);
 }
 
-#[test]
-fn legacy_sha256_store_can_be_opened_and_migrated() {
-    // Simulate a V1 (raw HashMap) key store created with SHA-256.
-    let path = temp_path("legacy");
-
-    // Create a legacy-format store by directly writing the old format.
-    let passphrase = "legacy-pass";
-    let legacy_key = derive_aes_key_sha256(passphrase);
-    let cipher = Aes256Gcm::new(&legacy_key);
-
-    let signing_key = SigningKey::generate(&mut crate::os_rng());
-    let verifying_key = signing_key.verifying_key();
-    let fingerprint = hex::encode(Sha256::digest(verifying_key.as_bytes()));
-
-    let mut nonce_bytes = [0u8; 12];
-    crate::os_rng().fill_bytes(&mut nonce_bytes);
-    let nonce = <&Nonce<U12>>::from(&nonce_bytes);
-    let mut raw = signing_key.to_bytes();
-    let encrypted = cipher.encrypt(nonce, raw.as_ref()).expect("encrypt");
-    raw.zeroize();
-
-    let record = KeyRecord {
-        encrypted_signing_key: encrypted,
-        nonce: nonce_bytes.to_vec(),
-        fingerprint: fingerprint.clone(),
-        verifying_key_hex: hex::encode(verifying_key.as_bytes()),
+/// A record that no key opens, for a file whose reading never gets that far.
+fn unreadable_record(nonce_len: usize) -> KeyRecord {
+    KeyRecord {
+        encrypted_signing_key: vec![0u8; 48],
+        nonce: vec![0u8; nonce_len],
+        fingerprint: "deadbeef".to_owned(),
+        verifying_key_hex: format!("{:064x}", 0),
         revoked: false,
         algorithm: default_algorithm(),
-    };
-    let mut map = HashMap::new();
-    map.insert("legacy-key".to_string(), record);
-    let bytes = serde_json::to_vec(&map).expect("serialize");
-    std::fs::write(&path, bytes).expect("write");
+    }
+}
 
-    // `open` refuses it, by name, and says where to go.
-    // `expect_err` would need `KeyStore: Debug`, and it deliberately has none —
-    // the struct holds a passphrase-derived cipher.
-    let Err(refused) = KeyStore::open(&path, passphrase) else {
-        panic!("a legacy-KDF store must not open through `open`");
-    };
-    let message = refused.to_string();
-    assert!(message.contains("legacy SHA-256 KDF"), "{message}");
-    assert!(message.contains("open_and_migrate"), "{message}");
+/// The oldest stores come in two shapes, a bare map of records and the same map in an
+/// envelope that names no key derivation. In a bare map a key can have the name of an
+/// envelope's field. Each is refused by both doors, with the way out, and left as it is.
+#[test]
+fn a_store_that_does_not_name_argon2id_is_refused_by_both_doors() {
+    let record = unreadable_record(12);
+    for (shape, content) in [
+        ("bare", serde_json::json!({ "old-key": record })),
+        ("bare-kdf", serde_json::json!({ "kdf": record })),
+        ("bare-keys", serde_json::json!({ "keys": record })),
+        (
+            "envelope",
+            serde_json::json!({ "keys": { "old-key": record } }),
+        ),
+        (
+            "other-kdf",
+            serde_json::json!({ "kdf": "sha256", "salt": "AA", "keys": { "old-key": record } }),
+        ),
+    ] {
+        let path = temp_path(&format!("no-argon2id-{shape}"));
+        let content = content.to_string();
+        std::fs::write(&path, &content).expect("write");
+        for opened in [
+            KeyStore::open(&path, &PASSPHRASE),
+            KeyStore::open_and_migrate(&path, &PASSPHRASE),
+        ] {
+            // `expect_err` would need `KeyStore: Debug`, and it deliberately has none —
+            // the struct holds a passphrase-derived cipher.
+            let Err(refused) = opened else {
+                panic!("{shape} opened");
+            };
+            let refusal = refused
+                .downcast_ref::<KeyStoreTooOld>()
+                .unwrap_or_else(|| panic!("{shape}: refused as something else: {refused:#}"));
+            assert_eq!(refusal.path.file_name(), path.file_name());
+            let message = refused.to_string();
+            assert!(message.contains("does not name Argon2id"), "{message}");
+            assert!(message.contains("dpp-crypto 0.26"), "{message}");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read"),
+            content,
+            "{shape} was changed"
+        );
+    }
+}
 
-    // The migration door opens it, upgrades it, and hands back a store that
-    // satisfies `open` on its own terms.
-    let store = KeyStore::open_and_migrate(&path, passphrase).expect("migrate legacy store");
-    let loaded = store.load_key("legacy-key").expect("load legacy key");
-    assert_eq!(loaded.fingerprint, fingerprint);
-
-    let raw_file = std::fs::read_to_string(&path).expect("read");
-    assert!(raw_file.contains("argon2id"), "file must be migrated");
-
-    // The lock was held through the upgrade and the re-open, and the handle that came
-    // back still holds it: a second handle is refused.
-    let Err(second) = KeyStore::open(&path, passphrase) else {
-        panic!("a second handle opened a store that a migrated handle holds");
-    };
-    assert!(
-        second
-            .downcast_ref::<super::super::KeyStoreLocked>()
-            .is_some(),
-        "{second:#}"
-    );
+/// A current store cannot be made to look like one of the oldest: without its key
+/// derivation it is refused, and not read under a weaker one.
+#[test]
+fn a_store_whose_key_derivation_was_removed_is_refused() {
+    let (store, path) = temp_store_at("stripped-kdf");
+    store.generate_key("issuer").expect("generate");
     drop(store);
+    let mut file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("read")).expect("JSON");
+    file["kdf"] = serde_json::Value::Null;
+    std::fs::write(&path, file.to_string()).expect("write");
 
-    // And it is now openable strictly — which is the property that says the
-    // upgrade actually finished rather than merely ran.
-    KeyStore::open(&path, passphrase).expect("migrated store opens strictly");
+    let Err(refused) = KeyStore::open_and_migrate(&path, &PASSPHRASE) else {
+        panic!("a store with no key derivation opened");
+    };
+    assert!(refused.is::<KeyStoreTooOld>(), "{refused:#}");
 }
 
 #[test]
 fn malformed_nonce_returns_error_not_panic() {
-    // A legacy V1 store (raw HashMap, no HMAC) whose record carries a truncated
-    // nonce. Opening must succeed; loading must return an error rather than
-    // panicking on the 12-byte nonce check.
+    // A store from before the integrity tag, whose record carries a truncated nonce.
+    // Opening must succeed; loading must return an error rather than panicking on the
+    // 12-byte nonce check.
     let path = temp_path("badnonce");
+    let salt: [u8; 16] = crate::os_rng().random();
+    let file = serde_json::json!({
+        "kdf": "argon2id",
+        "salt": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, salt),
+        "keys": { "bad-key": unreadable_record(11) },
+    });
+    std::fs::write(&path, file.to_string()).expect("write");
 
-    let record = KeyRecord {
-        encrypted_signing_key: vec![0u8; 48],
-        nonce: vec![0u8; 11], // truncated — not 12 bytes
-        fingerprint: "deadbeef".to_string(),
-        verifying_key_hex: format!("{:064x}", 0),
-        revoked: false,
-        algorithm: default_algorithm(),
-    };
-    let mut map: KeyRecordMap = HashMap::new();
-    map.insert("bad-key".to_string(), record);
-    std::fs::write(&path, serde_json::to_vec(&map).expect("serialize")).expect("write");
-
-    // Reached through the migration door, since a raw-map store is legacy by
-    // definition. Migration itself fails on the malformed record, so the check
-    // is on the permissive open that precedes it.
-    let store = KeyStore::open_permissively(&path, "any-pass").expect("open legacy store");
+    // The migration itself fails on the malformed record, so the check is on the
+    // permissive open that precedes it.
+    let store = KeyStore::open_permissively(&path, &PASSPHRASE).expect("open the older store");
     assert!(
         store.load_key("bad-key").is_err(),
         "malformed nonce must return Err, not panic"
     );
-}
-
-/// The oldest stores come in two shapes, a bare map of records and the same map in an
-/// envelope that names no key derivation. The keys of either are all there.
-#[test]
-fn a_legacy_store_keeps_its_keys_in_either_shape() {
-    let map: KeyRecordMap = HashMap::from([(
-        "old-key".to_owned(),
-        KeyRecord {
-            encrypted_signing_key: vec![0u8; 48],
-            nonce: vec![0u8; 12],
-            fingerprint: "deadbeef".to_owned(),
-            verifying_key_hex: format!("{:064x}", 0),
-            revoked: false,
-            algorithm: default_algorithm(),
-        },
-    )]);
-    for (shape, content) in [
-        ("bare", serde_json::json!(map)),
-        ("envelope", serde_json::json!({ "keys": map })),
-    ] {
-        let path = temp_path(&format!("legacy-{shape}"));
-        std::fs::write(&path, content.to_string()).expect("write");
-        let store = KeyStore::open_permissively(&path, "any-pass").expect("open");
-        assert!(store.has_key("old-key"), "{shape}");
-    }
 }

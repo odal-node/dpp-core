@@ -11,7 +11,7 @@ use super::super::super::{
 use crate::operator::{OperatorRole, ResponsibleOperator};
 use crate::passport::PassportId;
 
-pub(super) const ATTESTATION: &str = "eyJhbGciOiJFZERTQSJ9.attestation";
+pub(super) const ATTESTATION: &str = "an acceptance marker";
 
 pub(super) fn operator(did: &str) -> ResponsibleOperator {
     ResponsibleOperator {
@@ -40,7 +40,7 @@ pub(super) fn record(
         from_operator: from.clone(),
         to_operator: to.clone(),
         reason: TransferReason::Sale,
-        from_signature: Some("eyJhbGciOiJFZERTQSJ9.from".into()),
+        from_signature: Some("the outgoing operator's signature".into()),
         node_acceptance_attestation: None,
         initiated_at: Utc::now(),
         effective_at: None,
