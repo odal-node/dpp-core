@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       # No `rust-cache`: `cargo-mutants` builds in a copy of the tree, so a cache of
       # this checkout's `target/` would be restored and never used.
       - name: Install cargo-mutants and cargo-nextest
@@ -135,6 +135,7 @@ jobs:
     # reading, and the failed shard shows as failed.
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
