@@ -34,13 +34,12 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// readable — and vacates the word.
 ///
 /// **Vacated, not abolished.** Clause 4.2 archiving is a real obligation and the
-/// word is the right one for it; what it is not is a status. So "archive",
-/// "archiving" and "archived version" remain this domain's vocabulary for the
-/// retention of a live passport's historical versions, and are now free to mean
-/// only that. A reader who meets either word in this crate outside
-/// [`BackupCopyPort`](crate::ports::backup::BackupCopyPort) — which is a third
-/// concept again, the ESPR Art. 10(4) back-up copy — should be reading about
-/// versions of something still live, never about a state a record is in.
+/// word is the right one for it; what it is not is one of this type's states. So
+/// "archive", "archiving" and "archived version" remain this domain's vocabulary
+/// for the retention of a live passport's historical versions. One other place
+/// says it: a passport header's [`DppStatus`](crate::passport::DppStatus) has
+/// `archived`, which is EN 18223's own example value for `dppStatus` and not a
+/// claim of clause 4.2 archiving.
 ///
 /// # Serialisation
 /// Serialises to the API wire format: `"draft"`, `"active"`, `"suspended"`,
@@ -49,7 +48,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 ///
 /// `"archived"` is **not** accepted on the way in. Keeping it as an alias, the
 /// way `"published"` is kept for `"active"`, would put the ambiguous word back
-/// on the wire — and it is precisely because the word still means something in
+/// on this status — and it is precisely because the word still means something in
 /// this domain, just not this, that it cannot also be read as a status. It is
 /// refused with a message naming its replacement rather than with a bare
 /// unknown-variant error, because a reader meeting that refusal needs the answer
@@ -137,8 +136,8 @@ impl<'de> Deserialize<'de> for PassportStatus {
                  still names what EN 18221 clause 4.2 means by it, the retention \
                  of historical versions of a passport that is still live, which \
                  is a different thing from a terminal lifecycle status. That is \
-                 why it is refused here rather than accepted as an alias: one \
-                 word cannot carry both meanings on the same wire",
+                 why it is refused here rather than accepted as an alias: a \
+                 status reading `archived` would claim that archiving",
             )),
             other => Err(serde::de::Error::unknown_variant(
                 other,

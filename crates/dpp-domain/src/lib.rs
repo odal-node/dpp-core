@@ -83,9 +83,10 @@ pub use crate::{
         OperatorRole, ResponsibilityBasis, ResponsibleOperator, ResponsibleOperatorSnapshot,
     },
     passport::{
-        CarrierLevel, CarrierQualifier, FacilitySnapshot, ManufacturerInfo, MaterialEntry,
-        PASSPORT_PROOF_FIELDS, PASSPORT_WIRE_KEYS, Passport, PassportId, PassportView,
-        RETENTION_MUTABLE_FIELDS,
+        CarrierLevel, CarrierQualifier, DppStatus, FacilitySnapshot, GranularityConflict,
+        ManufacturerInfo, MaterialEntry, PASSPORT_PROOF_FIELDS, PASSPORT_WIRE_KEYS, Passport,
+        PassportHeader, PassportHeaderError, PassportId, PassportView, RETENTION_MUTABLE_FIELDS,
+        passport_iri,
     },
     personal_data::{HeldOutside, LawfulBasis, PersonalDataRecordId, PersonalDataStatement},
     plausibility::{LintFinding, LintResult, LintSeverity},

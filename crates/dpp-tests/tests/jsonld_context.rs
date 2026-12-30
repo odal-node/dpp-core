@@ -8,11 +8,16 @@
 //! this crate, one hand-rolled in the resolver, each pointing at a different
 //! dead URL.
 
-use dpp_domain::{Gtin, PassportCredential, ProductIdentifier};
+use dpp_domain::{
+    FacilitySnapshot, Gtin, Passport, PassportCredential, PassportHeader, ProductIdentifier,
+};
 use dpp_tests::fixtures::make_subject;
 use dpp_vc::credential::{CredentialBuilder, CredentialRole, DppCredentialSubject};
 use dpp_vc::{REMOTE_CONTEXTS, context_value, frame_passport, passport_context, strip_context};
 use serde_json::{Value, json};
+
+#[path = "jsonld_support/projected_battery.rs"]
+mod projected_battery;
 
 /// Remote contexts confirmed to resolve, with the date checked.
 ///
@@ -371,7 +376,8 @@ fn every_passport_key_has_a_term_and_every_term_has_a_key() {
 
     // `@version` is a keyword, `dpp` and `gs1` declare prefixes, and
     // `productIdentifier` is a key *inside* `productGroupData` rather than on
-    // the envelope. Everything else in this map must name an envelope key.
+    // the envelope. Everything else in this map must name an envelope key or a
+    // member of the passport header.
     let structural = ["@version", "dpp", "gs1", "productIdentifier"];
 
     for (term, _) in terms
@@ -379,9 +385,10 @@ fn every_passport_key_has_a_term_and_every_term_has_a_key() {
         .filter(|(t, _)| !structural.contains(&t.as_str()))
     {
         assert!(
-            emitted.contains(term),
-            "term `{term}` defines a key no passport emits, so it expands nothing: the \
-             field was renamed and the term left behind, or the term was a guess"
+            emitted.contains(term) || PassportHeader::MEMBERS.contains(&term.as_str()),
+            "term `{term}` defines a key neither a passport nor its header emits, so it \
+             expands nothing: the field was renamed and the term left behind, or the \
+             term was a guess"
         );
     }
 
@@ -415,6 +422,56 @@ fn every_passport_key_has_a_term_and_every_term_has_a_key() {
             "`{key}` maps to `{iri}`, which is outside our namespace: a foreign prefix needs a dpp-vocab record and a scoped definition"
         );
     }
+}
+
+/// Every member of the EN 18223 passport header has a term, so a document that
+/// states one does not lose it on expansion.
+#[test]
+fn every_header_member_has_a_term() {
+    let header = PassportHeader::from_passport(&headed_passport(), "urn:example:passport-schema")
+        .expect("the passport has a header");
+    let written = serde_json::to_value(header).expect("serialises");
+    let members = written.as_object().expect("an object");
+    // Every optional member is present, so the loop below covers all of them.
+    assert_eq!(members.len(), PassportHeader::MEMBERS.len(), "{members:?}");
+
+    let context = context_value();
+    let terms = context
+        .as_array()
+        .expect("@context is an array")
+        .iter()
+        .find_map(Value::as_object)
+        .expect("the context carries an inline term map");
+    for member in members.keys() {
+        let iri = terms
+            .get(member)
+            .and_then(|term| term.as_str().or_else(|| term["@id"].as_str()));
+        assert_eq!(iri, Some(format!("dpp:{member}").as_str()), "{member}");
+    }
+}
+
+/// A published passport that records every value a header takes.
+fn headed_passport() -> Passport {
+    let mut passport = projected_battery::passport("ev");
+    passport.qr_code_url = Some("https://id.example/01/09506000134352/21/A1".into());
+    let operator = &mut passport
+        .responsible_operator
+        .as_mut()
+        .expect("the fixture records an operator")
+        .operator;
+    operator.eu_operator_id = Some("529900T8BM49AURSDO55".into());
+    operator.eu_operator_id_scheme = Some("lei".into());
+    passport.facility = Some(FacilitySnapshot {
+        scheme: "gln".into(),
+        value: "4012345000009".into(),
+        name: "Example Cell Works plant".into(),
+        country: "ES".into(),
+        address: None,
+        locality: None,
+        region: None,
+        identifier: None,
+    });
+    passport
 }
 
 /// The wire key of every field on `Passport`, read from its declaration.

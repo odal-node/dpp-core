@@ -2,6 +2,7 @@
 
 use std::sync::OnceLock;
 
+use dpp_domain::PassportHeader;
 use dpp_vocab::{OWN_JSONLD_NAMESPACE, VocabularyRegister};
 use serde_json::{Value, json};
 
@@ -321,6 +322,15 @@ pub fn passport_context() -> Value {
                     None => json!(iri),
                 };
                 terms.insert((*term).to_owned(), definition);
+            }
+
+            // The members of the EN 18223 passport header, listed by the type that
+            // writes them. One that is also a passport key, `granularity`, keeps the
+            // term it has.
+            for member in PassportHeader::MEMBERS {
+                terms
+                    .entry((*member).to_owned())
+                    .or_insert_with(|| json!(format!("dpp:{member}")));
             }
 
             // Built from the list rather than indexing it: `REMOTE_CONTEXTS[0]`

@@ -372,10 +372,6 @@ jobs:
       # The check itself runs in each `*-oracle.yml`, on what the judge there wrote.
       - name: The oracles' verdicts are held to their corpus
         run: bash scripts/oracle-verdicts.test.sh
-      - name: Archive means one thing
-        run: |
-          bash scripts/vocabulary-check.sh
-          bash scripts/vocabulary-check.test.sh
       - name: No key, token or passphrase is written into a file
         run: |
           bash scripts/no-written-secrets.sh

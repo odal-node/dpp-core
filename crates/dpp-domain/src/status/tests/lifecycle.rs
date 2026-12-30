@@ -151,10 +151,9 @@ fn no_status_serialises_to_the_vacated_word() {
                 .contains("archiv"),
             "{status:?} re-uses the word EN 18221 clause 4.2 needs on the wire"
         );
-        // The name in code too, for the variants `ALL` lists. What `ALL` does not list
-        // is what `scripts/vocabulary-check.sh` reads the source for: that script holds
-        // the word to being a wire value anywhere in the workspace, and this holds the
-        // one type the word was taken from to being free of it entirely.
+        // The name in code too. `all_lists_every_variant` is what keeps `ALL`
+        // complete. The rule is this type's alone: a passport header's `dppStatus`
+        // says `archived`, in EN 18223's sense.
         assert!(
             !format!("{status:?}").starts_with("Archiv"),
             "{status:?} is named for the word EN 18221 clause 4.2 needs"

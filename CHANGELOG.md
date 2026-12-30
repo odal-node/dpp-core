@@ -15,12 +15,31 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **The Commission battery document states `digitalProductPassportId` as `urn:uuid:` and the id.**
+  `project_battery` wrote the bare UUID. It now takes the id, the level and the content
+  specifications from the passport header, and the id is the IRI a passport's credential and JSON-LD
+  form already carry. Nothing else in its output changes. **Migration:** read this member as
+  `urn:uuid:` and the UUID. (#871)
+
 - **A key store from before 0.1.0 is no longer read.** Its private keys are encrypted under a bare SHA-256 of
   the passphrase, with no salt and no cost, so whoever had a copy of the file could try passphrases at full
   speed. `KeyStore::open_and_migrate` read one in order to upgrade it. Both doors now refuse a file that does
   not name Argon2id, with the new `KeyStoreTooOld`, and leave it as it is. `UpgradeNeeded::LegacyKdf` is gone.
   Every store written since 0.1.0 opens or upgrades as before. **Migration:** open such a store once with
   `dpp-crypto` 0.26, through `KeyStore::open_and_migrate`, before you take this release. (#988)
+
+### Added
+
+- **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
+  EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,
+  `granularity`, `dppSchemaVersion`, `dppStatus`, `lastUpdated`, `economicOperatorId`, `facilityId`
+  and `contentSpecificationIds`. A mandatory value the passport does not hold is a
+  `PassportHeaderError` that names the member, and so is a data carrier link that does not name the
+  passport's GTIN at the header's level. A draft has no header. `dppSchemaVersion` names a
+  reference standard, so the caller states it. The new `ActorIdentifier::to_text` writes an operator
+  or facility identifier as `0199:…` or `(417)…`. `passport_iri` moves to `dpp-domain`, and `dpp-vc`
+  still exports it. The JSON-LD context defines every member. No conformance to EN 18223 is claimed:
+  the clauses that define its JSON have not been read. (#871)
 
 ## [0.26.0] - 2026-12-29
 

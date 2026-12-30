@@ -23,6 +23,22 @@ URI Syntax (read against 1.7.0, while EN 18219:2026 names 1.6.0:2022; see
 gives the revision cited, its status when last read, the evidence behind the
 implementation, and whether conformance is claimed.
 
+## The passport header (EN 18223)
+
+`PassportHeader` holds the attributes EN 18223:2026 clause 4.1.2.1, Table 1, gives a passport, and
+its `granularity` takes the values of clause 4.1.2.2. Both clauses were read in the standard's
+published sample. Clause 5 and Annex A, which define its JSON, have not been read here. What is
+known of them comes from two public readings, the open
+[DPP criteria](https://github.com/OwnYourData/dpp-criteria) and
+[DPP service](https://github.com/OwnYourData/dpp-service-public) of OwnYourData (Apache-2.0) and the
+[Digital Product Passport annex](https://industrialdigitaltwin.io/aas-specifications/IDTA-01001/v3.2/annex/dpp.html)
+to IDTA's Asset Administration Shell specification (CC BY 4.0). Neither endorses this project.
+
+**No conformance is claimed.** The header does not say that any document carrying it follows the
+standard, and `dppSchemaVersion`, which names a reference standard, has no default for that reason.
+
+---
+
 ## Access model: an Art. 77(2) lattice, not a ranking
 
 Regulation (EU) 2023/1542 Art. 77(2) assigns three **audiences** to the four Annex XIII data

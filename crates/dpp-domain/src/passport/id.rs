@@ -45,6 +45,17 @@ impl PassportId {
     }
 }
 
+/// The IRI that names a passport in linked data: `urn:uuid:` and its id.
+///
+/// One function, so that the subject of a passport's credential, the `@id` of its
+/// JSON-LD form and the `digitalProductPassportId` of its header are the same IRI.
+/// `urn:uuid:` is the URN namespace for UUIDs of RFC 9562, and a passport id is a
+/// UUID.
+#[must_use]
+pub fn passport_iri(passport_id: PassportId) -> String {
+    format!("urn:uuid:{passport_id}")
+}
+
 impl Default for PassportId {
     fn default() -> Self {
         Self::new()
