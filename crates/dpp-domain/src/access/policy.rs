@@ -281,23 +281,24 @@ fn record_disclosure(out: &mut Collected, key: String, class: Disclosure) {
     }
 }
 
-/// Conformity (authorities) and Individual (the individual) are the one pair of
-/// classes neither of which contains the other.
+/// Whether each of the two classes has readers that the other has not. `Individual` stands so
+/// beside `Restricted` and `Conformity`: a battery's purchaser reads neither of those, and a
+/// repairer or an authority does not read `Individual`.
 fn conflicting(a: Disclosure, b: Disclosure) -> bool {
+    use Disclosure::{Conformity, Individual, Restricted};
     matches!(
         (a, b),
-        (Disclosure::Conformity, Disclosure::Individual)
-            | (Disclosure::Individual, Disclosure::Conformity)
+        (Conformity | Restricted, Individual) | (Individual, Conformity | Restricted)
     )
 }
 
 /// Whether two rules that are one to the lookup, because it reads their names as the same, have
 /// conflicting classes.
 fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
-    let named = |wanted: Disclosure| -> BTreeSet<String> {
+    let named = |wanted: &[Disclosure]| -> BTreeSet<String> {
         classes
             .iter()
-            .filter(|(_, class)| **class == wanted)
+            .filter(|(_, class)| wanted.contains(class))
             .map(|(rule, _)| {
                 rule.chars()
                     .filter(|c| c.is_ascii_alphanumeric() || *c == '.')
@@ -306,7 +307,8 @@ fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
             })
             .collect()
     };
-    !named(Disclosure::Conformity).is_disjoint(&named(Disclosure::Individual))
+    !named(&[Disclosure::Conformity, Disclosure::Restricted])
+        .is_disjoint(&named(&[Disclosure::Individual]))
 }
 
 /// Subschema keywords [`collect_disclosures`] does not descend into, under both

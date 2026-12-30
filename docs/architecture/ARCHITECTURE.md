@@ -93,7 +93,7 @@ import graph, not a judgement about what each module does.
 | `catalog` | 3 | `ProductGroupCatalog`: identity, scope, schema versions, disclosure classes, plugin binding. It carries **no law** |
 | `credential` | 2 | The W3C Verifiable Credential 2.0 envelope that binds a passport to its signed payload |
 | `compliance` | 2 | The determination value objects: `ComplianceResult`, its findings, status and error |
-| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, `DisclosureSet`, and the per-field classification. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
+| `disclosure` | 2 | The words for who may see what: `Disclosure`, `DisclosureSet`, `CredentialRole` and `Audience`, and the class of each envelope field. Who reads what is in `product_group`. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
 | `document` | 2 | `DocumentReference`: a typed pointer to a document (link, media type, optional title) that any product group can use |
 | `eol` | 5 | End-of-life declarations, and the derogation a destruction the Art. 25 ban reaches must cite |
 | `field_error` | 2 | `FieldError` and `ValidationErrors`: the per-field detail of a validation failure. Split from `error` because the two sit at different levels, and holding them together was a cycle |
@@ -106,9 +106,9 @@ import graph, not a judgement about what each module does.
 | `operator` | 2 | `ResponsibleOperator` and the `ResponsibilityBasis` that makes it answerable (Annex III(k)). Shared by `passport` and `transfer`, so owned by neither |
 | `personal_data` | 2 | The operator's statement about personal data for a field its schema marks as able to hold it, and the GDPR Art. 6(1) basis a record held outside the passport rests on. Tier 2 because `Passport` carries the statement |
 | `plausibility` | 2 | What a plausibility lint reports: `LintResult`, its findings and their severity. The checks are `lint`, in tier 6 |
-| `passport` | 4 | The aggregate root, its id, reference and audience-filtered view |
+| `passport` | 4 | The aggregate root, its id, reference and filtered view |
 | `product` | 5 | `ProductIdentity`: what identifies a product, independent of its passport |
-| `product_group` | 4 | The typed per-group payloads and the `ProductGroupData` union |
+| `product_group` | 4 | The typed per-group payloads, the `ProductGroupData` union, and the table of who reads what of each group |
 | `seal` | 2 | eIDAS seal value objects: format, mode, envelope, verification |
 | `status` | 2 | `PassportStatus`, the lifecycle state machine |
 | `trusted_list` | 2 | EU Trusted List vocabulary (ETSI TS 119 612): service types, statuses, and status at a past moment |
@@ -299,8 +299,9 @@ Status List or a Token Status List (`token_status_list`), `LocalIdentityService`
 `dpp-crypto` for JWS, COSE, SD-JWT and key-backend interfaces; JAdES construction remains
 a separate API in `dpp-crypto`.
 
-A credential establishes *which* `Audience` a caller holds; `dpp_domain::access` maps that
-audience to fields. Two questions, two crates.
+A credential proves the role of a caller. `ProductGroup::classes_for` says which classes that
+role reads, and `dpp_domain::access` maps classes to fields. The proof is in this crate, the
+other two in `dpp-domain`.
 
 It does not build for `wasm32-unknown-unknown`, because it inherits `dpp-crypto`'s need
 for a platform entropy source.

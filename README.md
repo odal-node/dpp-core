@@ -218,17 +218,19 @@ whether a passport is required and from when. Several acts can apply to one prod
 group at once (ESPR Art. 5(7) sets no precedence), so a determination is always made
 under a named act.
 
-**Per-field disclosure.** Battery Regulation Art. 77(2) assigns Annex XIII data to
-three audiences, and the assignment is not a ranking: conformity test reports go to
-authorities only, and individual-battery use data goes to legitimate-interest holders
-only. `Audience::may_see(Disclosure)` encodes the table. Other product groups use the
-same vocabulary through their manifest's `disclosure` map.
+**Per-field disclosure.** Every field has a class, and `ProductGroup::classes_for` says which
+classes a reader's role sees. For a battery passport that is Art. 77(2) of the Battery
+Regulation, and it is not a ranking:
 
-| Audience | Battery Annex XIII | Sees |
+| Reader | Battery Annex XIII | Sees |
 |---|---|---|
 | Public | point 1 | Battery-model information. No credential. |
-| Legitimate interest | points 2 and 4 | Composition, dismantling, safety, and individual-battery data (state of health, use history). Needs a Verifiable Credential proving the interest. |
-| Authority | points 2 and 3 | Point 2 data and conformity test reports, but not point 4 individual data. |
+| Repairer, remanufacturer, second-life operator, recycler | points 1 and 2 | Also composition, dismantling and safety of the model. |
+| Purchaser, or whoever acts for them | points 1 and 4 | Also data on the individual battery: state of health, use history. |
+| Notified body, market surveillance authority | points 1, 2 and 3 | Also the model data and conformity test reports. |
+
+Every reader but the public proves their role with a Verifiable Credential. Other product
+groups use the same classes through their manifest's `disclosure` map.
 
 **Product identifiers under EN 18219 clause 5.** `ProductIdentifier` covers the
 three schemes the standard offers as alternatives: a GS1 GTIN, an Identification

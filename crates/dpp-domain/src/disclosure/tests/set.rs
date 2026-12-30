@@ -1,6 +1,8 @@
-//! The set of classes a view shows, and its name.
+//! The set of classes a view shows, its name, and the comparison of two classes.
 
 use super::super::*;
+use crate::credential::{PassportCredential, PassportCredentialSubject};
+use serde_json::Value;
 
 const CLASSES: [Disclosure; 4] = [
     Disclosure::Public,
@@ -8,6 +10,17 @@ const CLASSES: [Disclosure; 4] = [
     Disclosure::Conformity,
     Disclosure::Individual,
 ];
+
+/// A lookup asks in the order a map hands out its rules, which is another one each time.
+#[test]
+fn the_more_restrictive_class_does_not_depend_on_who_is_asked() {
+    for a in CLASSES {
+        for b in CLASSES {
+            assert_eq!(a.most_restrictive(b), b.most_restrictive(a), "{a:?} {b:?}");
+        }
+        assert_eq!(a.most_restrictive(a), a);
+    }
+}
 
 #[test]
 fn every_set_holds_the_public_class_and_what_it_was_given() {
@@ -51,4 +64,25 @@ fn a_key_does_not_depend_on_the_order_of_the_classes() {
     ]);
     assert_eq!(forward, reversed);
     assert_eq!(forward.key(), reversed.key());
+}
+
+#[test]
+fn new_passport_credential_guarantees_vc_base_context_and_type() {
+    let vc = PassportCredential::new(
+        "did:web:issuer.example.com".into(),
+        PassportCredentialSubject {
+            id: "urn:uuid:00000000-0000-0000-0000-000000000000".into(),
+            payload_hash: "deadbeef".into(),
+        },
+    );
+    // VCDM v2 requires the base context to be the first @context entry.
+    assert_eq!(
+        vc.context.first().and_then(Value::as_str),
+        Some(PassportCredential::VC_BASE_CONTEXT)
+    );
+    assert!(
+        vc.credential_type
+            .contains(&"VerifiableCredential".to_string())
+    );
+    assert!(vc.id.starts_with("urn:uuid:"));
 }

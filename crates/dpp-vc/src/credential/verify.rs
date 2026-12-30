@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use super::jwt::AuthenticationFailure;
 use super::revocation::{RevocationOutcome, check_revocation};
 use super::trust::TrustedIssuerRegistry;
-use super::types::{Audience, CredentialRole, DppAccessCredential};
+use super::types::{CredentialRole, DppAccessCredential};
 use crate::status_list::StatusList;
 
 // ─── Verification result ────────────────────────────────────────────────────
@@ -11,9 +11,10 @@ use crate::status_list::StatusList;
 /// Result of verifying a DPP access credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationResult {
-    /// Credential is valid — the granted audience is returned.
+    /// Credential is valid. What its holder may read of a passport is
+    /// [`ProductGroup::classes_for`](dpp_domain::ProductGroup::classes_for), asked of the
+    /// passport's product group with this role.
     Valid {
-        audience: Audience,
         role: CredentialRole,
         holder_did: String,
     },
@@ -116,11 +117,8 @@ pub fn verify_credential_claims(
         }
     }
 
-    let role = credential.credential_subject.role.clone();
-    let audience = role.audience();
     VerificationResult::Valid {
-        audience,
-        role,
+        role: credential.credential_subject.role.clone(),
         holder_did: credential.credential_subject.id.clone(),
     }
 }

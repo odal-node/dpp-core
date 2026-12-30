@@ -34,10 +34,9 @@ fn assert_both_answer(
     );
 }
 
-/// The `Valid` result for `sample_credential`, which grants a legitimate interest.
+/// The `Valid` result for `sample_credential`.
 fn valid_result(cred: &DppAccessCredential) -> VerificationResult {
     VerificationResult::Valid {
-        audience: Audience::LegitimateInterest,
         role: CredentialRole::AuthorisedRepairer,
         holder_did: cred.credential_subject.id.clone(),
     }

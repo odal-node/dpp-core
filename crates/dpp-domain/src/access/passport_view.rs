@@ -25,7 +25,8 @@ use super::{DocumentScope, ProductGroupAccessPolicy, filter_by_classes};
 
 /// Return the JSON view of `passport` that shows `classes`.
 ///
-/// The set of an audience is [`Audience::disclosure_set`](crate::Audience::disclosure_set).
+/// The set for a reader is [`ProductGroup::classes_for`](crate::ProductGroup::classes_for), asked
+/// of the passport's own group.
 ///
 /// Six rules, in order:
 ///

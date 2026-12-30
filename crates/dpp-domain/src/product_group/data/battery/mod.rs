@@ -21,6 +21,7 @@ mod histogram;
 mod material_composition;
 mod operator_scope;
 mod pinned_histograms;
+pub(in crate::product_group) mod readers;
 mod self_discharge_rate;
 mod self_discharge_reading;
 mod state_of_charge_reading;

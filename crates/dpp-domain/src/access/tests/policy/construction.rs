@@ -66,17 +66,24 @@ fn an_annotation_under_a_draft_07_keyword_the_walk_does_not_read_refuses_the_sch
     }
 }
 
-/// Conformity (authorities) and Individual (the individual) declared for one path
-/// have no class that is safe for both, so the schema is refused.
+/// Two classes for one path, of which each has readers the other has not, have no class that is
+/// safe for both, so the schema is refused. A battery's purchaser reads `individual` and neither
+/// of the other two. Of `restricted` and `conformity` the stricter one is safe.
 #[test]
-fn conformity_and_individual_declared_for_one_path_refuse_the_schema() {
-    let schema = json!({
-        "properties": { "x": { "type": "string", "x-disclosure": "conformity" } },
-        "allOf": [ { "properties": { "x": { "type": "string", "x-disclosure": "individual" } } } ],
-    });
-    assert!(
-        ProductGroupAccessPolicy::from_schema("battery", "9.9.9", &schema.to_string()).is_none()
-    );
+fn two_classes_with_other_readers_for_one_path_refuse_the_schema() {
+    let read = |one: &str, other: &str| {
+        let schema = json!({
+            "properties": { "x": { "type": "string", "x-disclosure": one } },
+            "allOf": [ { "properties": { "x": { "type": "string", "x-disclosure": other } } } ],
+        });
+        ProductGroupAccessPolicy::from_schema("battery", "9.9.9", &schema.to_string())
+    };
+    for class in ["conformity", "restricted"] {
+        assert!(read(class, "individual").is_none(), "{class}");
+        assert!(read("individual", class).is_none(), "{class}");
+    }
+    let policy = read("restricted", "conformity").expect("a policy");
+    assert_eq!(policy.disclosure_for_field("x"), Disclosure::Conformity);
 }
 
 /// A reference graph that expands to millions of visits is refused by the walk's

@@ -28,7 +28,7 @@ fn authority_allowlisted_issuer_can_issue_authority_credential() {
         matches!(
             result,
             VerificationResult::Valid {
-                audience: Audience::Authority,
+                role: CredentialRole::MarketSurveillanceAuthority,
                 ..
             }
         ),

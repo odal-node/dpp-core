@@ -16,9 +16,10 @@ pub trait TrustedIssuerRegistry: Send + Sync {
 /// **Issuer trust is hierarchical; data visibility is not.** An issuer trusted
 /// to attest an authority is also trusted to attest a legitimate interest — the
 /// harder attestation implies the easier one. That says nothing about what the
-/// resulting credential can *see*: [`Audience::may_see`] withholds Annex XIII
-/// point 4 from authorities regardless of who vouched for them. Do not use this
-/// hierarchy as evidence that audiences are ordered.
+/// resulting credential can *see*: that is
+/// [`ProductGroup::classes_for`](dpp_domain::ProductGroup::classes_for), which keeps
+/// Annex XIII point 4 from authorities regardless of who vouched for them. Do not use
+/// this hierarchy as evidence that audiences are ordered.
 pub struct StaticTrustedIssuers {
     legitimate_interest_dids: HashSet<String>,
     authority_dids: HashSet<String>,

@@ -59,8 +59,7 @@ fn verify_valid_credential() {
     let cred = sample_credential();
     let result = verify_credential_claims(&cred, Some("textile"), Utc::now());
     assert!(result.is_valid());
-    if let VerificationResult::Valid { audience, role, .. } = result {
-        assert_eq!(audience, Audience::LegitimateInterest);
+    if let VerificationResult::Valid { role, .. } = result {
         assert_eq!(role, CredentialRole::AuthorisedRepairer);
     }
 }
@@ -98,14 +97,14 @@ fn verify_empty_product_groups_matches_all() {
 }
 
 #[test]
-fn authority_role_grants_confidential_tier() {
+fn a_valid_credential_states_the_role_of_its_holder() {
     let mut subject = sample_subject();
     subject.role = CredentialRole::MarketSurveillanceAuthority;
     subject.product_groups = vec![];
     let cred = CredentialBuilder::new("did:web:surveillance.europa.eu".into(), subject).build();
     let result = verify_credential_claims(&cred, None, Utc::now());
-    if let VerificationResult::Valid { audience, .. } = result {
-        assert_eq!(audience, Audience::Authority);
+    if let VerificationResult::Valid { role, .. } = result {
+        assert_eq!(role, CredentialRole::MarketSurveillanceAuthority);
     } else {
         panic!("expected Valid result");
     }
@@ -204,27 +203,6 @@ fn expired_credential_short_circuits_before_revocation() {
         verify_credential_with_revocation(&cred, None, Utc::now(), Some(&list)),
         VerificationResult::Expired { .. }
     ));
-}
-
-#[test]
-fn credential_role_disclosure() {
-    assert_eq!(
-        CredentialRole::AuthorisedRepairer.audience(),
-        Audience::LegitimateInterest
-    );
-    assert_eq!(
-        CredentialRole::Recycler.audience(),
-        Audience::LegitimateInterest
-    );
-    assert_eq!(
-        CredentialRole::MarketSurveillanceAuthority.audience(),
-        Audience::Authority
-    );
-    assert_eq!(
-        CredentialRole::CustomsAuthority.audience(),
-        Audience::Authority
-    );
-    assert_eq!(CredentialRole::NotifiedBody.audience(), Audience::Authority);
 }
 
 // ── Issuer trust anchor ────────────────────────────────────────────

@@ -46,11 +46,11 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 | Concern | Where it lives | Why not here |
 |---|---|---|
 | Cryptographic primitives: JWS, COSE, JAdES construction, keys and keystore | `dpp-crypto` | Signing bytes is a different job from deciding whose signature means what |
-| The disclosure contract: `Audience`, `Disclosure`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
+| The disclosure contract: `Disclosure`, `DisclosureSet`, the per-field map and its filter | `dpp-domain` | Which fields a role may see describes what a passport *is*, not who is asking |
 | Projections: GS1, AAS | `dpp-digital-link`, `dpp-aas` | Rendering a passport for an ecosystem says nothing about trust |
 
-The boundary: **a credential establishes which `Audience` a caller holds; the
-disclosure policy maps that `Audience` to fields.** Two questions, two places.
+The boundary: **a credential proves the role of a caller; the passport's product group says
+which classes that role reads** (`ProductGroup::classes_for`). Two questions, two places.
 
 ## Example
 
@@ -84,8 +84,9 @@ with yes:
 
 1. **Did the issuer sign it?** `authenticate_access_credential` checks the token against the
    issuer's DID document.
-2. **Do you trust that issuer for this audience?** Anybody with a domain can sign a
-   credential. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
+2. **Do you trust that issuer for this kind of reader?** Anybody with a domain can sign a
+   credential. Trust is given per `Audience`: who may attest a repairer may not attest an
+   authority. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
 3. **Is it valid now, for this product group and category, and not revoked?**
 
 `verify_credential_with_revocation_and_trust` answers 2 and 3. It does **not** check the
@@ -94,7 +95,7 @@ signature, and neither does any other `verify_credential_*` function that takes 
 
 ```rust
 use chrono::{DateTime, Utc};
-use dpp_domain::{Audience, Passport, ProductGroupData};
+use dpp_domain::{DisclosureSet, Passport, ProductGroupData};
 use dpp_vc::credential::{
     StaticTrustedIssuers, VerificationResult, authenticate_access_credential,
     verify_credential_with_revocation_and_trust,
@@ -103,22 +104,22 @@ use dpp_vc::status_list::StatusList;
 use serde_json::Value;
 
 /// What the holder of `token` may see of `passport`.
-fn audience_of(
+fn classes_of(
     token: &str,
     issuer_did_document: &Value,
     passport: &Passport,
     trusted: &StaticTrustedIssuers,
     status_list: Option<&StatusList>,
     now: DateTime<Utc>,
-) -> Audience {
+) -> DisclosureSet {
     let Ok(credential) = authenticate_access_credential(token, issuer_did_document) else {
-        return Audience::Public;
+        return DisclosureSet::PUBLIC;
     };
     let data = passport.product_group_data.as_ref();
     let category = data.and_then(ProductGroupData::product_category);
     // A credential for some categories does not cover a product that states none.
     if category.is_none() && !credential.credential_subject.product_categories.is_empty() {
-        return Audience::Public;
+        return DisclosureSet::PUBLIC;
     }
     match verify_credential_with_revocation_and_trust(
         &credential,
@@ -128,8 +129,8 @@ fn audience_of(
         status_list,
         trusted,
     ) {
-        VerificationResult::Valid { audience, .. } => audience,
-        _ => Audience::Public,
+        VerificationResult::Valid { role, .. } => passport.product_group.classes_for(&role),
+        _ => DisclosureSet::PUBLIC,
     }
 }
 ```
@@ -435,7 +436,7 @@ Four more are the COSE form's:
 
 | Crate | Role |
 |---|---|
-| `dpp-domain` | Provides `Audience`, `Disclosure`, `PassportId` and `IdentityPort`; required |
+| `dpp-domain` | Provides `CredentialRole`, `Audience`, `PassportId` and `IdentityPort`; required |
 | `dpp-crypto` | Provides JWS signing and verification and the keystore; required |
 | `dpp-vocab` | Holds the record of every external vocabulary the JSON-LD context uses; required |
 

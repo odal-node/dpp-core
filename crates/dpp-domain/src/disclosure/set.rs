@@ -6,9 +6,10 @@ use super::class::{DISCLOSURE_ORDER, Disclosure};
 
 /// The classes one view of a passport shows. [`Disclosure::Public`] is always one of them.
 ///
-/// Every view is made for a set and not for a kind of reader. Which set an audience gets is
-/// [`Audience::disclosure_set`](super::Audience::disclosure_set). When an act names another
-/// reader, that table changes and nothing that makes, signs or serves a view does.
+/// Every view is made for a set and not for a kind of reader. Which set a reader gets is
+/// decided per product group, by [`ProductGroup::classes_for`](crate::ProductGroup::classes_for),
+/// because the act of a group decides it. When an act names another reader, that table changes
+/// and nothing that makes, signs or serves a view does.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DisclosureSet(u16);
 

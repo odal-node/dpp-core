@@ -42,8 +42,8 @@ pub struct PolicyDecision {
 /// its field's class covers it whole ([`ProductGroupAccessPolicy::is_language_map`]).
 ///
 /// Visibility is a set, not a threshold: no class includes another, and `classes` names each
-/// one that is shown. Which audience gets which set is
-/// [`Audience::disclosure_set`](crate::Audience::disclosure_set). Redacted keys are reported
+/// one that is shown. Which reader gets which set is
+/// [`ProductGroup::classes_for`](crate::ProductGroup::classes_for). Redacted keys are reported
 /// as dotted paths (e.g. `productGroupData.svhcSubstances`, `criticalRawMaterials[0].casNumber`).
 ///
 /// A member at the top of the product data that no rule of the policy names is withheld from every

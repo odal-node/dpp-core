@@ -39,23 +39,37 @@ standard, and `dppSchemaVersion`, which names a reference standard, has no defau
 
 ---
 
-## Access model: an Art. 77(2) lattice, not a ranking
+## Access model: who reads what is set per product group
 
-Regulation (EU) 2023/1542 Art. 77(2) assigns three **audiences** to the four Annex XIII data
-sets. Read against the Official Journal text, the assignment is not an ordering:
+Regulation (EU) 2023/1542 Art. 77(2) gives the points of Annex XIII to three kinds of reader:
 
-| Audience | Annex XIII points | Content |
+| Reader | Annex XIII points |
+|---|---|
+| (a) The general public | 1 |
+| (b) Notified bodies, market surveillance authorities, the Commission | 2 and 3 |
+| (c) Persons with a legitimate interest | 2 and 4 |
+
+Its third subparagraph says what each legitimate interest is in. Dismantling, safety and the
+composition of the battery **model** are for repairers, remanufacturers, second-life operators
+and recyclers. An **individual battery** is for its purchaser, or whoever acts on the
+purchaser's behalf. So a battery passport is read as follows:
+
+| Role in the credential | Points | Why |
 |---|---|---|
-| (a) General public | 1 | Public model-level information. No credential. |
-| (b) Notified bodies, market surveillance authorities, the Commission | 2 and 3 | Composition, dismantling and safety, **plus** conformity test reports. |
-| (c) Persons with a legitimate interest | 2 and 4 | The same point-2 data, **plus** individual-item data: state of health, use history, status. |
+| `AuthorisedRepairer`, `Remanufacturer`, `PreparerForReuse`, `Recycler` | 1, 2 | third subparagraph, point (a) |
+| `Purchaser`, `PurchaserRepresentative` | 1, 4 | third subparagraph, point (b) |
+| `MarketSurveillanceAuthority`, `NotifiedBody` | 1, 2, 3 | second subparagraph, point (b) |
+| `Distributor`, `CustomsAuthority`, `Custom` | 1 | the article does not name them |
 
-Point 3 is for authorities only and point 4 for legitimate interest only, so **neither
-audience contains the other**. No integer "tier" comparison can express this: any `>=`
-test either discloses to authorities the individual-item data Art. 77(2)(b) withholds, or
-hides point-2 data from someone entitled to it. The implementation therefore models two
-independent types, `Audience` (who is asking) and `Disclosure` (how restricted a field
-is), related by one total function, `Audience::may_see(Disclosure)`.
+Nobody reads points 2 and 4 together, and no reader but an authority reads point 3. These are
+sets and not levels: no integer "tier" can express them. The implementation therefore has a
+class for each field (`Disclosure`), a set of classes for each view (`DisclosureSet`), and one
+table per product group that turns a role into its set, `ProductGroup::classes_for`.
+
+This is a reading of the article and not legal advice. Art. 77(9) has the Commission specify in
+implementing acts who counts as a person with a legitimate interest, and which information in
+points 2 and 4 each of them reads. None is adopted yet. When one is, the table for batteries
+follows it.
 
 ESPR itself does not fix a set of access levels. Read against the Official Journal text of
 Regulation (EU) 2024/1781, three provisions carry this:
@@ -69,28 +83,33 @@ Regulation (EU) 2024/1781, three provisions carry this:
   digital product passport based on their respective access rights set out in the
   applicable delegated act".
 
-So the access lattice is set per product group, not by ESPR. Other product groups reuse the
-same vocabulary through each manifest's `disclosure` map rather than inheriting a
-hard-coded ladder.
+So the readers are set per product group, not by ESPR. Other product groups use the same
+classes through each manifest's `disclosure` map. Until the act of a group names its readers,
+the operator who gives out a credential decides: a business reads everything but conformity
+evidence, an authority everything but data on an individual item, and a purchaser what the
+public reads, because no such act names one yet.
 
 > **Superseded.** Releases up to and including 0.10.0 implemented an ordered three-tier
 > model (`AccessTier::{Public, Professional, Confidential}`). It was removed in 0.11.0 for
-> the reason above. Assessments made against the earlier model should be re-read against
-> this section.
+> the reason above. Releases 0.11.0 to 0.26.0 gave points 2 and 4 to every holder of a
+> legitimate interest, a distributor and a custom role included, had no role for the purchaser,
+> and gave customs points 2 and 3. Assessments made against an earlier model should be re-read
+> against this section.
 
 ### Implementation
 
-- `dpp_domain::disclosure`: `Audience`, `Disclosure`, and `PASSPORT_FIELD_DISCLOSURE`, the
-  single source for the disclosure class of every non-public top-level passport field.
-- `dpp_vc::credential`: W3C VC issuance and verification, mapping an operator role to an
-  `Audience`. A credential establishes *which* audience a caller holds.
+- `dpp_domain::disclosure`: `Disclosure`, `DisclosureSet`, `CredentialRole`, and
+  `PASSPORT_FIELD_DISCLOSURE`, the single source for the disclosure class of every non-public top-level passport field.
+- `dpp_vc::credential`: W3C VC issuance and verification. A credential proves the role of its
+  holder. The role's `Audience` decides only which issuers may attest it.
+- `ProductGroup::classes_for`: the classes a role reads of a passport of that group. The table
+  for batteries is in the battery's own files.
 - `dpp_domain::access::{policy, filter}`: a stateless policy engine that filters JSON fields
-  against the caller's `Audience` and a `ProductGroupAccessPolicy`. It maps an audience to
-  fields, which is a separate question from proving the audience, and lives with the
-  passport because the disclosure classes are declared as data in the product group
-  manifests.
-- Integration test: `crates/dpp-tests/tests/access_gatekeeping.rs` exercises all three
-  audiences with realistic credentials.
+  against a `DisclosureSet` and a `ProductGroupAccessPolicy`. It lives with the passport because
+  the disclosure classes are declared as data in the product group manifests.
+- Integration tests: `each_holder_of_a_credential_sees_their_part_of_a_battery_passport` shows a
+  battery passport to every role, and `crates/dpp-tests/tests/access_gatekeeping.rs` does it for
+  a textile.
 
 ## Transfer of responsibility
 
@@ -259,7 +278,7 @@ value unless the passport's `personalData` states what is held about it: either 
 an erasable record held outside the passport through `PersonalDataPort`, on a named GDPR
 Art. 6(1) basis. Where a governing act admits customer personal data only with explicit
 consent, any other basis is refused; that condition is recorded per act in the instrument
-manifests. `redact_passport` shows a statement only to the audiences that see its field,
+manifests. `redact_passport` shows a statement only to the readers that see its field,
 never to the public.
 
 **What it does not do.** Read field content. Whether text is personal data cannot be decided
@@ -318,7 +337,7 @@ contract between the two includes:
 |---|---|---|
 | Textile end to end | `crates/dpp-tests/tests/textile_end_to_end.rs` | Passport lifecycle, AAS, GS1, credentials |
 | Transfer of responsibility | `crates/dpp-tests/tests/transfer_of_responsibility.rs` | Transfer chain, provenance, error cases |
-| Audience gatekeeping | `crates/dpp-tests/tests/access_gatekeeping.rs` | All three audiences, edge cases, custom policies |
+| Access by role | `crates/dpp-tests/tests/access_gatekeeping.rs` | A business and an authority, edge cases, custom policies |
 | Schema conformity | `crates/dpp-tests/tests/schema_conformity.rs` | Schema validity and textile field-set regression; not a conformity check |
 | Compiled plugins | `plugins/conformance/tests/compiled_plugins.rs` | Each compiled plugin in a runtime with nothing granted: contract, declared schema versions, repeatable answers, input that makes no sense |
 | Battery publishing | `plugins/conformance/tests/battery_publishing.rs` | What the compiled battery plugin says of Annex XIII content, against `check_mandatory_content`: every field absent, blank and empty for the five battery types at sampled capacities and dates, and batteries put together by chance |

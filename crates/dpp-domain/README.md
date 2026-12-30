@@ -28,7 +28,7 @@ It holds what changes when EU regulation changes, and nothing else.
 ```rust
 use dpp_domain::access::{ProductGroupAccessPolicy, filter_by_classes};
 use dpp_domain::catalog::ProductGroupCatalog;
-use dpp_domain::DisclosureSet;
+use dpp_domain::{CredentialRole, DisclosureSet, ProductGroup};
 use serde_json::json;
 
 // Product groups are data, not code: one embedded manifest each. The descriptor
@@ -57,10 +57,14 @@ let full = json!({
 });
 let public = filter_by_classes(&full, &policy, DisclosureSet::PUBLIC);
 
-// State of health is Annex XIII point 4: data about one individual battery,
-// reserved to holders of a legitimate interest and withheld from the public.
+// State of health is Annex XIII point 4: data about one individual battery. Its
+// purchaser reads it. The public does not, and neither does a repairer.
 assert_eq!(public.filtered_data["productName"], "EcoCell");
 assert!(public.filtered_data["productGroupData"].get("stateOfHealthPct").is_none());
+
+let purchaser = ProductGroup::Battery.classes_for(&CredentialRole::Purchaser);
+let theirs = filter_by_classes(&full, &policy, purchaser);
+assert_eq!(theirs.filtered_data["productGroupData"]["stateOfHealthPct"], 87.5);
 ```
 
 To filter a bare product-group payload (a document already inside `productGroupData`,

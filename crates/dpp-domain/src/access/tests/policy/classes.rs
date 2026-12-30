@@ -128,8 +128,8 @@ fn a_class_behind_an_alias_under_an_unread_keyword_refuses_the_schema() {
     assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &circle).is_some());
 }
 
-/// The rules do not tell two spellings of one name apart. Authorities may see one of these and
-/// holders of a legitimate interest the other, so no class is right for both.
+/// The rules do not tell two spellings of one name apart. Where each has readers the other has
+/// not, no class is right for both.
 #[test]
 fn two_spellings_of_one_name_with_opposite_classes_refuse_the_schema() {
     let read = |other: &str, class: &str| {
@@ -141,6 +141,12 @@ fn two_spellings_of_one_name_with_opposite_classes_refuse_the_schema() {
         ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string())
     };
     assert!(read("s-e-c-r-e-t", "individual").is_none());
+    let model_and_item = json!({ "properties": {
+        "secret": { "x-disclosure": "restricted" },
+        "s_ecret": { "x-disclosure": "individual" },
+    }});
+    let model_and_item = model_and_item.to_string();
+    assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &model_and_item).is_none());
     assert!(read("secrets", "individual").is_some());
     let policy = read("s-e-c-r-e-t", "public").expect("the strictest class holds");
     assert_eq!(

@@ -1,6 +1,6 @@
-//! A member is never visible to an audience its enclosing object is hidden from.
+//! A member is never visible to a reader its enclosing object is hidden from.
 //!
-//! The serving filter drops an object whole when the audience may not see the
+//! The serving filter drops an object whole when the reader may not see the
 //! object's own class, so today a member labelled more openly than its parent
 //! leaks nothing. The label is still live policy: disclosure is recorded per
 //! path, and "most specific wins" would let a member's class override its
@@ -10,15 +10,10 @@
 
 use serde_json::Value;
 
-use crate::{Audience, Disclosure};
+use crate::test_support::reader_sets;
+use crate::{Disclosure, DisclosureSet, ProductGroup};
 
 use super::super::embedded::EMBEDDED;
-
-const AUDIENCES: [Audience; 3] = [
-    Audience::Public,
-    Audience::LegitimateInterest,
-    Audience::Authority,
-];
 
 /// A schema's `x-disclosure` token as a class. Panics on a token outside the
 /// four, which the policy loader would also reject.
@@ -32,20 +27,21 @@ fn class(token: &str) -> Disclosure {
     }
 }
 
-/// Whether every audience that may see `member` may also see `parent`.
-fn nests_within(member: Disclosure, parent: Disclosure) -> bool {
-    AUDIENCES
+/// Whether every reader who may see `member` may also see `parent`.
+fn nests_within(member: Disclosure, parent: Disclosure, readers: &[DisclosureSet]) -> bool {
+    readers
         .iter()
-        .all(|a| !a.may_see(member) || a.may_see(parent))
+        .all(|set| !set.contains(member) || set.contains(parent))
 }
 
-/// Walk `node`, reporting each member whose class an audience may see when it
+/// Walk `node`, reporting each member whose class a reader may see when they
 /// may not see the class of the nearest enclosing object that declares one.
 fn walk(
     node: &Value,
     path: &str,
     enclosing: Option<(Disclosure, &str)>,
     root: &Value,
+    readers: &[DisclosureSet],
     active_refs: &mut Vec<String>,
     out: &mut Vec<String>,
 ) {
@@ -60,13 +56,13 @@ fn walk(
             .and_then(|p| root.pointer(p))
             .unwrap_or_else(|| panic!("{path}: cannot resolve $ref {pointer:?}"));
         active_refs.push(pointer.to_owned());
-        walk(target, path, enclosing, root, active_refs, out);
+        walk(target, path, enclosing, root, readers, active_refs, out);
         active_refs.pop();
     }
 
     let own = node.get("x-disclosure").and_then(Value::as_str).map(class);
     if let (Some(member), Some((parent, parent_path))) = (own, enclosing)
-        && !nests_within(member, parent)
+        && !nests_within(member, parent, readers)
     {
         out.push(format!(
             "{path} is {} inside {parent_path}, which is {}",
@@ -83,26 +79,35 @@ fn walk(
             } else {
                 format!("{path}.{key}")
             };
-            walk(member, &child, here, root, active_refs, out);
+            walk(member, &child, here, root, readers, active_refs, out);
         }
     }
     if let Some(items) = node.get("items") {
-        walk(items, &format!("{path}[]"), here, root, active_refs, out);
+        walk(
+            items,
+            &format!("{path}[]"),
+            here,
+            root,
+            readers,
+            active_refs,
+            out,
+        );
     }
     for combinator in ["allOf", "anyOf", "oneOf"] {
         if let Some(branches) = node.get(combinator).and_then(Value::as_array) {
             for branch in branches {
-                walk(branch, path, here, root, active_refs, out);
+                walk(branch, path, here, root, readers, active_refs, out);
             }
         }
     }
 }
 
-/// Every nesting fault in one schema.
-fn faults(json: &str) -> Vec<String> {
+/// Every nesting fault in one schema of `group`, for the readers that group has.
+fn faults(group: &str, json: &str) -> Vec<String> {
     let root: Value = serde_json::from_str(json).expect("an embedded schema parses");
     let mut out = Vec::new();
-    walk(&root, "", None, &root, &mut Vec::new(), &mut out);
+    let readers = reader_sets(&ProductGroup::from_wire_tag(group));
+    walk(&root, "", None, &root, &readers, &mut Vec::new(), &mut out);
     out
 }
 
@@ -123,7 +128,7 @@ fn every_member_of_a_current_schema_nests_within_its_enclosing_class() {
         if current.as_deref() != Some(schema.version) {
             continue;
         }
-        for fault in faults(schema.json) {
+        for fault in faults(schema.product_group, schema.json) {
             found.push((
                 schema.product_group.to_owned(),
                 schema.version.to_owned(),
@@ -144,7 +149,7 @@ fn every_member_of_a_current_schema_nests_within_its_enclosing_class() {
         .collect();
     assert!(
         unexcused.is_empty(),
-        "members visible to an audience their enclosing object is hidden from:\n{}",
+        "members visible to a reader their enclosing object is hidden from:\n{}",
         unexcused.join("\n")
     );
 
@@ -181,7 +186,7 @@ fn the_nesting_check_catches_what_it_is_for() {
         .to_string()
     };
 
-    // A member more open than its parent, in each direction the lattice allows.
+    // A member more open than its parent, in each direction the sets allow.
     for (parent, member) in [
         ("individual", "public"),
         ("restricted", "public"),
@@ -189,7 +194,7 @@ fn the_nesting_check_catches_what_it_is_for() {
         ("conformity", "individual"),
     ] {
         assert_eq!(
-            faults(&schema(parent, member)).len(),
+            faults("steel", &schema(parent, member)).len(),
             1,
             "{member} inside {parent} must be a fault"
         );
@@ -202,10 +207,14 @@ fn the_nesting_check_catches_what_it_is_for() {
         ("public", "restricted"),
     ] {
         assert!(
-            faults(&schema(parent, member)).is_empty(),
+            faults("steel", &schema(parent, member)).is_empty(),
             "{member} inside {parent} is not a fault"
         );
     }
+
+    // Who reads a battery's single item does not read its model, so neither goes in the other.
+    let item_in_model = schema("restricted", "individual");
+    assert_eq!(faults("battery", &item_in_model).len(), 1);
 
     // Through a `$ref`, and through array items.
     let through_ref = serde_json::json!({
@@ -221,7 +230,7 @@ fn the_nesting_check_catches_what_it_is_for() {
     })
     .to_string();
     assert_eq!(
-        faults(&through_ref),
+        faults("steel", &through_ref),
         ["list[].name is public inside list, which is restricted"]
     );
 }

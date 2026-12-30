@@ -3,55 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Re-export the canonical access vocabulary from dpp-domain.
-pub use dpp_domain::Audience;
-
-// ─── Credential role ─────────────────────────────────────────────────────────
-
-/// The access role granted by a Verifiable Credential.
-///
-/// Maps an operator role to the [`Audience`] it may claim, alongside the
-/// specific operator roles defined in the transfer-of-responsibility model.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CredentialRole {
-    /// Authorised repairer — can access disassembly instructions, spare parts info.
-    AuthorisedRepairer,
-    /// Recycler — can access material composition, SVHC data, recycling instructions.
-    Recycler,
-    /// Remanufacturer — can access full technical specifications.
-    Remanufacturer,
-    /// Preparer for reuse — can access quality and safety data.
-    PreparerForReuse,
-    /// Distributor holding a legitimate interest.
-    Distributor,
-    /// Market surveillance authority — Annex XIII points 1, 2 and 3. Note this
-    /// does **not** include point 4 individual-item data.
-    MarketSurveillanceAuthority,
-    /// Customs authority — access for border control.
-    CustomsAuthority,
-    /// Notified body — conformity assessment.
-    NotifiedBody,
-    /// Custom role (extension point for product group-specific roles).
-    Custom(String),
-}
-
-impl CredentialRole {
-    /// The Art. 77(2) audience this role belongs to.
-    ///
-    /// Note the consequence of the lattice: an authority does **not** thereby
-    /// gain the individual-item data of Annex XIII point 4, which Art. 77(2)(b)
-    /// does not grant it. A market surveillance authority that also needs that
-    /// data needs a separate legitimate-interest basis for it.
-    #[must_use]
-    pub fn audience(&self) -> Audience {
-        match self {
-            Self::MarketSurveillanceAuthority | Self::CustomsAuthority | Self::NotifiedBody => {
-                Audience::Authority
-            }
-            _ => Audience::LegitimateInterest,
-        }
-    }
-}
+pub use dpp_domain::{Audience, CredentialRole};
 
 // ─── Credential subject ─────────────────────────────────────────────────────
 
@@ -63,7 +15,7 @@ pub struct DppCredentialSubject {
     pub id: String,
     /// Legal name of the credential holder.
     pub name: String,
-    /// The role being granted.
+    /// What the holder is attested to be.
     pub role: CredentialRole,
     /// ISO 3166-1 alpha-2 country code of the holder's registration.
     pub country: String,

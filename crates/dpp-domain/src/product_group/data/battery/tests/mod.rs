@@ -8,5 +8,6 @@ mod cross_field;
 mod facts;
 mod histogram;
 mod operator_scope;
+mod readers;
 mod self_discharge_rate;
 mod typed_forms;

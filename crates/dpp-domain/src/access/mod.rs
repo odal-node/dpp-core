@@ -5,8 +5,10 @@
 //! declared as data in the product group manifests, and the contract is part of what
 //! the standard promises third parties.
 //!
-//! Distinct from `dpp-vc`, which establishes *which* audience a caller holds. A
-//! credential proves the role; this maps the role to fields.
+//! Three questions, three places. A credential proves the role of a reader (`dpp-vc`). The
+//! product group says which classes that role reads
+//! ([`ProductGroup::classes_for`](crate::ProductGroup::classes_for)). This maps the classes to
+//! fields.
 
 mod assessments;
 pub mod filter;

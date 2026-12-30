@@ -541,8 +541,8 @@ pub struct BatteryData {
     pub waste_battery_information: Option<String>,
 
     // ── v2.6.0 — Annex XIII points 2 and 3, the non-public tiers ────────────
-    // Point 2 reaches both non-public audiences; point 3 reaches authorities
-    // only. Neither is projected to AAS: both are documents and contacts, and
+    // Authorities read both. Repairers, remanufacturers, second-life operators and
+    // recyclers read point 2. Neither is projected to AAS: both are documents and contacts, and
     // that submodel is a technical-data snapshot.
     /// Part numbers for components — Annex XIII point 2(b).
     ///
