@@ -106,7 +106,10 @@ fn follow(group: &ProductGroupDescriptor, keys: &dyn KeyBackend) -> Outcome {
 
     // Everybody sees the public view. An authority sees more.
     let public = serde_json::to_value(redact_passport(&passport, DisclosureSet::PUBLIC))?;
-    let authority = serde_json::to_value(redact_passport(&passport, Audience::Authority.disclosure_set()))?;
+    let authority = serde_json::to_value(redact_passport(
+        &passport,
+        Audience::Authority.disclosure_set(),
+    ))?;
     let (seen, all) = (members(&public), members(&authority));
     if seen >= all {
         return Err(format!("the public sees {seen} fields and an authority {all}").into());
