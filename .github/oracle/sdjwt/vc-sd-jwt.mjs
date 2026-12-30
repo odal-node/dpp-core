@@ -51,8 +51,10 @@
 
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { keepVerdicts, verdictOf } from "../../scripts/verdicts.mjs";
 import {
   ascending,
+  control,
   judge,
   keyBindingOptions,
   libraryVersion,
@@ -66,7 +68,11 @@ const corpusPath = process.argv[2] ?? "target/sdjwt-oracle/vc-sd-jwt.json";
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8"));
 
 const failures = [];
-const fail = (id, why) => failures.push(`${id}: ${why}`);
+const verdicts = keepVerdicts("sd-jwt-core-vc-sd-jwt", "@sd-jwt/core", libraryVersion);
+const fail = (id, why) => {
+  failures.push(`${id}: ${why}`);
+  verdicts.problem(id, why);
+};
 
 const decode = (segment) => JSON.parse(Buffer.from(segment, "base64url"));
 const split = (token) => {
@@ -103,23 +109,21 @@ console.log(`node ${process.version}, ${corpus.cases.length} tokens in ${corpusP
 const instanceFor = (c) => verifyingInstance(c.jwk, c.alg);
 {
   const problems = [];
+  const check = (what, expected, ...rest) => control(verdicts, problems, what, expected, ...rest);
   const issued = corpus.cases.find((c) => c.id === "suite/row-17/issued");
-  if (!issued || !(await judge(instanceFor(issued), issued.token)).accepts) {
-    problems.push("an issued credential is refused, so nothing it refuses means anything");
+  if (!issued) {
+    problems.push("the corpus has no suite/row-17/issued");
   } else {
+    await check("a sound credential", true, instanceFor(issued), issued.token);
     const { jwt, disclosures } = split(issued.token);
     const [h, p, s] = jwt.split(".");
     const flipped = [[h, p, (s[0] === "A" ? "B" : "A") + s.slice(1)].join("."), ...disclosures, ""].join("~");
-    if ((await judge(instanceFor(issued), flipped)).accepts) problems.push("a changed signature was accepted");
+    await check("a credential with a changed signature", false, instanceFor(issued), flipped);
     const stranger = generateKeyPairSync("ec", { namedCurve: "P-384" }).publicKey.export({ format: "jwk" });
-    if ((await judge(verifyingInstance(stranger, issued.alg), issued.token)).accepts) {
-      problems.push("a stranger's key was accepted");
-    }
+    await check("a credential under a stranger's key", false, verifyingInstance(stranger, issued.alg), issued.token);
     // A Disclosure no digest refers to: clause 7.1 step 5 rejects it.
     const extra = Buffer.from(JSON.stringify(["c2FsdA", "extra", "x"])).toString("base64url");
-    if ((await judge(instanceFor(issued), `${issued.token}${extra}~`)).accepts) {
-      problems.push("a Disclosure that matches no digest was accepted");
-    }
+    await check("a Disclosure that matches no digest", false, instanceFor(issued), `${issued.token}${extra}~`);
     // The padding check has to be able to fail too: the same token with its
     // credentialSubject's _sd array cut to three digests. Whether this crate's own tokens
     // pass is the loop's to report, naming the token.
@@ -134,13 +138,9 @@ const instanceFor = (c) => verifyingInstance(c.jwk, c.alg);
     problems.push("the corpus has no bound control");
   } else {
     const options = keyBindingOptions(boundControl.challenge);
-    if (!(await judge(instanceFor(boundControl), boundControl.token, options)).accepts) {
-      problems.push("a bound control is refused, so nothing it refuses with Key Binding means anything");
-    }
+    await check("a sound bound token", true, instanceFor(boundControl), boundControl.token, options);
     const replayed = { ...options, keyBindingNonce: "another nonce" };
-    if ((await judge(instanceFor(boundControl), boundControl.token, replayed)).accepts) {
-      problems.push("a bound control was accepted at another nonce");
-    }
+    await check("a bound token for a nonce it does not carry", false, instanceFor(boundControl), boundControl.token, replayed);
   }
   if (ascending(["b", "a"]) || !ascending(["a", "b"])) problems.push("the ascending check is wrong on a plain list");
   if (problems.length) {
@@ -215,6 +215,7 @@ for (const c of corpus.cases) {
 
   // The library, with Key Binding required when the case names a challenge.
   const theirs = await judge(instanceFor(c), c.token, bound ? keyBindingOptions(c.challenge) : {});
+  verdicts.row("document", c.id, verdictOf(!(bound && c.accepts === false)), verdictOf(theirs.accepts));
   if (bound && c.accepts === false) {
     // A negative control: every reader must refuse it, for the rule it breaks.
     if (theirs.accepts) fail(c.id, "the library accepts a token that must be refused");

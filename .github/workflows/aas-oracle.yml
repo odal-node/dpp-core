@@ -1,5 +1,6 @@
 # Runs the committed AAS Environments through two external AAS implementations:
-# `aas-core3.0` (aas-core-works) and `aas-test-engines`, IDTA's own test tooling.
+# aas-core-works' `aas-core3.0` and `aas-core3.1`, one for each metamodel, and
+# `aas-test-engines`, IDTA's own test tooling.
 #
 # Deliberately its own workflow rather than a job in `ci.yml`. It is one of the
 # checks in this repository that needs Python, and `cargo build --workspace`
@@ -28,6 +29,7 @@ jobs:
   load:
     name: Environments load in an AAS implementation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +54,7 @@ jobs:
         run: pip install --no-input --require-hashes -r .github/oracle/aas/requirements.txt
 
       - name: Record what is actually being run
-        run: python -c "import importlib.metadata as m; print('aas-core3.0', m.version('aas-core3.0')); print('aas-test-engines', m.version('aas-test-engines'))"
+        run: python -c "import importlib.metadata as m; [print(n, m.version(n)) for n in ('aas-core3.0', 'aas-core3.1', 'aas-test-engines')]"
 
       - name: Load every Environment
         run: python .github/scripts/aas_loader_oracle.py
@@ -64,3 +66,21 @@ jobs:
         run: python .github/scripts/aas_test_engines_oracle.py
         env:
           PYTHONWARNINGS: ignore::SyntaxWarning
+
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          environments=(crates/dpp-tests/fixtures/aas/environments/*.json)
+          for judge in aas-core3.0 aas-core3.1 aas-test-engines; do
+            bash scripts/oracle-verdicts.sh target/oracle-verdicts/"$judge.json" "${#environments[@]}" "${environments[@]}"
+          done
+
+      - name: Keep the verdicts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aas-oracle
+          path: target/oracle-verdicts
+          if-no-files-found: warn

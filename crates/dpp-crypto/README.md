@@ -65,7 +65,7 @@ or invoke that signer.
 receives the base64url payload, protected-header and signature segments separated by
 periods, then the ordered `etsiU` components with no additional separators. Base64url
 components are appended unchanged; clear-JSON components are canonicalized individually
-with RFC 8785. No external validator is known to check that input: DSS 6.2 does not
+with RFC 8785. No external validator is known to check that input: DSS 6.5.2 does not
 canonicalize, so Base64url incorporation is the default and the one DSS is checked against.
 The tests recompute the clear-JSON input with a second RFC 8785 implementation.
 Their implementations belong to the application and may perform network I/O. They must
@@ -134,7 +134,7 @@ and `KeyStore::open_and_migrate` **read a store that exists, and refuse a path w
 file** with `KeyStoreMissing`, so a mistyped path or a volume that is not mounted fails
 at the open, and does not become a new, empty store the next `generate_key` fills. A file
 that a later release wrote in a newer format is refused with `KeyStoreTooNew` and left as
-it is. Choose
+it is, and so is one from before 0.1.0, with `KeyStoreTooOld`. Choose
 the path deliberately and keep it outside the source tree. The directory has to exist.
 On Unix the file is written readable by its owner alone (`0600`).
 

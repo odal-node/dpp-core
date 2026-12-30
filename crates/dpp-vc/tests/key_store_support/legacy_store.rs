@@ -7,21 +7,25 @@
 //! re-encrypts it and seals it as it finds it. That is how a revoked current key
 //! reaches the document builders, so it is how the tests here make one.
 //!
-//! The file is the oldest format `open_and_migrate` reads: a JSON map from key name
-//! to record, each private key encrypted with AES-256-GCM under the SHA-256 of the
-//! passphrase, with no associated data. The Ed25519 keys are generated when the store
-//! is written and are not kept, so no key material is committed.
+//! The file is the oldest format `open_and_migrate` reads: `kdf`, `salt` and a map from
+//! key name to record, each private key encrypted with AES-256-GCM under a key that
+//! Argon2id derives from the passphrase, with no associated data. The Ed25519 keys are
+//! generated when the store is written and are not kept, so no key material is committed.
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use aes_gcm::aead::{Aead, KeyInit, consts::U12};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
+use argon2::Argon2;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use ed25519_dalek::SigningKey;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-/// The passphrase every store here is written under.
-pub const PASSPHRASE: &str = "test-pass";
+/// The passphrase every store here is written under, new at each run.
+pub static PASSPHRASE: LazyLock<String> = LazyLock::new(|| uuid::Uuid::now_v7().to_string());
 
 /// An Ed25519 key pair made for one store and thrown away with it.
 struct TestKey {
@@ -39,12 +43,20 @@ impl TestKey {
     }
 }
 
-/// One record: `key`'s private half encrypted under [`PASSPHRASE`], its public half
-/// and fingerprint in plaintext beside it, and `revoked` as given.
-fn record(key: &TestKey, revoked: bool, nonce: [u8; 12]) -> Value {
-    let digest = Sha256::digest(PASSPHRASE.as_bytes());
-    let cipher_key = Key::<Aes256Gcm>::try_from(digest.as_slice()).expect("a 32-byte key");
-    let cipher = Aes256Gcm::new(&cipher_key);
+/// The cipher a store under [`PASSPHRASE`] and `salt` encrypts its keys with. Argon2's
+/// defaults are the parameters the key store uses.
+fn cipher(salt: &[u8]) -> Aes256Gcm {
+    let mut key = Key::<Aes256Gcm>::default();
+    Argon2::default()
+        .hash_password_into(PASSPHRASE.as_bytes(), salt, &mut key)
+        .expect("derive the key");
+    Aes256Gcm::new(&key)
+}
+
+/// One record: `key`'s private half encrypted under `cipher`, its public half and
+/// fingerprint in plaintext beside it, and `revoked` as given.
+fn record(cipher: &Aes256Gcm, key: &TestKey, revoked: bool) -> Value {
+    let nonce: [u8; 12] = rand::random();
     let encrypted = cipher
         .encrypt(<&Nonce<U12>>::from(&nonce), key.secret.as_slice())
         .expect("encrypt the private key");
@@ -64,19 +76,22 @@ fn record(key: &TestKey, revoked: bool, nonce: [u8; 12]) -> Value {
 /// path. Both keys are generated here, one pair per call. Open it with
 /// `KeyStore::open_and_migrate` and [`PASSPHRASE`].
 pub fn with_revoked_current(label: &str, key_id: &str, with_archived: bool) -> PathBuf {
+    let salt: [u8; 16] = rand::random();
+    let cipher = cipher(&salt);
     let mut records = Map::new();
     records.insert(
         key_id.to_owned(),
-        record(&TestKey::generate(), true, [1; 12]),
+        record(&cipher, &TestKey::generate(), true),
     );
     if with_archived {
         records.insert(
             format!("{key_id}#archived-0"),
-            record(&TestKey::generate(), false, [2; 12]),
+            record(&cipher, &TestKey::generate(), false),
         );
     }
 
+    let file = json!({ "kdf": "argon2id", "salt": STANDARD.encode(salt), "keys": records });
     let path = std::env::temp_dir().join(format!("test-{label}-{}.json", uuid::Uuid::now_v7()));
-    std::fs::write(&path, Value::Object(records).to_string()).expect("write the key store");
+    std::fs::write(&path, file.to_string()).expect("write the key store");
     path
 }

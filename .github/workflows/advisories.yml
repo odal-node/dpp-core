@@ -31,13 +31,14 @@ jobs:
   advisories:
     name: RUSTSEC advisories against the committed lockfile
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - name: Install cargo-deny
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
@@ -66,7 +67,9 @@ jobs:
       # away. `--deny yanked` catches the other thing that changes without a
       # commit: a crate withdrawn from the registry after we pinned it.
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit
       - name: cargo audit
         run: |
           rc=0

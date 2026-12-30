@@ -48,5 +48,6 @@ fn argon2id_reproduces_the_rfc_tag() {
 /// prove nothing.
 #[test]
 fn a_different_password_gives_a_different_tag() {
-    assert_ne!(hex::encode(tag(&[0x02; 32])), RFC_TAG);
+    let other: [u8; 32] = rand::random();
+    assert_ne!(hex::encode(tag(&other)), RFC_TAG);
 }

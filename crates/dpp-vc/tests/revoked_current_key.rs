@@ -33,7 +33,7 @@ const BASE_URL: &str = "https://revoked-current.example";
 const ISSUER: &str = "https://revoked-current.example";
 
 fn open(path: &std::path::Path) -> Arc<KeyStore> {
-    Arc::new(KeyStore::open_and_migrate(path, PASSPHRASE).expect("the store opens and is sealed"))
+    Arc::new(KeyStore::open_and_migrate(path, &PASSPHRASE).expect("the store opens and is sealed"))
 }
 
 /// The thumbprint URIs the DID document lists as verification methods.

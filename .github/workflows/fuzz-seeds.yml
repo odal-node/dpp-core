@@ -1,0 +1,81 @@
+name: Fuzz seeds
+
+# Builds every fuzz target and runs it once over its committed seeds. Nothing is fuzzed
+# here; `fuzz.yml` does that at night.
+#
+# The fuzz crate is its own workspace and builds only on nightly, so no other check on a
+# pull request compiles a target or runs one. A change to a crate can leave a target
+# expecting what the crate no longer does, and that showed only in the next night's run,
+# after the merge.
+#
+# A rule is held here only where a seed reaches it, so a target that learns a new rule
+# gets a seed for it. The targets are the ones cargo-fuzz reads from fuzz/Cargo.toml,
+# so there is no second list to keep.
+#
+# Path-filtered, because the build takes minutes. That also means it cannot be a
+# required check: it would never report on a pull request outside these paths.
+on:
+  pull_request:
+    # What a target is built from: the crates it takes by path, the manifest those take
+    # their dependencies from, the fuzz crate with its lockfile and seeds, the cargo
+    # config, and this file.
+    paths:
+      - "crates/**"
+      - "fuzz/**"
+      - "Cargo.toml"
+      - ".cargo/**"
+      - ".github/workflows/fuzz-seeds.yml"
+  workflow_dispatch:
+
+# Least privilege by default; see ci.yml.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # No debug info in the unoptimised build: a failing seed is committed, so it can be run
+  # again locally, and without it the 26 targets link sooner and take less disk.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  seeds:
+    name: Every fuzz target takes its seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same toolchain and tool as the nightly job.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: nightly
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked --version 0.13.2
+      # `--dev`, unlike the nightly job: a handful of inputs needs no optimised code, and
+      # the optimised build of all the targets takes about four times as long. Debug
+      # assertions and overflow checks are on in both.
+      - name: Build every target
+        run: cargo +nightly fuzz build --dev
+      # The seeds are named as files, so each is run once and the log says which one a
+      # failure came from. A target with no seed fails on the name that matched nothing.
+      - name: Run each target's seeds
+        run: |
+          set -euo pipefail
+          targets="$(cargo +nightly fuzz list)"
+          test -n "$targets"
+          failed=""
+          for target in $targets; do
+            echo "::group::$target"
+            cargo +nightly fuzz run --dev "$target" "fuzz/seeds/$target"/* || failed="$failed $target"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Targets that failed on their seeds:$failed"
+            exit 1
+          fi

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use super::super::store::KeyStore;
+use crate::test_support::PASSPHRASE;
 
 /// A unique temp-file path for a keystore under test.
 pub(super) fn temp_path(label: &str) -> PathBuf {
@@ -13,14 +14,14 @@ pub(super) fn temp_path(label: &str) -> PathBuf {
 }
 
 pub(super) fn temp_store() -> KeyStore {
-    KeyStore::create(temp_path("default"), "test-passphrase").expect("open key store")
+    KeyStore::create(temp_path("default"), &PASSPHRASE).expect("open key store")
 }
 
 /// A fresh [`KeyStore`] plus its backing path, for tests that need to read
-/// back or reopen the store file.
-pub(super) fn temp_store_at(label: &str, passphrase: &str) -> (KeyStore, PathBuf) {
+/// back or reopen the store file. It is written under [`PASSPHRASE`].
+pub(super) fn temp_store_at(label: &str) -> (KeyStore, PathBuf) {
     let path = temp_path(label);
-    let store = KeyStore::create(&path, passphrase).expect("open key store");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("open key store");
     (store, path)
 }
 

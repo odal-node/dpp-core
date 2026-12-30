@@ -1,6 +1,17 @@
 //! Shared `#[cfg(test)]`-only fixtures, used across module test suites.
 
+use std::sync::LazyLock;
+
 use crate::keystore::KeyStore;
+
+/// The passphrase of every store the tests in this process write, new at each run. None is
+/// spelled in a test: `scripts/no-written-secrets.sh` refuses one that is.
+pub(crate) static PASSPHRASE: LazyLock<String> = LazyLock::new(new_passphrase);
+
+/// Another passphrase than [`PASSPHRASE`], and than any other.
+pub(crate) fn new_passphrase() -> String {
+    uuid::Uuid::now_v7().to_string()
+}
 
 /// The name every test path under the temp dir shares: `test-<label>-<v7 UUID>`.
 fn unique_name(label: &str) -> String {
@@ -20,7 +31,7 @@ pub(crate) fn temp_dir(label: &str) -> std::path::PathBuf {
 
 /// An empty [`KeyStore`] made at `path`, which is written at once, with no key.
 pub(crate) fn create_empty_store(path: &std::path::Path) -> KeyStore {
-    KeyStore::create(path, "test-pass").expect("create store")
+    KeyStore::create(path, &PASSPHRASE).expect("create store")
 }
 
 /// A fresh [`KeyStore`] at a unique temp path, with one key already generated.

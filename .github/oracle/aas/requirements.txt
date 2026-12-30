@@ -4,6 +4,10 @@ aas-core3-0==1.1.4 \
     --hash=sha256:4bf03eed01ff7bf1b7d084673eb2ba37b90cf23f906f063b5be0cc5a34597881 \
     --hash=sha256:a6e9554f8e3ee129a8d238b817b6dbde8edc789720330bc4893c009511947de4
     # via -r requirements.in
+aas-core3-1==1.0.0 \
+    --hash=sha256:e566662c5ee110424bd6064a226472c9971e2ba1ea406193f40a499c1e957b71 \
+    --hash=sha256:f3d837fa3fd4b5e94c6f0d287cbac345313fd9cd3f6854768156986920a4285a
+    # via -r requirements.in
 aas-test-engines==1.0.3 \
     --hash=sha256:06a9fc998313af6b9f2cb912e0268d67861a173ff87b9f8fe8e13c369df0257f \
     --hash=sha256:6f05ef6c87ad2ff6a80c18c94d71047d39074f89824c940681bfd2759a231634

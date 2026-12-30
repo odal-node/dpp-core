@@ -1,7 +1,7 @@
 //! Errors of the keystore module.
 //!
 // LAYOUT-DEVIATION(rule 1): it counts three public types as a file that is no longer about
-// one thing, but it is a rule about types that have gravity. None of these eight has an
+// one thing, but it is a rule about types that have gravity. None of these nine has an
 // `impl` block or a serde derive, and each runs 15 to 30 lines with its docs. Each is one
 // way the key store refuses, and rule 14 asks for a module's failure modes to be read in
 // one file without reading the module.
@@ -109,6 +109,29 @@ pub struct KeyStoreTooNew {
     pub found: u64,
     /// The latest format this build knows, which is the one it writes.
     pub supported: u32,
+}
+
+/// A key store file does not name Argon2id as its key derivation.
+///
+/// A store from before 0.1.0 does not. Its private keys are encrypted under a bare SHA-256
+/// of the passphrase, with no salt and no cost, so whoever copied the file can try
+/// passphrases at full speed. A later file whose `kdf` was removed or changed looks the
+/// same. [`KeyStore::open`](super::KeyStore::open) and
+/// [`KeyStore::open_and_migrate`](super::KeyStore::open_and_migrate) refuse both, and leave
+/// the file as it is. It is returned inside an `anyhow::Error`: recover it with
+/// `error.downcast_ref::<KeyStoreTooOld>()`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "key store {} does not name Argon2id as its key derivation. A store from before \
+     dpp-crypto 0.1.0 does not: its keys are encrypted under a bare SHA-256 of the \
+     passphrase, and it is no longer read. dpp-crypto 0.26 upgrades it: open it there \
+     once with `KeyStore::open_and_migrate`",
+    .path.display()
+)]
+#[non_exhaustive]
+pub struct KeyStoreTooOld {
+    /// The store file, as the lock resolved it.
+    pub path: std::path::PathBuf,
 }
 
 /// A revoked key was asked to sign.

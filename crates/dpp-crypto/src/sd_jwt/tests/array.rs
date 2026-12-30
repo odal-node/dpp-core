@@ -50,12 +50,13 @@ fn an_element_that_looks_like_a_placeholder_is_refused() {
 #[test]
 fn an_element_disclosure_encodes_the_pair_clause_4_2_2_defines() {
     use base64::Engine;
-    let d = Disclosure::element_with_salt("salt".to_owned(), json!({ "a": [1, 2] }));
+    let salt = uuid::Uuid::now_v7().to_string();
+    let d = Disclosure::element_with_salt(salt.clone(), json!({ "a": [1, 2] }));
     let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(d.encoded())
         .expect("base64url");
     let array: Value = serde_json::from_slice(&decoded).expect("JSON");
-    assert_eq!(array, json!(["salt", { "a": [1, 2] }]));
+    assert_eq!(array, json!([salt, { "a": [1, 2] }]));
 
     let again = Disclosure::parse(d.encoded()).expect("reads back");
     assert_eq!(again, d);

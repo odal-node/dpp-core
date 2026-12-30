@@ -100,14 +100,16 @@ X corresponds to their term Y"), and that layer does not exist yet.
 
 When it is built it will use [SSSOM](https://arxiv.org/abs/2112.07051) (A Simple
 Standard for Sharing Ontological Mappings) rather than a shape of our own. SSSOM requires
-four slots per mapping (`subject_id`, `object_id`, `predicate_id` and **`match_type`**)
-and recommends drawing `predicate_id` from SKOS or OWL: `skos:exactMatch`,
+a `predicate_id` and a **`mapping_justification`** for every mapping, and a `subject_id`
+and an `object_id` for its two ends (an end that is a plain text gives a label instead).
+It recommends drawing `predicate_id` from SKOS or OWL: `skos:exactMatch`,
 `skos:closeMatch`, `skos:broadMatch`, `skos:narrowMatch`.
 
-`match_type` matters most here, because it records *how a mapping was derived*, and
-SSSOM also says a match should reference the `mapping_tool` and `mapping_tool_version`
-that produced it. A mapping asserted by a pipeline and one asserted by a person who read
-the specification are different claims, and SSSOM already has a way to say so.
+`mapping_justification` matters most here, because it records *how a mapping was
+derived*, for example `semapv:ManualMappingCuration` or `semapv:LexicalMatching`. SSSOM
+also has `mapping_tool` and `mapping_tool_version` for what produced it. A mapping
+asserted by a pipeline and one asserted by a person who read the specification are
+different claims, and SSSOM already has a way to say so.
 
 The difference between `exactMatch` and `closeMatch` also matters. `exactMatch` is
 transitive (chain three and the result still holds) while `closeMatch` deliberately is

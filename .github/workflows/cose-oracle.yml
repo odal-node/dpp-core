@@ -68,6 +68,7 @@ jobs:
   judge:
     name: VC-JOSE-COSE messages are read the same way by an independent COSE library
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # The token is not kept. This job downloads third-party code that touches signing,
       # and nothing here ever pushes.
@@ -84,7 +85,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -145,11 +146,20 @@ jobs:
           (cd .github/oracle/cose && go run . issue ../../../target/cose-oracle/issued-again.json)
           CHECK_COSE_ORACLE_ISSUED=target/cose-oracle/issued-again.json cargo test -p dpp-vc --lib jose::tests::oracle::cose::reverse -- --include-ignored --nocapture
 
-      # What failed, in a form that can be read without rerunning anything.
-      - name: Keep the corpus
-        if: failure()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          corpus=target/cose-oracle/corpus.json
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/go-cose.json "$(jq '.cases | length' "$corpus")" "$corpus"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cose-oracle
-          path: target/cose-oracle
-          retention-days: 7
+          path: |
+            target/oracle-verdicts
+            target/cose-oracle
+          if-no-files-found: warn
