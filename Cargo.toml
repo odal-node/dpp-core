@@ -44,6 +44,21 @@ rust-version = "1.100"
 [profile.dev]
 debug = "line-tables-only"
 
+# The cryptography is compiled optimised, because the tests spend most of their time in
+# it: every key store they open derives its keys with Argon2id, which is slow by design.
+# Overflow checks and debug assertions stay on in these crates too.
+[profile.dev.package]
+argon2           = { opt-level = 3 }
+blake2           = { opt-level = 3 }
+crypto-bigint    = { opt-level = 3 }
+curve25519-dalek = { opt-level = 3 }
+elliptic-curve   = { opt-level = 3 }
+p256             = { opt-level = 3 }
+p384             = { opt-level = 3 }
+p521             = { opt-level = 3 }
+primeorder       = { opt-level = 3 }
+sha2             = { opt-level = 3 }
+
 # ---------------------------------------------------------------------------
 # cargo-release: all members share one lockstep version, so cut one tag for
 # the whole release instead of cargo-release's default per-crate tag scheme
