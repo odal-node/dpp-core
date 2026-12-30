@@ -11,16 +11,16 @@
 //! - [`carbon_footprint`] — the CO₂e declaration and the vocabulary it is stated in.
 //! - [`repairability_score`] — the non-regulatory repairability heuristic.
 //! - [`data`]    — one file per product group + the [`ProductGroupData`] union.
-//!
-//! The thin adapters onto `dpp-rules` cross-field validators moved to
-//! [`crate::validation::rules`] — there is one validation module now, not two.
+//! - [`payload`] — the questions each product group answers in its own file, its rules
+//!   included. Shared code asks them and never reads a group's fields.
+//! - [`content_rules`] — what an act has a passport state before its first publish.
 //!
 //! Adding a product group: add `data/{product group}.rs`, a variant to [`ProductGroupData`], an arm
-//! to [`ProductGroup`], and (for shared payloads) an entry in `data/shared.rs`.
+//! to [`ProductGroup`], and (for a type that several groups share) an entry in `data/common/`.
 
 pub mod carbon_footprint;
+pub mod content_rules;
 pub mod data;
-
 pub mod group;
 pub mod payload;
 pub mod repairability_score;
@@ -31,18 +31,21 @@ pub use carbon_footprint::{
     CarbonFootprint, CarbonFootprintClass, CarbonFootprintClassError, LifecycleStage,
     SystemBoundary,
 };
+pub use content_rules::MandatoryContent;
 pub use data::{
-    AluminiumData, BatteryChemistry, BatteryData, BatteryStatus, BatteryType,
-    CarbonFootprintByStage, CarbonFootprintDeclaration, CarbonFootprintReview,
+    AluminiumData, AluminiumProductionRoute, BatteryChemistry, BatteryData, BatteryStatus,
+    BatteryType, CarbonFootprintByStage, CarbonFootprintDeclaration, CarbonFootprintReview,
     CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError, ConstructionData,
     CriticalRawMaterial, DetergentData, DeviceType, DueDiligenceOperatorScope, DynamicPerformance,
     ElectronicsData, EnergyEfficiencyClass, EnvironmentalReading, ExpectedLifetime, FibreEntry,
     FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
     HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition, MattressData,
-    ProductGroupData, ProductionRoute, SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit,
-    StateOfChargeHistogram, StateOfChargeReading, StateOfHealth, SteelData, SurfactantEntry,
-    SvhcSubstance, TemperatureHistogram, TemperatureRange, TextileData, ToyData, TyreData,
-    UnmodelledPayload, UsageHistory, WasteBatteryManagement,
+    ProductGroupData, SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit,
+    StateOfChargeHistogram, StateOfChargeReading, StateOfHealth, SteelData, SteelProductionRoute,
+    SurfactantEntry, SvhcSubstance, TemperatureHistogram, TemperatureRange, TextileData, ToyData,
+    TyreData, UnmodelledPayload, UsageHistory, WasteBatteryManagement,
+    battery_recycled_chemistry_conflicts, validate_battery_operating_temp,
+    validate_fibre_composition, validate_surfactants, validate_svhc_substances,
 };
 pub use group::ProductGroup;
 pub use payload::ProductGroupPayload;

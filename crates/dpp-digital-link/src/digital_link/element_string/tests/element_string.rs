@@ -28,6 +28,14 @@ fn reads_a_full_scan() {
     assert_eq!(parsed.batch.as_deref(), Some("BATCH01"));
 }
 
+/// The variant has a field of its own, and is not among what was left unmodelled.
+#[test]
+fn reads_the_consumer_product_variant() {
+    let parsed = ElementString::parse(&format!("01{GTIN}22V-2")).expect("parses");
+    assert_eq!(parsed.variant.as_deref(), Some("V-2"));
+    assert!(parsed.other.is_empty(), "{:?}", parsed.other);
+}
+
 /// The whole point of reading lengths from GS1's dictionary. `21` is
 /// variable, so its value runs to the separator; a parser that treated it as
 /// fixed would truncate the serial and read the remainder as an AI.
@@ -83,6 +91,82 @@ fn rejects_an_over_long_variable_value() {
         matches!(err, DigitalLinkError::ValueTooLong { max_len: 20, .. }),
         "got {err:?}"
     );
+}
+
+/// Verdicts of GS1's own syntax engine on the same strings.
+#[test]
+fn an_optional_part_is_there_whole_or_not_at_all() {
+    for whole in [
+        "7007260101",
+        "7007260101260131",
+        "800826010112",
+        "80082601011230",
+        "8008260101123059",
+        "423036",
+        "423036056",
+    ] {
+        let read = ElementString::parse(&format!("01{GTIN}{whole}"));
+        assert!(read.is_ok(), "{whole}: {read:?}");
+    }
+    // The length named is that of the whole value: six digits and six, three and three.
+    for (part, whole) in [("7007260101260", 12), ("42303605", 6)] {
+        let read = ElementString::parse(&format!("01{GTIN}{part}"));
+        assert!(
+            matches!(read, Err(DigitalLinkError::ValueTooShort { min_len, .. }) if min_len == whole),
+            "{part}: {read:?}"
+        );
+    }
+}
+
+/// Also what GS1's syntax engine answers: the same value again is no contradiction,
+/// and another value is refused, for an AI with a field of its own and for any other.
+#[test]
+fn an_ai_repeated_with_another_value_is_refused() {
+    let read = ElementString::parse(&format!("01{GTIN}21A\u{1D}01{GTIN}21A\u{1D}99X\u{1D}99X"))
+        .expect("nothing contradicts anything");
+    assert_eq!(read.serial.as_deref(), Some("A"));
+    assert_eq!(read.other, [("99".to_owned(), "X".to_owned())]);
+
+    for (data, twice) in [
+        (format!("01{GTIN}21A\u{1D}21B"), "21"),
+        (format!("01{GTIN}0105901234123457"), "01"),
+        (format!("01{GTIN}99A\u{1D}99B"), "99"),
+    ] {
+        let read = ElementString::parse(&data);
+        assert!(
+            matches!(&read, Err(DigitalLinkError::ConflictingValues { ai, .. }) if ai == twice),
+            "{data}: {read:?}"
+        );
+    }
+}
+
+/// What is printed is what can be read, so a base that starts no Web URI is refused.
+#[test]
+fn a_link_is_built_only_on_a_base_it_can_be_read_from() {
+    let data = ElementString::parse(&format!("01{GTIN}")).expect("a GTIN");
+    for base in [
+        "https://id.example.com",
+        "https://id.example.com/",
+        "https://e.com/a/b",
+    ] {
+        let link = data.to_digital_link(base).expect("a base").build();
+        let read = DigitalLink::parse(&link).expect("what was built is read");
+        assert_eq!(read.resolver_base, base.trim_end_matches('/'));
+    }
+    for base in [
+        "",
+        "id.example.com",
+        "ftp://id.example.com",
+        "https://",
+        "https://user@id.example.com",
+        "https://id.example.com?tenant=1",
+        "https://id.example.com/a?b",
+        "https://id.example.com/a#b",
+        "https://id.example.com/a b",
+        "https://id.example.com/01",
+    ] {
+        assert!(data.to_digital_link(base).is_err(), "{base:?}");
+    }
 }
 
 #[test]
@@ -284,4 +368,14 @@ fn an_element_string_without_ai_01_still_names_the_missing_gtin() {
         .to_digital_link("https://id.example.com")
         .expect_err("no GTIN present");
     assert!(matches!(err, DigitalLinkError::MissingGtin), "got {err:?}");
+}
+
+/// AI 8030 is a digital signature in CSET 64: letters of both cases, digits, `-`, `_`, `=`.
+#[test]
+fn a_digital_signature_draws_from_the_sixty_four_character_set() {
+    let read = |signature: &str| ElementString::parse(&format!("01{GTIN}21A\u{1D}8030{signature}"));
+    assert!(read("Az09-_=").is_ok(), "{:?}", read("Az09-_="));
+    for outside in ["Az+", "Az/", "Az."] {
+        assert!(read(outside).is_err(), "{outside}");
+    }
 }

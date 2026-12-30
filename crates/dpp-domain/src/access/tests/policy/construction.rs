@@ -145,7 +145,7 @@ fn the_whole_passport_filter_drops_root_proofs_for_every_audience() {
 fn a_personal_data_statement_is_withheld_with_the_field_it_describes() {
     let schema = json!({ "properties": {
         "secret": { "type": "string", "x-disclosure": "conformity" },
-        "name": { "type": "string" },
+        "name": { "type": "string", "x-disclosure": "public" },
     } });
     let policy = ProductGroupAccessPolicy::from_schema("battery", "9.9.9", &schema.to_string())
         .expect("has properties");

@@ -1,7 +1,7 @@
 """Check every committed AAS Environment with IDTA's own test tooling.
 
-`aas_loader_oracle.py` runs the Environments through `aas-core3.0`, an
-independent implementation written by the aas-core-works project. This is the
+`aas_loader_oracle.py` runs the Environments through `aas-core3.0` and
+`aas-core3.1`, written by the aas-core-works project. This is the
 second oracle over the same files, and it comes from the specification's owner:
 `aas-test-engines` is published by IDTA's `admin-shell-io` organisation as the
 "official test tooling for the Asset Administration Shell". Two implementations
@@ -30,7 +30,7 @@ point by accident.
 
 **Known gap in the tool, covered by the other oracle.** The tool's source marks
 `AASd-021` (one qualifier per `type`) and `AASd-077` (one extension per `name`)
-as not implemented. `aas-core3.0` verifies both.
+as not implemented. The aas-core packages verify both.
 
 **Passing this is not IDTA certification.** Nobody certifies an AAS file; this
 says IDTA's own checker accepts the document under the revision it implements.
@@ -51,6 +51,8 @@ import sys
 from importlib.metadata import version
 
 from aas_test_engines import file
+
+from oracle_verdicts import Verdicts
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENVIRONMENTS = ROOT / "crates" / "dpp-tests" / "fixtures" / "aas" / "environments"
@@ -95,7 +97,7 @@ def first_submodel_elements(environment: dict) -> list:
     raise SystemExit("error: no Environment has any submodel elements to break")
 
 
-def controls(sample: dict) -> list[str]:
+def controls(verdicts: Verdicts, sample: dict) -> list[str]:
     """Return the ways the tool failed to reject a document it must reject."""
     escaped = []
 
@@ -107,14 +109,18 @@ def controls(sample: dict) -> list[str]:
         escaped.append(
             "accepted a duplicated idShort (AASd-022), so the constraint check is not running"
         )
+    verdicts.row("control", "a duplicated idShort", False, escaped[:])
 
     unknown = copy.deepcopy(sample)
     first_submodel_elements(unknown)[0]["unit"] = "kg"
     accepted, _ = check(unknown)
+    problems = []
     if accepted:
-        escaped.append(
+        problems.append(
             "accepted a member the class does not define, so the meta-model check is not running"
         )
+    verdicts.row("control", "an unknown member", False, problems)
+    escaped += problems
 
     return escaped
 
@@ -133,6 +139,11 @@ def expected_names() -> set[str]:
 
 def main() -> int:
     tool = version("aas-test-engines")
+    with Verdicts("aas-test-engines", "aas-test-engines", tool) as verdicts:
+        return judge(verdicts, tool)
+
+
+def judge(verdicts: Verdicts, tool: str) -> int:
     supported = sorted(file.supported_versions())
     print(f"aas-test-engines {tool}, AAS metamodel revisions it checks: {supported}")
     if supported != [IMPLEMENTED_REVISION]:
@@ -161,7 +172,7 @@ def main() -> int:
         return 1
 
     sample = json.loads(next(iter(documents.values())).read_text(encoding="utf-8"))
-    escaped = controls(sample)
+    escaped = controls(verdicts, sample)
     if escaped:
         for reason in escaped:
             print(f"error: control failed: the tool {reason}", file=sys.stderr)
@@ -171,6 +182,7 @@ def main() -> int:
     failed = 0
     for name, path in documents.items():
         accepted, report = check(json.loads(path.read_text(encoding="utf-8")))
+        verdicts.row("document", path.name, True, [] if accepted else report)
         if accepted:
             print(f"ok    {path.name}")
             for line in report:

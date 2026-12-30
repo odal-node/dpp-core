@@ -136,7 +136,7 @@ fn decoys_are_not_kept_apart_from_the_real_digests() {
 #[test]
 fn an_array_that_hides_an_element_carries_eight_placeholders() {
     let items = [json!("a"), json!("b"), json!("c")];
-    let (kept, disclosures) = conceal_elements(&items, |position, _| position == 1);
+    let (kept, disclosures) = conceal_elements(&items, |position, _| position == 1).unwrap();
 
     assert_eq!(disclosures.len(), 1);
     assert_eq!(
@@ -155,7 +155,7 @@ fn an_array_that_hides_an_element_carries_eight_placeholders() {
 #[test]
 fn an_array_that_hides_nothing_gains_nothing() {
     let items = [json!(1), json!(2), json!(3)];
-    let (kept, disclosures) = conceal_elements(&items, |_, _| false);
+    let (kept, disclosures) = conceal_elements(&items, |_, _| false).unwrap();
     assert_eq!(kept, items);
     assert!(disclosures.is_empty());
 }
@@ -168,7 +168,7 @@ fn decoy_placeholders_land_anywhere_among_the_elements() {
     let mut first = BTreeSet::new();
     let mut last = BTreeSet::new();
     for _ in 0..400 {
-        let (kept, disclosures) = conceal_elements(&items, |position, _| position == 0);
+        let (kept, disclosures) = conceal_elements(&items, |position, _| position == 0).unwrap();
         assert_eq!(kept.len(), 9);
         let real = json!({ "...": disclosures[0].digest() });
         // The two elements keep their order, with decoys before, between and after.
@@ -200,7 +200,8 @@ fn a_token_with_decoys_reads_back_and_selects_by_position_as_before() {
     for _ in 0..24 {
         let mut root = claims.clone();
         let nat: Vec<Value> = root["nat"].as_array().unwrap().clone();
-        let (kept_nat, mut disclosures) = conceal_elements(&nat, |position, _| position == 1);
+        let (kept_nat, mut disclosures) =
+            conceal_elements(&nat, |position, _| position == 1).unwrap();
         root.insert("nat".to_owned(), Value::Array(kept_nat));
         let (kept, mut root_disclosures) = conceal(&root, |name| name == "age").unwrap();
         disclosures.append(&mut root_disclosures);

@@ -78,7 +78,7 @@ pub mod timestamp;
 pub mod validation;
 
 pub use builder::{JadesSignature, PreparedJades, prepare};
-pub use error::{JadesRestoreError, JadesValidationError};
+pub use error::{JadesAssemblyError, JadesRestoreError, JadesValidationError};
 pub use header::{CertificateRef, EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader};
 pub use timestamp::{
     ArchiveTimestampAuthority, JadesArchiveTimestampError, JadesTimestampError, TimestampAuthority,

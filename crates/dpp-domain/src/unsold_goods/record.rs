@@ -7,7 +7,7 @@ use super::evidence::{EvidenceKind, EvidenceRequirement, derogation_evidence};
 use super::exemption::EnterpriseSize;
 use super::operation::WasteTreatmentOperation;
 use super::receiver::ReceivingOperator;
-use super::retention::{Disclosure, KeepUntil, keep_until};
+use super::retention::{DisclosureState, KeepUntil, keep_until};
 use super::weight::DiscardedWeight;
 use crate::identifier::DeclaredCommodityCode;
 use crate::unsold_goods::{DiscardReason, DiscardedQuantity};
@@ -146,12 +146,12 @@ impl DiscardRecord {
     /// operator that is exempt owes none, whatever it has made.
     ///
     /// Where the year is one the Regulation does not cover, which this crate cannot
-    /// tell, use [`keep_until`] with [`Disclosure::NotOwed`].
+    /// tell, use [`keep_until`] with [`DisclosureState::NotOwed`].
     #[must_use]
     pub fn keep_until(&self, size: EnterpriseSize, disclosed_on: Option<NaiveDate>) -> KeepUntil {
         keep_until(
             self.discarded_on,
-            Disclosure::of(size, self.discarded_on, disclosed_on),
+            DisclosureState::of(size, self.discarded_on, disclosed_on),
         )
     }
 }

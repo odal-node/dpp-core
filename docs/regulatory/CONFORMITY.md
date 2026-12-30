@@ -146,7 +146,9 @@ against regression. Its header explains why that is not a conformity check.
 - **Link-type negotiation:** content negotiation returning different passport
   representations (JSON-LD, HTML, AAS) based on the `linkType` query parameter.
 - **AAS submodel mapping:** conversion of passport JSON to AAS SubmodelElement structures,
-  with this library's own semantics. No IDTA or Catena-X conformance is claimed.
+  with this library's own semantics. No conformance to an IDTA submodel template or to
+  Catena-X is claimed. What is claimed for the metamodel is in
+  [`STANDARDS.md`](../architecture/STANDARDS.md).
 
 ## Unique identifier: ISO/IEC 15459 (Battery Regulation Art. 77(3))
 
@@ -290,17 +292,22 @@ every served view are your application's job, through the port.
 - **AES-256-GCM:** encryption of private keys at rest, with an Argon2id-derived key.
 - **did:web:** the DID method for operator identification, with a DID document builder
   following W3C DID Core v1.0.
+- **did:key and did:webvh:** a signature made under either can be checked, and a `did:webvh`
+  history can be written. Neither proves who the signer is
+  ([IDENTITY.md](../architecture/IDENTITY.md#the-other-two-methods)), and neither is a W3C standard.
 - **JWS (RFC 7515):** compact serialisation for passport and transfer signatures. Flattened
   JWS JSON Serialization is verified through `verify_jws_with_payload`, which returns the
   authenticated payload; `verify_jws` accepts compact serialisation only.
 
 ## Wasm plugin architecture
 
-Product-group-specific compliance logic runs as sandboxed Wasm modules (`wasm32-wasip1`)
-loaded by a host. The plugin ABI includes:
+Product-group-specific compliance logic runs as WebAssembly components loaded by a host. The
+contract between the two includes:
 
-- Capability negotiation (plugins declare the operations they support).
-- Semantic versioning with compatibility checks.
+- No imports: a plugin has no way to reach files, network, clock or random numbers, and
+  `check_contract` refuses one that asks.
+- A semantic version in the exported name, checked before a plugin runs, and the schema
+  versions the plugin accepts.
 - A stateless contract: each call carries its whole input, and a plugin is a unit struct
   with no state of its own. Whether a host reuses a Wasm instance between calls is the
   host's decision and is not evidenced here.
@@ -313,6 +320,8 @@ loaded by a host. The plugin ABI includes:
 | Transfer of responsibility | `crates/dpp-tests/tests/transfer_of_responsibility.rs` | Transfer chain, provenance, error cases |
 | Audience gatekeeping | `crates/dpp-tests/tests/access_gatekeeping.rs` | All three audiences, edge cases, custom policies |
 | Schema conformity | `crates/dpp-tests/tests/schema_conformity.rs` | Schema validity and textile field-set regression; not a conformity check |
+| Compiled plugins | `plugins/conformance/tests/compiled_plugins.rs` | Each compiled plugin in a runtime with nothing granted: contract, declared schema versions, repeatable answers, input that makes no sense |
+| Battery publishing | `plugins/conformance/tests/battery_publishing.rs` | What the compiled battery plugin says of Annex XIII content, against `check_mandatory_content`: every field absent, blank and empty for the five battery types at sampled capacities and dates, and batteries put together by chance |
 | Unit tests | The `tests/` directory of each module, `src/<module>/tests/` | Every crate |
 
 ## CI gate
@@ -322,25 +331,27 @@ of what it runs: formatting, lints and tests for the workspace and the product g
 doctests, the doc build, the lockfile check and `cargo audit`. It is not repeated step by
 step here, because the four-step copy this section used to carry had fallen behind it.
 GitHub Actions (`.github/workflows/`) covers the same ground in separate jobs and adds what
-`check` cannot: the Wasm cross-compiles, the orphaned-tests guard, and the GS1, AAS and JAdES
-oracle suites in their own workflows.
+`check` cannot: the Wasm cross-compiles, the orphaned-tests guard, and the oracle suites, which
+judge the output with other people's software, each in a workflow named `*-oracle.yml` or `*-suite.yml`.
 
 ## Known gaps
 
 1. **DID resolution.** `dpp_crypto::jws` verifies a JWS signature under its supported
    algorithm against a public key the caller supplies. Fetching a `did:web` document to
    obtain that key needs an HTTP client, which the library does not have, so your
-   application does it. `dpp_vc::did_web_document_url` gives the URL, and the rules for
-   the fetch are in [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
+   application does it. `dpp_vc::did_web_document_url` gives the URL, `did_webvh_log_url` that
+   of a `did:webvh` history, and the rules for the fetch are in
+   [`IDENTITY.md`](../architecture/IDENTITY.md#the-fetch-contract).
 2. **Status list fetching.** Revocation is decided against a W3C Bitstring Status List v1.0:
    `dpp_vc::status_list` decodes the list and `check_revocation` reads the credential's bit,
-   failing closed on an index the list cannot answer. Fetching the status list credential
-   needs an HTTP client, so your application supplies the list.
+   failing closed on an index the list cannot answer. A Token Status List, which an SD-JWT VC
+   may name, is read by `dpp_vc::token_status_list`. Fetching either list needs an HTTP
+   client, so your application supplies it.
 3. **Schema hot-reload** is implemented, but the file-watching trigger lives in your
    application.
 4. **Wasm plugins** are outside the Cargo workspace. `just check` still formats, lints and
-   tests them through their own recipes, and the `wasm-build.yml` workflow cross-compiles
-   every plugin to `wasm32-wasip1`.
+   tests them through their own recipes, and the `wasm-build.yml` workflow compiles
+   every plugin to a WebAssembly component and runs it.
 
 ## Contact
 

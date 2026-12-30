@@ -27,6 +27,27 @@ fn deficient_industrial(capacity_kwh: Option<f64>) -> Passport {
     p
 }
 
+/// The envelope's group decides what content is owed and the data's group which schema is
+/// checked, so a battery passport with textile data met neither, and was published for good.
+#[test]
+fn a_passport_that_names_two_product_groups_is_not_published() {
+    use crate::error::DppError;
+    use crate::product_group::{BatteryType, ProductGroup};
+    let mut battery = publishable_battery(BatteryType::Ev);
+    battery.product_group = ProductGroup::Textile;
+    let refused = battery.transition_to(PassportStatus::Published);
+    let Err(DppError::Validation(errors)) = refused else {
+        panic!("got: {refused:?}");
+    };
+    assert_eq!(errors.errors[0].field, "/productGroup");
+    assert!(!battery.retention_locked && battery.published_at.is_none());
+
+    battery.product_group = ProductGroup::Battery;
+    battery
+        .transition_to(PassportStatus::Published)
+        .expect("one answer");
+}
+
 #[test]
 fn an_industrial_battery_at_or_below_two_kwh_is_not_held_to_industrial_content() {
     // "greater than 2 kWh" is strict, so 2,0 kWh itself owes nothing.
@@ -61,6 +82,15 @@ fn an_industrial_battery_that_states_no_capacity_is_still_gated() {
         .transition_to(PassportStatus::Published)
         .expect_err("an unstated capacity must not exempt");
     assert!(err.to_string().contains("extinguishingAgent"), "{err}");
+}
+
+/// No capacity makes a battery of that time owe a passport, so the gap leaves nothing open.
+#[test]
+fn an_industrial_battery_of_before_the_obligation_need_not_state_its_capacity() {
+    let mut p = deficient_industrial(None);
+    p.placed_on_market_date = chrono::NaiveDate::from_ymd_opt(2027, 2, 17);
+    p.transition_to(PassportStatus::Published)
+        .expect("Art. 77(1) applies from 18 February 2027");
 }
 
 #[test]

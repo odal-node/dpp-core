@@ -110,6 +110,14 @@ impl ProductGroup {
         }
     }
 
+    /// Whether this group's act lists what a passport has to state, so that a passport with
+    /// no data at all is one that states none of it. The groups' own answer is
+    /// [`ProductGroupPayload::mandatory_content`](super::ProductGroupPayload::mandatory_content),
+    /// and there is nobody to ask when there is no data.
+    pub(crate) fn has_mandatory_content(&self) -> bool {
+        matches!(self, Self::Battery)
+    }
+
     /// The values a new passport in this product group may state as its
     /// category: the domain of
     /// [`ProductGroupData::product_category`](crate::product_group::ProductGroupData::product_category),

@@ -4,6 +4,7 @@ mod carbon_footprint_declaration;
 mod category;
 mod chemical_symbols;
 mod chemistry;
+mod cross_field;
 mod facts;
 mod histogram;
 mod operator_scope;

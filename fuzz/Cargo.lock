@@ -189,6 +189,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 
 [[package]]
+name = "bs58"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf88ba1141d185c399bee5288d850d63b8369520c1eafc32a0430b5b6c287bf4"
+dependencies = [
+ "tinyvec",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -427,35 +436,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "dpp-aas"
+version = "0.26.0"
+dependencies = [
+ "chrono",
+ "dpp-domain",
+ "dpp-vocab",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dpp-core-fuzz"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
  "base64",
  "chrono",
+ "dpp-aas",
  "dpp-crypto",
  "dpp-digital-link",
  "dpp-domain",
  "dpp-plugin-traits",
+ "dpp-registry",
  "dpp-rules",
  "dpp-tests",
  "dpp-vc",
+ "jsonschema",
  "libfuzzer-sys",
  "p256",
  "p384",
  "p521",
+ "serde",
  "serde_json",
  "url",
 ]
 
 [[package]]
 name = "dpp-crypto"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
  "argon2",
  "base64",
+ "bs58",
  "cbor4ii",
  "chrono",
  "ed25519-dalek",
@@ -477,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-digital-link"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "dpp-domain",
  "dpp-rules",
@@ -488,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-domain"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -505,17 +530,29 @@ dependencies = [
 
 [[package]]
 name = "dpp-plugin-traits"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "semver",
- "serde",
  "serde_json",
  "thiserror",
 ]
 
 [[package]]
+name = "dpp-registry"
+version = "0.26.0"
+dependencies = [
+ "chrono",
+ "dpp-domain",
+ "dpp-rules",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "dpp-rules"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "base64",
  "chrono",
@@ -529,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-tests"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "base64",
  "chrono",
@@ -541,11 +578,12 @@ dependencies = [
 
 [[package]]
 name = "dpp-vc"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "anyhow",
  "async-trait",
  "base64",
+ "bs58",
  "chrono",
  "dpp-crypto",
  "dpp-domain",
@@ -562,7 +600,7 @@ dependencies = [
 
 [[package]]
 name = "dpp-vocab"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1477,15 +1515,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde-transcode"
-version = "1.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "655b0cffa180a1a71ed523dc0a9aa9a2711f5d172c2f066393e76f386e9bba3c"
-dependencies = [
- "serde",
-]
-
-[[package]]
 name = "serde_core"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1507,13 +1536,12 @@ dependencies = [
 
 [[package]]
 name = "serde_jcs"
-version = "0.4.0"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4966857b5b2e83ae3cee6ce41480b800b3bf7a74597cf4a1ee47c5d4d63ed002"
+checksum = "1a376ee3ba15fdd56647768ab705b2a92af1dc1802d8f9283840c3e33e1fce27"
 dependencies = [
  "ryu-js",
  "serde",
- "serde-transcode",
  "serde_json",
 ]
 
@@ -1690,6 +1718,12 @@ dependencies = [
  "displaydoc",
  "zerovec",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tracing"

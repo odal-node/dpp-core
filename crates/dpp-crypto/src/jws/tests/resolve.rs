@@ -371,3 +371,44 @@ fn a_jwk_that_declares_an_alg_binds_the_jws_to_it() {
     assert!(resolves(&declares_nothing, "EdDSA"));
     assert!(resolves(&declares_nothing, "Ed25519"));
 }
+
+/// The same method with its key written as a `publicKeyMultibase`, which is how most
+/// tools outside this crate write one.
+fn multikey_vm(public_key: &[u8]) -> Value {
+    json!({
+        "id": vm_id(public_key),
+        "type": "Multikey",
+        "controller": DID,
+        "publicKeyMultibase": pk(public_key).multikey(),
+    })
+}
+
+#[test]
+fn a_key_written_as_a_multikey_resolves() {
+    let key = public_key();
+    let doc = document(&[multikey_vm(&key)]);
+    assert_eq!(
+        resolve_verification_key(&doc, &naming(&vm_id(&key))),
+        Some(pk(&key))
+    );
+}
+
+/// A thumbprint in the identifier is held to the key, however the key is written.
+#[test]
+fn a_multikey_under_another_keys_thumbprint_does_not_resolve() {
+    let (key, other) = (public_key(), public_key());
+    let mut vm = multikey_vm(&key);
+    vm["publicKeyMultibase"] = json!(pk(&other).multikey());
+    let doc = document(&[vm]);
+    assert_eq!(resolve_verification_key(&doc, &naming(&vm_id(&key))), None);
+}
+
+/// Controlled Identifiers v1.0 §2.2.1 forbids both in one method, even when they agree.
+#[test]
+fn a_method_that_gives_its_key_twice_does_not_resolve() {
+    let key = public_key();
+    let mut vm = multikey_vm(&key);
+    vm["publicKeyJwk"] = pk(&key).published_jwk();
+    let doc = document(&[vm]);
+    assert_eq!(resolve_verification_key(&doc, &naming(&vm_id(&key))), None);
+}

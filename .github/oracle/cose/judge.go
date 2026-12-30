@@ -167,6 +167,7 @@ type corpusCase struct {
 
 // Report collects what the run found.
 type Report struct {
+	Rows     []Row
 	Failures []string
 	Judged   int
 	Envelope int
@@ -177,13 +178,56 @@ func (r *Report) fail(format string, args ...any) {
 	r.Failures = append(r.Failures, fmt.Sprintf(format, args...))
 }
 
-// judgeCase judges a message and every envelope a presentation carries, and records what
-// failed.
-func judgeCase(r *Report, keys *Keys, c corpusCase) {
+// Row is one message, the verdict it should get and the one the library gave it.
+// scripts/oracle-verdicts.sh describes the form.
+type Row struct {
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Expected string   `json:"expected"`
+	Actual   string   `json:"actual"`
+	Problems []string `json:"problems"`
+}
+
+func verdict(accepts bool) string {
+	if accepts {
+		return "accept"
+	}
+	return "refuse"
+}
+
+// row records what `judge` says about one message, with the failures it reports meanwhile.
+func (r *Report) row(kind, id string, expected bool, judge func() (accepts bool)) {
+	before := len(r.Failures)
+	accepts := judge()
+	problems := append([]string{}, r.Failures[before:]...)
+	r.Rows = append(r.Rows, Row{id, kind, verdict(expected), verdict(accepts), problems})
+}
+
+// keep writes the rows to target/oracle-verdicts/go-cose.json, from this module's folder.
+func (r *Report) keep() {
+	folder := filepath.Join("..", "..", "..", "target", "oracle-verdicts")
+	text, err := json.MarshalIndent(map[string]any{
+		"judge": map[string]string{"name": "go-cose", "version": libraryVersion()},
+		"rows":  r.Rows,
+	}, "", "  ")
+	if err == nil {
+		err = os.MkdirAll(folder, 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(folder, "go-cose.json"), append(text, '\n'), 0o644)
+	}
+	if err != nil {
+		r.fail("cannot keep the verdicts: %v", err)
+	}
+}
+
+// judgeCase judges a message and every envelope a presentation carries, records what
+// failed, and says whether the library accepts the message itself.
+func judgeCase(r *Report, keys *Keys, c corpusCase) bool {
 	raw, err := base64.StdEncoding.Strict().DecodeString(c.Message)
 	if err != nil || strings.ContainsAny(c.Message, "\r\n\t ") {
 		r.fail("%s: the message is not padded base64: %v", c.ID, err)
-		return
+		return false
 	}
 	j := judgeMessage(raw, keys, Options{Kind: c.Kind, Expected: c.Document})
 	r.Judged++
@@ -197,8 +241,9 @@ func judgeCase(r *Report, keys *Keys, c corpusCase) {
 			r.fail("%s: the case lists kid %q and the message names %q", c.ID, c.Kid, kid)
 		}
 	}
+	accepts := len(j.Failed()) == 0
 	if c.Kind != "vp" {
-		return
+		return accepts
 	}
 	listed := 0
 	for _, e := range c.Envelopes {
@@ -207,18 +252,22 @@ func judgeCase(r *Report, keys *Keys, c corpusCase) {
 			r.fail("%s: envelope %d: %v", c.ID, e.Index, err)
 			continue
 		}
-		inner := judgeMessage(innerRaw, keys, Options{Kind: "vc", Expected: e.Document})
-		r.Envelope++
-		for _, check := range inner.Checks {
-			if !check.OK {
-				r.fail("%s: envelope %d: %s: %s", c.ID, e.Index, check.Name, check.Detail)
+		r.row("part", fmt.Sprintf("%s[%d]", c.ID, e.Index), true, func() bool {
+			inner := judgeMessage(innerRaw, keys, Options{Kind: "vc", Expected: e.Document})
+			for _, check := range inner.Checks {
+				if !check.OK {
+					r.fail("%s: envelope %d: %s: %s", c.ID, e.Index, check.Name, check.Detail)
+				}
 			}
-		}
+			return len(inner.Failed()) == 0
+		})
+		r.Envelope++
 		listed++
 	}
 	if cose := coseEnvelopes(c.Document); listed != cose {
 		r.fail("%s: the presentation holds %d COSE envelopes and the case lists %d", c.ID, cose, listed)
 	}
+	return accepts
 }
 
 // coseEnvelopes counts the vc+cose envelopes of a presentation. The suite's own presentation
@@ -251,7 +300,7 @@ func judgeCorpus(r *Report, keys *Keys, path string) []corpusCase {
 		return nil
 	}
 	for _, c := range file.Cases {
-		judgeCase(r, keys, c)
+		r.row("document", c.ID, true, func() bool { return judgeCase(r, keys, c) })
 	}
 	return file.Cases
 }
@@ -315,18 +364,21 @@ func suiteInputs(r *Report, keys *Keys, dir string) {
 		if raw == nil {
 			continue
 		}
-		j := judgeMessage(raw, keys, Options{Kind: row.kind})
-		r.Judged++
-		got := j.Failed()
-		sort.Strings(got)
-		want := append([]string(nil), row.failing...)
-		sort.Strings(want)
-		if strings.Join(got, ",") != strings.Join(want, ",") {
-			r.fail("suite row %s (%s): the library failed [%s], expected [%s]: %v", row.row, row.file, strings.Join(got, ","), strings.Join(want, ","), j.Checks)
-		}
-		if j.Key != nil && j.Key.Name != row.key {
-			r.fail("suite row %s: the kid names a %s key, expected %s", row.row, j.Key.Name, row.key)
-		}
+		r.row("reference", "suite row "+row.row+" "+row.file, len(row.failing) == 0, func() bool {
+			j := judgeMessage(raw, keys, Options{Kind: row.kind})
+			r.Judged++
+			got := j.Failed()
+			sort.Strings(got)
+			want := append([]string(nil), row.failing...)
+			sort.Strings(want)
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				r.fail("suite row %s (%s): the library failed [%s], expected [%s]: %v", row.row, row.file, strings.Join(got, ","), strings.Join(want, ","), j.Checks)
+			}
+			if j.Key != nil && j.Key.Name != row.key {
+				r.fail("suite row %s: the kid names a %s key, expected %s", row.row, j.Key.Name, row.key)
+			}
+			return len(got) == 0
+		})
 	}
 	// Row 34 is signed by the P-256 key the suite maps to P-384: under the mapped key it is
 	// refused for its algorithm.

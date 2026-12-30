@@ -17,12 +17,12 @@
 //!
 //! ```text
 //! CHECK_SDJWT_ORACLE_ISSUED=target/sdjwt-oracle/issued.json \
-//!   cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse
+//!   cargo test -p dpp-crypto --lib sd_jwt::tests::oracle::reverse -- --include-ignored
 //! ```
 //!
-//! Without the variable the first test does nothing, because there is no file to
-//! read. The second runs regardless and shows that the check itself fails on a
-//! mismatch, so a green run of the first means something.
+//! The first test is ignored otherwise, because there is no file to read, and fails
+//! without the variable. The second runs regardless and shows that the check itself
+//! fails on a mismatch, so a green run of the first means something.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -148,10 +148,10 @@ fn challenge(value: &Value) -> Option<KeyBindingPolicy> {
 }
 
 #[test]
+#[ignore = "reads what another implementation issued, from the file CHECK_SDJWT_ORACLE_ISSUED names"]
 fn what_an_independent_implementation_issued_reads_back_here() {
-    let Some(given) = std::env::var_os("CHECK_SDJWT_ORACLE_ISSUED") else {
-        return;
-    };
+    let given = std::env::var_os("CHECK_SDJWT_ORACLE_ISSUED")
+        .expect("CHECK_SDJWT_ORACLE_ISSUED names the file");
     // Tests run in the crate directory, so a relative path is read from the
     // workspace root, where `emit` writes and where the command is run from.
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

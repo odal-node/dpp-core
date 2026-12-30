@@ -3,7 +3,9 @@
 
 use super::super::*;
 use crate::field_error::FieldError;
-use crate::product_group::{BatteryData, FibreEntry, ProductGroup, ProductGroupData, TextileData};
+use crate::product_group::{
+    BatteryChemistry, BatteryData, FibreEntry, ProductGroup, ProductGroupData, TextileData,
+};
 use crate::schemas::VersionedSchemaRegistry;
 use semver::Version;
 
@@ -49,6 +51,27 @@ fn battery_inner() -> BatteryData {
 }
 
 #[test]
+fn a_battery_whose_chemistry_is_blank_is_refused() {
+    let mut b = battery_inner();
+    b.battery_chemistry = BatteryChemistry::Other(" ".into());
+    let refused =
+        validate_product_group_data(&ProductGroupData::Battery(Box::new(b))).expect_err("refused");
+    let at: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
+    assert_eq!(at, ["/batteryChemistry"]);
+}
+
+/// Typed data still answers to the schema, which states ranges the types do not.
+#[test]
+fn a_typed_battery_outside_the_schemas_range_is_refused() {
+    let mut b = battery_inner();
+    b.nominal_voltage_v = -48.0;
+    let refused =
+        validate_product_group_data(&ProductGroupData::Battery(Box::new(b))).expect_err("refused");
+    let at: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
+    assert_eq!(at, ["/nominalVoltageV"]);
+}
+
+#[test]
 fn battery_positive_cobalt_on_lfp_fails_cross_field() {
     let mut b = battery_inner(); // chemistry = LFP (no cobalt)
     b.recycled_content_cobalt_pct = Some(5.0);
@@ -79,6 +102,30 @@ fn battery_inverted_operating_temp_fails_cross_field() {
         err.errors.iter().any(|e| e.field == "/operatingTempMinC"),
         "expected operating-temp conflict, got: {err:?}"
     );
+}
+
+/// The JSON of each has a `null` there, which the schema takes for a field left out.
+#[test]
+fn a_number_json_cannot_state_is_refused_by_name() {
+    for number in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        let data = ProductGroupData::Battery(Box::new(BatteryData {
+            operating_temp_max_c: Some(number),
+            ..battery_inner()
+        }));
+        let refused = validate_product_group_data(&data).expect_err("refused");
+        let fields: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
+        assert!(fields.contains(&"/operatingTempMaxC"), "{fields:?}");
+
+        let mut passport = crate::test_support::fully_populated_passport();
+        passport.materials = vec![crate::material::MaterialEntry {
+            name: "aluminium".into(),
+            weight_kg: 1.5,
+            recycled_pct: Some(number),
+            country_of_origin: None,
+        }];
+        let refused = passport.validate().expect_err("refused").to_string();
+        assert!(refused.contains("/materials/0/recycledPct"), "{refused}");
+    }
 }
 
 #[test]
@@ -190,8 +237,8 @@ fn other_product_group_data_fails_without_registry() {
     let data = ProductGroupData::other(serde_json::json!({"field": "value"})).expect("untyped");
     let err = validate_product_group_data(&data).unwrap_err();
     assert!(
-        err.errors.iter().any(|e| e.field == "/product_group"),
-        "expected /product_group error for Other without registry"
+        err.errors.iter().any(|e| e.field == "/productGroup"),
+        "expected /productGroup error for Other without registry"
     );
 }
 

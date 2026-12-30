@@ -1,10 +1,21 @@
 use dpp_domain::product_group::ElectronicsData;
 
+use crate::mapper::members_not_in;
 use crate::model::{AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
 use crate::property::{
-    boolean_property, double_property, enum_wire_str, integer_property, string_property,
+    boolean_property, date_time_property, double_property, enum_wire_str, integer_property,
+    string_property,
 };
 use crate::semantic_ids;
+use crate::templates::SubmodelTemplate;
+
+/// Odal Node electronics product data template.
+/// Will be replaced when IDTA publishes an official electronics submodel template.
+pub(super) const TEMPLATE: SubmodelTemplate = SubmodelTemplate {
+    product_group_key: "electronics",
+    semantic_id: "urn:odal-node:aas:submodel-template:electronics-product-data:1.0",
+    version: "1.0",
+};
 
 pub(super) fn build_electronics_submodel(e: &ElectronicsData, passport_id: &str) -> AasSubmodel {
     let mut elements = vec![
@@ -43,12 +54,8 @@ pub(super) fn build_electronics_submodel(e: &ElectronicsData, passport_id: &str)
     if let Some(v) = e.expected_lifetime_years {
         elements.push(integer_property("expectedLifetimeYears", v as i64, None));
     }
-    if let Some(ref dt) = e.firmware_update_until {
-        elements.push(string_property(
-            "firmwareUpdateUntil",
-            &dt.to_rfc3339(),
-            None,
-        ));
+    if let Some(until) = e.firmware_update_until {
+        elements.push(date_time_property("firmwareUpdateUntil", until));
     }
     if let Some(ref url) = e.repair_manual_url {
         elements.push(AasSubmodelElement::ReferenceElement(
@@ -61,12 +68,15 @@ pub(super) fn build_electronics_submodel(e: &ElectronicsData, passport_id: &str)
         ));
     }
 
+    let rest = members_not_in(&elements, e);
+    elements.extend(rest);
+
     AasSubmodel {
         id: format!("urn:odal-node:dpp:{passport_id}:electronics-product-data"),
         id_short: "ElectronicsProductData".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
-        semantic_id: Some(AasSemId::external(semantic_ids::ELECTRONICS_PRODUCT_DATA)),
+        semantic_id: Some(AasSemId::external(TEMPLATE.semantic_id)),
         submodel_elements: elements,
     }
 }

@@ -13,6 +13,13 @@ pub enum SdJwtVcError {
     /// The payload handed to [`super::issue`] was not a JSON object.
     #[error("payload is not a JSON object")]
     PayloadNotAnObject,
+    /// The payload handed to [`super::issue`] has a member SD-JWT reserves, at some
+    /// depth. A Verifier would read it as digests or a placeholder and drop it.
+    #[error("payload has a member `{name}`, which SD-JWT reserves")]
+    ReservedMember {
+        /// `_sd`, `_sd_alg` or `...`.
+        name: &'static str,
+    },
     /// The credential [`super::issue`] was asked for would never verify: its `exp` is
     /// not after its `iat`, or its `nbf` is not before its `exp`.
     #[error("the validity window is empty: exp must be after iat, and nbf before exp")]

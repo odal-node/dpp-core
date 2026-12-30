@@ -20,8 +20,8 @@ pub enum ProjectionError {
     /// A chemistry code the model's battery-chemistry code list has no concept for.
     #[error("chemistry `{code}` has no concept in the Commission battery-chemistry code list")]
     UnmappedChemistry {
-        /// The code as this build spells it, e.g. `solid-state`.
-        code: &'static str,
+        /// The chemistry as declared, e.g. `solid-state`.
+        code: String,
     },
     /// A country code that is not an officially assigned ISO 3166-1 alpha-2 code,
     /// or has no alpha-3 form to convert to.

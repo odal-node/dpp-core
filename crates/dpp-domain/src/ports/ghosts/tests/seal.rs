@@ -110,6 +110,7 @@ async fn ghost_register_acknowledges_under_a_placeholder_handle() {
         facility_identifier: "FAC-001".into(),
         facility: None,
         product_category: "textile".into(),
+        category_in_group: None,
         product_identifier: None,
         data_carrier_uri: "https://id.example.com/01/09506000134352".into(),
         schema_version: "1.0.0".into(),
@@ -248,4 +249,21 @@ async fn ghost_capabilities_include_jades_and_both_modes() {
     assert!(caps.supported_formats.contains(&SealFormat::Jades));
     assert!(caps.supported_modes.contains(&SealMode::ProviderSeal));
     assert!(caps.supported_modes.contains(&SealMode::OperatorSeal));
+}
+
+/// The hash goes into the synthetic seal in part. One that is no hash is the caller's
+/// mistake, and the ghost answers it like any other.
+#[tokio::test]
+async fn a_payload_hash_of_any_text_and_length_gets_a_seal() {
+    for (hash, seal) in [
+        ("0123456789", "GHOST-SEAL-01234567"),
+        ("0123", "GHOST-SEAL-0123"),
+        ("0123456\u{e9}9", "GHOST-SEAL-0123456\u{e9}"),
+    ] {
+        let request = SealRequest {
+            payload_hash: hash.into(),
+            ..seal_request(SealFormat::Jades, SealMode::ProviderSeal)
+        };
+        assert_eq!(GhostSeal.seal(request).await.unwrap().seal_value, seal);
+    }
 }

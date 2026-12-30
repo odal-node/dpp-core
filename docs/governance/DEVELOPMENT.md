@@ -12,9 +12,9 @@ The development workflow, CI requirements and code review expectations for `dpp-
 - **cargo-nextest:** the test runner (`cargo install cargo-nextest`).
 - **cargo-audit** and **cargo-deny:** dependency advisories, licences, bans and sources.
   `just check` runs both (`cargo install cargo-audit cargo-deny`).
-- **`wasm32-wasip1` target:** only for plugin builds (`rustup target add wasm32-wasip1`).
-- **`wasm32-unknown-unknown` target:** only for `just wasm-build`, which `just ci` runs on
-  `dpp-domain` and `dpp-registry` (`rustup target add wasm32-unknown-unknown`).
+- **`wasm32-unknown-unknown` target:** only for plugin builds and for `just wasm-build`,
+  which `just ci` runs on `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas`
+  (`rustup target add wasm32-unknown-unknown`).
 
 Optional:
 
@@ -25,7 +25,8 @@ Optional:
 
 ```bash
 just build          # release build of every workspace crate
-just build-plugins  # build the Wasm product group plugins (wasm32-wasip1)
+just build-plugins  # build the product group plugins as WebAssembly components
+just run-plugins    # build them, then run each compiled plugin as a host does
 ```
 
 The build must succeed with **nothing running**: no database, no Redis, no environment
@@ -52,12 +53,17 @@ plugin gate self-test, the doc build, the lockfile check, `cargo audit` and `car
 same steps as separate jobs and adds the Wasm cross-compiles and the oracle suites, so
 `just ci` is the closer match before a push. A pull request is not merged unless CI passes.
 
+Each oracle workflow keeps what its judge said about every document, with the judge's version,
+the commit and the corpus, as an artifact of the run. `scripts/oracle-verdicts.sh` describes the
+form, and refuses a run that judged fewer documents than the corpus holds. GitHub deletes an
+artifact after 90 days, so download the ones a release refers to.
+
 Individual steps:
 
 | Command | What it does |
 |---|---|
 | `just fmt` | Format all code with `rustfmt` |
-| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
+| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings`, then the published crates alone against `SHIPPED_LINTS` (in the `justfile`) |
 | `just test` | `cargo nextest run --workspace --all-features` |
 | `just audit` | Check dependencies for known vulnerabilities |
 
@@ -76,8 +82,8 @@ conventions and release tagging are in [GIT-STRATEGY.md](GIT-STRATEGY.md).
 2. **One logical change per pull request.** Split unrelated changes.
 3. **Sign off every commit** with a `Signed-off-by:` line (`git commit -s`).
 4. **CI passes** before merge.
-5. **Respond to review feedback**, or explain why you disagree. Unresolved threads block
-   merging.
+5. **Respond to review feedback**, or explain why you disagree. GitHub does
+   not block a merge on an open thread, so check for them.
 
 ### Pull request titles
 
@@ -105,8 +111,10 @@ heading. The scope is a functional area, never `core` or `dpp-core`.
 - Library error types derive with `thiserror`. A few functions in `dpp-crypto` and `dpp-vc`
   still return `anyhow::Result`; new library code uses typed errors.
 - No `unwrap()` or `expect()` on library code paths; propagate `Result`.
-- No `unsafe` unless necessary. Where it is, it needs a recorded architecture decision and
-  a `// SAFETY:` comment stating the invariant.
+- No `unsafe` unless necessary: `just lint` refuses it. An exception needs a recorded
+  architecture decision, an `#[allow(unsafe_code, reason = "...")]` at the place, and a
+  `// SAFETY:` comment stating the invariant.
+- No error dropped with `let _ =`: handle it, log it, or allow it at the place with a reason.
 
 ## Adding a schema
 

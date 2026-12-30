@@ -36,7 +36,7 @@
 //!
 //! ## Module layout
 //!
-//! - [`calculator`] — [`calculate`], [`RepairabilityResult`], [`RepairabilityClass`].
+//! - [`calculator`] — [`calculate`], [`RepairabilityResult`], [`RepairabilityBand`].
 //! - [`parameters`] — [`RepairabilityInputs`].
 //! - [`thresholds`] — the [`RepairabilityRuleset`] trait + concrete rulesets.
 //! - `tests/vectors.rs` — worked-example regression tests.
@@ -48,7 +48,7 @@ pub mod thresholds;
 #[cfg(test)]
 mod tests;
 
-pub use calculator::{ParameterContributions, RepairabilityClass, RepairabilityResult, calculate};
+pub use calculator::{ParameterContributions, RepairabilityBand, RepairabilityResult, calculate};
 pub use parameters::RepairabilityInputs;
 pub use thresholds::{
     DisplaysRuleset, FilledRepairabilityRuleset, LaptopRuleset, RepairabilityRuleset,

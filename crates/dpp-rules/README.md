@@ -44,7 +44,7 @@ assert!(validate_fibre_composition(&fibres).is_ok());
 ## `no_std` and dependencies
 
 The default build is `#![no_std]` plus `alloc`, with no dependencies. Product group
-plugins compile to `wasm32-wasip1` and must not pull in the heavier domain crate, which
+plugins compile to WebAssembly components and must not pull in the heavier domain crate, which
 is why these rules live in their own crate. If a rule needs `std` or an external crate,
 it belongs somewhere else. CI checks this.
 
@@ -89,7 +89,7 @@ A few files are scaffolding without rules yet (`common::units`, `textiles::care`
 
 | Rule | Why |
 |---|---|
-| `#![no_std]` + `alloc` in the default build | Wasm plugins use this crate, and `std` is unavailable to them |
+| `#![no_std]` + `alloc` in the default build | Wasm plugins use this crate, and it brings nothing with it into their file |
 | No non-optional `[dependencies]` | Any dependency here becomes a dependency of every plugin |
 | Borrowed primitive inputs | Callers adapt their own types; this crate depends on neither `dpp-domain` structs nor `serde_json::Value` |
 | One implementation per rule | The only acceptable duplication is a `pub use` re-export in `lib.rs` |

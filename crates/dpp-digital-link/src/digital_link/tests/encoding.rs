@@ -28,6 +28,15 @@ fn question_mark_in_serial_encoded_on_build() {
 
 // ── 3.4b: path-prefix resolver round-trip ────────────────────
 
+/// `/a//b` is another path than `/a/b`, so the resolver would be asked elsewhere.
+#[test]
+fn an_empty_segment_in_the_prefix_is_kept() {
+    let uri = "https://example.com/a//b/01/09506000134352";
+    let link = DigitalLink::parse(uri).expect("the grammar allows an empty segment");
+    assert_eq!(link.resolver_base, "https://example.com/a//b");
+    assert_eq!(link.build(), uri);
+}
+
 #[test]
 fn path_prefixed_resolver_round_trip() {
     let uri = "https://example.com/resolve/01/09506000134352/21/SN001";

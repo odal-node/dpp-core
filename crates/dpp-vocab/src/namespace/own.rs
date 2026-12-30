@@ -14,14 +14,6 @@
 /// ECLASS's concept"*, falsely, to a machine, in the format most likely to be
 /// consumed without a human ever looking at it. Declining to make a claim
 /// beats making one we cannot support.
-///
-/// # Pending duplication
-///
-/// `dpp-aas` defines this same constant in `src/semantic_ids/mod.rs`. That copy
-/// predates this crate and is removed when the consumers migrate; until then the
-/// two must not be allowed to disagree, which is what the equality test in
-/// `dpp-tests` is for. Two definitions of where the boundary sits is exactly the
-/// condition under which a gate and the thing it guards drift apart.
 pub const OWN_NAMESPACE: &str = "urn:odal-node:";
 
 /// The namespace our **JSON-LD** terms expand into — the `dpp:` prefix.

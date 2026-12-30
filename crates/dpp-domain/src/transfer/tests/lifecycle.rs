@@ -362,8 +362,8 @@ fn a_record_stored_under_the_old_key_still_reads_as_complete() {
         "fromOperator": make_operator("did:web:a.example", "A", OperatorRole::Manufacturer),
         "toOperator": make_operator("did:web:b.example", "B", OperatorRole::Remanufacturer),
         "reason": "sale",
-        "fromSignature": "eyJhbGciOiJFZERTQSJ9.from",
-        "toSignature": "eyJhbGciOiJFZERTQSJ9.from",
+        "fromSignature": "the outgoing operator's signature",
+        "toSignature": "the outgoing operator's signature",
         "initiatedAt": "2026-07-01T00:00:00Z",
         "completedAt": "2026-07-02T00:00:00Z",
         "notes": null,
@@ -373,7 +373,7 @@ fn a_record_stored_under_the_old_key_still_reads_as_complete() {
 
     assert_eq!(
         record.node_acceptance_attestation.as_deref(),
-        Some("eyJhbGciOiJFZERTQSJ9.from"),
+        Some("the outgoing operator's signature"),
         "the alias did not carry the stored acceptance marker across the rename"
     );
     assert!(

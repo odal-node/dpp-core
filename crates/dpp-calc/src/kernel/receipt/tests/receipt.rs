@@ -83,3 +83,18 @@ fn canonical_bytes_exclude_the_jws_field() {
     );
     assert!(text.contains("in"));
 }
+
+/// Whoever holds the inputs can hash them again and find the receipt that was made from them.
+#[test]
+fn an_input_hash_is_the_content_hash_of_the_inputs() {
+    use crate::kernel::hashing::{input_hash, jcs_hash};
+
+    let inputs = serde_json::json!({ "b": 1, "a": [2, 3] });
+    let same_in_another_order = serde_json::json!({ "a": [2, 3], "b": 1 });
+    let hash = input_hash(&inputs).unwrap();
+    assert_eq!(hash, jcs_hash(&same_in_another_order).unwrap());
+    assert_ne!(
+        hash,
+        input_hash(&serde_json::json!({ "a": [3, 2] })).unwrap()
+    );
+}

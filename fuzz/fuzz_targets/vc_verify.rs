@@ -13,9 +13,11 @@ use dpp_vc::jose::{KeyBindingRequirement, VerifyOptions};
 use dpp_vc::snapshot::SnapshotBound;
 use dpp_vc::token_status_list::StatusListToken;
 use dpp_vc::{
+    jose::{
+        verify_credential, verify_credential_cose, verify_credential_sd_jwt, verify_presentation,
+        verify_presentation_cose, verify_presentation_sd_jwt,
+    },
     verify_snapshot_bound,
-    jose::{verify_credential, verify_credential_cose, verify_credential_sd_jwt,
-        verify_presentation, verify_presentation_cose, verify_presentation_sd_jwt},
 };
 use libfuzzer_sys::fuzz_target;
 use serde_json::Value;
@@ -90,15 +92,17 @@ fuzz_target!(|data: &[u8]| {
         }
         4 => {
             if let Some(token) = text {
-                assert!(dpp_vc::sd_jwt_vc::verify(
-                    token,
-                    key,
-                    "urn:example:vct",
-                    now_utc,
-                    None,
-                    options,
-                )
-                .is_err());
+                assert!(
+                    dpp_vc::sd_jwt_vc::verify(
+                        token,
+                        key,
+                        "urn:example:vct",
+                        now_utc,
+                        None,
+                        options,
+                    )
+                    .is_err()
+                );
             }
         }
         5 => {

@@ -217,8 +217,9 @@ fn parse_dictionary(text: &str) -> ParsedDictionary {
         let mut exclusions: Vec<String> = Vec::new();
         for field in &rest[spec_start..] {
             if field.starts_with(COMPONENT_START) {
+                // `[N6],yymmdd`: the bracket closes before the linters.
                 let optional = field.starts_with('[');
-                let component = field.trim_start_matches('[').trim_end_matches(']');
+                let component = &field.replace(['[', ']'], "");
                 cset_82 &= component.starts_with('X');
                 if let Some((lo, hi)) = component_len(component) {
                     if !optional {

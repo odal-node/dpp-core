@@ -204,11 +204,11 @@ fn the_texts_keyed_by_language_project_as_multi_language_properties() {
     assert!(find("detailedComposition").is_none());
 }
 
-/// The remaining usable energy joins the measured figures of the individual tier and
-/// reaches a reader who may see them. The state-of-health and use-history members added
-/// beside it stay where the mapper states them to be: not projected.
+/// The remaining usable energy and the state of health are measured figures of one
+/// battery, and reach a reader who may see them. The use history beside them stays where
+/// the mapper states it to be: not projected.
 #[test]
-fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not() {
+fn the_measured_figures_project_and_the_use_history_does_not() {
     let mut data = battery_data_with_due_diligence();
     data.dynamic_performance = Some(Box::new(
         serde_json::from_value(json!({ "remainingUsableEnergyKwh": 61.5 })).expect("performance"),
@@ -246,16 +246,18 @@ fn the_remaining_usable_energy_projects_and_the_state_and_usage_members_do_not()
     };
 
     let interested = projected(Audience::LegitimateInterest);
-    assert!(interested.contains("remainingUsableEnergyKwh"));
+    let public = projected(Audience::Public);
     for id in [
-        "chargingCycles",
-        "temperatureHistogram",
+        "remainingUsableEnergyKwh",
         "remainingCapacityAh",
         "selfDischargeRateSeries",
     ] {
+        assert!(interested.contains(id), "{id} is not in the projection");
+        assert!(!public.contains(id), "{id} is in the public projection");
+    }
+    for id in ["chargingCycles", "temperatureHistogram"] {
         assert!(!interested.contains(id), "{id} is not projected");
     }
-    assert!(!projected(Audience::Public).contains("remainingUsableEnergyKwh"));
 }
 
 /// The model-level values project beside their neighbours, the self-discharge rate as a

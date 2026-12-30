@@ -170,7 +170,7 @@ fn public_view_omits_every_non_public_passport_field() {
     passport.serial_number = Some("SN-2026-00042".into());
     passport.jws_signature = Some("eyJhbGci.test.signature".into());
     passport.retention_locked = true;
-    passport.lint_result = Some(crate::lint::LintResult {
+    passport.lint_result = Some(crate::plausibility::LintResult {
         pack_version: "test".into(),
         findings: Vec::new(),
         assessed_at: chrono::Utc::now(),
@@ -391,4 +391,26 @@ fn failing_closed_on_the_payload_does_not_disable_envelope_redaction() {
         view.get("productName").is_some(),
         "public envelope content must still be served"
     );
+}
+
+/// A field that the declared version does not have is classified by nobody, so nobody is
+/// shown it, however far their access reaches. What the version does have is still served.
+#[test]
+fn a_field_the_declared_version_lacks_is_shown_to_nobody() {
+    let mut p = battery_passport_with_due_diligence();
+    p.schema_version = "1.0.0".into();
+    for audience in [
+        Audience::Public,
+        Audience::LegitimateInterest,
+        Audience::Authority,
+    ] {
+        let view = crate::access::redact_passport(&p, audience).into_value();
+        let data = &view["productGroupData"];
+        for absent in ["dueDiligenceUrl", "disassemblyInstructionsUrl"] {
+            assert!(data.get(absent).is_none(), "{audience:?} is shown {absent}");
+        }
+        for kept in ["productGroup", "batteryChemistry"] {
+            assert!(data.get(kept).is_some(), "{audience:?} is not shown {kept}");
+        }
+    }
 }

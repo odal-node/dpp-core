@@ -10,15 +10,14 @@ use aes_gcm::{
     aead::{Aead, KeyInit, Payload, consts::U12},
 };
 use anyhow::{Context, Result};
-use rand::Rng;
+use rand::RngExt;
 use zeroize::Zeroizing;
 
 use super::crypto::{
-    compute_envelope_hmac, derive_aes_key_argon2, derive_aes_key_sha256, derive_integrity_key,
-    verify_envelope_hmac,
+    compute_envelope_hmac, derive_aes_key_argon2, derive_integrity_key, verify_envelope_hmac,
 };
 use super::entry::{KeyEntry, SigningMaterial, fingerprint_of};
-use super::error::KeyStoreMissing;
+use super::error::{KeyStoreMissing, KeyStoreTooNew, KeyStoreTooOld};
 use super::lock::StoreLock;
 use super::revocation::RevocationRegistry;
 use super::rotation::{ARCHIVE_MARKER, check_key_id};
@@ -38,8 +37,16 @@ const ARGON2_SALT_LEN: usize = 16;
 /// to its own fingerprint** via AES-GCM associated data — see
 /// [`KeyStore::record_aad`].
 ///
-/// Absent from a file means pre-V4, which is the only thing the number is used
-/// to decide.
+/// Absent from a file means pre-V4. A higher number is a file of a later release, which
+/// [`refuse_later_format`] refuses.
+///
+/// Raise it with every change of what a file holds, an added member included: the number is
+/// all an older build has to know a newer file by.
+///
+/// The integrity tag does not cover it. Nothing can be weakened through it today: a file
+/// with a lower number is refused, or its records do not decrypt. **The next format puts it
+/// under the tag** ([`compute_envelope_hmac`]). That is not a change to make by itself,
+/// because every file would be migrated and no earlier release could open one again.
 const STORE_VERSION: u32 = 4;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -95,6 +102,7 @@ pub(crate) fn default_algorithm() -> KeyAlgorithm {
 /// `algorithm` travels with the key because a reader cannot otherwise know how
 /// to represent it: the DID-document builder needs it to choose the JWK shape,
 /// and guessing is how a key ends up published under the wrong `kty`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PublicKeyInfo {
     pub verifying_key_hex: String,
@@ -154,8 +162,7 @@ impl PublicKeyInfo {
 /// On-disk envelope for the key store file.
 ///
 /// V2 adds `kdf` and `salt` fields. If `kdf` is missing (V1 format), the
-/// store was encrypted with bare SHA-256: [`KeyStore::open`] refuses it and
-/// [`KeyStore::open_and_migrate`] upgrades it to Argon2id.
+/// store was encrypted under bare SHA-256 and is refused: see [`KeyStoreTooOld`].
 ///
 /// V3 adds `hmac` — an HMAC-SHA256 over the serialised `keys` map, keyed
 /// with a 32-byte integrity key derived separately from the passphrase.
@@ -166,7 +173,7 @@ struct StoreEnvelope {
     /// their fingerprints. See [`STORE_VERSION`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     version: Option<u32>,
-    /// KDF identifier. `"argon2id"` for V2+, absent for V1 (legacy SHA-256).
+    /// KDF identifier. `"argon2id"` for V2+, absent for V1, which is not read.
     #[serde(default)]
     kdf: Option<String>,
     /// Base64-encoded salt used by Argon2id. Absent for V1.
@@ -188,8 +195,6 @@ struct StoreEnvelope {
 /// opened without complaint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpgradeNeeded {
-    /// Encrypted under the bare SHA-256 KDF — no salt, no iterations.
-    LegacyKdf,
     /// No envelope HMAC, so the plaintext fields — including `revoked` — are
     /// unauthenticated and a record swap is undetectable.
     MissingIntegrityTag,
@@ -201,7 +206,6 @@ impl UpgradeNeeded {
     /// What is wrong, and what it costs.
     const fn describe(self) -> &'static str {
         match self {
-            Self::LegacyKdf => "encrypted with the legacy SHA-256 KDF (no salt, no iterations)",
             Self::MissingIntegrityTag => {
                 "carries no integrity tag, so its revocation flags and key IDs are unauthenticated"
             }
@@ -218,9 +222,9 @@ impl UpgradeNeeded {
 /// 128-bit salt. A separate 32-byte integrity key (derived from the same
 /// passphrase + salt with a different Argon2 context) is used to compute
 /// an HMAC-SHA256 over the serialised key map, protecting against file
-/// tampering. A store in an older format, including the bare SHA-256 one, is
-/// refused by [`Self::open`] and upgraded in place by
-/// [`Self::open_and_migrate`]; see [`UpgradeNeeded`]. Both open a store that exists and
+/// tampering. A store in an older format is refused by [`Self::open`] and
+/// upgraded in place by [`Self::open_and_migrate`]; see [`UpgradeNeeded`]. One from before
+/// Argon2id is refused by both, as [`KeyStoreTooOld`]. Both open a store that exists and
 /// refuse a path with no file as [`KeyStoreMissing`]; [`Self::create`] makes one.
 ///
 /// # One handle per file
@@ -266,12 +270,8 @@ pub struct KeyStore {
     pub(crate) integrity_key: [u8; 32],
     pub(crate) salt: [u8; ARGON2_SALT_LEN],
     pub(crate) records: RwLock<KeyRecordMap>,
-    /// True if the store was opened with a legacy SHA-256 derived key and
-    /// needs re-encryption with Argon2id. Writes are refused until
-    /// `migrate_if_needed` clears it.
-    pub(crate) needs_migration: RwLock<bool>,
     /// Which security property this store predates, if any. `None` once it is
-    /// at [`STORE_VERSION`] with an Argon2id key and a verified integrity tag.
+    /// at [`STORE_VERSION`] with a verified integrity tag.
     pub(crate) upgrade_needed: Option<UpgradeNeeded>,
     /// Whether this store's records are bound to their own fingerprints.
     ///
@@ -287,8 +287,7 @@ impl KeyStore {
     /// # Why this refuses rather than accommodates
     ///
     /// Every legacy shape [`UpgradeNeeded`] names was previously accepted here
-    /// silently: a store with `kdf` absent opened under the unsalted SHA-256
-    /// KDF, and a store with no `hmac` opened with **no integrity check at
+    /// silently: a store with no `hmac` opened with **no integrity check at
     /// all** — which left the plaintext `revoked` flag unauthenticated, and that
     /// flag is what `dpp-vc`'s `did:web` builder reads to drop a compromised key
     /// from the published DID document.
@@ -309,8 +308,9 @@ impl KeyStore {
     ///
     /// [`KeyStoreLocked`](super::KeyStoreLocked) if another handle on the file is open,
     /// in this process or another. [`KeyStoreMissing`] if no file is at `path`: an open
-    /// never makes a store, [`Self::create`] does. Names the specific property the store
-    /// predates, and points at `open_and_migrate`.
+    /// never makes a store, [`Self::create`] does. [`KeyStoreTooNew`] if a later release
+    /// wrote the file, and [`KeyStoreTooOld`] if it does not name Argon2id. Otherwise names
+    /// the specific property the store predates, and points at `open_and_migrate`.
     pub fn open(path: impl AsRef<Path>, passphrase: &str) -> Result<Self> {
         let lock = StoreLock::acquire(path.as_ref())?;
         Self::open_strictly(passphrase, lock)
@@ -396,132 +396,86 @@ impl KeyStore {
             .with_context(|| format!("look for the key store file {}", path.as_ref().display()))?;
         if exists {
             let bytes = std::fs::read(&path).context("Failed to read key store file")?;
-
-            // Try to deserialize as the V2/V3 envelope first. A legacy V0/V1
-            // store is a raw `{ "key_id": KeyRecord }` map with no envelope
-            // wrapper, so fall back to that shape if the envelope parse fails.
-            let envelope: StoreEnvelope = match serde_json::from_slice(&bytes) {
-                Ok(env) => env,
-                Err(_) => {
-                    let keys: KeyRecordMap = serde_json::from_slice(&bytes)
-                        .context("Failed to deserialise key store")?;
-                    StoreEnvelope {
-                        version: None,
-                        kdf: None,
-                        salt: None,
-                        hmac: None,
-                        keys,
-                    }
-                }
+            refuse_later_format(path.as_ref(), &bytes)?;
+            let too_old = || KeyStoreTooOld {
+                path: path.as_ref().to_owned(),
             };
+
+            let envelope: StoreEnvelope = match serde_json::from_slice(&bytes) {
+                Ok(envelope) => envelope,
+                // From before there was an envelope, the file is a bare map of keys, and
+                // one of them can have the name of an envelope's field.
+                Err(_) if serde_json::from_slice::<KeyRecordMap>(&bytes).is_ok() => {
+                    return Err(too_old().into());
+                }
+                Err(e) => return Err(e).context("Failed to deserialise key store"),
+            };
+            if envelope.kdf.as_deref() != Some("argon2id") {
+                return Err(too_old().into());
+            }
             let records_bound = envelope.version.unwrap_or(0) >= STORE_VERSION;
 
-            if envelope.kdf.as_deref() == Some("argon2id") {
-                // V2/V3 format — Argon2id.
-                let salt_b64 = envelope.salt.as_deref().ok_or_else(|| {
-                    anyhow::anyhow!("key store has kdf=argon2id but no salt field")
-                })?;
-                let salt_vec =
-                    base64::Engine::decode(&base64::engine::general_purpose::STANDARD, salt_b64)
-                        .context("invalid base64 salt in key store")?;
-                let salt: [u8; ARGON2_SALT_LEN] = salt_vec.as_slice().try_into().map_err(|_| {
-                    anyhow::anyhow!(
-                        "key store salt has wrong length: expected {ARGON2_SALT_LEN}, got {}",
-                        salt_vec.len()
-                    )
-                })?;
-                let cipher_key = derive_aes_key_argon2(passphrase, &salt)?;
-                let cipher = Aes256Gcm::new(&cipher_key);
-                let integrity_key = derive_integrity_key(passphrase, &salt)?;
+            let salt_b64 = envelope
+                .salt
+                .as_deref()
+                .ok_or_else(|| anyhow::anyhow!("key store has kdf=argon2id but no salt field"))?;
+            let salt_vec =
+                base64::Engine::decode(&base64::engine::general_purpose::STANDARD, salt_b64)
+                    .context("invalid base64 salt in key store")?;
+            let salt: [u8; ARGON2_SALT_LEN] = salt_vec.as_slice().try_into().map_err(|_| {
+                anyhow::anyhow!(
+                    "key store salt has wrong length: expected {ARGON2_SALT_LEN}, got {}",
+                    salt_vec.len()
+                )
+            })?;
+            let cipher_key = derive_aes_key_argon2(passphrase, &salt)?;
+            let cipher = Aes256Gcm::new(&cipher_key);
+            let integrity_key = derive_integrity_key(passphrase, &salt)?;
 
-                // A present HMAC is always verified, and a failure is fatal
-                // regardless of which door was used: a tampered store is not a
-                // store to be upgraded, it is one to be refused.
-                //
-                // An absent HMAC no longer opens quietly. It is recorded as an
-                // upgrade requirement so `open` refuses it and
-                // `open_and_migrate` repairs it — the plaintext `revoked` flag
-                // is unauthenticated without it, and that flag decides whether a
-                // compromised key stays in the published DID document.
-                let mut upgrade_needed = None;
-                if let Some(ref stored_hmac) = envelope.hmac {
-                    verify_envelope_hmac(
-                        &integrity_key,
-                        "argon2id",
-                        salt_b64,
-                        &envelope.keys,
-                        stored_hmac,
-                    )?;
-                    if !records_bound {
-                        upgrade_needed = Some(UpgradeNeeded::UnboundRecords);
-                    }
-                } else if records_bound {
-                    // Every current-format store is written with a tag, so a missing
-                    // one is tampering. An upgrade must not authenticate revocation
-                    // flags and public keys that were never checked.
-                    anyhow::bail!(
-                        "key store is in the current format but carries no integrity tag; \
-                         refusing to open it"
-                    );
-                } else {
-                    upgrade_needed = Some(UpgradeNeeded::MissingIntegrityTag);
+            // A present HMAC is always verified, and a failure is fatal
+            // regardless of which door was used: a tampered store is not a
+            // store to be upgraded, it is one to be refused.
+            //
+            // An absent HMAC no longer opens quietly. It is recorded as an
+            // upgrade requirement so `open` refuses it and
+            // `open_and_migrate` repairs it — the plaintext `revoked` flag
+            // is unauthenticated without it, and that flag decides whether a
+            // compromised key stays in the published DID document.
+            let mut upgrade_needed = None;
+            if let Some(ref stored_hmac) = envelope.hmac {
+                verify_envelope_hmac(
+                    &integrity_key,
+                    "argon2id",
+                    salt_b64,
+                    &envelope.keys,
+                    stored_hmac,
+                )?;
+                if !records_bound {
+                    upgrade_needed = Some(UpgradeNeeded::UnboundRecords);
                 }
-
-                Ok(Self {
-                    path: path.as_ref().to_owned(),
-                    lock,
-                    cipher,
-                    integrity_key,
-                    salt,
-                    records: RwLock::new(envelope.keys),
-                    revocations: RevocationRegistry::closing(),
-                    needs_migration: RwLock::new(false),
-                    upgrade_needed,
-                    records_bound,
-                })
-            } else {
-                // V1 format — legacy SHA-256. Open with legacy KDF, flag for migration.
-                tracing::warn!(
-                    "key store at {:?} uses legacy SHA-256 KDF — `open_and_migrate` upgrades it to Argon2id",
-                    path.as_ref()
+            } else if records_bound {
+                // Every current-format store is written with a tag, so a missing
+                // one is tampering. An upgrade must not authenticate revocation
+                // flags and public keys that were never checked.
+                anyhow::bail!(
+                    "key store is in the current format but carries no integrity tag; \
+                     refusing to open it"
                 );
-
-                // V1 files might be a raw HashMap (pre-envelope) or an
-                // envelope with kdf=null. Try the envelope's `keys` first;
-                // fall back to treating the whole file as the map.
-                let records = if !envelope.keys.is_empty() {
-                    envelope.keys
-                } else {
-                    // Raw V0/V1 format: file is just `{ "key_id": KeyRecord }`.
-                    serde_json::from_slice(&bytes)
-                        .context("Failed to deserialise legacy key store")?
-                };
-
-                let cipher_key = derive_aes_key_sha256(passphrase);
-                let cipher = Aes256Gcm::new(&cipher_key);
-
-                // Generate a new salt for the eventual migration.
-                let mut salt = [0u8; ARGON2_SALT_LEN];
-                crate::os_rng().fill_bytes(&mut salt);
-
-                // Integrity key will be derived properly after migration.
-                let integrity_key = derive_integrity_key(passphrase, &salt)?;
-
-                Ok(Self {
-                    path: path.as_ref().to_owned(),
-                    lock,
-                    cipher,
-                    integrity_key,
-                    salt,
-                    records: RwLock::new(records),
-                    revocations: RevocationRegistry::closing(),
-                    needs_migration: RwLock::new(true),
-                    upgrade_needed: Some(UpgradeNeeded::LegacyKdf),
-                    // A legacy store predates binding by definition; migration
-                    // re-encrypts every record and sets this.
-                    records_bound: false,
-                })
+            } else {
+                upgrade_needed = Some(UpgradeNeeded::MissingIntegrityTag);
             }
+
+            Ok(Self {
+                path: path.as_ref().to_owned(),
+                lock,
+                cipher,
+                integrity_key,
+                salt,
+                records: RwLock::new(envelope.keys),
+                revocations: RevocationRegistry::closing(),
+                upgrade_needed,
+                records_bound,
+            })
         } else {
             Err(KeyStoreMissing {
                 path: path.as_ref().to_owned(),
@@ -533,8 +487,7 @@ impl KeyStore {
     /// A new, empty store for `path` under a fresh salt, holding `lock` on it. Writes
     /// nothing: [`Self::create`] saves it.
     fn fresh(path: PathBuf, passphrase: &str, lock: StoreLock) -> Result<Self> {
-        let mut salt = [0u8; ARGON2_SALT_LEN];
-        crate::os_rng().fill_bytes(&mut salt);
+        let salt: [u8; ARGON2_SALT_LEN] = crate::os_rng().random();
         let cipher_key = derive_aes_key_argon2(passphrase, &salt)?;
         let cipher = Aes256Gcm::new(&cipher_key);
         let integrity_key = derive_integrity_key(passphrase, &salt)?;
@@ -547,7 +500,6 @@ impl KeyStore {
             salt,
             records: RwLock::new(HashMap::new()),
             revocations: RevocationRegistry::closing(),
-            needs_migration: RwLock::new(false),
             upgrade_needed: None,
             // Nothing to migrate: every record this store will ever hold is
             // written by this build, bound.
@@ -569,15 +521,9 @@ impl KeyStore {
     ///
     /// # Errors
     /// When `key_id` contains `#archived-`, which is how a rotation names an archived
-    /// key, when the store still needs migration, or when it cannot be written.
+    /// key, or when the store cannot be written.
     pub fn generate_key_with(&self, key_id: &str, algorithm: KeyAlgorithm) -> Result<KeyEntry> {
         check_key_id(key_id)?;
-        if *self.needs_migration.read().expect("lock") {
-            anyhow::bail!(
-                "key store requires KDF migration before writes are allowed — \
-                 open it with `KeyStore::open_and_migrate`"
-            );
-        }
         let material = SigningMaterial::generate(algorithm);
         let (record, material) = self.seal_new_record(material)?;
         let fingerprint = record.fingerprint.clone();
@@ -644,8 +590,7 @@ impl KeyStore {
         let fingerprint = fingerprint_of(&public);
         let verifying_key_hex = hex::encode(public.as_bytes());
 
-        let mut nonce_bytes = [0u8; 12];
-        crate::os_rng().fill_bytes(&mut nonce_bytes);
+        let nonce_bytes: [u8; 12] = crate::os_rng().random();
         let nonce = <&Nonce<U12>>::from(&nonce_bytes);
 
         let secret = material.secret();
@@ -824,6 +769,44 @@ impl KeyStore {
     }
 }
 
+/// What a file says of its format, and nothing else of it.
+///
+/// The other members are skipped and not read. One that no value here can hold, such as a
+/// number past `f64`, must not hide the version.
+#[derive(serde::Deserialize)]
+struct StatedFormat {
+    version: Option<StatedVersion>,
+}
+
+/// In the oldest format, a bare map of records, `version` can only be the name of a key,
+/// whose value is no number.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StatedVersion {
+    Number(u64),
+    Other(serde::de::IgnoredAny),
+}
+
+/// Refuse a file that states a later format than [`STORE_VERSION`].
+///
+/// Asked before the file is read as anything: a later format may have a shape this build
+/// cannot read, and that would be reported as damage.
+fn refuse_later_format(path: &Path, bytes: &[u8]) -> Result<(), KeyStoreTooNew> {
+    let stated = serde_json::from_slice::<StatedFormat>(bytes)
+        .ok()
+        .and_then(|file| file.version);
+    match stated {
+        Some(StatedVersion::Number(found)) if found > u64::from(STORE_VERSION) => {
+            Err(KeyStoreTooNew {
+                path: path.to_owned(),
+                found,
+                supported: STORE_VERSION,
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Write `bytes` to `path` atomically: write to a sibling temp file, fsync it,
 /// then rename over the target. A crash mid-write therefore leaves the previous
 /// key store intact rather than a half-written, integrity-failing file.
@@ -840,7 +823,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     // `std::fs::rename` replaces an existing destination on both Unix and Windows.
     std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+        remove_temp(&tmp);
         anyhow::anyhow!("atomically replace key store: {e}")
     })
 }
@@ -858,7 +841,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = write_temp(path, bytes)?;
     let linked = std::fs::hard_link(&tmp, path);
-    let _ = std::fs::remove_file(&tmp);
+    remove_temp(&tmp);
     linked.map_err(|e| {
         if e.kind() == ErrorKind::AlreadyExists {
             anyhow::anyhow!(
@@ -916,6 +899,17 @@ thread_local! {
     pub(crate) static FAIL_DIR_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Remove a temp file that is no longer needed. What was to be done with it has been
+/// decided by then, so a failure is said and not returned: the file is a copy of the store,
+/// whole or cut short, under the passphrase it had, and somebody has to remove it.
+pub(crate) fn remove_temp(tmp: &Path) {
+    if let Err(e) = std::fs::remove_file(tmp)
+        && e.kind() != ErrorKind::NotFound
+    {
+        tracing::warn!(path = %tmp.display(), error = %e, "could not remove a temporary copy of the key store");
+    }
+}
+
 /// Write `bytes` to a temp file beside `path`, synced, and return the temp file's path.
 fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     use std::io::Write;
@@ -938,7 +932,7 @@ fn write_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
         Ok(())
     })();
     if let Err(e) = write_result {
-        let _ = std::fs::remove_file(&tmp);
+        remove_temp(&tmp);
         return Err(e);
     }
     Ok(tmp)

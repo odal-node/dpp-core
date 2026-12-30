@@ -3,10 +3,10 @@
 //!
 //! # Known errata in published schema versions
 //!
-//! **A published schema version is never modified.** A passport validated
-//! against `v1` stays valid against `v1` indefinitely, and rewriting one would
-//! break that. So where a *citation* in a published version is wrong, the
-//! version keeps it and the correction is recorded here.
+//! **What a published schema version accepts never changes.** A passport validated
+//! against `v1` stays valid against `v1` indefinitely. Its prose may be corrected in
+//! place, since nothing branches on it. The wrong *citations* below were left in
+//! their versions, and the correction is recorded here.
 //!
 //! This list lives beside the `include_str!` table, and not in a repository
 //! document, deliberately: it has to reach whoever is actually reading the

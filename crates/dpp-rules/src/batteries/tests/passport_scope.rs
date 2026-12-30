@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 
 use super::super::passport_scope::{
     INDUSTRIAL_PASSPORT_THRESHOLD_KWH, PASSPORT_REQUIRED_FROM, PassportScope, passport_scope,
+    shown_to_owe_no_passport,
 };
 use crate::common::date::CalendarDate;
 
@@ -53,6 +54,22 @@ fn an_industrial_battery_at_or_below_the_threshold_is_exempt() {
         passport_scope("industrial", Some(2.000_001), AFTER),
         PassportScope::Required,
         "and the first value above it is in scope"
+    );
+}
+
+/// A number that can be no capacity excuses nothing either.
+#[test]
+fn an_unusable_capacity_is_undetermined_not_exempt() {
+    for unusable in [f64::NAN, -0.5, -5.0, f64::NEG_INFINITY] {
+        assert_eq!(
+            passport_scope("industrial", Some(unusable), AFTER),
+            PassportScope::CapacityUnknown,
+            "{unusable}"
+        );
+    }
+    assert_eq!(
+        passport_scope("industrial", Some(0.0), AFTER),
+        PassportScope::BelowThreshold
     );
 }
 
@@ -125,6 +142,35 @@ fn out_of_scope_beats_not_yet_binding() {
     );
 }
 
+/// Only what is stated excuses a battery. A gap never does.
+#[test]
+fn a_battery_owes_no_passport_only_where_what_is_stated_shows_it() {
+    let day_before = Some(CalendarDate::new(2027, 2, 17));
+    for (battery_type, capacity, placed, shown) in [
+        ("portable", None, None, true),
+        ("starting-lighting-ignition", None, None, true),
+        ("industrial", Some(2.0), None, true),
+        ("industrial", Some(2.0), Some(AFTER), true),
+        ("industrial", Some(50.0), day_before, true),
+        ("ev", None, day_before, true),
+        ("lmt", None, day_before, true),
+        ("ev", None, Some(PASSPORT_REQUIRED_FROM), false),
+        ("ev", None, None, false),
+        ("lmt", None, None, false),
+        ("industrial", Some(50.0), None, false),
+        ("industrial", None, None, false),
+        ("industrial", None, Some(PASSPORT_REQUIRED_FROM), false),
+        // Without a capacity the threshold is open, and before the first day it does not matter.
+        ("industrial", None, day_before, true),
+    ] {
+        assert_eq!(
+            shown_to_owe_no_passport(battery_type, capacity, placed),
+            shown,
+            "{battery_type}, {capacity:?} kWh, placed {placed:?}"
+        );
+    }
+}
+
 /// Wire names arrive from JSON, so the match tolerates case and padding — the
 /// same contract `annex_xiii_requirement` offers.
 #[test]
@@ -164,6 +210,18 @@ fn only_required_reports_an_obligation() {
         assert!(!s.is_required(), "{s:?} must not report an obligation");
     }
     assert!(PassportScope::Required.is_required());
+}
+
+/// Only the case that one more fact would settle is undetermined.
+#[test]
+fn only_an_unknown_capacity_is_undetermined() {
+    for scope in PassportScope::ALL {
+        assert_eq!(
+            scope.is_undetermined(),
+            scope == PassportScope::CapacityUnknown,
+            "{scope:?}"
+        );
+    }
 }
 
 /// `ALL` names every outcome once. The match below has no wildcard, so a variant

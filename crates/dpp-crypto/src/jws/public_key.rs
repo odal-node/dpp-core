@@ -26,10 +26,10 @@ const P521_FIELD_LEN: usize = 66;
 
 /// A validated public key and its algorithm.
 ///
-/// Constructed only through [`Self::from_bytes`] or [`Self::from_jwk`], both of
-/// which refuse an encoding that is not a key of that algorithm (an Ed25519
-/// encoding that does not decode to a curve point, or an EC encoding that is not
-/// a point on its curve). EC keys are held in the SEC1 uncompressed form, whatever
+/// Constructed only through [`Self::from_bytes`], [`Self::from_jwk`] or
+/// [`Self::from_multikey`], which refuse an encoding that is not a key of that
+/// algorithm (an Ed25519 encoding that does not decode to a curve point, or an EC
+/// encoding that is not a point on its curve). EC keys are held in the SEC1 uncompressed form, whatever
 /// form they arrived in, so two encodings of one key compare equal and fingerprint
 /// the same. Inside this crate, a key that is already parsed is wrapped without a
 /// check.

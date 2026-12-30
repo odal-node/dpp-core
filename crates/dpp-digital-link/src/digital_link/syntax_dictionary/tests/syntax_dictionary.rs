@@ -97,6 +97,9 @@ fn expands_ai_ranges() {
         expand_ai_field("3100-3105"),
         vec!["3100", "3101", "3102", "3103", "3104", "3105"]
     );
+    // A range of one, and one that runs backwards.
+    assert_eq!(expand_ai_field("3100-3100"), vec!["3100"]);
+    assert!(expand_ai_field("3105-3100").is_empty());
     let net_weight = ai_spec("3103").expect("3103 comes from a range");
     assert!(net_weight.predefined_length);
     assert_eq!((net_weight.min_len, net_weight.max_len), (6, 6));
@@ -194,6 +197,40 @@ fn components_account_for_the_reported_lengths() {
     }
 }
 
+/// The length of every entry, counted from the file by its digits alone. An optional
+/// component with a linter, `[N6],yymmdd`, was once left out of its AI's length, and a
+/// scan with a harvest date range was refused as too long.
+#[test]
+fn every_length_is_the_one_the_file_states() {
+    let text = DICTIONARY;
+    let mut read = 0;
+    for line in text
+        .lines()
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
+    {
+        let body = line.split('#').next().unwrap_or_default();
+        let mut fields = body.split_whitespace();
+        let ai = fields.next().expect("an AI").split('-').next().unwrap();
+        let stated: usize = fields
+            .filter(|field| {
+                let field = field.trim_start_matches('[');
+                let mut chars = field.chars();
+                matches!(chars.next(), Some('N' | 'X' | 'Y' | 'Z'))
+                    && matches!(chars.next(), Some('.' | '0'..='9'))
+            })
+            .map(|field| {
+                let spec = field.split([',', ']']).next().unwrap();
+                spec.trim_start_matches(|c: char| !c.is_ascii_digit())
+                    .parse::<usize>()
+                    .expect("a length")
+            })
+            .sum();
+        assert_eq!(ai_spec(ai).expect("a known AI").max_len, stated, "{line}");
+        read += 1;
+    }
+    assert!(read > 150, "only {read} entries were read");
+}
+
 #[test]
 fn parses_requisite_groups_and_exclusion_patterns() {
     let serial = ai_pairing_rules("21");
@@ -246,4 +283,18 @@ fn only_the_pay_to_gln_requires_a_qualifier() {
         None,
         "a qualifier is no primary key"
     );
+}
+
+/// GS1 gives AI 01 the qualifiers `22,10,21|235`: three in this order, or the fourth alone.
+#[test]
+fn a_qualifier_has_its_place_in_the_sequence_it_belongs_to() {
+    for (qualifier, place) in [
+        ("22", Some((0, 1))),
+        ("10", Some((0, 2))),
+        ("21", Some((0, 3))),
+        ("235", Some((1, 1))),
+        ("17", None),
+    ] {
+        assert_eq!(qualifier_position("01", qualifier), place, "{qualifier}");
+    }
 }

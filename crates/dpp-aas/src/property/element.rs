@@ -1,5 +1,6 @@
 //! Builders for AAS property elements.
 
+use chrono::{DateTime, NaiveDate, Utc};
 use dpp_domain::LocalizedText;
 
 use crate::builder::AasError;
@@ -136,6 +137,26 @@ pub fn integer_property(
         value_type: AasDataType::Integer,
         value: value.to_string(),
         semantic_id: semantic_id.map(AasSemId::external),
+    })
+}
+
+/// Create a `Property` element that holds a calendar date.
+pub(crate) fn date_property(id_short: &str, value: NaiveDate) -> AasSubmodelElement {
+    AasSubmodelElement::Property(AasProperty {
+        id_short: id_short.into(),
+        value_type: AasDataType::Date,
+        value: value.to_string(),
+        semantic_id: None,
+    })
+}
+
+/// Create a `Property` element that holds an instant.
+pub(crate) fn date_time_property(id_short: &str, value: DateTime<Utc>) -> AasSubmodelElement {
+    AasSubmodelElement::Property(AasProperty {
+        id_short: id_short.into(),
+        value_type: AasDataType::DateTime,
+        value: value.to_rfc3339(),
+        semantic_id: None,
     })
 }
 

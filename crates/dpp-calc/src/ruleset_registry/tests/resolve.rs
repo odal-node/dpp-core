@@ -145,38 +145,41 @@ fn washing_machine_not_active_today() {
 
 #[test]
 fn product_group_calculator_map_has_at_least_one_active_entry() {
-    let map = product_group_calculator_map();
+    let mut map = product_group_calculator_map();
     assert!(
-        map.iter()
-            .any(|e| matches!(e.status_on(today()), CalculatorStatus::Active { .. })),
+        map.any(|e| matches!(e.status_on(today()), CalculatorStatus::Active { .. })),
         "expected at least one Active entry in the calculator map"
     );
 }
 
 #[test]
-fn smartphone_tablet_is_active_in_map() {
+fn both_smartphone_methods_are_active_in_the_map() {
     let map = product_group_calculator_map();
     let entry = map
-        .iter()
-        .find(|e| e.product_category == "smartphone-tablet")
-        .expect("smartphone-tablet must appear in the map");
-    assert!(
-        matches!(
-            entry.status_on(today()),
-            CalculatorStatus::Active {
-                ruleset_id: "repairability-heuristic-v1"
-            }
-        ),
-        "expected Active, got {:?}",
-        entry.status_on(today())
+        .filter(|e| e.product_category == "smartphone-tablet")
+        .map(|e| (e.methodology, e.status_on(today())))
+        .collect::<Vec<_>>();
+    let active = |ruleset_id| CalculatorStatus::Active { ruleset_id };
+    assert_eq!(
+        entry,
+        [
+            (
+                "repairability-index",
+                active("eu-2023-1669-repairability-index")
+            ),
+            (
+                "repairability-heuristic",
+                active("repairability-heuristic-v1")
+            ),
+        ],
+        "the enacted index, and the heuristic beside it"
     );
 }
 
 #[test]
 fn battery_pef_is_active_in_map() {
-    let map = product_group_calculator_map();
+    let mut map = product_group_calculator_map();
     let entry = map
-        .iter()
         .find(|e| e.product_group_key == "battery" && e.methodology == "co2e-pef")
         .expect("battery co2e-pef must appear in the map");
     assert!(matches!(
@@ -409,4 +412,43 @@ fn a_dated_ruleset_outranks_one_awaiting_an_act_and_one_that_ended() {
         ),
         "got {got:?}"
     );
+}
+
+/// Of two rows that are still to come the sooner one is named, and of two that ended the
+/// later one, wherever they stand in the table.
+#[test]
+fn the_row_nearest_to_the_date_gives_the_reason_in_either_order() {
+    let later = row("later", Effectivity::open(date(2031, 1, 1)), None);
+    let sooner = row("sooner", Effectivity::open(date(2030, 1, 1)), None);
+    for all in [
+        [("cat", later), ("cat", sooner)],
+        [("cat", sooner), ("cat", later)],
+    ] {
+        let got = resolve::resolve(&all, "cat", date(2026, 1, 1));
+        let Assessability::NotYetInForce { ruleset_id, .. } = got else {
+            panic!("expected NotYetInForce, got {got:?}");
+        };
+        assert_eq!(ruleset_id, "sooner");
+    }
+
+    let first = row(
+        "first",
+        Effectivity::closed(date(2020, 1, 1), date(2021, 12, 31)),
+        None,
+    );
+    let second = row(
+        "second",
+        Effectivity::closed(date(2022, 1, 1), date(2024, 12, 31)),
+        None,
+    );
+    for all in [
+        [("cat", first), ("cat", second)],
+        [("cat", second), ("cat", first)],
+    ] {
+        let got = resolve::resolve(&all, "cat", date(2026, 1, 1));
+        let Assessability::Expired { ruleset_id, .. } = got else {
+            panic!("expected Expired, got {got:?}");
+        };
+        assert_eq!(ruleset_id, "second");
+    }
 }

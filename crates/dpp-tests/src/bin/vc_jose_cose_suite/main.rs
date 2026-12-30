@@ -12,6 +12,8 @@
 // the suite shows it beside the verdict.
 #![allow(clippy::print_stderr)]
 
+use std::ffi::OsString;
+use std::path::Path;
 use std::process::ExitCode;
 use std::{fs, io};
 
@@ -24,7 +26,7 @@ use args::{Args, Command};
 use feature::Feature;
 
 fn main() -> ExitCode {
-    match answer(std::env::args().skip(1)) {
+    match answer(std::env::args_os().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("error: {message}");
@@ -33,13 +35,20 @@ fn main() -> ExitCode {
     }
 }
 
-fn answer<I: IntoIterator<Item = String>>(args: I) -> Result<(), String> {
+fn answer<I: IntoIterator<Item = T>, T: Into<OsString>>(args: I) -> Result<(), String> {
     // The suite reads whatever is at `--output`, so a file left by an earlier run
     // would score this one. Nothing is left: either a verdict is written below, or
     // the run is an error with no file. That includes a usage error, so the files are
     // cleared before the arguments are parsed.
-    let args: Vec<String> = args.into_iter().collect();
+    let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
     clear_outputs(&args)?;
+    let args = args
+        .into_iter()
+        .map(|arg| {
+            arg.into_string()
+                .map_err(|arg| format!("{} is not UTF-8", arg.display()))
+        })
+        .collect::<Result<Vec<String>, String>>()?;
     let args = args::parse(args)?;
 
     let feature = Feature::parse(&args.feature)?;
@@ -54,20 +63,40 @@ fn answer<I: IntoIterator<Item = String>>(args: I) -> Result<(), String> {
 
 /// Removes each file that the raw arguments name after `--output`, before `parse` has
 /// judged them. A missing file is nothing to clear. A `--output` with no value after it
-/// names no file, so there is nothing to clear.
-fn clear_outputs(raw: &[String]) -> Result<(), String> {
-    for path in raw
-        .windows(2)
-        .filter(|pair| pair[0] == "--output")
-        .map(|pair| &pair[1])
-    {
+/// names no file, so there is nothing to clear. A file that is also read is not cleared:
+/// that would delete the caller's key or input. Every other one still is, and then the run
+/// is refused.
+///
+/// The flags are looked for at every place, because a command line that is out of step is
+/// cleared for too. A file that is itself named `--input` is therefore taken for a flag, and
+/// refused rather than deleted.
+fn clear_outputs(raw: &[OsString]) -> Result<(), String> {
+    let after = |flag: &'static str| {
+        raw.windows(2)
+            .filter(move |pair| pair[0] == flag)
+            .map(|pair| Path::new(&pair[1]))
+    };
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
+    let mut also_read = None;
+    for path in after("--output") {
+        if after("--input")
+            .chain(after("--key"))
+            .any(|read| same(read, path))
+        {
+            also_read = Some(path);
+            continue;
+        }
         match fs::remove_file(path) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("cannot clear {path}: {e}")),
+            Err(e) => return Err(format!("cannot clear {}: {e}", path.display())),
         }
     }
-    Ok(())
+    also_read.map_or(Ok(()), |path| {
+        Err(format!("--output names a file to read: {}", path.display()))
+    })
 }
 
 fn judge(args: &Args, feature: Feature) -> Result<run::Verdict, String> {

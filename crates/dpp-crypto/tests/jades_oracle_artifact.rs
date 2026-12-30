@@ -395,7 +395,10 @@ fn emit_and_self_check_a_jades_artifact() {
     let prepared = prepare(&header, &body).expect("prepares");
     let signature = signing_key.sign(prepared.signing_input());
     let signature_bytes = signature.to_bytes();
-    let compact = prepared.clone().assemble(&signature_bytes).into_string();
+    let compact = prepared
+        .assemble(&signature_bytes)
+        .expect("assembles")
+        .into_string();
 
     // Self-check before handing it to anyone: three segments, the payload comes
     // back unchanged, and the signature verifies against the certified key.
@@ -474,7 +477,7 @@ fn emit_and_self_check_a_jades_artifact() {
         let signature = key
             .sign(prepared.signing_input())
             .expect("the matching ECDSA key signs");
-        let artifact = prepared.clone().assemble(&signature);
+        let artifact = prepared.assemble(&signature).expect("assembles");
         assert!(
             verify_jws(artifact.as_str(), &key.public_key()).is_ok(),
             "the {algorithm} JAdES signature verifies before DSS sees it"
@@ -655,7 +658,7 @@ fn emit_and_self_check_a_jades_artifact() {
     // The same chain under clear-JSON incorporation (clause 5.3.1): the components stay JSON
     // objects. DSS judges B-T and B-LT here, because a signature time-stamp covers the
     // signature value and not the components. It cannot judge a clear-JSON *archive*
-    // time-stamp: DSS 6.2's imprint builder logs "Canonicalization is not supported in the
+    // time-stamp: DSS 6.5.2's imprint builder logs "Canonicalization is not supported in the
     // current version" and serializes each component with its own JSON writer, so such an
     // `arcTst` reads as HASH_FAILURE whatever this crate hashed. That input (clause
     // 5.3.6.2.4, RFC 8785) is covered by unit tests alone, and is not claimed.

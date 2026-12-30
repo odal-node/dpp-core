@@ -1,11 +1,11 @@
 //! Parsing of a GS1 element string into its application identifiers.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use dpp_domain::Gtin;
 
 use super::super::error::DigitalLinkError;
-use super::super::link::{DigitalLink, check_qualifier_order};
+use super::super::link::{DigitalLink, check_qualifier_order, check_resolver_base};
 use super::super::syntax_dictionary::{AiSpec, ai_len_for_prefix, ai_pairing_rules, ai_spec};
 use super::super::value::read_value;
 
@@ -60,10 +60,17 @@ impl ElementString {
     ///   or [`DigitalLinkError::InvalidCompanyPrefix`] for the linters its entry
     ///   names.
     /// - GTIN errors, when AI 01 is present and malformed.
+    /// - [`DigitalLinkError::ConflictingValues`] when an AI is repeated with
+    ///   another value, which GS1's syntax engine refuses too. The same value
+    ///   again is read once.
     /// - [`DigitalLinkError::MissingRequiredApplicationIdentifier`] when a
     ///   `req=` rule from the dictionary is not satisfied.
     /// - [`DigitalLinkError::MutuallyExclusiveApplicationIdentifiers`] when an
     ///   `ex=` rule from the dictionary is broken.
+    #[allow(
+        clippy::string_slice,
+        reason = "the AI starts the text it is cut from, and the length of its value is one that `find` or `byte_len_of_chars` gave"
+    )]
     pub fn parse(input: &str) -> Result<Self, DigitalLinkError> {
         let (symbology, mut rest) = split_symbology(input);
         let mut out = ElementString {
@@ -71,7 +78,7 @@ impl ElementString {
             ..Default::default()
         };
         let mut parsed_ais = Vec::new();
-        let mut parsed_ai_codes = HashSet::new();
+        let mut values: HashMap<&str, String> = HashMap::new();
 
         while !rest.is_empty() {
             // A separator may precede the next AI when the previous value was
@@ -99,10 +106,19 @@ impl ElementString {
             }
             let value = read_value(ai, spec, value)?;
 
-            out.assign(ai, &value)?;
-            if parsed_ai_codes.insert(spec.ai.as_str()) {
-                parsed_ais.push(spec);
+            if let Some(first) = values.get(spec.ai.as_str()) {
+                if *first == value {
+                    continue;
+                }
+                return Err(DigitalLinkError::ConflictingValues {
+                    ai: spec.ai.clone(),
+                    first: first.clone(),
+                    second: value,
+                });
             }
+            out.assign(ai, &value)?;
+            parsed_ais.push(spec);
+            values.insert(&spec.ai, value);
         }
 
         validate_pairings(&parsed_ais)?;
@@ -133,6 +149,10 @@ impl ElementString {
     /// AI 22, 10 or 21: GS1 defines no link using both, so the link is refused
     /// here, as [`DigitalLink::parse`] would refuse the URI it prints.
     ///
+    /// [`DigitalLinkError::InvalidScheme`], [`DigitalLinkError::InvalidHost`] or
+    /// [`DigitalLinkError::InvalidPathSegment`] when `resolver_base` is not the
+    /// start of such a URI.
+    ///
     /// GS1 defines sixteen Digital Link primary keys and [`DigitalLink`] now
     /// reads all of them, but this type models the GTIN family of AIs as typed
     /// fields, so an element string keyed on another primary key keeps that key
@@ -156,7 +176,7 @@ impl ElementString {
         }
 
         let link = DigitalLink {
-            resolver_base: resolver_base.trim_end_matches('/').to_owned(),
+            resolver_base: check_resolver_base(resolver_base)?.to_owned(),
             primary_key: super::super::primary_key::PrimaryKey::Gtin(gtin),
             qualifiers,
         };
@@ -223,10 +243,9 @@ fn byte_len_of_chars(text: &str, chars: usize) -> Option<usize> {
 
 /// Split a leading symbology identifier (`]` plus two characters) from the data.
 fn split_symbology(input: &str) -> (Option<&str>, &str) {
-    if input.starts_with(']') && input.len() >= 3 && input.is_char_boundary(3) {
-        (Some(&input[..3]), &input[3..])
-    } else {
-        (None, input)
+    match input.split_at_checked(3) {
+        Some((symbology, data)) if symbology.starts_with(']') => (Some(symbology), data),
+        _ => (None, input),
     }
 }
 

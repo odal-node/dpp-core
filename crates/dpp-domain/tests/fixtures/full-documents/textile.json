@@ -1,0 +1,55 @@
+{
+  "allergens": [
+    "nickel"
+  ],
+  "carbonFootprintKgCo2e": 4.2,
+  "careInstructions": "Machine wash 40C",
+  "chemicalComplianceStandard": "OEKO-TEX 100",
+  "countryOfOrigin": "BD",
+  "countryOfRawMaterialOrigin": "IN",
+  "disassemblyInstructions": "Remove the label",
+  "durabilityScore": 7.0,
+  "endOfLifeInstructions": "Return to a textile collection point",
+  "expectedWashCycles": 60,
+  "fibreComposition": [
+    {
+      "countryOfOrigin": "IN",
+      "fibre": "cotton",
+      "pct": 60.0
+    },
+    {
+      "countryOfOrigin": "CN",
+      "fibre": "polyester",
+      "pct": 40.0
+    }
+  ],
+  "microplasticSheddingMgPerWash": 45.0,
+  "pefScore": 0.03,
+  "priorUseCycles": 0,
+  "productGroup": "textile",
+  "productIdentifier": {
+    "gtin": "09506000134352",
+    "scheme": "gs1"
+  },
+  "productWeightGrams": 250.0,
+  "recyclabilityClass": "B",
+  "recycledContentPct": 15.0,
+  "repairCount": 1,
+  "repairHistoryUrl": "https://example.com/repairs",
+  "repairScore": 6.0,
+  "reuseCondition": "good",
+  "sparePartsAvailable": true,
+  "substancesOfConcern": [
+    "azo dyes"
+  ],
+  "svhcSubstances": [
+    {
+      "casNumber": "117-81-7",
+      "concentrationPct": 0.1,
+      "locationInProduct": "trim",
+      "scipNotificationId": "00000000-0000-4000-8000-000000000002",
+      "substanceName": "DEHP"
+    }
+  ],
+  "waterUseLitres": 120.0
+}

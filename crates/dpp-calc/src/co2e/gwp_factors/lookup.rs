@@ -23,7 +23,7 @@ pub fn by_name(substance: &str) -> Option<f64> {
         // Previous code used 23_500 (IPCC AR5); AR6 raised this by ~7 %.
         // Source confirmed: IPCC AR6 WG-I Chapter 7 Supplementary Material Table 7.SM.7.
         "SF6" | "sulphur hexafluoride" => 25_200.0,
-        // AR6 WG-I Table 7.SM.7: NF₃ GWP100 = 17_400 (unchanged from AR5).
+        // AR6 WG-I Table 7.SM.7: NF₃ GWP100 = 17_400 (AR5: 16_100).
         "NF3" | "nitrogen trifluoride" => 17_400.0,
         "HFC-134a" | "1,1,1,2-tetrafluoroethane" => 1_526.0,
         "HFC-32" | "difluoromethane" => 771.0,
@@ -31,7 +31,8 @@ pub fn by_name(substance: &str) -> Option<f64> {
         "HFC-143a" | "1,1,1-trifluoroethane" => 5_810.0,
         "HFC-152a" | "1,1-difluoroethane" => 164.0,
         "HFC-227ea" | "1,1,1,2,3,3,3-heptafluoropropane" => 3_600.0,
-        "HFC-245fa" | "1,1,1,3,3-pentafluoropropane" => 858.0,
+        // AR6 WG-I Table 7.SM.7: HFC-245fa GWP100 = 962 (AR5: 858).
+        "HFC-245fa" | "1,1,1,3,3-pentafluoropropane" => 962.0,
         "PFC-14" | "CF4" | "tetrafluoromethane" => 7_380.0,
         "PFC-116" | "C2F6" | "hexafluoroethane" => 12_400.0,
         _ => return None,

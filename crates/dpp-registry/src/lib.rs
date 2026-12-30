@@ -4,16 +4,15 @@
 //! ESPR Article 13. It provides request/response envelopes, error types, and
 //! identifier structures.
 //!
-//! ⚠️ **Authentication is the least known part, and two things must not be
-//! confused in it.** A token in front of the API fits the act: IR (EU)
-//! 2026/1778 Art. 2(3) defines an *authentication token* for sessions and
-//! delegated access between applications and the registry. Identity is
-//! something else — the verified status of Art. 4, proved by qualified
-//! electronic seal or qualified electronic attestation of attributes — and a
-//! token proves none of it. The Commission's published OpenAPI documents require
-//! a bearer token and do not say how one is obtained, so
-//! [`RegistryEndpoint::token_endpoint`] and any exchange performed against it
-//! are ours. **Do not treat them as an implementation target.**
+//! ⚠️ **Two things must not be confused in authentication.** A token in front of
+//! the API fits the act: IR (EU) 2026/1778 Art. 2(3) defines an *authentication
+//! token* for sessions and delegated access between applications and the
+//! registry. Identity is something else — the verified status of Art. 4, proved
+//! by qualified electronic seal or qualified electronic attestation of
+//! attributes — and a token proves none of it. A token is obtained at
+//! [`RegistryEndpoint::token_endpoint`], for a JWT that a service account signs
+//! with its own key. This crate gives the address; signing and asking are the
+//! caller's part.
 //!
 //! Routes, headers and the submission request follow the OpenAPI documents the
 //! Commission published on 18 December 2026, and [`endpoint`] says for each route
@@ -21,8 +20,8 @@
 //! [`SubmissionRequest`]; [`RegistrationPayload`] models the registration data,
 //! which holds more. An accepted submission is answered with
 //! [`AcceptedOperation`], and its task is read as [`RegistryTask`] and
-//! [`RegistryTaskItem`]. The replies of the registration record and product group
-//! routes are not modelled.
+//! [`RegistryTaskItem`]. The registration record is read as
+//! [`RegistrationDetails`]. The replies of the product group routes are not modelled.
 //!
 //! What the OJ text fixes *has* been reconciled against it — registration
 //! granularity and identifier linking, commodity codes, the operator-identifier
@@ -70,7 +69,7 @@
 //! - [`submission`] — [`RegistrationSubmission`]: the passports that travel and
 //!   fail together, the caps, operation, task type and outcome of one act of
 //!   submitting, and the task read back.
-//! - [`response`] — [`EuRegistryResponse`], [`StatusResponse`],
+//! - [`response`] — [`EuRegistryResponse`], [`RegistrationDetails`],
 //!   [`RegistryStatusCode`].
 //! - [`transfer`] — [`TransferNotification`].
 //! - [`error`] — [`RegistryValidationError`], [`EuRegistryError`],
@@ -118,19 +117,21 @@ pub use granularity::{Granularity, RegistrationLevel};
 pub use identifiers::{
     FacilityIdentifier, OperatorIdentifier, PRODUCT_SCHEME_BASIS, ProductIdentifier,
     ProductItemIdentifier, SCHEME_DID, SCHEME_GTIN, SCHEME_IDENTIFICATION_LINK,
-    ServiceProviderReference, UniqueRegistrationIdentifier,
+    UniqueRegistrationIdentifier, validate_service_provider,
 };
 pub use payload::{EuRegistryEnvelope, RegistrationPayload, SubmissionItem, SubmissionRequest};
-pub use product_groups::{PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_product_group};
+pub use product_groups::{
+    PRODUCT_GROUP_BATTERIES, ProductSubGroup, registry_product_group, registry_product_sub_group,
+};
 pub use proof::{AVAILABILITY_DAYS, ProofOfRegistration};
-pub use response::{EuRegistryResponse, RegistryStatusCode, StatusResponse};
+pub use response::{EuRegistryResponse, RegistrationDetails, RegistryStatusCode};
 pub use submission::{
     AcceptedOperation, ItemOutcome, MAX_CORRELATION_ID_CHARS, MAX_IDEMPOTENCY_KEY_CHARS,
     MAX_ITEM_IDENTIFIER_CHARS, MAX_PASSPORTS_PER_SUBMISSION, MAX_PRODUCT_IDENTIFIER_CHARS,
     MAX_SUBMISSION_BYTES, Page, PassportOutcome, PassportResult, ProcessingInfo,
     REGISTRATION_ERROR_CODES, RegistrationSubmission, RegistryTask, RegistryTaskItem,
     SubmissionItemData, SubmissionOperation, SubmissionOutcome, SubmissionReceipt,
-    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType, fits_file_limit,
+    SubmissionTaskData, TaskMessage, TaskOutcome, TaskType, fits_body_limit,
 };
 pub use transfer::TransferNotification;
 

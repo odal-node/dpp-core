@@ -84,7 +84,17 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         )),
         safety_measures_document: Some(crate::test_support::sample_documents("safety-measures")),
         test_report_document: Some(crate::test_support::sample_documents("test-report")),
-        dynamic_performance: Some(Box::new(DynamicPerformance::default())),
+        dynamic_performance: Some(Box::new(DynamicPerformance {
+            rated_capacity_ah: Some(92.0),
+            capacity_fade_pct: Some(0.0),
+            power_w: Some(150_000.0),
+            power_fade_pct: Some(0.0),
+            internal_resistance_mohm: Some(30.0),
+            internal_resistance_increase_pct: Some(0.0),
+            expected_lifetime_cycles: Some(3000),
+            expected_lifetime_years: Some(12.0),
+            ..DynamicPerformance::default()
+        })),
         state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
         battery_status: Some(BatteryStatus::Original),
         // Guidance data points 1, 7, 8 and 9 — mandatory for every covered
@@ -309,6 +319,37 @@ fn the_art_77_3_identifier_is_the_carrier_not_a_payload_field() {
     assert!(!p.effective_carrier_serial().is_empty());
     p.transition_to(PassportStatus::Published)
         .expect("the carrier identifier is the Art. 77(3) identifier");
+}
+
+/// Data points 51 to 60 are figures of this battery. A block that holds one of them, or none,
+/// published an electric-vehicle passport without the rest.
+#[test]
+fn a_block_of_measured_figures_does_not_stand_for_the_figures() {
+    use crate::product_group::{BatteryType, DynamicPerformance};
+    let one = DynamicPerformance {
+        rated_capacity_ah: Some(92.0),
+        ..DynamicPerformance::default()
+    };
+    for (stated, missing) in [(DynamicPerformance::default(), 8), (one, 7)] {
+        for (battery_type, missing) in [
+            (BatteryType::Ev, missing),
+            (BatteryType::Lmt, missing),
+            (BatteryType::Industrial, 0),
+        ] {
+            let mut p = publishable_battery(battery_type.clone());
+            battery_field(&mut p, |b| {
+                b.dynamic_performance = Some(Box::new(stated.clone()));
+            });
+            let refused = refusal_paths(&p);
+            assert_eq!(refused.len(), missing, "{battery_type:?}: {refused:?}");
+            assert!(
+                refused
+                    .iter()
+                    .all(|at| at.starts_with("/productGroupData/dynamicPerformance/")),
+                "{battery_type:?}: {refused:?}"
+            );
+        }
+    }
 }
 
 #[test]

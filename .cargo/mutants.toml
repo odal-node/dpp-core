@@ -1,0 +1,10 @@
+# What every `cargo mutants` run in this workspace shares, here and in CI.
+
+test_tool = "nextest"
+
+# The profile in `.config/nextest.toml` that stops a mutant which loops for ever.
+additional_cargo_test_args = ["--profile", "mutants"]
+
+# As CI builds. Code behind a feature is not compiled without it, and a mutant in
+# code that is not compiled survives whatever the tests say.
+all_features = true

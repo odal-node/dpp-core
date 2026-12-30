@@ -84,8 +84,8 @@ author either:
 ## Schema versions
 
 The JSON Schemas under `crates/dpp-domain/schemas/{product-group}/v{N}.json` are versioned independently of
-the crates. Adding a schema version is always a minor crate change. Removing or altering an
-existing schema version is a breaking change. See
+the crates. Adding a schema version is always a minor crate change. Removing a
+version, or changing what it accepts, is a breaking change; correcting its prose is not. See
 [COMPLIANCE.md](../regulatory/COMPLIANCE.md) for the mapping from schemas to regulations.
 
 ## References

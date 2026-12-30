@@ -3,7 +3,10 @@
 use chrono::NaiveDate;
 
 use crate::identifier::CommodityCode;
-use crate::unsold_goods::{DESTRUCTION_BAN_FROM, EnterpriseSize, destruction_ban_applies};
+use crate::unsold_goods::{
+    DESTRUCTION_BAN_FROM, EnterpriseSize, destruction_ban_applies, unsold_goods_annex_vii_heading,
+    unsold_goods_cn_depth_is_correct,
+};
 
 /// A calendar date, for readability.
 fn date(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -104,4 +107,24 @@ fn the_ban_does_not_reach_an_exempt_operator() {
     assert!(!bars(&apparel, EnterpriseSize::Medium, date(2030, 7, 18)));
     assert!(bars(&apparel, EnterpriseSize::Medium, date(2030, 7, 19)));
     assert!(!bars(&apparel, EnterpriseSize::Micro, date(2031, 1, 1)));
+}
+
+/// The two questions a caller asks about one code, answered by the rules.
+#[test]
+fn a_code_is_placed_in_annex_vii_and_held_to_the_depth_its_chapter_needs() {
+    use dpp_rules::unsold_goods::annex_vii::annex_vii_heading;
+
+    for code in ["62034231", "64039996", "85076000"] {
+        assert_eq!(
+            unsold_goods_annex_vii_heading(code),
+            annex_vii_heading(code)
+        );
+    }
+    assert!(unsold_goods_annex_vii_heading("62034231").is_some());
+    assert!(unsold_goods_annex_vii_heading("85076000").is_none());
+
+    // Chapter 85 holds Annex II headings, so its lines name one. Chapter 62 holds none.
+    assert!(!unsold_goods_cn_depth_is_correct("85"));
+    assert!(unsold_goods_cn_depth_is_correct("8507"));
+    assert!(unsold_goods_cn_depth_is_correct("62"));
 }

@@ -97,22 +97,12 @@ fn build_seeds() -> Vec<Seed> {
         let key = KeyEntry::from_private_jwk(&jwk).expect("fixture private JWK");
         let public_key = key.public_key().clone();
         for payload in &payloads {
-            let compact = sign_typed_with(
-                &key,
-                payload,
-                "did:web:example.com#fixture-key",
-                None,
-                None,
-            )
-            .expect("sign fixture payload");
-            let repeated = sign_typed_with(
-                &key,
-                payload,
-                "did:web:example.com#fixture-key",
-                None,
-                None,
-            )
-            .expect("repeat fixture signature");
+            let compact =
+                sign_typed_with(&key, payload, "did:web:example.com#fixture-key", None, None)
+                    .expect("sign fixture payload");
+            let repeated =
+                sign_typed_with(&key, payload, "did:web:example.com#fixture-key", None, None)
+                    .expect("repeat fixture signature");
             assert_eq!(compact, repeated, "fixture signing is deterministic");
 
             let parts: [String; 3] = compact

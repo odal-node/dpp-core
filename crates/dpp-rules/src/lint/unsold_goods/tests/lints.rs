@@ -82,6 +82,35 @@ fn a_malformed_cn_category_is_flagged_separately() {
     assert!(codes(&findings).contains(&"unsold_goods.cn_category_malformed"));
 }
 
+/// The finding says what the shares do add up to, which is what the reader has to correct.
+#[test]
+fn a_split_that_misses_100_is_reported_with_its_total() {
+    let mut line = clean_line();
+    line.preparing_for_reuse_pct = 3;
+    line.recycling_pct = 5;
+    line.other_recovery_pct = 7;
+    line.disposal_pct = 11;
+    line.unknown_pct = 13;
+    let lines = [line];
+    let findings = lint_unsold_goods(&input(&lines));
+    assert_eq!(findings.len(), 1, "{:?}", codes(&findings));
+    assert!(
+        findings[0].message.contains("total 39%"),
+        "{}",
+        findings[0].message
+    );
+}
+
+/// A line of nothing at all has no weight to estimate a count from.
+#[test]
+fn a_line_with_neither_weight_nor_units_is_not_a_gap() {
+    let mut line = clean_line();
+    line.units = 0;
+    line.weight_kg = 0;
+    let lines = [line];
+    assert!(lint_unsold_goods(&input(&lines)).is_empty());
+}
+
 /// Point (h) applies "only where none of the circumstances referred to in points
 /// (a) to (g) are applicable".
 #[test]

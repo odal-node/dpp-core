@@ -2,7 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::common::cross_field::country_error;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
 use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 
 /// A single surfactant ingredient in a detergent product.
@@ -11,11 +14,13 @@ use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 pub struct SurfactantEntry {
     /// INCI or IUPAC name of the surfactant.
     pub name: String,
-    /// Whether the surfactant is readily biodegradable per EU Regulation 2026/405.
-    /// All surfactants must be readily biodegradable; no derogations apply.
+    /// Whether the surfactant meets the biodegradability requirements of Regulation (EU)
+    /// 2026/405, Annex I Part A. Art. 4(1) requires it from 23 September 2029, but not of
+    /// an active substance used as a disinfectant that meets a condition of Art. 4(2), so
+    /// `false` can be right.
     pub biodegradable: bool,
-    /// Concentration band per EU detergent labelling convention (Annex VII of 2026/405):
-    /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"` weight/weight.
+    /// Weight percentage range of Regulation (EU) 2026/405, Annex V Part A, point 1(h)(i):
+    /// `"<5%"`, `"5-15%"`, `"15-30%"`, or `">=30%"`.
     pub concentration_band: String,
     /// CAS Registry Number if applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -47,12 +52,44 @@ pub struct DetergentData {
     /// Recommended dosage in millilitres (or grams for powder).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recommended_dosage_ml: Option<f64>,
-    /// Whether all surfactants are readily biodegradable (convenience summary flag).
+    /// Whether all surfactants meet the biodegradability requirements that
+    /// [`SurfactantEntry::biodegradable`] names (convenience summary flag).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub biodegradable: Option<bool>,
 }
 
+/// Validate a detergent surfactant list. Delegates to [`dpp_rules`].
+pub fn validate_surfactants(surfactants: &[SurfactantEntry]) -> Result<(), String> {
+    let inputs: Vec<dpp_rules::SurfactantInput<'_>> = surfactants
+        .iter()
+        .map(|s| dpp_rules::SurfactantInput {
+            name: &s.name,
+            concentration_band: &s.concentration_band,
+            cas_number: s.cas_number.as_deref(),
+        })
+        .collect();
+    dpp_rules::validate_surfactants(&inputs)
+}
+
 impl ProductGroupPayload for DetergentData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        let mut errors: Vec<FieldError> = country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect();
+        if let Err(message) = validate_surfactants(&self.surfactants) {
+            errors.push(FieldError {
+                field: "/surfactants".to_owned(),
+                message,
+            });
+        }
+        errors
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

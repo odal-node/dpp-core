@@ -65,7 +65,8 @@ fn credential_with_status_at_index(index: &str) -> dpp_vc::DppAccessCredential {
 
 fn temp_key_store() -> dpp_crypto::keystore::KeyStore {
     let path = std::env::temp_dir().join(format!("adv-test-{}.json", Uuid::now_v7()));
-    let store = dpp_crypto::keystore::KeyStore::create(path, "test").expect("open store");
+    let store = dpp_crypto::keystore::KeyStore::create(path, &uuid::Uuid::now_v7().to_string())
+        .expect("open store");
     store.generate_key("key").expect("generate key");
     store
 }
@@ -272,12 +273,14 @@ fn signature_tamper_rejected() {
     let payload = json!({"passportId": "xyz-456", "status": "active"});
     let mut jws = dpp_crypto::jws::signer::sign(&store, "key", &payload, "test-kid").expect("sign");
 
-    // Flip the last character of the signature.
-    let last = jws.pop().unwrap();
-    jws.push(if last == 'A' { 'B' } else { 'A' });
+    // The first character of the signature. The last one carries unused bits, so a change
+    // there can be refused as an encoding without the signature being looked at.
+    let at = jws.rfind('.').expect("three segments") + 1;
+    let other = if jws[at..].starts_with('A') { "B" } else { "A" };
+    jws.replace_range(at..=at, other);
 
-    let ok = dpp_crypto::jws::signer::verify(&store, "key", &jws).unwrap_or(false);
-    assert!(!ok, "signature tamper must be rejected");
+    let verified = dpp_crypto::jws::signer::verify(&store, "key", &jws);
+    assert!(matches!(verified, Ok(false)), "{verified:?}");
 }
 
 // ─── Fail-closed redaction tests ──────────────────────────────────────────────
@@ -342,7 +345,7 @@ fn nested_confidential_field_cannot_bypass_via_nesting() {
         "countryOfOrigin": "DE",
         "productGroupData": {
             "careInstructions": "cold wash",
-            "jwsSignature": "eyJhbGciOiJFZERTQSJ9.nested-leak-attempt",
+            "jwsSignature": "a signature",
         }
     });
 

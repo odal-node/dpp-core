@@ -16,7 +16,7 @@ use crate::instrument::InstrumentRef;
 use crate::personal_data::PersonalDataStatement;
 use crate::seal::SealedEnvelope;
 use crate::{
-    lint::LintResult,
+    plausibility::LintResult,
     product_group::{CarbonFootprint, ProductGroup, ProductGroupData, RepairabilityScore},
     status::PassportStatus,
 };
@@ -388,8 +388,10 @@ pub struct Passport {
     /// liquidation or a cessation of activity" of the responsible operator. The
     /// separate back-up-copy obligation (via a DPP service provider) is **Art.
     /// 10(4)**, not the retention period itself.
-    /// Computed at publish time from `ProductGroupCatalog::retention_years` for the
-    /// product group — the single source of the retention obligation.
+    /// Set by the host before it publishes: nothing in this crate fills it in. The
+    /// years come from
+    /// [`InstrumentCatalog::retention_for`](crate::InstrumentCatalog::retention_for),
+    /// which also says whether the figure was read in an adopted act or assumed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retention_until: Option<DateTime<Utc>>,
     /// Opaque link to an internal product-template record. Not a legal identifier.
@@ -626,6 +628,10 @@ pub const PASSPORT_PROOF_FIELDS: &[&str] = &[
 /// live record: a live field beside an older signature is a body that does not
 /// verify.
 ///
+/// `retentionLocked` is not one of them. The lock is set by the write that publishes, while
+/// the record is not locked yet, and nothing opens it again: a write that could would
+/// open every other field too.
+///
 /// # Why this belongs in core
 ///
 /// Which fields survive the freeze is a statement about what a retained passport
@@ -648,7 +654,6 @@ pub const RETENTION_MUTABLE_FIELDS: &[&str] = &[
     // Lifecycle: suspension and archival are lawful after publication.
     "status",
     "publishedAt",
-    "retentionLocked",
     "updatedAt",
     // Proofs: signing and sealing land after the content is frozen, and each
     // covers the frozen content rather than altering it.
@@ -1075,32 +1080,18 @@ impl Passport {
             });
         }
 
-        // The declared product group must match the product group of the typed data, if present.
-        if let Some(ref data) = self.product_group_data
-            && data.product_group() != self.product_group
-        {
-            errors.push(FieldError {
-                field: "/product_group".to_owned(),
-                message: "product_group must match product_group_data's product_group".to_owned(),
-            });
-        }
+        errors.extend(self.product_group_mismatch());
 
-        // Two fields carry the placing-on-market date: this envelope one, which
-        // every product group has and which a determination reads, and battery's own,
-        // which shipped first and is in released schemas. They must not
-        // disagree — the date selects which law binds the product, so two
-        // answers is two different sets of obligations, and nothing downstream
-        // can tell which was meant.
-        //
-        // Not a duplicated *regulated* field: `placedOnMarketDate` is absent
-        // from the Commission's battery data-point guidance. It was added to
-        // drive the Art. 8 phase determination, which is why promoting it here
-        // costs no Annex XIII coverage.
-        if let Some(ProductGroupData::Battery(battery)) = &self.product_group_data
-            && let Err(disagreement) = battery.declared_placing_date(self.placed_on_market_date)
-        {
-            errors.push(disagreement);
-        }
+        // The product data is JSON by the time this reaches it, and is walked where it is
+        // validated.
+        errors.extend(crate::field_error::refuse_non_finite(|wanted| {
+            crate::field_error::numbers(self, wanted)
+        }));
+
+        errors.extend(
+            self.content_rules()
+                .and_then(|rules| rules.placing_date_conflict(self.placed_on_market_date)),
+        );
 
         // Schema conformance is deliberately NOT checked here. It needs the
         // versioned schema registry, which drags `jsonschema` and through it a
@@ -1115,6 +1106,18 @@ impl Passport {
                 errors,
             }))
         }
+    }
+
+    /// The error where the envelope names another product group than its data does.
+    ///
+    /// The envelope's group decides which content a passport owes and the data's group which
+    /// schema it is held to, so a passport with two answers would be judged by neither.
+    fn product_group_mismatch(&self) -> Option<crate::field_error::FieldError> {
+        let data = self.product_group_data.as_ref()?;
+        (data.product_group() != self.product_group).then(|| crate::field_error::FieldError {
+            field: "/productGroup".to_owned(),
+            message: "productGroup must match the productGroup of productGroupData".to_owned(),
+        })
     }
 
     /// The content specifications [`Self::validate`] refuses: an entry that is not
@@ -1133,7 +1136,9 @@ impl Passport {
     fn check_content_specifications(&self, errors: &mut Vec<crate::field_error::FieldError>) {
         use crate::field_error::FieldError;
 
+        let mut earlier = std::collections::HashSet::new();
         for (index, entry) in self.content_specifications.iter().enumerate() {
+            let is_repeated = !earlier.insert(entry);
             let field = format!("/contentSpecifications/{index}");
             if entry.is_empty() {
                 errors.push(FieldError {
@@ -1147,7 +1152,7 @@ impl Passport {
                         "content specification {entry:?} must be an absolute http or https IRI"
                     ),
                 });
-            } else if self.content_specifications[..index].contains(entry) {
+            } else if is_repeated {
                 errors.push(FieldError {
                     field,
                     message: format!("content specification {entry:?} is recorded twice"),
@@ -1398,6 +1403,7 @@ impl Passport {
     /// `Retired`, `Superseded` and `Deactivated` are terminal.
     ///
     /// On the first `Draft → Published` transition this method also:
+    /// - Refuses a `productGroup` that is not the one its `productGroupData` states.
     /// - Refuses `productGroupData` that does not conform to the declared `schema_version`
     ///   ([`check_declared_schema`](Self::check_declared_schema); not on `wasm32`).
     /// - Refuses a compliance determination not bound to the current `productGroupData`.
@@ -1439,6 +1445,13 @@ impl Passport {
             if self.published_at.is_some() {
                 return Err(crate::error::dpp::DppError::Validation(
                     "a draft passport must not carry published_at".into(),
+                ));
+            }
+            if let Some(mismatch) = self.product_group_mismatch() {
+                return Err(crate::error::dpp::DppError::Validation(
+                    crate::field_error::ValidationErrors {
+                        errors: vec![mismatch],
+                    },
                 ));
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -1506,18 +1519,6 @@ impl Passport {
     /// A failure names **every** missing field at once rather than the first,
     /// so one call is a complete answer.
     ///
-    /// # A field the guidance bars is refused too
-    ///
-    /// The table also marks fields *not to be filled or displayed*: a data point
-    /// whose format an implementing act has not set, one that repeats another,
-    /// or one a category does not owe. A battery that states such a field, with
-    /// a value that is not `null` and not blank, is refused with one error at
-    /// the field, because a first publish fixes the content for good and a value
-    /// filed today cannot be the one the table will ask for. The answer is the
-    /// table's for this battery's category and facts, so `dueDiligenceUrl` is
-    /// refused only while its scheduled rule says it is not to be filled, and
-    /// is accepted from the date it is owed. Remove the field from the draft.
-    ///
     /// [`transition_to`]: Passport::transition_to
     /// [`DppError`]: crate::error::dpp::DppError
     ///
@@ -1540,16 +1541,18 @@ impl Passport {
     ///
     /// # Scope
     ///
-    /// Battery only, and only for the three categories the source covers. A
-    /// portable or SLI battery is **ungated** — the Commission's guidance says
-    /// nothing about them, and inventing a requirement it declines to state
-    /// would be the defect this crate exists to avoid. That is a real hole and
-    /// it is deliberate; it closes when a source covering those categories
-    /// exists.
+    /// The product groups whose act lists what a passport has to state, each through its
+    /// own [`MandatoryContent`](crate::product_group::MandatoryContent), which also says
+    /// whether the act owes this product a passport at all. The others are **ungated**:
+    /// inventing a requirement no source states would be the defect this crate exists to
+    /// avoid.
     pub fn check_mandatory_content(&self) -> Result<(), crate::error::dpp::DppError> {
         self.check_unread_product_group_data()?;
         self.check_actor_identifiers()?;
-        if self.art_77_1_exempts_this_record() {
+        if self
+            .content_rules()
+            .is_some_and(|rules| rules.owes_no_passport(self.placed_on_market_date))
+        {
             return Ok(());
         }
         self.check_category_content()
@@ -1646,291 +1649,53 @@ impl Passport {
         }))
     }
 
-    /// Whether Art. 77(1) can be shown **not** to reach this record.
-    ///
-    /// Deliberately phrased as "can be shown not to", not "does not". Every
-    /// path that cannot establish an exemption answers `false`, so the content
-    /// gate runs. Three of those paths are worth naming, because each is a way
-    /// a statutory gate could otherwise switch itself off in silence:
-    ///
-    /// - **An unstated capacity is not an exemption.**
-    ///   [`PassportScope::CapacityUnknown`] says so in its own documentation —
-    ///   the obligation turns on a number the record does not carry, and reading
-    ///   the absence as "under the threshold" would exempt a battery on the
-    ///   strength of a missing field.
-    /// - **An unstated placing date is not an exemption either.** The date is
-    ///   substituted with [`PASSPORT_REQUIRED_FROM`] rather than with today,
-    ///   which is not a determination of when the product was placed on the
-    ///   market — it is the one value that makes the date limb a no-op, leaving
-    ///   only the two date-independent exemptions (`NotCovered`,
-    ///   `BelowThreshold`) reachable. `NotYetBinding` can never be concluded
-    ///   from a date nobody stated, which is the point: a draft for a product
-    ///   not yet on the market carries no date, and reading that as "before
-    ///   2027" would exempt every draft. Once the gate runs, the missing date is
-    ///   itself a refusal, because the content it checks depends on it (see
-    ///   [`check_category_content`](Self::check_category_content)).
-    /// - **A variant added to [`PassportScope`] later is not an exemption.**
-    ///   The type is `#[non_exhaustive]`, so the match needs a catch-all, and
-    ///   the catch-all gates. A new outcome that *should* exempt then has to say
-    ///   so here on purpose, which is the direction that fails safely.
-    ///
-    /// Answers `false` for a non-battery record and for a battery carrying no
-    /// product group data, leaving both to
-    /// [`check_category_content`](Self::check_category_content) — the first is
-    /// waved through there and the second is a refusal, and neither is Art.
-    /// 77(1)'s question to answer.
-    ///
-    /// [`PassportScope`]: dpp_rules::batteries::passport_scope::PassportScope
-    /// [`PassportScope::CapacityUnknown`]: dpp_rules::batteries::passport_scope::PassportScope::CapacityUnknown
-    /// [`PASSPORT_REQUIRED_FROM`]: dpp_rules::batteries::passport_scope::PASSPORT_REQUIRED_FROM
-    fn art_77_1_exempts_this_record(&self) -> bool {
-        use chrono::Datelike;
-        use dpp_rules::batteries::passport_scope::{
-            PASSPORT_REQUIRED_FROM, PassportScope, passport_scope,
-        };
-        use dpp_rules::common::date::CalendarDate;
-
-        let Some(ProductGroupData::Battery(battery)) = self.product_group_data.as_ref() else {
-            return false;
-        };
-
-        // 🚨 Two dates, and this path cannot assume they have been reconciled.
-        //
-        // `validate` does refuse a record whose envelope and battery placing
-        // dates disagree — but `transition_to` never calls it. It calls
-        // `check_mandatory_content` directly, so a record with two answers
-        // reaches here unchecked, and `.or(…)` silently picked the envelope's.
-        // An envelope date before 18 February 2027 beside a later battery date
-        // therefore produced `NotYetBinding`, and the content gate a published
-        // battery has to pass was skipped — an exemption obtained by the record
-        // disagreeing with itself.
-        //
-        // Fail closed instead: disagreement is not an exemption. The record is
-        // still refused by `validate` wherever that runs, and until it does, the
-        // strict content check is the safe side to be on.
-        let Ok(placed) = battery.declared_placing_date(self.placed_on_market_date) else {
-            return false;
-        };
-        let placed = placed.map_or(PASSPORT_REQUIRED_FROM, |d| {
-            CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)
-        });
-
-        match passport_scope(
-            battery.battery_type.wire_str(),
-            battery.rated_capacity_kwh,
-            placed,
-        ) {
-            PassportScope::NotCovered
-            | PassportScope::BelowThreshold
-            | PassportScope::NotYetBinding => true,
-            // `Required`, `CapacityUnknown`, and anything added later.
-            _ => false,
-        }
+    /// The rules of the product group's act for what a passport has to state, if it has any.
+    fn content_rules(&self) -> Option<&dyn crate::product_group::MandatoryContent> {
+        self.product_group_data.as_ref()?.mandatory_content()
     }
 
-    /// Refuse a first publish that omits content the battery's category makes
-    /// mandatory, **without** asking whether Art. 77(1) reaches the record.
+    /// Refuse a first publish that omits content the product group's act makes mandatory,
+    /// **without** asking whether the act owes the product a passport at all.
     ///
-    /// The strict answer, and the behaviour
-    /// [`check_mandatory_content`](Self::check_mandatory_content) had before it
-    /// learned to consult scope. It exists because a node may reasonably hold a
-    /// *voluntary* passport to its category's content — an industrial battery
-    /// at 1,5 kWh owes no passport, and an operator who publishes one anyway is
-    /// better served by a complete one than by an unchecked one. That is the
-    /// operator's call, so it is a separate function rather than the default.
+    /// The strict answer. It exists because a node may reasonably hold a *voluntary*
+    /// passport to its category's content: an industrial battery at 1,5 kWh owes none, and
+    /// an operator who publishes one anyway is better served by a complete one than by an
+    /// unchecked one. That is the operator's call, so it is a separate function rather than
+    /// the default.
     ///
-    /// Everything `check_mandatory_content` documents about previewing, about
-    /// naming every missing field at once, and about the portable/SLI hole
-    /// applies here unchanged — this is the same body.
+    /// Everything [`check_mandatory_content`](Self::check_mandatory_content) documents about
+    /// previewing and about naming every missing field at once applies here unchanged.
     ///
     /// # A missing fact is a refusal too
     ///
-    /// Some obligations turn on facts about the battery rather than on its
-    /// category alone: today, whether `dueDiligenceUrl` is owed turns on the
-    /// placing-on-market date and, from 18 August 2028, on the operator's Art. 47
-    /// declaration. When a fact an obligation needs is absent, the obligation
-    /// has no answer, and this refuses with **one** error per missing fact,
-    /// naming every field waiting on it. That is stated once here, for every
-    /// such rule, rather than as a side effect of one row: a field whose
-    /// obligation cannot be decided has not been shown to be optional.
+    /// An obligation can turn on a fact about the product, such as the day it was placed on
+    /// the market. When that fact is absent the obligation has no answer, and this refuses:
+    /// a field whose obligation cannot be decided has not been shown to be optional.
     ///
-    /// This refuses nothing lawful. Art. 77(1) only requires the passport to
-    /// exist once the battery is placed on the market, and a draft prepared
-    /// before then carries no date and is not published.
-    ///
-    /// A record whose two placing dates disagree is refused for that alone,
-    /// because neither can be the one a determination uses.
+    /// Which content that is, each product group states in its own file, as
+    /// [`MandatoryContent`](crate::product_group::MandatoryContent). A group whose act has
+    /// no such list passes.
     pub fn check_category_content(&self) -> Result<(), crate::error::dpp::DppError> {
         use crate::field_error::{FieldError, ValidationErrors};
-        use dpp_rules::batteries::passport_content::{
-            MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
-            undetermined_fields,
-        };
 
         self.check_unread_product_group_data()?;
-        if self.product_group != ProductGroup::Battery {
-            return Ok(());
-        }
-        let Some(data) = self.product_group_data.as_ref() else {
-            return Err(crate::error::dpp::DppError::Validation(ValidationErrors {
-                errors: vec![FieldError {
-                    field: "/productGroupData".to_owned(),
-                    message: "a battery passport cannot be published without product_group data"
-                        .to_owned(),
-                }],
-            }));
-        };
-        let Ok(value) = serde_json::to_value(data) else {
-            return Ok(());
-        };
-        let Some(battery_type) = value.get("batteryType").and_then(serde_json::Value::as_str)
-        else {
-            // batteryType is required by the schema from v2.5.0; if it is absent
-            // here the schema check is the right place to say so.
-            return Ok(());
-        };
-
-        let facts = match self.content_facts(data) {
-            Ok(facts) => facts,
-            Err(disagreement) => {
-                return Err(crate::error::dpp::DppError::Validation(ValidationErrors {
-                    errors: vec![disagreement],
-                }));
-            }
-        };
-
-        // A key present but null is absent: `skip_serializing_if` means a `None`
-        // never reaches the wire, so an explicit null came from somewhere else
-        // and carries no value either way. A dotted name is a member of an
-        // object, absent when the object or the member is. Text that is only
-        // whitespace states nothing, so it is absent too, for every path.
-        let absent = |path: &str| {
-            path.split('.')
-                .try_fold(&value, |at, key| at.get(key))
-                .is_none_or(|v| {
-                    v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
-                })
-        };
-        let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
-            .filter(|f| absent(f))
-            .map(|f| FieldError {
-                field: format!("/productGroupData/{}", f.replace('.', "/")),
+        let errors = match (&self.product_group_data, self.content_rules()) {
+            (_, Some(rules)) => rules.content_errors(self.placed_on_market_date),
+            (None, None) if self.product_group.has_mandatory_content() => vec![FieldError {
+                field: "/productGroupData".to_owned(),
                 message: format!(
-                    "'{f}' is mandatory for a '{battery_type}' battery and is absent or blank; \
-                     a passport omitting it does not carry the content the Battery \
-                     Regulation requires of this category"
+                    "a {} passport cannot be published without product_group data",
+                    self.product_group.catalog_key()
                 ),
-            })
-            .collect();
-
-        // A point several fields can meet is met by any one of them. The refusal names
-        // every alternative and sits at the first, which is where a form would put it.
-        for group in mandatory_alternatives(battery_type, facts) {
-            if group.iter().all(|f| absent(f)) {
-                errors.push(FieldError {
-                    field: format!("/productGroupData/{}", group[0].replace('.', "/")),
-                    message: format!(
-                        "one of {} is mandatory for a '{battery_type}' battery and none is \
-                         stated or all are blank; a passport must identify the battery by at \
-                         least one of them",
-                        group
-                            .iter()
-                            .map(|f| format!("'{f}'"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                });
-            }
-        }
-
-        // The other half of the table: a field the guidance bars for this battery. Only a
-        // top-level key can be one, and a key with no value states nothing.
-        let present: Vec<&str> = value
-            .as_object()
-            .map(|o| {
-                o.keys()
-                    .map(String::as_str)
-                    .filter(|key| !absent(key))
-                    .collect()
-            })
-            .unwrap_or_default();
-        errors.extend(
-            fields_not_applicable(&present, battery_type, facts).map(|f| FieldError {
-                field: format!("/productGroupData/{f}"),
-                message: format!(
-                    "'{f}' is not to be filled for a '{battery_type}' battery on the \
-                     Commission's data-point guidance, because its format is not yet set, \
-                     it repeats another data point, or this category does not owe it; \
-                     remove it from the draft before publishing"
-                ),
-            }),
-        );
-
-        let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
-        for (field, fact) in undetermined_fields(battery_type, facts) {
-            match waiting.iter_mut().find(|(f, _)| *f == fact) {
-                Some((_, fields)) => fields.push(field),
-                None => waiting.push((fact, vec![field])),
-            }
-        }
-        errors.extend(waiting.into_iter().map(|(fact, fields)| {
-            let (path, what) = match fact {
-                MissingFact::PlacingDate => (
-                    "/placedOnMarketDate".to_owned(),
-                    "the date this battery was placed on the market or put into service \
-                     (on the passport, or as productGroupData.placedOnMarketDate)",
-                ),
-                MissingFact::OperatorScope => (
-                    format!("/productGroupData/{}", fact.field()),
-                    "the operator's declaration against Regulation (EU) 2023/1542 Art. 47, \
-                     first paragraph ('subject' or 'belowTurnoverThreshold')",
-                ),
-            };
-            FieldError {
-                field: path,
-                message: format!(
-                    "{what} is absent, and whether a '{battery_type}' battery owes {} turns \
-                     on it; a battery passport is not published until the facts its \
-                     obligations depend on are stated",
-                    fields
-                        .iter()
-                        .map(|f| format!("'{f}'"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            }
-        }));
-
+            }],
+            _ => Vec::new(),
+        };
         if errors.is_empty() {
             Ok(())
         } else {
             Err(crate::error::dpp::DppError::Validation(ValidationErrors {
                 errors,
             }))
-        }
-    }
-
-    /// The facts about this battery that a scheduled content rule reads.
-    ///
-    /// The mapping lives in [`BatteryData::content_facts`](crate::product_group::BatteryData::content_facts),
-    /// so the gate and a caller holding a battery before it is a passport read one rule.
-    fn content_facts(
-        &self,
-        data: &ProductGroupData,
-    ) -> Result<dpp_rules::batteries::battery_facts::BatteryFacts, crate::field_error::FieldError>
-    {
-        use chrono::Datelike;
-        use dpp_rules::batteries::battery_facts::BatteryFacts;
-        use dpp_rules::common::date::CalendarDate;
-
-        match data {
-            ProductGroupData::Battery(battery) => battery.content_facts(self.placed_on_market_date),
-            _ => Ok(BatteryFacts {
-                placed_on_market: self
-                    .placed_on_market_date
-                    .map(|d| CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)),
-                ..BatteryFacts::default()
-            }),
         }
     }
 }

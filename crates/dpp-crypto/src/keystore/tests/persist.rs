@@ -5,6 +5,7 @@
 use super::common::{temp_store_at, with_failing_dir_sync};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::keystore::KeyStore;
+use crate::test_support::PASSPHRASE;
 
 /// Each save writes a temp file beside the store and renames it over the store, so every
 /// save fails while the store's directory is moved aside. Unix only: Windows will not rename
@@ -15,7 +16,7 @@ fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
     let dir = crate::test_support::temp_dir("keystore-unsaved");
     std::fs::create_dir_all(&dir).expect("create the store's directory");
     let path = dir.join("keys.json");
-    let store = KeyStore::create(&path, "test-passphrase").expect("open");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("open");
     let before = store.generate_key("issuer").expect("generate");
 
     let aside = dir.with_extension("aside");
@@ -45,7 +46,7 @@ fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
 
     // One handle per file: the first has to go before the file is opened again.
     drop(store);
-    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     assert_eq!(
         reopened.load_key("issuer").expect("load").fingerprint,
         before.fingerprint
@@ -58,7 +59,7 @@ fn a_failed_save_leaves_the_handle_and_the_file_as_they_were() {
 /// that error with the handle holding what the file holds, so the next save keeps the key.
 #[test]
 fn a_save_whose_directory_sync_fails_leaves_the_handle_as_the_file_is() {
-    let (store, path) = temp_store_at("persist-sync-fails", "test-passphrase");
+    let (store, path) = temp_store_at("persist-sync-fails");
     store.generate_key("issuer").expect("generate");
 
     let generated =
@@ -74,7 +75,7 @@ fn a_save_whose_directory_sync_fails_leaves_the_handle_as_the_file_is() {
 
     store.archive_key("issuer").expect("a later save");
     drop(store);
-    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     assert_eq!(
         reopened.load_key("other").expect("load").fingerprint,
         held.fingerprint

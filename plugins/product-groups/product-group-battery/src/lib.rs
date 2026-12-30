@@ -1,0 +1,425 @@
+//! Battery product group plugin — EU Battery Regulation 2023/1542.
+//!
+//! Reference implementation of the [`DppProductGroupPlugin`] contract on top of
+//! `dpp-plugin-sdk`. The crate contains only the plugin's domain logic;
+//! [`export_plugin!`] makes it a component that exports the contract.
+//!
+//! ## ProductGroup vs. product category
+//!
+//! "battery" is a **product group** — the EU delegated-act bucket the host dispatches
+//! on. It is distinct from a *product category* (e.g. `"portable"`,
+//! `"industrial"`, `"ev"`), which the Battery Regulation carries as the
+//! `batteryType` data field. The product group selects this plugin; the product
+//! category is an attribute this plugin may branch on internally. The two are
+//! never interchangeable as dispatch keys.
+
+use dpp_plugin_sdk::export_plugin;
+use dpp_plugin_sdk::rules::batteries::battery_facts::BatteryFacts;
+use dpp_plugin_sdk::rules::batteries::category::BATTERY_TYPES;
+use dpp_plugin_sdk::rules::batteries::degradation::{
+    Annex7ParameterSet, annex_vii_parameter_set_for,
+};
+use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
+use dpp_plugin_sdk::rules::batteries::passport_content::{
+    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    undetermined_fields,
+};
+use dpp_plugin_sdk::rules::batteries::passport_scope::shown_to_owe_no_passport;
+use dpp_plugin_sdk::rules::common::date::CalendarDate;
+use dpp_plugin_sdk::traits::{
+    DppProductGroupPlugin, METRIC_CO2E_SCORE, PluginComplianceStatus, PluginContext, PluginError,
+    PluginFieldError, PluginFinding, PluginIdentity, PluginInput, PluginResult, SchemaVersionRange,
+};
+use dpp_plugin_sdk::validate::{Validator, num, str_of};
+use serde_json::{Value, json};
+
+mod recycled_content;
+
+#[derive(Default)]
+struct BatteryPlugin;
+
+impl DppProductGroupPlugin for BatteryPlugin {
+    fn plugin_identity(&self) -> PluginIdentity {
+        PluginIdentity {
+            product_group: "battery",
+            name: "Odal Node Battery Plugin",
+            version: env!("CARGO_PKG_VERSION"),
+            description: "EU Battery Regulation 2023/1542 structural validation and metrics",
+            license: env!("CARGO_PKG_LICENSE"),
+            author: env!("CARGO_PKG_AUTHORS"),
+            homepage: Some(env!("CARGO_PKG_HOMEPAGE")),
+        }
+    }
+
+    // From v2.7.0, the first version that carries `productIdentifier`, which
+    // `validate_input` requires. An older document is brought up to the current
+    // version before it gets here.
+    fn schema_version_range(&self) -> SchemaVersionRange {
+        SchemaVersionRange {
+            min_version: "2.7.0".into(),
+            max_version: "2.12.0".into(),
+        }
+    }
+
+    fn validate_input(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<(), PluginError> {
+        Validator::new(input)
+            .require_product_identifier("productIdentifier")
+            // 🚨 The category is not one field among several: it selects which
+            // obligations apply at all. Art. 8(2) does not reach LMT batteries,
+            // and the Art. 8(4) second-life carve-out turns on status, so a
+            // determination computed without it is computed against the wrong
+            // instrument. The schema has always required it; this tier did not,
+            // which let the plugin declare itself satisfied with input its own
+            // calculation then reads as `unwrap_or("")`.
+            .require_enum("batteryType", &BATTERY_TYPES)
+            .require_str("batteryChemistry")
+            .require_positive("nominalVoltageV")
+            .require_positive("nominalCapacityAh")
+            // Optional from schema v2.8.0, where the guidance defers the carbon
+            // footprint the figure would be read as.
+            .optional_non_negative("co2ePerUnitKg")
+            .optional_positive_int("expectedLifetimeCycles")
+            .optional_pct("recycledContentCobaltPct")
+            .optional_pct("recycledContentLithiumPct")
+            .optional_pct("recycledContentNickelPct")
+            .optional_pct("recycledContentLeadPct")
+            .optional_pct("stateOfHealthPct")
+            .optional_pct("initialRoundTripEfficiencyPct")
+            .optional_pct("roundTripEfficiencyAtHalfCycleLifePct")
+            .optional_pct("renewableContentPct")
+            .optional_pct("capacityThresholdForExhaustionPct")
+            .finish()?;
+        one_placing_date(input, context)
+    }
+
+    fn calculate_metrics(
+        &self,
+        input: &PluginInput,
+        context: &PluginContext,
+    ) -> Result<PluginResult, PluginError> {
+        // Metrics are only meaningful for structurally valid input.
+        self.validate_input(input, context)?;
+
+        let co2e = num(input, "co2ePerUnitKg");
+
+        // The Battery Regulation tracks recycled content *per metal* (cobalt,
+        // lithium, nickel, lead), so the flat `recycled_content_pct` metric is
+        // left unset and the full per-metal breakdown travels under `extra`.
+        //
+        // This used to report the mean of the declared metals there. Art. 8(2)
+        // and 8(3) set a separate minimum per metal, over two different
+        // measurement bases — for cobalt, lithium and nickel the share is
+        // measured in *active materials*, for lead it is the share *present in
+        // the battery*. A mean conflates four thresholds and two denominators
+        // into one figure the regulation never asks for, and a reader takes it
+        // for a compliance number. Nothing downstream can undo that, because by
+        // then the four inputs are gone.
+        let declared = recycled_content::declared_shares(input);
+
+        let chemistry = input
+            .get("batteryChemistry")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let battery_type = input
+            .get("batteryType")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+
+        let mut warnings: Vec<PluginFinding> = Vec::new();
+
+        warnings.extend(annex_xiii_content_findings(input, context, battery_type));
+        warnings.extend(annex_vii_state_of_health_finding(input, battery_type));
+        let recycled = recycled_content::recycled_content_findings(
+            input,
+            placed_on_market(input, context),
+            battery_type,
+            chemistry,
+            declared,
+        );
+        warnings.extend(recycled.warnings);
+
+        // Plausibility: rated energy (kWh) vs nominal V×Ah. A gross mismatch
+        // (outside [0.5×, 2×]) is almost always a unit-entry error (e.g. Wh
+        // typed as kWh). Advisory only — never blocks.
+        if let (Some(v), Some(ah), Some(kwh)) = (
+            num(input, "nominalVoltageV"),
+            num(input, "nominalCapacityAh"),
+            num(input, "ratedCapacityKwh"),
+        ) {
+            let nominal_kwh = v * ah / 1000.0;
+            if kwh > 0.0 && nominal_kwh > 0.0 {
+                let ratio = kwh / nominal_kwh;
+                if !(0.5..=2.0).contains(&ratio) {
+                    warnings.push(PluginFinding::new(
+                        "battery.rated_capacity.inconsistent_with_nominal",
+                        "/ratedCapacityKwh",
+                        format!(
+                            "Rated capacity {kwh:.2} kWh is inconsistent with nominal \
+                             {v}V × {ah}Ah = {nominal_kwh:.2} kWh — check units.",
+                        ),
+                    ));
+                }
+            }
+        }
+
+        // A minimum that binds this battery and is not met settles it. Without one
+        // the status is NotAssessed and never Compliant: the CO2e thresholds, for
+        // one, wait for delegated acts under Art. 7(2), so co2e is passed through
+        // as a metric.
+        let status = if recycled.violations.is_empty() {
+            PluginComplianceStatus::NotAssessed
+        } else {
+            PluginComplianceStatus::NonCompliant
+        };
+        let result = PluginResult::new(status)
+            .maybe_metric(METRIC_CO2E_SCORE, co2e)
+            .with_extra(json!({
+                "recycledContentByMetal": {
+                    "cobaltPct": declared.cobalt_pct,
+                    "lithiumPct": declared.lithium_pct,
+                    "nickelPct": declared.nickel_pct,
+                    "leadPct": declared.lead_pct,
+                },
+                "carbonFootprintClass": input.get("carbonFootprintClass"),
+                "batteryType": input.get("batteryType"),
+            }));
+        let result = recycled
+            .violations
+            .into_iter()
+            .fold(result, PluginResult::with_violation);
+        Ok(warnings
+            .into_iter()
+            .fold(result, PluginResult::with_warning))
+    }
+}
+
+/// Annex XIII content the battery's category owes, and content it must not
+/// carry — the Commission's per-category data-point table, read at create time.
+///
+/// The binding check is the host's, at first publish. Repeating it here is not
+/// duplication of the *rule* — the table has one home in `dpp-rules` and both
+/// callers read it — but of the *moment*: a passport that will be refused at
+/// publish should not have to reach publish to discover why, and a field the
+/// guidance says must not be filled is never mentioned there at all.
+///
+/// Missing content is reported as **one** finding rather than one per field.
+/// An EV battery owes 38 mandatory fields and a fresh draft carries almost
+/// none, so per-field advisories would put dozens of findings into a document
+/// that is stored, signed and served. The publish refusal names them
+/// individually, which is where per-field precision is worth its size.
+///
+/// A battery that owes no passport produces nothing here, and [`shown_to_owe_no_passport`] says
+/// which those are. The host publishes it without asking for this content.
+///
+/// A field whose obligation turns on a fact the payload does not state (today,
+/// `dueDiligenceUrl`, on the placing date and the Art. 47 declaration) gets one
+/// finding per missing fact, because the host refuses the publish for the same
+/// reason. The placing date may stand on the passport instead, and the host then
+/// gives it in the context. A host that gives none may not have a passport yet, so
+/// the finding says the publish is refused only if the passport does not state the
+/// date either.
+fn annex_xiii_content_findings(
+    input: &PluginInput,
+    context: &PluginContext,
+    battery_type: &str,
+) -> Vec<PluginFinding> {
+    let mut out = Vec::new();
+    let facts = content_facts(input, context);
+    if shown_to_owe_no_passport(
+        battery_type,
+        num(input, "ratedCapacityKwh"),
+        facts.placed_on_market,
+    ) {
+        return out;
+    }
+
+    // A dotted name is a member of an object, absent when the object or the
+    // member is. Text that is only whitespace states nothing, so it is absent too,
+    // and so is a text keyed by language (`{"en-IE": "..."}`) with no entry or
+    // with only blank texts: an object states nothing when every member is blank.
+    let blank = |v: &Value| v.as_str().is_some_and(|t| t.trim().is_empty());
+    let absent = |path: &str| {
+        path.split('.')
+            .try_fold(input, |at, key| at.get(key))
+            .is_none_or(|v| {
+                v.is_null() || blank(v) || v.as_object().is_some_and(|map| map.values().all(blank))
+            })
+    };
+    let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
+        .filter(|f| absent(f))
+        .map(str::to_owned)
+        .collect();
+    // A point several fields can meet is met by any one of them (Art. 38(6)): it
+    // is missing only when none is stated, and is then reported as the group.
+    missing.extend(
+        mandatory_alternatives(battery_type, facts)
+            .filter(|group| group.iter().all(|f| absent(f)))
+            .map(|group| format!("one of {}", group.join(" / "))),
+    );
+    if !missing.is_empty() {
+        out.push(PluginFinding::new(
+            "battery.annex_xiii.mandatory_content_incomplete",
+            "/",
+            format!(
+                "{} field(s) the Commission's data-point guidance makes mandatory for a \
+                 '{battery_type}' battery are absent or blank, and publishing will be refused until \
+                 they are supplied: {}",
+                missing.len(),
+                missing.join(", ")
+            ),
+        ));
+    }
+
+    // The other half of the table, which nothing checked before: a field the
+    // guidance marks "not to be filled/displayed" is not merely surplus. A
+    // mandatory-fields check can never notice one, because it is looking for
+    // absence.
+    let present: Vec<&str> = input
+        .as_object()
+        .map(|o| {
+            // A key holding `null` or a blank text states nothing, as at publish, so it is
+            // not carried.
+            o.iter()
+                .filter(|(_, v)| !v.is_null() && !blank(v))
+                .map(|(k, _)| k.as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+    for field in fields_not_applicable(&present, battery_type, facts) {
+        out.push(PluginFinding::new(
+            format!("battery.annex_xiii.{field}_not_applicable"),
+            format!("/{field}"),
+            format!(
+                "'{field}' is declared, but the Commission's data-point guidance marks it \
+                 'not to be filled/displayed' for a '{battery_type}' battery — for several \
+                 fields because the implementing act that will specify their format has not \
+                 been adopted, so a value filed today cannot be the one it will ask for."
+            ),
+        ));
+    }
+
+    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
+    for (field, fact) in undetermined_fields(battery_type, facts) {
+        match waiting.iter_mut().find(|(f, _)| *f == fact) {
+            Some((_, fields)) => fields.push(field),
+            None => waiting.push((fact, vec![field])),
+        }
+    }
+    for (fact, fields) in waiting {
+        let source = fact.field();
+        let consequence = match fact {
+            MissingFact::PlacingDate => {
+                "publishing will be refused unless the passport itself states the date, and this \
+                 check was given none"
+            }
+            MissingFact::OperatorScope => "publishing will be refused until it is stated",
+        };
+        out.push(PluginFinding::new(
+            format!("battery.annex_xiii.{source}_missing"),
+            format!("/{source}"),
+            format!(
+                "'{source}' is absent, and whether a '{battery_type}' battery owes {} turns on \
+                 it, so {consequence}.",
+                fields.join(", ")
+            ),
+        ));
+    }
+
+    out
+}
+
+/// The day this battery was placed on the market: as the host gives it, or else as
+/// the battery's own data states it.
+///
+/// It decides which law governs the battery. [`one_placing_date`] has refused two
+/// that differ, so the order they are read in decides nothing.
+fn placed_on_market(input: &PluginInput, context: &PluginContext) -> Option<CalendarDate> {
+    let read = |text: Option<&str>| text.and_then(CalendarDate::parse_iso);
+    read(context.law_in_force_on.as_deref()).or_else(|| read(str_of(input, "placedOnMarketDate")))
+}
+
+/// Refuse a battery whose data and whose passport give two different placing dates,
+/// as the domain type does.
+fn one_placing_date(input: &PluginInput, context: &PluginContext) -> Result<(), PluginError> {
+    let (Some(stated), Some(given)) = (
+        str_of(input, "placedOnMarketDate"),
+        context.law_in_force_on.as_deref(),
+    ) else {
+        return Ok(());
+    };
+    if CalendarDate::parse_iso(stated).is_none() || stated == given {
+        return Ok(());
+    }
+    Err(PluginError::ValidationErrors(vec![PluginFieldError {
+        field: "/placedOnMarketDate".into(),
+        code: "conflict".into(),
+        message: format!(
+            "placedOnMarketDate is {stated} and the passport says {given}; the date decides \
+             which law governs the battery, so it cannot have two values"
+        ),
+    }]))
+}
+
+/// The facts the content table's scheduled rows read, off the payload and the context.
+///
+/// Each is read strictly, and anything unreadable is absent rather than
+/// guessed: a malformed date is no date, and an unrecognised declaration is no
+/// declaration. The second-life limb reads `batteryStatus` as
+/// [`recycled_content`]'s Art. 8(4) reader does, because Art. 47's second
+/// paragraph sets the same condition: a repurposed, re-used or remanufactured
+/// battery was on the market before that operation.
+fn content_facts(input: &PluginInput, context: &PluginContext) -> BatteryFacts {
+    let text = |key: &str| input.get(key).and_then(Value::as_str);
+    let second_life = match text("batteryStatus") {
+        Some("repurposed" | "re-used" | "remanufactured") => {
+            DueDiligenceSecondLife::PlacedBeforeOperations
+        }
+        _ => DueDiligenceSecondLife::None,
+    };
+    BatteryFacts {
+        placed_on_market: placed_on_market(input, context),
+        second_life,
+        operator_scope: text("dueDiligenceOperatorScope").and_then(OperatorScope::from_wire),
+    }
+}
+
+/// Whether the declared state-of-health block is the one Annex VII Part A asks
+/// of this battery's category.
+///
+/// The two lists are disjoint and the asymmetry is easy to get backwards: an
+/// electric-vehicle battery reports state of certified energy and nothing else,
+/// while stationary storage and LMT batteries report a five-parameter list.
+/// Declaring the wrong one is not a missing field — it is the wrong parameter
+/// set, which a completeness check cannot see.
+fn annex_vii_state_of_health_finding(
+    input: &PluginInput,
+    battery_type: &str,
+) -> Option<PluginFinding> {
+    let declared = input.get("stateOfHealth")?.get("parameterSet")?.as_str()?;
+    let expected = match annex_vii_parameter_set_for(battery_type)? {
+        Annex7ParameterSet::ElectricVehicle => "electricVehicle",
+        Annex7ParameterSet::StationaryOrLmt => "stationaryOrLmt",
+    };
+    if declared == expected {
+        return None;
+    }
+    Some(PluginFinding::new(
+        "battery.annex_vii.wrong_state_of_health_parameter_set",
+        "/stateOfHealth/parameterSet",
+        format!(
+            "state of health is declared as '{declared}', but Annex VII Part A asks a \
+             '{battery_type}' battery for '{expected}'."
+        ),
+    ))
+}
+
+export_plugin!(BatteryPlugin);
+
+#[cfg(test)]
+mod test_support;
+#[cfg(test)]
+mod tests;

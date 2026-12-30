@@ -60,7 +60,7 @@
 //! - [`exemption`] — [`EnterpriseSize`], and who Arts. 24(1) and 25(1) do not reach.
 //! - [`ban`] — [`destruction_ban_applies`], when Art. 25(1) bars a destruction.
 //! - [`retention`] — [`KeepUntil`], the later of the two five-year periods, and
-//!   [`Disclosure`], the three states the second one can be in.
+//!   [`DisclosureState`], the three states the second one can be in.
 //! - [`aggregation`] — [`aggregate`], a year's records into the lines of the
 //!   disclosure; [`exclusion`] is what it leaves out and why; `apportion` is how
 //!   the treatment shares come to exactly 100.
@@ -88,6 +88,7 @@
 //! any of this binds it ([`exemption`]): this crate holds neither its headcount nor
 //! its turnover, so the host says.
 
+mod adapters;
 pub mod aggregation;
 pub mod annex_i;
 mod apportion;
@@ -117,6 +118,7 @@ pub mod weight;
 mod tests;
 
 pub use crate::identifier::{CnCategory, CnCategoryError};
+pub use adapters::{unsold_goods_annex_vii_heading, unsold_goods_cn_depth_is_correct};
 pub use aggregation::{Aggregation, LineDescriptions, aggregate};
 pub use annex_i::{AnnexITable, annex_i_table};
 pub use ban::{DESTRUCTION_BAN_FROM, destruction_ban_applies};
@@ -142,7 +144,7 @@ pub use reason::DiscardReason;
 pub use receiver::ReceivingOperator;
 pub use record::DiscardRecord;
 pub use report::UnsoldGoodsReport;
-pub use retention::{Disclosure, KeepUntil, keep_until};
+pub use retention::{DisclosureState, KeepUntil, keep_until};
 pub use schemas::{
     DELIVERY_FIGURE_SCHEMA_KEY, DISCLOSURE_SCHEMA_KEY, LINE_DESCRIPTIONS_SCHEMA_KEY,
     RECORD_SCHEMA_KEY, document_schemas,

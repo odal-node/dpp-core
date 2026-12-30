@@ -7,6 +7,22 @@ use crate::status_list::StatusList;
 use super::super::*;
 use super::common::{credential_with_status_index, sample_credential, sample_subject};
 
+/// Every key of the subject needs a term, or an expansion drops it with no error. A role
+/// of one's own is an object with a key of its own.
+#[test]
+fn a_custom_role_has_a_term_in_the_context() {
+    let mut subject = sample_subject();
+    subject.role = CredentialRole::Custom("refurbisher".into());
+    let credential =
+        CredentialBuilder::new("did:web:authority.example.com".into(), subject).build();
+    let credential = serde_json::to_value(credential).unwrap();
+    assert_eq!(
+        credential["credentialSubject"]["role"],
+        serde_json::json!({ "custom": "refurbisher" })
+    );
+    assert_eq!(credential["@context"][1]["custom"], "dpp:customRole");
+}
+
 #[test]
 fn credential_builder_sets_required_fields() {
     let cred = sample_credential();

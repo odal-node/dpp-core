@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](../../LICENSE)
 
 W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or
-COSE), SD-JWT VCs, `did:web` documents, revocation through a Bitstring Status List or a
+COSE), SD-JWT VCs, `did:web`, `did:key` and `did:webvh` DIDs, revocation through a Bitstring Status List or a
 Token Status List, and the JSON-LD context they are expressed in, for EU Digital Product
 Passports. Part of
 [dpp-core](https://github.com/odal-node/dpp-core) by [Odal Node](https://odal-node.io).
@@ -18,6 +18,8 @@ because it depends on `dpp-crypto`, whose RNG needs a platform entropy source.
 - You issue or verify a credential that proves a supply-chain actor's role: an
   authorised repairer, a recycler, a market-surveillance authority.
 - You publish or resolve a `did:web` document for a manufacturer or operator.
+- You check a signature made under a `did:key`, a DID that is nothing but a key, or under a
+  `did:webvh`, a web address with a signed history of its keys. See `did_key` and `did_webvh`.
 - You check whether a credential has been revoked against a Bitstring Status List.
 - You check whether an SD-JWT VC has been revoked or suspended against a Token Status List
   (`dpp_vc::token_status_list`), a draft that is not yet an RFC.
@@ -74,6 +76,72 @@ let credential = CredentialBuilder::new(
 
 A runnable version covering issuance and transfer is in
 [`examples/credential_and_transfer.rs`](examples/credential_and_transfer.rs).
+
+## Check an access credential
+
+Three questions, and a reader sees more than the public only when all three are answered
+with yes:
+
+1. **Did the issuer sign it?** `authenticate_access_credential` checks the token against the
+   issuer's DID document.
+2. **Do you trust that issuer for this audience?** Anybody with a domain can sign a
+   credential. `StaticTrustedIssuers` is your list. `AllowAllIssuers` is for tests.
+3. **Is it valid now, for this product group and category, and not revoked?**
+
+`verify_credential_with_revocation_and_trust` answers 2 and 3. It does **not** check the
+signature, and neither does any other `verify_credential_*` function that takes a
+`DppAccessCredential`: call `authenticate_access_credential` first.
+
+```rust
+use chrono::{DateTime, Utc};
+use dpp_domain::{Audience, Passport, ProductGroupData};
+use dpp_vc::credential::{
+    StaticTrustedIssuers, VerificationResult, authenticate_access_credential,
+    verify_credential_with_revocation_and_trust,
+};
+use dpp_vc::status_list::StatusList;
+use serde_json::Value;
+
+/// What the holder of `token` may see of `passport`.
+fn audience_of(
+    token: &str,
+    issuer_did_document: &Value,
+    passport: &Passport,
+    trusted: &StaticTrustedIssuers,
+    status_list: Option<&StatusList>,
+    now: DateTime<Utc>,
+) -> Audience {
+    let Ok(credential) = authenticate_access_credential(token, issuer_did_document) else {
+        return Audience::Public;
+    };
+    let data = passport.product_group_data.as_ref();
+    let category = data.and_then(ProductGroupData::product_category);
+    // A credential for some categories does not cover a product that states none.
+    if category.is_none() && !credential.credential_subject.product_categories.is_empty() {
+        return Audience::Public;
+    }
+    match verify_credential_with_revocation_and_trust(
+        &credential,
+        Some(passport.product_group.catalog_key()),
+        category,
+        now,
+        status_list,
+        trusted,
+    ) {
+        VerificationResult::Valid { audience, .. } => audience,
+        _ => Audience::Public,
+    }
+}
+```
+
+The group and the category are the passport's own. **`None` for one of them skips that check**,
+and only that one: without the category, a credential for the batteries of light means of
+transport alone could open the passport of any battery.
+
+Your application fetches the DID document and the status list, and verifies the credential
+the list comes in. A credential that names a status list is refused when the list is missing
+or cannot answer for it (`RevocationIndeterminate`): a list that could not be fetched is not
+a list that says "not revoked".
 
 ## Issuer keys: Ed25519 and the EC curves
 
@@ -141,6 +209,65 @@ thumbprint URI alone. A key that was rotated out is still listed while it is not
 revoked, so a signature it made still verifies. A revoked key is listed in neither
 document, the current one included, and signs nothing.
 
+## A signer without a website
+
+A `did:key` is a public key written as a DID. Nothing has to be published or fetched.
+
+```rust
+use dpp_crypto::jws::resolve_verification_key;
+use dpp_vc::did_key_document;
+
+/// Whether `token` names, and is signed by, the key that `did` is.
+fn signed_by(did: &str, token: &str) -> bool {
+    did_key_document(did)
+        .and_then(|document| resolve_verification_key(&document, token))
+        .is_some_and(|key| dpp_crypto::jws::verify_jws(token, &key).is_ok())
+}
+
+assert!(!signed_by("did:web:maker.example.com", "not a token"));
+```
+
+It says that the holder of that key signed, and nothing about who that is. A new key is a new
+DID, and a stolen one cannot be withdrawn. A `did:webvh` can do both, because it keeps a signed
+history:
+
+```rust
+use chrono::Utc;
+use dpp_crypto::jws::verify_jws;
+use dpp_vc::{DidWebvhError, DidWebvhHistory};
+
+/// Whether `token` is signed by a key that `log`, the maker's history, still lists.
+fn still_listed(did: &str, log: &str, token: &str) -> Result<bool, DidWebvhError> {
+    let history = DidWebvhHistory::read(did, log, Utc::now())?;
+    let key = history.resolve_verification_key(token);
+    Ok(key.is_some_and(|key| verify_jws(token, &key).is_ok()))
+}
+
+assert!(still_listed("did:web:maker.example.com", "", "").is_err());
+```
+
+`log` is the file at `did_webvh_log_url(did)`, or a copy that came with the passport. A copy can
+be old, so the answer is as of its last entry: `history.versions().last()` has the time.
+
+A maker writes that file with `DidWebvhLog`, which starts it and adds a new key, a new address or
+the end. The example [`did_webvh_history`](examples/did_webvh_history.rs) plays a maker's whole
+life:
+
+```bash
+cargo run -p dpp-vc --example did_webvh_history
+```
+
+```text
+1. Acme starts: did:webvh:<code>:acme.example
+   the first passport: signed by a listed key
+2. The computer broke. A new one signs passports, and the old key stays listed
+   the first passport: signed by a listed key
+3. Acme is called Volta now: did:webvh:<code>:volta.example
+   the first passport: signed by a listed key
+4. The company closes. Nobody can change the identity any more
+   the first passport: signed by a listed key
+```
+
 ## Any credential and presentation, as VC-JOSE-COSE
 
 ```rust
@@ -185,11 +312,14 @@ let vp = sign_presentation(&presentation, holder_key, "https://holder.example/ke
 let presented = verify_presentation(&vp, &holder_key.public_key(), options)?;
 assert_eq!(presented.envelopes().len(), 1);
 
-// Verify each credential under the key of its issuer's `kid`. `None` refuses the set.
+// Verify each credential under the key its `kid` names. `None` refuses the set.
 let credentials = presented.verify_credentials(options, &KeyBindingRequirement::NotRequired, |envelope| {
     (envelope.kid.as_deref() == Some(issuer_kid)).then(|| issuer_public.clone())
 })?;
 assert_eq!(credentials.len(), 1);
+// The `kid` is what the signer wrote. That the key belongs to the issuer a credential names is
+// not checked, so compare the two: anybody can sign a credential that names somebody else.
+assert_eq!(credentials[0]["issuer"], "https://issuer.example");
 
 // The same credential as an SD-JWT, with `name` concealed. `role` stays in the clear,
 // because a subject that is only its `id` is refused. The holder chooses what to
@@ -209,12 +339,8 @@ assert!(hidden["credentialSubject"].get("name").is_none());
 # }
 #
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-#     let key = KeyEntry::from_private_jwk(&json!({
-#         "kty": "OKP",
-#         "crv": "Ed25519",
-#         "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
-#         "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
-#     }))?;
+#     use dpp_crypto::keystore::{KeyBackend, MemoryKeyStore};
+#     let key = MemoryKeyStore::new().generate_key("issuer")?;
 #     demo(&key, &key, 1_800_000_000)
 # }
 ```
@@ -311,6 +437,7 @@ Four more are the COSE form's:
 |---|---|
 | `dpp-domain` | Provides `Audience`, `Disclosure`, `PassportId` and `IdentityPort`; required |
 | `dpp-crypto` | Provides JWS signing and verification and the keystore; required |
+| `dpp-vocab` | Holds the record of every external vocabulary the JSON-LD context uses; required |
 
 The HTTP surface that issues and verifies these credentials is not part of this
 workspace; it belongs to your application. Everything below that

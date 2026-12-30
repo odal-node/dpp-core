@@ -75,7 +75,8 @@ impl PriorityPartScores {
 /// tablet, per Regulation (EU) 2023/1669 Annex IV point 5.
 ///
 /// The three part-level parameters carry per-part scores; the three
-/// product-level parameters are single 1–5 scores.
+/// product-level parameters are single scores. Fasteners, software updates and
+/// repair information are scored 5, 3 or 1, the others 1 to 5.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepairabilityIndexInputs {
@@ -90,6 +91,7 @@ pub struct RepairabilityIndexInputs {
     pub spare_parts: u8,
     /// SSU — OS update duration: ≥7 years 5, 6 years 3, 5 years 1.
     pub software_updates: u8,
-    /// SRI — repair-information availability, product level.
+    /// SRI — repair information: free, and public but for the board diagrams 5, free for
+    /// professional repairers 3, for a reasonable fee 1.
     pub repair_information: u8,
 }

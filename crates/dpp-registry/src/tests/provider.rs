@@ -2,6 +2,7 @@
 
 use super::super::*;
 use super::common::*;
+use dpp_domain::ports::registry_sync::ServiceProviderRef;
 
 /// 🚨 A declared back-up link with nobody named is refused.
 ///
@@ -34,7 +35,7 @@ fn a_backup_url_without_a_provider_is_refused() {
 fn a_provider_without_a_backup_url_is_accepted() {
     let mut payload = sample_payload();
     payload.backup_url = None;
-    payload.service_provider = Some(ServiceProviderReference::named("Example Backup GmbH"));
+    payload.service_provider = Some(ServiceProviderRef::named("Example Backup GmbH"));
 
     assert!(payload.validate().is_ok(), "{:?}", payload.validate());
 }
@@ -54,13 +55,9 @@ fn declaring_no_backup_needs_no_provider() {
 /// lawful rather than a degraded reference.
 #[test]
 fn a_name_alone_is_a_complete_reference() {
-    assert!(
-        ServiceProviderReference::named("Example Backup GmbH")
-            .validate()
-            .is_ok()
-    );
+    assert!(validate_service_provider(&ServiceProviderRef::named("Example Backup GmbH")).is_ok());
     assert!(matches!(
-        ServiceProviderReference::named("   ").validate(),
+        validate_service_provider(&ServiceProviderRef::named("   ")),
         Err(RegistryValidationError::MissingRequiredField(ref f)) if f == "serviceProvider.name"
     ));
 }
@@ -74,7 +71,7 @@ fn a_name_alone_is_a_complete_reference() {
 /// per-scheme check accepts any unrecognised scheme including the empty one.
 #[test]
 fn a_half_stated_identifier_is_refused() {
-    let named = |scheme: Option<&str>, value: Option<&str>| ServiceProviderReference {
+    let named = |scheme: Option<&str>, value: Option<&str>| ServiceProviderRef {
         name: "Example Backup GmbH".into(),
         scheme: scheme.map(Into::into),
         value: value.map(Into::into),
@@ -97,7 +94,7 @@ fn a_half_stated_identifier_is_refused() {
     ] {
         assert!(
             matches!(
-                named(scheme, value).validate(),
+                validate_service_provider(&named(scheme, value)),
                 Err(RegistryValidationError::MissingRequiredField(ref f)) if f == expected
             ),
             "{scheme:?}/{value:?} should have been refused as {expected}"
@@ -106,26 +103,22 @@ fn a_half_stated_identifier_is_refused() {
 
     // Stated in full, it goes through the same per-scheme check an operator
     // identifier does — a provider is a legal person identified the same way.
-    assert!(
-        named(Some("lei"), Some("529900T8BM49AURSDO55"))
-            .validate()
-            .is_ok()
-    );
-    assert!(named(Some("lei"), Some("not-an-lei")).validate().is_err());
+    assert!(validate_service_provider(&named(Some("lei"), Some("529900T8BM49AURSDO55"))).is_ok());
+    assert!(validate_service_provider(&named(Some("lei"), Some("not-an-lei"))).is_err());
 }
 
 /// The country is validated when present and optional when not — Annex III(l)
 /// asks for a reference, not an establishment record.
 #[test]
 fn a_provider_country_is_optional_and_checked_when_given() {
-    let with_country = |country: &str| ServiceProviderReference {
+    let with_country = |country: &str| ServiceProviderRef {
         country: Some(country.into()),
-        ..ServiceProviderReference::named("Example Backup GmbH")
+        ..ServiceProviderRef::named("Example Backup GmbH")
     };
 
-    assert!(with_country("DE").validate().is_ok());
+    assert!(validate_service_provider(&with_country("DE")).is_ok());
     assert!(matches!(
-        with_country("Germany").validate(),
+        validate_service_provider(&with_country("Germany")),
         Err(RegistryValidationError::InvalidCountryCode { .. })
     ));
 }

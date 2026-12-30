@@ -17,8 +17,8 @@
 //! # What the other implementation checks
 //!
 //! `.github/oracle/sdjwt/credentials.mjs` reads the corpus. For the credential as
-//! issued, it must arrive at the passport that went in, under `passport`, plus the
-//! four claims the issuer adds at the root (`iss`, `vct`, `iat`, `exp`). For the
+//! issued, it must arrive at the passport that went in without its signatures, under
+//! `passport`, plus the four claims the issuer adds at the root (`iss`, `vct`, `iat`, `exp`). For the
 //! presentations built from it, it must agree with this crate. The signature is
 //! checked there with Node's `crypto`, and the `kid` is recomputed from the public
 //! key.
@@ -42,12 +42,13 @@
 //! ```text
 //! EMIT_SDJWT_VC_CORPUS=1 cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus
 //! CHECK_SDJWT_VC_ORACLE_ISSUED=target/sdjwt-oracle/issued-vc.json \
-//!   cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus
+//!   cargo test -p dpp-tests --test sdjwt_vc_oracle_corpus -- --include-ignored
 //! ```
 //!
 //! Without the variables the first test still runs and still checks that the
 //! corpus is complete and reads back, so an ordinary `just check` gets that
-//! coverage without producing files.
+//! coverage without producing files. The test of the other direction is ignored
+//! there, and fails when it is run without its variable.
 
 use std::path::{Path, PathBuf};
 
@@ -57,7 +58,7 @@ use chrono::{DateTime, TimeZone, Utc};
 use dpp_crypto::keystore::{KeyEntry, KeyStore};
 use dpp_crypto::sd_jwt::{KeyBinding, KeyBindingPolicy, SdJwt, holder_key_confirmation};
 use dpp_domain::access::ProductGroupAccessPolicy;
-use dpp_domain::{ProductGroup, ProductGroupCatalog};
+use dpp_domain::{PASSPORT_PROOF_FIELDS, ProductGroup, ProductGroupCatalog};
 use dpp_tests::fixtures::{
     passport_with, schema_compat_fixture as fixture_for, schema_for,
     with_restricted_envelope_members, with_restricted_members,
@@ -159,8 +160,8 @@ fn verdict(token: &str, issuer: &Issuer, vct: &str, policy: Option<&KeyBindingPo
 }
 
 /// The claims a credential issued from `passport` must reveal in full: the
-/// passport, under [`PASSPORT_CLAIM`], and the claims the issuer sets: `iss`,
-/// `vct`, `iat`, `exp`, and `cnf` when it names a Holder.
+/// passport without its signatures, under [`PASSPORT_CLAIM`], and the claims the
+/// issuer sets: `iss`, `vct`, `iat`, `exp`, and `cnf` when it names a Holder.
 fn full_disclosure_of(passport: &Value, vct: &str, cnf: Option<Value>) -> Value {
     let mut claims = Map::new();
     claims.insert("iss".to_owned(), json!(ISSUER));
@@ -170,7 +171,11 @@ fn full_disclosure_of(passport: &Value, vct: &str, cnf: Option<Value>) -> Value 
     if let Some(cnf) = cnf {
         claims.insert("cnf".to_owned(), cnf);
     }
-    claims.insert(PASSPORT_CLAIM.to_owned(), passport.clone());
+    let mut passport = passport.clone();
+    if let Some(members) = passport.as_object_mut() {
+        members.retain(|name, _| !PASSPORT_PROOF_FIELDS.contains(&name.as_str()));
+    }
+    claims.insert(PASSPORT_CLAIM.to_owned(), passport);
     Value::Object(claims)
 }
 
@@ -543,10 +548,10 @@ fn disagreements(file: &Value) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "reads what another implementation issued, from the file CHECK_SDJWT_VC_ORACLE_ISSUED names"]
 fn what_an_independent_implementation_issued_verifies_here() {
-    let Some(given) = std::env::var_os("CHECK_SDJWT_VC_ORACLE_ISSUED") else {
-        return;
-    };
+    let given = std::env::var_os("CHECK_SDJWT_VC_ORACLE_ISSUED")
+        .expect("CHECK_SDJWT_VC_ORACLE_ISSUED names the file");
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join(given);
@@ -590,9 +595,13 @@ fn the_verify_check_fails_on_a_mismatch() {
     // A bound credential, presented for one challenge: read under it, and refused
     // under another, or when it carries none.
     let bound = issue_for(&issuer, &passport, &policy, &vct, true);
+    let (nonce, another) = (
+        uuid::Uuid::now_v7().to_string(),
+        uuid::Uuid::now_v7().to_string(),
+    );
     let binding = KeyBinding {
         audience: AUDIENCE.to_owned(),
-        nonce: "nonce-case".to_owned(),
+        nonce: nonce.clone(),
         issued_at: ISSUED_AT + 60,
     };
     let bound_token = bound
@@ -607,9 +616,9 @@ fn the_verify_check_fails_on_a_mismatch() {
         }
         json!({ "publicKey": issuer.public_key_b64, "now": ISSUED_AT + 60, "cases": [case] })
     };
-    assert!(disagreements(&bound_file("accept", Some(challenge("nonce-case")))).is_empty());
+    assert!(disagreements(&bound_file("accept", Some(challenge(&nonce)))).is_empty());
     assert_eq!(
-        disagreements(&bound_file("accept", Some(challenge("another nonce")))).len(),
+        disagreements(&bound_file("accept", Some(challenge(&another)))).len(),
         1,
         "a bound credential read under the wrong challenge must be reported"
     );

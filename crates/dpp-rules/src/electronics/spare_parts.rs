@@ -1,7 +1,7 @@
 //! Electronics spare parts availability rules — EU Ecodesign Regulation (ESPR).
 //!
 //! ## Current schema state
-//! The electronics schema v1.0.0 carries `sparePartsAvailable: bool` — a binary
+//! The electronics schema carries `sparePartsAvailable: bool` — a binary
 //! declaration. No availability *period* field is defined yet. There are therefore
 //! no cross-field rules to implement until the schema gains a period field.
 //!
@@ -38,8 +38,10 @@
 //!   the ESPR working plan (COM(2025) 187 final) electronics is addressed
 //!   through horizontal repairability and EEE-recyclability measures rather than
 //!   as a product group.
-//! - Regulation (EU) 2023/1670 sets requirements for smartphones and slate
-//!   tablets. Not reflected in this module.
+//! - Regulation (EU) 2023/1670, Annex II, requires spare parts for smartphones, other
+//!   mobile phones, cordless phones and slate tablets until at least 7 years after the
+//!   date of end of placement on the market. Read in the consolidated text of
+//!   20 June 2025 on 2026-12-24. Not implemented: no field states either date.
 //!
 //! ## Before implementing anything here
 //!

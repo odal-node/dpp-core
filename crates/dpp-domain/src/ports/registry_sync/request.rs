@@ -60,6 +60,19 @@ pub struct RegistrationRequest {
     pub facility: Option<crate::passport::FacilitySnapshot>,
     /// Product category for product group routing within the registry.
     pub product_category: String,
+    /// The category the product is in within its product group, as the passport
+    /// states it: a battery's `batteryType`, for example `ev`.
+    ///
+    /// A registry can ask for more than the group. The published registry API takes no
+    /// battery without its sub-group, which follows from this value, and the passport is
+    /// the only place that states it. In this workspace's words, like
+    /// [`product_category`](Self::product_category); the registry's own code is the
+    /// adapter's to find.
+    ///
+    /// `None` where the group states no category, and on a request that was queued before
+    /// this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category_in_group: Option<String>,
     /// The passport's unique product identifier, in whichever EN 18219 clause 5
     /// scheme issued it.
     ///
@@ -309,6 +322,11 @@ impl RegistrationRequest {
                 .unwrap_or_default(),
             facility: passport.facility.clone(),
             product_category,
+            category_in_group: passport
+                .product_group_data
+                .as_ref()
+                .and_then(|d| d.product_category())
+                .map(ToOwned::to_owned),
             product_identifier,
             data_carrier_uri: passport.qr_code_url.clone().unwrap_or_default(),
             schema_version: passport.schema_version.clone(),

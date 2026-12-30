@@ -103,8 +103,28 @@ fn a_key_with_a_slash_is_escaped() {
 #[test]
 fn a_value_read_as_the_catch_all_is_left_out() {
     let mut doc = newer_battery();
-    doc["productGroupData"]["batteryChemistry"] = "sodium-ion".into();
-    assert_eq!(left_out(doc), ["/productGroupData/batteryChemistry"]);
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "ISO-99999"});
+    assert_eq!(left_out(doc), ["/co2ePerUnit/systemBoundary"]);
+}
+
+/// `Other` is a value of its own, so stating it is not the same as being read as it.
+#[test]
+fn a_value_stated_as_other_is_not_left_out() {
+    let mut doc = newer_battery();
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "Other"});
+    assert_eq!(left_out(doc), Vec::<String>::new());
+}
+
+/// A chemistry is free text in the schema, so one this build has no code for is kept as
+/// declared, and the passport can be saved.
+#[test]
+fn a_chemistry_with_no_code_is_not_left_out() {
+    let mut doc = newer_battery();
+    doc["productGroupData"]["batteryChemistry"] = "Na-ion".into();
+    let passport = read(doc);
+    passport.check_nothing_left_out().expect("nothing is lost");
+    let written = serde_json::to_value(&passport).unwrap();
+    assert_eq!(written["productGroupData"]["batteryChemistry"], "Na-ion");
 }
 
 /// The comparison knows a swallowed value by the name of the variant that took
@@ -307,7 +327,7 @@ fn an_unknown_empty_member_is_named_at_any_depth() {
 fn publishing_is_refused_and_names_everything_that_would_be_dropped() {
     let mut doc = newer_battery();
     doc["fieldOfTheFuture"] = 1.into();
-    doc["productGroupData"]["batteryChemistry"] = "sodium-ion".into();
+    doc["co2ePerUnit"] = json!({"valueKg": 1.0, "systemBoundary": "ISO-99999"});
 
     let mut suspended = read(doc.clone());
     suspended.status = PassportStatus::Suspended;
@@ -327,14 +347,11 @@ fn publishing_is_refused_and_names_everything_that_would_be_dropped() {
     };
     assert_eq!(
         pointers,
-        &["/fieldOfTheFuture", "/productGroupData/batteryChemistry"]
+        &["/co2ePerUnit/systemBoundary", "/fieldOfTheFuture"]
     );
     let message = error.to_string();
     assert!(message.contains("/fieldOfTheFuture"), "{message}");
-    assert!(
-        message.contains("/productGroupData/batteryChemistry"),
-        "{message}"
-    );
+    assert!(message.contains("/co2ePerUnit/systemBoundary"), "{message}");
     assert_eq!(passport.status, PassportStatus::Draft);
 }
 
@@ -370,4 +387,37 @@ fn a_newer_version_read_in_full_can_be_saved() {
     read(newer_battery())
         .check_nothing_left_out()
         .expect("nothing was lost");
+}
+
+/// The list is a help for whoever reads the refusal, and a hostile document must not make it many
+/// times its own size.
+#[test]
+fn a_hostile_document_does_not_make_the_list_grow_without_end() {
+    let mut doc = newer_battery();
+    for n in 0..1_000 {
+        doc[format!("future{n:04}")] = 1.into();
+    }
+    let named = left_out(doc.clone());
+    assert_eq!(named.len(), 100);
+    assert_eq!(named.first().map(String::as_str), Some("/future0000"));
+
+    // One long name above many unknown keys.
+    let mut statement = json!({"held": "nothing"});
+    for n in 0..5_000 {
+        statement[format!("k{n}")] = "".into();
+    }
+    let mut doc = newer_battery();
+    doc["personalData"] = json!({ "n".repeat(50_000): statement });
+    let passport = read(doc);
+    let text: usize = passport.left_out.pointers().iter().map(String::len).sum();
+    assert!((1..=64 * 1024 + 50_100).contains(&text), "{text}");
+    assert!(matches!(
+        passport.check_nothing_left_out(),
+        Err(DppError::LeftOut { .. })
+    ));
+
+    // One name longer than the whole list may be is still named.
+    let mut doc = newer_battery();
+    doc["n".repeat(100_000)] = 1.into();
+    assert_eq!(left_out(doc).len(), 1);
 }

@@ -35,7 +35,7 @@ use serde_json::json;
 // carries identity, scope, schema versions, disclosure and plugin binding, and no
 // law at all. Status, legal basis, passport obligation, dates, retention and
 // granularity are properties of an (act, product group) pair and live on
-// `InstrumentBinding` in `catalog::InstrumentCatalog`.
+// `InstrumentBinding` in `InstrumentCatalog`.
 let catalog = ProductGroupCatalog::new();
 let battery = catalog.get("battery").expect("battery is in the catalog");
 assert_eq!(battery.key, "battery");
@@ -69,16 +69,21 @@ which is how a two-pass caller handles the two halves separately), use
 payload as an envelope applies none of the product group's classes, so every
 restricted field in it would be served.
 
+To make the view of a `Passport` that you sign and serve, use `redact_passport`. It
+also takes out the signatures, and what the passport's own compliance result and lints
+would give away about a field the reader may not see.
+
 ## Relationship to other crates
 
 | Crate | Role |
 |---|---|
+| `dpp-rules` | Regulatory rules and identifier syntax this crate applies; required |
 | `dpp-crypto` | JWS signing and the keystore; no dependency in either direction |
-| `dpp-vc` | Credentials, `did:web` and status lists; depends on this crate |
+| `dpp-vc` | Credentials, DIDs (`did:web`, `did:key`, `did:webvh`) and status lists; depends on this crate |
 | `dpp-digital-link` | GS1 Digital Link parsing; depends on this crate |
 | `dpp-aas` | AAS submodel mapping; depends on this crate |
 | `dpp-registry` | EU registry types; depends on this crate |
-| `dpp-plugin-traits` | Wasm plugin ABI; standalone, no dependency on this crate |
+| `dpp-plugin-traits` | Contract between a product group plugin and its host; standalone, no dependency on this crate |
 
 ## Minimum Rust version
 

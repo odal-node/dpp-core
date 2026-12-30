@@ -15,8 +15,8 @@ pub use super::super::hashing::{input_hash, jcs_hash};
 
 /// Proof-of-calculation envelope emitted by every calculator function.
 ///
-/// Carries enough information to reproduce or audit the result: both inputs
-/// and numeric outputs are JCS-hashed (RFC 8785) so an auditor can verify the
+/// Carries enough information to reproduce or audit the result: the inputs and the
+/// headline figures of the output are JCS-hashed (RFC 8785) so an auditor can verify the
 /// same inputs produce the same outputs, and the exact ruleset + factor dataset
 /// versions are recorded. The receipt may be signed by its caller via
 /// [`seal_with_jws`](CalculationReceipt::seal_with_jws) after calling
@@ -30,7 +30,9 @@ pub struct CalculationReceipt {
     pub receipt_id: Uuid,
     /// SHA-256 of the JCS (RFC 8785) canonical JSON of the calculator inputs.
     pub input_hash: String,
-    /// SHA-256 of the JCS (RFC 8785) canonical JSON of the numeric output values.
+    /// SHA-256 of the JCS (RFC 8785) canonical JSON of the headline figures of the
+    /// output, such as the totals, the score and the class. A breakdown beside them is
+    /// not covered: re-running the calculation on the inputs gives it again.
     /// Empty string until populated via [`with_output_hash`](CalculationReceipt::with_output_hash).
     pub output_hash: String,
     /// Machine-readable identifier of the ruleset used.

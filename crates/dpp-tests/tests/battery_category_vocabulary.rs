@@ -8,7 +8,7 @@
 //! 2. `dpp_domain::product_group::BatteryType` — the serde tags, which decide
 //!    what a stored passport deserialises into;
 //! 3. `dpp_rules::batteries::category::BATTERY_TYPES` — the wire strings the
-//!    Wasm plugins check against, because `plugins/*` are excluded from the
+//!    Wasm plugins check against, because the plugins are excluded from the
 //!    workspace and reach `dpp-rules`, never `dpp-domain`.
 //!
 //! 🚨 **Two of the three cannot see each other.** A plugin has no way to

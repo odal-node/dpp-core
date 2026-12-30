@@ -16,7 +16,10 @@ fn now_claims_a_plausible_whole_second_signing_time() {
         "iat {} is outside [{before}, {after}]",
         h.iat
     );
-    let compact = prepare(&h, b"p").expect("prepares").assemble(&[0u8; 64]);
+    let compact = prepare(&h, b"p")
+        .expect("prepares")
+        .assemble(&[0u8; 64])
+        .expect("assembles");
     assert!(table_1_b_b_violations(compact.as_str()).is_empty());
 }
 
@@ -32,6 +35,7 @@ fn signature_length_is_not_constrained() {
         let compact = prepare(&header(), b"payload")
             .expect("prepares")
             .assemble(&vec![0xabu8; len])
+            .expect("assembles")
             .into_string();
         assert!(table_1_b_b_violations(&compact).is_empty(), "len {len}");
         let sig = B64
@@ -45,11 +49,27 @@ fn signature_length_is_not_constrained() {
 ///
 /// `base64url("")` is the empty string, so the compact form has an empty middle
 /// segment — legal in JWS, and the kind of thing a naive assembler gets wrong.
+/// What a signing service that answers with an empty body would otherwise become.
+#[test]
+fn an_empty_signature_value_makes_no_signature() {
+    let prepared = prepare(&header(), b"payload").expect("prepares");
+    assert!(matches!(
+        prepared.assemble(&[]),
+        Err(JadesAssemblyError::EmptySignature)
+    ));
+    let unprotected = JadesUnprotectedHeader::new("xVals", serde_json::json!(["certificate"]));
+    assert!(matches!(
+        prepared.assemble_with_unprotected_header(&[], unprotected),
+        Err(JadesAssemblyError::EmptySignature)
+    ));
+}
+
 #[test]
 fn an_empty_payload_produces_an_empty_middle_segment() {
     let compact = prepare(&header(), b"")
         .expect("prepares")
         .assemble(&[0u8; 64])
+        .expect("assembles")
         .into_string();
     let parts: Vec<&str> = compact.split('.').collect();
     assert_eq!(parts.len(), 3);
@@ -68,6 +88,7 @@ fn no_segment_carries_base64_padding() {
     let compact = prepare(&header().with_content_type("json"), b"1234567890abcdefghij")
         .expect("prepares")
         .assemble(&[9u8; 64])
+        .expect("assembles")
         .into_string();
     assert!(
         !compact.contains('='),
@@ -97,6 +118,7 @@ fn the_combined_form_carries_the_chain_and_the_digest() {
         prepare(&h, b"payload")
             .expect("prepares")
             .assemble(&[0u8; 64])
+            .expect("assembles")
             .as_str(),
     );
 
@@ -117,6 +139,7 @@ fn the_combined_form_carries_the_chain_and_the_digest() {
             prepare(&h, b"payload")
                 .expect("prepares")
                 .assemble(&[0u8; 64])
+                .expect("assembles")
                 .as_str()
         )
         .is_empty()

@@ -92,7 +92,8 @@ fn b_lt_refuses_non_b_t_signatures_and_empty_evidence() {
     };
     let basic = prepare(&header(), b"payload")
         .expect("prepares")
-        .assemble(&[0x42; 64]);
+        .assemble(&[0x42; 64])
+        .expect("assembles");
     assert!(matches!(
         basic.add_long_term_evidence(evidence),
         Err(JadesValidationError::RequiresSignatureTimestamp)

@@ -4,9 +4,11 @@ use dpp_domain::access::redact_passport;
 use dpp_domain::catalog::Granularity;
 use dpp_domain::{Audience, Passport};
 
+use super::refuse_unwritable;
 use crate::identity::AssetIdentity;
 use crate::model::{
-    AasEnvironment, AasSemId, AasShell, AasSubmodel, AssetInformation, SpecificAssetId,
+    AasEnvironment, AasSemId, AasShell, AasSubmodel, AasSubmodelElement, AssetInformation,
+    SpecificAssetId,
 };
 use crate::product_groups;
 
@@ -51,6 +53,35 @@ pub enum AasError {
         /// The text's length, in characters.
         length: usize,
     },
+    /// A text holds a character that no AAS document can.
+    ///
+    /// The AAS metamodel (constraint AASd-130) takes the characters XML 1.0 can write: no
+    /// control character other than tab, line feed and carriage return, and neither U+FFFE
+    /// nor U+FFFF. A passport can hold one, since JSON writes every character. The whole export
+    /// is refused, as for [`LanguageTextTooLong`](Self::LanguageTextTooLong), and the character
+    /// is not dropped.
+    UnwritableCharacter {
+        /// The `idShort` of the element the text belongs to, or the name of the asset
+        /// identifier.
+        id_short: String,
+        /// The first such character.
+        character: char,
+    },
+    /// A value is longer than an AAS document can hold.
+    ///
+    /// The AAS metamodel holds an identifier, the key of a reference and the value of an asset
+    /// identifier to 2000 characters in revision 3.0, the shortest limit of the published ones.
+    /// A passport can hold a longer web address, link, DID, serial or batch. The whole export
+    /// is refused, as for [`LanguageTextTooLong`](Self::LanguageTextTooLong), and the value is
+    /// not cut.
+    ValueTooLong {
+        /// The `idShort` of the element the value belongs to, the name of the asset
+        /// identifier, or `globalAssetId`. For the `id` of the shell or of a submodel, the
+        /// `idShort` of that shell or submodel.
+        id_short: String,
+        /// The value's length, in characters.
+        length: usize,
+    },
 }
 
 impl std::fmt::Display for AasError {
@@ -75,6 +106,20 @@ impl std::fmt::Display for AasError {
                  language string holds at most {}",
                 crate::property::MAX_LANG_STRING_TEXT_CHARS
             ),
+            Self::UnwritableCharacter {
+                id_short,
+                character,
+            } => write!(
+                f,
+                "the text of '{id_short}' holds U+{:04X}, which no AAS document can hold",
+                u32::from(*character)
+            ),
+            Self::ValueTooLong { id_short, length } => write!(
+                f,
+                "'{id_short}' holds a value of {length} characters, and AAS takes at most {} \
+                 there",
+                crate::model::MAX_VALUE_CHARS
+            ),
         }
     }
 }
@@ -87,18 +132,12 @@ impl std::error::Error for AasError {}
 /// Returns `(AasShell, Vec<AasSubmodel>)`. The shell's `submodels` list
 /// contains only ID references; the payloads are in the `Vec`.
 ///
-/// `gtin` becomes the `globalAssetId` and a `specificAssetId` entry for GS1
-/// Digital Link routing. It is a parameter, and not read off the passport, so
-/// that the asset identity stays the caller's to decide — a file export, or an
-/// asset the passport's identifier does not name, needs one the passport does
-/// not carry.
-///
-/// 🚨 The `specificAssetId` it populates is named `gtin` unconditionally, so a
-/// caller passing anything else — an EN 18219 scheme 2 or 3 identifier, an
-/// internal asset key — gets that value under a GS1 label. Pre-existing, and
-/// wider than the passport's own identifier: it is the shell's asset identity,
-/// not `ProductGroupData::product_identifier`, which the product-group submodel
-/// emits separately as `productIdentifier`.
+/// `identity` becomes the `globalAssetId` and the first `specificAssetId`, whose name
+/// follows from its scheme. It is a parameter, and not read off the passport, so that the
+/// asset identity stays the caller's to decide — a file export, or an asset the
+/// passport's identifier does not name, needs one the passport does not carry.
+/// [`AssetIdentity::from_passport`] is the usual one. The `ProductIdentification`
+/// submodel states the passport's own identifier as `productIdentifier` either way.
 ///
 /// # Masking
 ///
@@ -112,6 +151,9 @@ impl std::error::Error for AasError {}
 /// The round-trip works because every non-public field in the catalog is
 /// optional on its typed struct, so a redacted document still deserialises with
 /// those fields absent and the mappers simply do not emit them.
+///
+/// A web address that is blank is no reference: a `didWebUrl`, a repair, due diligence or
+/// disassembly address that says nothing has no element.
 ///
 /// A product group the catalog does not describe has **no** field classified, so the
 /// filter alone would pass its whole payload through. Such a product group is reduced
@@ -136,6 +178,12 @@ impl std::error::Error for AasError {}
 /// a battery may also state. A text is never cut to fit. The passport is valid and stays so;
 /// only its AAS export is refused, and a caller that needs one checks by building it before
 /// it publishes, since publishing does not.
+///
+/// [`AasError::UnwritableCharacter`] if a text that would be exported holds a character no AAS
+/// document can, such as a control character. It refuses the whole result in the same way.
+///
+/// [`AasError::ValueTooLong`] if a web address, a serial, a batch or an asset identifier that
+/// would be exported is longer than AAS takes there. It refuses the whole result too.
 pub fn build_aas_from_passport(
     passport: &Passport,
     identity: AssetIdentity<'_>,
@@ -164,13 +212,14 @@ pub fn build_aas_from_passport(
             value: passport_id.clone(),
         },
     ];
-    if let Some(serial) = &passport.serial_number {
+    // A blank one names nothing, and the metamodel wants at least one character.
+    if let Some(serial) = passport.serial_number.as_ref().filter(|s| stated(s)) {
         specific_asset_ids.push(SpecificAssetId {
             name: "serialId".into(),
             value: serial.clone(),
         });
     }
-    if let Some(batch) = &passport.batch_id {
+    if let Some(batch) = passport.batch_id.as_ref().filter(|s| stated(s)) {
         specific_asset_ids.push(SpecificAssetId {
             name: "batchId".into(),
             value: batch.clone(),
@@ -190,6 +239,11 @@ pub fn build_aas_from_passport(
             &passport_id,
         )?);
     }
+    // Once every mapper has run: one that writes the members it has no element for would
+    // otherwise write a left-out address again, as a text.
+    for submodel in &mut submodels {
+        drop_blank_references(&mut submodel.submodel_elements);
+    }
 
     let shell = AasShell {
         id: format!("urn:odal-node:aas:{passport_id}"),
@@ -206,6 +260,7 @@ pub fn build_aas_from_passport(
             .collect(),
     };
 
+    refuse_unwritable(&shell, &submodels)?;
     Ok((shell, submodels))
 }
 
@@ -268,7 +323,7 @@ fn mask(passport: &Passport, audience: Audience) -> Result<Passport, AasError> {
 ///
 /// # Errors
 ///
-/// Propagates [`AasError::Masking`] unchanged.
+/// Those of [`build_aas_from_passport`], unchanged.
 pub fn build_aas_environment(
     passport: &Passport,
     identity: AssetIdentity<'_>,
@@ -280,6 +335,24 @@ pub fn build_aas_environment(
         submodels,
         concept_descriptions: Vec::new(),
     })
+}
+
+/// Whether a text says anything.
+pub(crate) fn stated(text: &str) -> bool {
+    !text.trim().is_empty()
+}
+
+/// Leave out each reference to a blank address: it points nowhere, and the key of a reference
+/// holds at least one character. A blank serial or batch is no element either.
+fn drop_blank_references(elements: &mut Vec<AasSubmodelElement>) {
+    elements.retain_mut(|element| match element {
+        AasSubmodelElement::ReferenceElement(r) => r.value.keys.iter().all(|k| stated(&k.value)),
+        AasSubmodelElement::SubmodelElementCollection(c) => {
+            drop_blank_references(&mut c.value);
+            true
+        }
+        _ => true,
+    });
 }
 
 /// The AAS `assetKind` a passport's registration level implies.

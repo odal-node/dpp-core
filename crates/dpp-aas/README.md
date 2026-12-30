@@ -11,9 +11,10 @@ by [Odal Node](https://odal-node.io).
 
 Pure Rust, no I/O, no network calls. Builds for `wasm32-unknown-unknown`.
 
-> **This crate emits AAS-shaped output; it does not claim IDTA conformance.** A
-> valid-looking Environment is not conformance to the specification, and nothing here
-> should be described as IDTA-conformant.
+> **The output has the metamodel's shape and this library's own meaning.** It follows no
+> published IDTA submodel template, so do not describe it as an IDTA-conformant submodel.
+> What is claimed for the shape, in which scope and on what evidence, is in
+> [`STANDARDS.md`](../../docs/architecture/STANDARDS.md).
 
 ## When to use this crate
 
@@ -32,13 +33,13 @@ Pure Rust, no I/O, no network calls. Builds for `wasm32-unknown-unknown`.
 ## Example
 
 ```rust
-use dpp_aas::{AssetIdentity, build_aas_from_passport};
+use dpp_aas::{AasError, AssetIdentity, build_aas_from_passport};
 use dpp_domain::{Audience, Passport};
 
 // The projection is always built for an audience: the passport is filtered
 // through the disclosure seam before any mapper sees it, so a public shell
 // cannot carry a restricted field. There is no unmasked entry point.
-fn render_aas(passport: &Passport) {
+fn render_aas(passport: &Passport) -> Result<(), AasError> {
     // What the shell says the asset *is*. `from_passport` uses the passport's
     // own EN 18219 identifier and names the `specificAssetId` after the scheme
     // that issued it, so the label cannot disagree with the value.
@@ -52,8 +53,8 @@ fn render_aas(passport: &Passport) {
         value: "urn:example:asset:1",
     });
 
-    let (shell, submodels) =
-        build_aas_from_passport(passport, identity, Audience::Public).expect("masking");
+    // Refused if the passport holds something no AAS document can: see below.
+    let (shell, submodels) = build_aas_from_passport(passport, identity, Audience::Public)?;
 
     assert_eq!(shell.id_short, "DigitalProductPassport");
 
@@ -65,6 +66,7 @@ fn render_aas(passport: &Passport) {
             submodel.submodel_elements.len()
         );
     }
+    Ok(())
 }
 
 // The rule the shell follows, asserted against literals rather than against
@@ -81,7 +83,7 @@ fn global_asset_ids_are_not_double_wrapped(passport: &Passport) {
     let did = ProductIdentifier::did("did:web:example.com:item:1").expect("a valid DID");
     let (shell, _) =
         build_aas_from_passport(passport, AssetIdentity::Product(&did), Audience::Public)
-            .expect("masking");
+            .expect("an export");
     assert_eq!(
         shell.asset_information.global_asset_id,
         "did:web:example.com:item:1"
@@ -90,7 +92,7 @@ fn global_asset_ids_are_not_double_wrapped(passport: &Passport) {
     let gtin = ProductIdentifier::gs1(dpp_domain::Gtin::parse("09506000134352").expect("a GTIN"));
     let (shell, _) =
         build_aas_from_passport(passport, AssetIdentity::Product(&gtin), Audience::Public)
-            .expect("masking");
+            .expect("an export");
     assert_eq!(
         shell.asset_information.global_asset_id,
         "urn:odal-node:product:09506000134352"
@@ -99,6 +101,20 @@ fn global_asset_ids_are_not_double_wrapped(passport: &Passport) {
 ```
 
 A runnable version is in [`examples/passport_to_aas.rs`](examples/passport_to_aas.rs).
+
+## When an export is refused
+
+A passport can hold texts that an AAS document cannot. The whole export is then refused, and
+nothing is cut or dropped to make it fit. The error names the element.
+
+| `AasError` | What the passport, or the asset key you chose, holds |
+|---|---|
+| `LanguageTextTooLong` | A text in one language that is longer than an AAS language string |
+| `ValueTooLong` | A web address, an identifier, a serial or a batch that is longer than AAS takes |
+| `UnwritableCharacter` | A character that XML 1.0 cannot write, such as a control character |
+
+The passport stays valid. Publishing builds no AAS, so an application that needs one builds it
+before it publishes: a published text is corrected only by a new version of the passport.
 
 ## Semantic identifiers
 
@@ -130,6 +146,7 @@ the vocabulary record moves to `verified`. A status field is never edited on fai
 | Crate | Role |
 |---|---|
 | `dpp-domain` | Provides `Passport`, `ProductGroupData` and the product group catalog; required |
+| `dpp-vocab` | Says which `semanticId` values may be emitted; required |
 | `dpp-digital-link` | Supplies the GTIN that becomes `globalAssetId`; no dependency in either direction |
 
 ## Minimum Rust version

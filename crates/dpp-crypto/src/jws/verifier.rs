@@ -429,8 +429,12 @@ pub fn extract_kid_from_jws(jws: &str) -> Option<String> {
 ///   `controller`. These are the binding checks of the Controlled Identifiers
 ///   v1.0 retrieval algorithm (§3.3): a document vouches only for its own keys;
 /// - `assertionMethod` references that method;
-/// - its `publicKeyJwk` is an Ed25519 key (`OKP`, `crv: Ed25519`) or an EC key on
-///   P-256, P-384 or P-521 (`EC`, `crv` naming that curve), on its curve;
+/// - it gives its key once, as a `publicKeyJwk` or as a `publicKeyMultibase`. Controlled
+///   Identifiers v1.0 §2.2.1 forbids both in one method, and two readers could take two
+///   different keys from it;
+/// - that key is an Ed25519 key (`OKP`, `crv: Ed25519`) or an EC key on
+///   P-256, P-384 or P-521 (`EC`, `crv` naming that curve), on its curve. A
+///   `publicKeyMultibase` is read by [`PublicKey::from_multikey`];
 /// - if the fragment is a thumbprint URI, it is that key's own. An identifier
 ///   that claims to be derived from the key is held to it, or a document could
 ///   file any key under another key's name. Other fragments, such as `#key-1`
@@ -470,13 +474,17 @@ pub fn resolve_verification_key(did_document: &serde_json::Value, jws: &str) -> 
         return None;
     }
 
-    let jwk = vm.get("publicKeyJwk")?;
-    let key = PublicKey::from_jwk(jwk)?;
+    let jwk = vm.get("publicKeyJwk");
+    let key = match (jwk, vm.get("publicKeyMultibase")) {
+        (Some(jwk), None) => PublicKey::from_jwk(jwk)?,
+        (None, Some(multikey)) => PublicKey::from_multikey(multikey.as_str()?)?,
+        _ => return None,
+    };
 
     if fragment.starts_with(JWK_THUMBPRINT_URI_PREFIX) && fragment != key.thumbprint_uri() {
         return None;
     }
-    if let Some(declared) = jwk.get("alg")
+    if let Some(declared) = jwk.and_then(|jwk| jwk.get("alg"))
         && declared.as_str() != Some(jws_alg)
     {
         return None;

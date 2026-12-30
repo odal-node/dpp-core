@@ -30,20 +30,52 @@ fn battery_named_by_did() -> Passport {
 }
 
 /// A GTIN passport that states no level prints a serial after it, so its
-/// identifier names one item.
+/// identifier names one item. The link is copied as it is recorded.
 #[test]
 fn a_gtin_is_at_the_level_its_carrier_prints() {
-    for (stated, expected) in [
-        (Some(Granularity::Model), Granularity::Model),
-        (Some(Granularity::Batch), Granularity::Batch),
-        (Some(Granularity::Item), Granularity::Item),
-        (None, Granularity::Item),
+    for (stated, printed, expected) in [
+        (Some(Granularity::Model), "", Granularity::Model),
+        (Some(Granularity::Batch), "/10/B1", Granularity::Batch),
+        (Some(Granularity::Item), "/21/A1", Granularity::Item),
+        (None, "/21/A1", Granularity::Item),
     ] {
+        let link = format!("https://id.example/01/09506000134352{printed}");
         let mut passport = published();
         passport.granularity = stated;
         passport.batch_id = Some("B1".to_owned());
+        passport.qr_code_url = Some(link.clone());
 
-        assert_eq!(header(&passport).granularity, expected, "{stated:?}");
+        let header = header(&passport);
+
+        assert_eq!(header.granularity, expected, "{stated:?}");
+        assert_eq!(header.unique_product_identifier, link, "{stated:?}");
+    }
+}
+
+/// What stands before the GTIN, after the path, or as the value of a key does not
+/// change what the link names.
+#[test]
+fn a_link_is_read_by_its_keys() {
+    for (level, link) in [
+        (
+            Granularity::Batch,
+            "https://id.example/01/09506000134352/10/21",
+        ),
+        (
+            Granularity::Item,
+            "https://id.example/dpp/01/09506000134352/10/B1/21/A1?17=290101#top",
+        ),
+        (
+            Granularity::Model,
+            "https://id.example/01/09506000134352?21=A1",
+        ),
+    ] {
+        let mut passport = published();
+        passport.granularity = Some(level);
+        passport.batch_id = Some("21".to_owned());
+        passport.qr_code_url = Some(link.to_owned());
+
+        assert_eq!(header(&passport).unique_product_identifier, link);
     }
 }
 

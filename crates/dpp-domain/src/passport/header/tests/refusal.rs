@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::super::{PassportHeader, PassportHeaderError};
 use super::common::{SCHEMA, facility, operator, published};
+use crate::catalog::Granularity;
 use crate::identifier::{ActorIdentifierError, ProductIdentifier};
 use crate::passport::Passport;
 use crate::product_group::ProductGroupData;
@@ -123,6 +124,42 @@ fn a_gtin_with_no_data_carrier_link_is_refused() {
         passport.qr_code_url = link;
 
         assert_missing(&refusal(&passport), "uniqueProductIdentifier");
+    }
+}
+
+/// The header would state one level and carry an identifier at another, or name another
+/// product.
+#[test]
+fn a_data_carrier_link_that_names_something_else_is_refused() {
+    use Granularity::{Batch, Item, Model};
+
+    for (level, link) in [
+        (Batch, "https://id.example/01/09506000134352/21/A1"),
+        (Model, "https://id.example/01/09506000134352/21/A1"),
+        (Model, "https://id.example/01/09506000134352/10/B1"),
+        (Item, "https://id.example/01/09506000134352/10/B1"),
+        (Item, "https://id.example/01/09506000134352"),
+        (Item, "https://id.example/01/09506000134352/21/"),
+        (Item, "https://id.example/01/04012345000009/21/A1"),
+        (Item, "https://id.example/passport/A1"),
+    ] {
+        let mut passport = published();
+        passport.granularity = Some(level);
+        passport.batch_id = Some("B1".to_owned());
+        passport.qr_code_url = Some(link.to_owned());
+
+        let error = refusal(&passport);
+
+        assert!(
+            matches!(
+                error,
+                PassportHeaderError::Contradiction {
+                    member: "uniqueProductIdentifier",
+                    ..
+                }
+            ),
+            "{level:?} {link}: {error:?}"
+        );
     }
 }
 

@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The most characters IDTA AAS Part 1 allows an `Identifier`, the value of a `Key` and the
+/// value of a `SpecificAssetId`: 2000 in revision 3.0, and 2048 in 3.1 and 3.2.
+pub(crate) const MAX_VALUE_CHARS: usize = 2000;
+
 // ─── Semantic ID reference ────────────────────────────────────────────────────
 
 /// IDTA AAS Part 1 §5.3.11 Key — one segment of a semantic identifier reference.
@@ -68,6 +72,10 @@ pub enum AasDataType {
     Integer,
     #[serde(rename = "xs:boolean")]
     Boolean,
+    /// A calendar date, without a time or an offset.
+    #[serde(rename = "xs:date")]
+    Date,
+    /// An instant.
     #[serde(rename = "xs:dateTime")]
     DateTime,
 }
@@ -189,6 +197,19 @@ pub enum AasSubmodelElement {
     ReferenceElement(AasReference),
 }
 
+impl AasSubmodelElement {
+    /// The element's `idShort`.
+    #[must_use]
+    pub fn id_short(&self) -> &str {
+        match self {
+            Self::Property(element) => &element.id_short,
+            Self::MultiLanguageProperty(element) => &element.id_short,
+            Self::SubmodelElementCollection(element) => &element.id_short,
+            Self::ReferenceElement(element) => &element.id_short,
+        }
+    }
+}
+
 /// An AAS Submodel — one named grouping of product data.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -221,15 +242,15 @@ pub struct SpecificAssetId {
 
 /// AAS asset identification block.
 ///
-/// `global_asset_id` is the canonical URI for the physical product built from
-/// the GTIN. `specific_asset_ids` carry GTIN, batch, and serial identifiers
-/// for GS1 Digital Link resolution and registry look-up.
+/// `global_asset_id` is the URI [`AssetIdentity`](crate::AssetIdentity) gives the asset.
+/// `specific_asset_ids` carry that identity under the name of its scheme, the passport's
+/// id, and the serial and the batch the passport states, for a registry look-up.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetInformation {
     /// The **only** required member of `AssetInformation` in the metamodel.
-    /// `"Instance"` for a passport: it describes one manufactured item or
-    /// batch, never a product type definition.
+    /// `"Type"` for a passport of a model, which covers every unit made to it, and
+    /// `"Instance"` for one of a batch, of an item, or with no level stated.
     pub asset_kind: String,
     pub global_asset_id: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

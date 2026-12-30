@@ -85,13 +85,14 @@ fn every_derived_name_is_reserved_against_the_escape_hatch() {
             identifier.value_kind()
         );
     }
-    // And nothing is reserved that no scheme derives, which would refuse a
-    // caller-chosen name for no reason.
-    let derived: Vec<&str> = one_of_each().iter().map(|i| i.value_kind()).collect();
+    // And nothing is reserved that no scheme derives and the shell does not write itself,
+    // which would refuse a caller-chosen name for no reason.
+    let mut derived: Vec<&str> = one_of_each().iter().map(|i| i.value_kind()).collect();
+    derived.extend(["passportId", "serialId", "batchId"]);
     for reserved in dpp_aas::RESERVED_ASSET_ID_NAMES {
         assert!(
             derived.contains(&reserved),
-            "{reserved} is reserved but no scheme derives it"
+            "{reserved} is reserved but nothing writes it"
         );
     }
 }

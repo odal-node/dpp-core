@@ -93,14 +93,3 @@ pub struct EuRegistryResponse {
     /// Timestamp when the registry last updated this record.
     pub updated_at: DateTime<Utc>,
 }
-
-/// Simplified status query response.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct StatusResponse {
-    pub registry_id: String,
-    pub status: RegistryStatusCode,
-    pub updated_at: DateTime<Utc>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-}

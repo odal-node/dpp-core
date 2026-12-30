@@ -2,9 +2,28 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::common::cross_field::country_error;
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
+use crate::product_group::SvhcSubstance;
 use crate::product_group::payload::ProductGroupPayload;
-use crate::product_group::{ProductionRoute, SvhcSubstance};
+
+/// How aluminium was made, which decides what its carbon intensity can be compared with.
+/// A route this build does not know reads as `Other`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum AluminiumProductionRoute {
+    /// Hall-Héroult electrolysis.
+    Primary,
+    /// Scrap that was remelted.
+    SecondaryRecycled,
+    /// Both.
+    Mixed,
+    #[serde(other)]
+    Other,
+}
 
 /// Aluminium product group data for EU ESPR carbon intensity reporting.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -16,7 +35,7 @@ pub struct AluminiumData {
     /// Alloy series designation, e.g. `"1xxx"`, `"3xxx"`, `"5xxx"`, `"6xxx"`.
     pub alloy_grade: String,
     /// Aluminium production route — determines carbon intensity calculation basis.
-    pub production_route: ProductionRoute,
+    pub production_route: AluminiumProductionRoute,
     /// Carbon intensity in kg CO₂e per tonne of aluminium produced.
     pub co2e_per_tonne_kg: f64,
     /// Recycled scrap content as a percentage of total input (0.0–100.0).
@@ -29,6 +48,17 @@ pub struct AluminiumData {
 }
 
 impl ProductGroupPayload for AluminiumData {
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        country_error("countryOfOrigin", &self.country_of_origin)
+            .into_iter()
+            .collect()
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()
@@ -52,7 +82,7 @@ impl ProductGroupPayload for AluminiumData {
     ///
     /// The catalog declared `primary`, `secondary-recycled` and `mixed` under
     /// `productCategories` until they were removed, and they were never
-    /// categories — they are three of the seven [`ProductionRoute`] variants,
+    /// categories — they are three of the [`AluminiumProductionRoute`] variants,
     /// copied from this group's `productionRoute` schema enum. How metal was
     /// made is a different axis from what the product is, and answering with
     /// the route would let a credential scoped to a *category* be satisfied by

@@ -3,6 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
+use super::carrier_link;
 use super::error::{GranularityConflict, PassportHeaderError};
 use super::status::DppStatus;
 use crate::catalog::Granularity;
@@ -20,6 +21,15 @@ use crate::passport::{CarrierLevel, Passport, passport_iri};
 /// (clause 4.1.2.2) are the standard's. Clause 5 and Annex A, which define its
 /// JSON, have not been read here: how this type serialises is this crate's own
 /// choice, and claims no conformance.
+///
+/// # Which passports it is for
+///
+/// Those of every product group, except the public document of an electric vehicle, light
+/// means of transport or industrial battery. That one follows the European Commission's
+/// battery model, whose shapes refuse, since release 2.0.0, a member they do not know. So
+/// `dppSchemaVersion`, `economicOperatorId` and `facilityId` cannot stand in it, and its
+/// `dppStatus` has two values of its own. It takes the passport id, the level and the content
+/// specifications from here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
@@ -28,7 +38,8 @@ pub struct PassportHeader {
     /// globally unique id, preferably a URI.
     pub digital_product_passport_id: String,
     /// The product's identifier: for a GTIN, the GS1 Digital Link its data
-    /// carrier holds (`qrCodeUrl`); an identification link or a DID as it is.
+    /// carrier holds (`qrCodeUrl`), which has to name that GTIN at the header's
+    /// level; an identification link or a DID as it is.
     pub unique_product_identifier: String,
     /// The level of that identifier.
     pub granularity: Granularity,
@@ -86,6 +97,7 @@ impl PassportHeader {
                 "neither the passport nor an act states the level",
             )
         })?;
+        check_carrier_link(passport, &unique_product_identifier, granularity)?;
         if dpp_schema_version.trim().is_empty() {
             return Err(missing(
                 "dppSchemaVersion",
@@ -178,6 +190,26 @@ fn unique_product_identifier(passport: &Passport) -> Result<String, PassportHead
             MEMBER,
             "the product group data carries no product identifier",
         )),
+    }
+}
+
+/// Refuse a data carrier link that names another product than the passport's GTIN, or that
+/// GTIN at another level than the header states.
+fn check_carrier_link(
+    passport: &Passport,
+    link: &str,
+    level: Granularity,
+) -> Result<(), PassportHeaderError> {
+    match product_identifier(passport) {
+        Some(ProductIdentifier::Gs1 { gtin })
+            if carrier_link::level_of(link, gtin.as_str()) != Some(level) =>
+        {
+            Err(PassportHeaderError::Contradiction {
+                member: "uniqueProductIdentifier",
+                reason: "`qrCodeUrl` does not name the passport's GTIN at the level of the header",
+            })
+        }
+        _ => Ok(()),
     }
 }
 

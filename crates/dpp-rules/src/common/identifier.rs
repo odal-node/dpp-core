@@ -12,13 +12,12 @@
 //!
 //! Kept dependency-free and `no_std` so the Wasm guest SDK can call the same
 //! code the host does, rather than a second reading of the same clause.
-//!
-// LAYOUT-DEVIATION: rule 15 counts users among a bucket's siblings, inside one
-// crate. This module's two users are `dpp-domain` and `dpp-plugin-sdk`, so the
-// count it can see is zero and the sharing it is testing for is real but
-// cross-crate. `dpp-rules` exists precisely to be depended on by both without
-// either depending on the other, so a type shared that way has no in-crate
-// sibling to count and cannot satisfy the rule as written.
+
+// LAYOUT-DEVIATION(rule 15): the rule counts users inside one crate. This module's two users
+// are `dpp-domain` and `dpp-plugin-sdk`, and neither depends on the other, so the sharing is
+// real and has no sibling here to count.
+// LAYOUT-DEVIATION(rule 1): the four types are how the four checks of this file refuse. Each
+// is a plain enum with no `impl`, read beside the check that returns it.
 
 /// The DID methods EN 18219 scheme 3 names.
 ///
@@ -151,6 +150,10 @@ pub fn is_absolute_web_locator(url: &str) -> bool {
 /// Everything [`check_web_url`] and [`check_web_locator`] share: the authority,
 /// the host and the characters, once `scheme_len` bytes of `://`-terminated
 /// ASCII scheme have been read. Kept as one body so the two cannot drift apart.
+#[allow(
+    clippy::string_slice,
+    reason = "the scheme is ASCII, and each other cut is beside an `@`, a `]` or a `:` that was found"
+)]
 fn check_after_scheme(url: &str, scheme_len: usize) -> Result<(), WebUrlRejection> {
     let rest = &url[scheme_len..];
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

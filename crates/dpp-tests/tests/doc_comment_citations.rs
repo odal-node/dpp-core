@@ -222,14 +222,21 @@ fn asserts_a_quantity(text: &str) -> bool {
             .is_some_and(|c| c.is_ascii_digit() || c == ',' || c == '.')
     });
 
-    // A period: a digit run immediately before "year"/"month"/"day".
+    // A period: a number, in digits or spelled out, immediately before
+    // "year"/"month"/"day", with a space or a hyphen between them.
+    const NUMBERS: &[&str] = &[
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twelve",
+        "fifteen", "twenty", "thirty", "ninety",
+    ];
     let has_period = ["year", "month", "day"].iter().any(|unit| {
         text.match_indices(unit).any(|(at, _)| {
-            text[..at]
-                .trim_end()
-                .rsplit(|c: char| !c.is_ascii_digit())
+            let before = text[..at].trim_end().trim_end_matches('-');
+            let word = before
+                .rsplit(|c: char| !c.is_ascii_alphanumeric())
                 .next()
-                .is_some_and(|run| !run.is_empty())
+                .unwrap_or_default();
+            word.ends_with(|c: char| c.is_ascii_digit())
+                || NUMBERS.contains(&&*word.to_ascii_lowercase())
         })
     });
 

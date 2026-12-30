@@ -107,5 +107,6 @@ fn a_declared_code_and_a_code_share_a_wire_form() {
         serde_json::to_string(&code).unwrap(),
         serde_json::to_string(&declared).unwrap()
     );
+    assert_eq!(code.to_string(), "85076000");
     assert_eq!(declared.to_string(), "85076000");
 }

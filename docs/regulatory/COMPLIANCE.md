@@ -30,6 +30,8 @@ connectivity). That belongs to your application.
 | Asset Administration Shell | IDTA | Metamodel 3.0 | `dpp-aas`: submodel mapping |
 | W3C Verifiable Credentials | W3C | Data Model v2.0 | `dpp-vc`: credential issuance and verification |
 | `did:web` | W3C CCG | did:web method specification | `dpp-vc`: DID document builder |
+| `did:key` | W3C CCG | v0.9, a draft | `dpp-vc`: checking who signed |
+| `did:webvh` | Decentralized Identity Foundation | v1.0 | `dpp-vc`: checking who signed, and writing the history of the keys |
 | JSON Schema | json-schema.org | Draft-07 | `dpp-domain`: passport data validation |
 | CEN/CENELEC JTC 24 | CEN/CENELEC | Six EN 182xx:2026 standards cited in the Official Journal; two still drafts | A conformance target, not a source of terms. No clause text is reproduced here |
 
@@ -58,7 +60,7 @@ so stored passports remain valid against the version they declare.
 | `mattress` | v1.1.0 | ESPR | provisional | Split from furniture by the ESPR working plan |
 | `tyre` | v1.1.0 | ESPR | provisional | |
 | `construction` | v1.2.0 | Regulation (EU) 2024/3110 (CPR) | provisional | |
-| `detergent` | v1.2.0 | Regulation (EU) 2026/405 | provisional | Surfactant bands per its Annex VII |
+| `detergent` | v1.2.0 | Regulation (EU) 2026/405 | provisional | Surfactant bands per its Annex V |
 | `toy` | v1.2.0 | Regulation (EU) 2025/2509 | provisional | |
 
 The unsold-goods disclosure (ESPR Arts. 24 and 25) is not a product group. It is a yearly disclosure, not a passport, that binds an operator over every product group; its schema (v2.1.0, and v2.0.0 before it) is held apart from the product groups' in `dpp_domain::unsold_goods`, beside the `discard-record` schema (v1.0.0) of the records it is computed from and the `delivery-figure` schema (v1.0.0) of the figure a delivery or reception document states.
@@ -76,7 +78,7 @@ When an EU regulation or delegated act is published or amended:
 1. **Monitor:** follow publications on EUR-Lex and the JTC 24 mailing lists.
 2. **Assess:** open a GitHub issue labelled `regulatory` describing the change and its
    effect on schemas, domain types or compliance rules.
-3. **Implement:** create a new schema version (never modify an existing one) and update
+3. **Implement:** create a new schema version (see [below](#schema-immutability)) and update
    domain types if needed. Every change goes through the normal pull request process.
 4. **Document:** update the mapping tables here and add a CHANGELOG entry that cites the
    regulation.
@@ -84,20 +86,20 @@ When an EU regulation or delegated act is published or amended:
 
 ### Schema immutability
 
-Published schema versions are **never modified**. If a regulation changes requirements, a
-new version is created, so a passport validated against v1 stays valid against v1 after
-v2 is published.
+What a published schema version accepts, and who may see each of its fields, **never
+changes**. If a regulation changes requirements, a new version is created, so a passport
+validated against v1 stays valid against v1 after v2 is published.
+`scripts/schema-freeze-check.sh` refuses a change to a version that a release tag holds.
 
-**When a citation in a published version turns out to be wrong**, that version keeps it
-and the correction is recorded as a known erratum in the module documentation of
-`dpp_domain::schemas`, beside the table that embeds the versions, so it reaches a reader
-who vendored the crate from crates.io and has nothing else to consult. Three are recorded
-today: `battery/v2.0.0`'s "Annex XIII §6", `battery/v2.6.0`'s Art. 13(4) marking
+**Its prose is the exception** (`title`, `description`, `$comment`, `examples`): nothing
+branches on it, so a wrong description is corrected in place and the CHANGELOG says so.
+Three wrong citations were left in their versions instead, and are recorded as known errata
+in the module documentation of `dpp_domain::schemas`, beside the table that embeds the
+versions, where a reader who vendored the crate finds them: `battery/v2.0.0`'s "Annex XIII §6", `battery/v2.6.0`'s Art. 13(4) marking
 citations, and the `textile` `allergens` description in v1.1.0 and v1.2.0.
 
-> **Errata cover field descriptions only.** A wrong *constant*, threshold or enumerated
-> category is not an erratum. It is a defect that needs a new schema version, because
-> something branches on it.
+> **This covers descriptions only.** A wrong *constant*, threshold or enumerated category is
+> a defect that needs a new schema version, because something branches on it.
 
 ## Compliance architecture
 
@@ -196,7 +198,7 @@ published 17 July 2026, in force on the twentieth day after publication, **Art. 
 The `dpp-registry` crate holds interface types first written before this specification was
 published, and since reconciled against it where the Official Journal text fixes the answer:
 
-- `RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `StatusResponse`,
+- `RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `RegistrationDetails`,
   `TransferNotification`, the four Art. 13 identifier structs (`ProductIdentifier`,
   `ProductItemIdentifier`, `FacilityIdentifier`, `OperatorIdentifier`), error types, and
   `RegistryEndpoint`.
@@ -233,30 +235,37 @@ The Commission published the registry's OpenAPI documents on 18 December 2026: t
 Registry Service API* 2.0.0 and the *DPP Activity Dashboard Service API* 2.0.0. The
 crate follows their routes (submission, product groups, registration records and tasks),
 hosts and API version, the submission request for a registration and a correction, the
-replies for an accepted submission, its task and its items, the `Idempotency-Key` and
-`X-Correlation-Id` headers and their lengths, the shape of the registration identifier,
-the task types and status values, and the error body with its statuses.
+replies for an accepted submission, its task and its items, the registration record, the
+`Idempotency-Key` and `X-Correlation-Id` headers and their lengths, the shape of the
+registration identifier, the task types and status values, and the error body with its
+statuses.
 
 `RegistrySyncPort` follows them in what it hands a caller: a submission is polled by its
 task identifier, a key reused with different content is an answer of its own that says
 nothing was created, and a task that failed technically is reported apart from a refusal.
 
+**Authentication** has two layers that must not be confused. A token in front of the API
+fits the act: **Art. 2(3)** defines an *authentication token* for sessions and delegated
+access between applications and the registry, and **Art. 18(1)(b)** stores tokens as user
+credentials. Identity is the verified status of **Arts. 4 and 5**, proved by qualified
+electronic seal or attestation, and a token proves none of it. How a token is obtained is
+in the *DPP Registry Service Account Technical Integration Guide* v1.1, published with the
+API documents: a service account of a verified organisation signs a short-lived JWT with its
+own P-384 or P-521 key (`private_key_jwt`) and sends it to the token endpoint, which
+`RegistryEndpoint::token_endpoint` names. The *API Integration Guide* v1.1 gives the limit
+of 10 MB on a request body.
+
 ### Still open
 
-- **Other reply bodies.** The replies of the registration record and product-group routes,
-  and the data of the organisation tasks, are not modelled. `SubmissionReceipt` and
-  `PassportResult` are not published bodies.
+- **Other reply bodies.** The replies of the product-group routes and the data of the
+  organisation tasks are not modelled. `SubmissionReceipt` and `PassportResult` are not
+  published bodies.
 - **The submission request holds less than the registration data.** The published body has
   no field for the facility and operator identifiers, the commodity code or the back-up
   data that `RegistrationPayload` carries, so `SubmissionRequest` does not send them.
-- **Authentication** has two layers that must not be confused. A token in front of the
-  API fits the act: **Art. 2(3)** defines an *authentication token* for sessions and
-  delegated access between applications and the registry, and **Art. 18(1)(b)** stores
-  tokens as user credentials. Identity is the verified status of **Arts. 4 and 5**, proved
-  by qualified electronic seal or attestation, and a token proves none of it. The API
-  documents require a bearer token and give no token URL, so
-  `RegistryEndpoint::token_endpoint` and any exchange performed against it are our own
-  construction. This is the largest remaining gap.
+- **The claims of the tokens.** The JWT a service account signs is not modelled. Neither is
+  the token under which the registry, and later an authority, reads a passport at its own
+  address, which the *Self-Hosting Authentication Guide* v1.1 describes.
 - **Transfer:** no route is published, so the transfer route remains our own.
 - **Proof of registration** (Art. 9): `ProofOfRegistration` models the Art. 9(2) content
   and the Art. 9(4) ninety days, which is how long the registry keeps a proof available,

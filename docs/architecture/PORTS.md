@@ -27,7 +27,7 @@ modules over quoting the count.
 
 - `FactorProvider`: the trait that keeps licensed LCI data out of the library. It lives in
   `dpp-calc`, and the data is injected at runtime, never bundled.
-- `DppProductGroupPlugin`: the Wasm guest and host ABI trait, in `dpp-plugin-traits`.
+- `DppProductGroupPlugin`: what a product group plugin implements, in `dpp-plugin-traits`.
 
 These are real extension points but not ports between the library and its host. They are
 listed so the inventory is complete, and excluded from the machine block below.

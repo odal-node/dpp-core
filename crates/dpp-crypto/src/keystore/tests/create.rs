@@ -2,11 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::super::store::write_new;
+use super::super::store::{remove_temp, write_new};
 use super::common::temp_path;
 use crate::keystore::{KeyBackend, KeyStore, KeyStoreMissing};
-
-const PASSPHRASE: &str = "test-passphrase";
+use crate::test_support::PASSPHRASE;
 
 /// The path a refusal names: the store file with its directory resolved, as the lock
 /// settles it.
@@ -36,9 +35,9 @@ fn an_open_of_a_path_with_no_file_is_refused_and_writes_no_store() {
         path: resolved(&path),
     };
 
-    assert_eq!(missing(KeyStore::open(&path, PASSPHRASE)), expected);
+    assert_eq!(missing(KeyStore::open(&path, &PASSPHRASE)), expected);
     assert_eq!(
-        missing(KeyStore::open_and_migrate(&path, PASSPHRASE)),
+        missing(KeyStore::open_and_migrate(&path, &PASSPHRASE)),
         expected
     );
     assert!(!path.exists(), "neither door wrote a store");
@@ -50,7 +49,7 @@ fn an_open_of_a_path_with_no_file_is_refused_and_writes_no_store() {
     );
 
     // The refusal let go of the lock, so the store can be made at once.
-    KeyStore::create(&path, PASSPHRASE).expect("create after the refusals");
+    KeyStore::create(&path, &PASSPHRASE).expect("create after the refusals");
 }
 
 /// `create` writes the store before it returns, so a restart that comes before any key
@@ -58,11 +57,11 @@ fn an_open_of_a_path_with_no_file_is_refused_and_writes_no_store() {
 #[test]
 fn a_created_store_is_written_at_once_and_opens_empty() {
     let path = temp_path("create-written");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("create");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("create");
     assert!(path.exists(), "written before `create` returned");
     drop(store);
 
-    let reopened = KeyStore::open(&path, PASSPHRASE).expect("the made store opens");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("the made store opens");
     assert!(
         reopened.list().expect("list").is_empty(),
         "and holds no key"
@@ -74,12 +73,12 @@ fn a_created_store_is_written_at_once_and_opens_empty() {
 #[test]
 fn create_refuses_a_path_where_a_file_is() {
     let path = temp_path("create-existing");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("create");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("create");
     let issuer = store.generate_key("issuer").expect("generate");
     drop(store);
     let on_disk = std::fs::read(&path).expect("the store");
 
-    let Err(refused) = KeyStore::create(&path, PASSPHRASE) else {
+    let Err(refused) = KeyStore::create(&path, &PASSPHRASE) else {
         panic!("a second create replaced a store");
     };
     assert!(
@@ -91,7 +90,7 @@ fn create_refuses_a_path_where_a_file_is() {
         on_disk,
         "left as it was"
     );
-    let reopened = KeyStore::open(&path, PASSPHRASE).expect("open");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("open");
     assert_eq!(
         reopened.load_key("issuer").expect("load").fingerprint,
         issuer.fingerprint,
@@ -102,7 +101,7 @@ fn create_refuses_a_path_where_a_file_is() {
     let other = temp_path("create-other-file");
     std::fs::write(&other, b"not a store").expect("write");
     assert!(
-        KeyStore::create(&other, PASSPHRASE).is_err(),
+        KeyStore::create(&other, &PASSPHRASE).is_err(),
         "a file that is no store"
     );
     assert_eq!(std::fs::read(&other).expect("the file"), b"not a store");
@@ -148,7 +147,7 @@ fn a_symlink_to_a_missing_target_is_neither_created_nor_opened() {
     let link = dir.join("keys.json");
     std::os::unix::fs::symlink(dir.join("unmounted").join("keys.json"), &link).expect("link");
 
-    let Err(refused) = KeyStore::create(&link, PASSPHRASE) else {
+    let Err(refused) = KeyStore::create(&link, &PASSPHRASE) else {
         panic!("create replaced a symlink");
     };
     assert!(
@@ -163,8 +162,29 @@ fn a_symlink_to_a_missing_target_is_neither_created_nor_opened() {
         "the link is still a link"
     );
     assert_eq!(
-        missing(KeyStore::open(&link, PASSPHRASE)).path,
+        missing(KeyStore::open(&link, &PASSPHRASE)).path,
         resolved(&link)
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A temporary file is a copy of the store, so one that stays is named in the log.
+/// One that is gone already is what was wanted.
+#[test]
+#[tracing_test::traced_test]
+fn a_temporary_copy_that_cannot_be_removed_is_named_in_the_log() {
+    let dir = crate::test_support::temp_dir("remove-temp");
+    std::fs::create_dir_all(&dir).expect("make the directory");
+    remove_temp(&dir.join("gone"));
+    assert!(!logs_contain("could not remove"));
+
+    // A directory is not removed as a file is.
+    let stays = dir.join(".keys.json.tmp.1");
+    std::fs::create_dir(&stays).expect("a directory in its place");
+    remove_temp(&stays);
+    assert!(logs_contain(
+        "could not remove a temporary copy of the key store"
+    ));
+    assert!(logs_contain(".keys.json.tmp.1"));
     let _ = std::fs::remove_dir_all(&dir);
 }

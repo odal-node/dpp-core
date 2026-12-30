@@ -310,3 +310,28 @@ fn the_conformance_level_round_trips_including_absent() {
         "an unrecorded level must be absent from the JSON, not null: {json}"
     );
 }
+
+/// The levels that carry the validation data are the ones that outlive the certificate, and
+/// an adapter that offers one of them can make such a seal.
+#[test]
+fn only_the_long_term_levels_outlive_the_certificate() {
+    use SealConformanceLevel::{BaselineB, BaselineLt, BaselineLta, BaselineT};
+
+    let outlives = |levels: &[SealConformanceLevel]| {
+        SealCapabilities {
+            supported_formats: vec![SealFormat::Jades],
+            supported_modes: vec![SealMode::ProviderSeal],
+            supported_levels: levels.to_vec(),
+            supported_envelopes: vec![SealEnvelope::Detached],
+        }
+        .can_outlive_certificate_expiry()
+    };
+    assert!(!BaselineB.survives_certificate_expiry());
+    assert!(!BaselineT.survives_certificate_expiry());
+    assert!(BaselineLt.survives_certificate_expiry());
+    assert!(BaselineLta.survives_certificate_expiry());
+
+    assert!(!outlives(&[]));
+    assert!(!outlives(&[BaselineB, BaselineT]));
+    assert!(outlives(&[BaselineB, BaselineLt]));
+}

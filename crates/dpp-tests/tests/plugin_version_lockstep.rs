@@ -5,7 +5,7 @@
 //! The Wasm plugins are excluded from the workspace, so `cargo` never moves their
 //! version when the workspace's moves. For nine releases nothing did: it sat at
 //! 0.2.0 from core 0.11.0 to 0.20.0 while the artifacts changed underneath it,
-//! and nothing could notice, because a host negotiates on `AbiVersion` and
+//! and nothing could notice, because a host decides on the contract version and
 //! `SchemaVersionRange` and never reads the number. It is an *identity*: whatever
 //! caches, pins or reports a plugin by version was describing nine releases' worth
 //! of different artifacts with one string.
@@ -134,7 +134,7 @@ fn failures(
 }
 
 fn real_plugins() -> Vec<(String, String, String)> {
-    let dir = workspace_root().join("plugins");
+    let dir = workspace_root().join("plugins/product-groups");
     let mut plugins: Vec<_> = fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
         .flatten()

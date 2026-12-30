@@ -95,6 +95,21 @@ fn an_http_base_url_is_resolved_over_https() {
     );
 }
 
+/// The DID is published, so what stands before the host is no part of it: not a scheme in
+/// capitals, and not the password a base URL was configured with.
+#[test]
+fn only_the_host_of_a_base_url_reaches_the_did() {
+    for base in [
+        "https://example.com:8443",
+        "HTTPS://example.com:8443/",
+        "https://admin:secret@example.com:8443/path",
+        "https://a@b@example.com:8443?next=https://other.example",
+        "example.com:8443?next=https://other.example",
+    ] {
+        assert_eq!(did_for(base), "did:web:example.com%3A8443", "{base}");
+    }
+}
+
 /// What `did_for` makes of a base URL that is an IP address is not a DID the method
 /// allows, and the function says so rather than building a URL for it.
 #[test]
@@ -142,6 +157,27 @@ fn what_the_method_allows_is_accepted() {
     ] {
         assert_eq!(did_web_document_url(did).as_deref(), Ok(url), "{did}");
     }
+}
+
+#[test]
+fn host_length_accepts_253_octets_and_rejects_254() {
+    let host = format!(
+        "{}.{}.{}.{}",
+        "a".repeat(63),
+        "b".repeat(63),
+        "c".repeat(63),
+        "d".repeat(61)
+    );
+    assert_eq!(host.len(), 253);
+
+    assert_eq!(
+        did_web_document_url(&format!("did:web:{host}")),
+        Ok(format!("https://{host}/.well-known/did.json"))
+    );
+    assert_eq!(
+        refused(&format!("did:web:{host}e")),
+        DidWebUrlError::InvalidHost
+    );
 }
 
 fn refused(did: &str) -> DidWebUrlError {

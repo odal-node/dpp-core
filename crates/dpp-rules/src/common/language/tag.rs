@@ -1,6 +1,6 @@
 //! The localised language tag: a language, a hyphen and a country, in canonical case.
 //
-// LAYOUT-DEVIATION: rule 15 counts users among a bucket's siblings inside one crate; this check's user is `dpp-domain`, and the sharing is across crates, like `identifier`'s.
+// LAYOUT-DEVIATION(rule 15): the rule counts users inside one crate, and this check's user is `dpp-domain`, as with `identifier`.
 
 use alloc::string::String;
 
@@ -45,16 +45,13 @@ pub enum LanguageTagRejection {
 ///
 /// [`LanguageTagRejection`], naming the part that fails.
 pub fn canonical_language_tag(tag: &str) -> Result<String, LanguageTagRejection> {
-    let bytes = tag.as_bytes();
-    let well_formed = bytes.len() == 5
-        && bytes[2] == b'-'
-        && [0, 1, 3, 4].iter().all(|&i| bytes[i].is_ascii_alphabetic());
-    if !well_formed {
-        return Err(LanguageTagRejection::Shape);
-    }
-    // Every byte is ASCII, so each slice is on a character boundary.
-    let language = tag[..2].to_ascii_lowercase();
-    let country = tag[3..].to_ascii_uppercase();
+    let two_letters = |part: &str| part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic());
+    let (language, country) = tag
+        .split_once('-')
+        .filter(|(language, country)| two_letters(language) && two_letters(country))
+        .ok_or(LanguageTagRejection::Shape)?;
+    let language = language.to_ascii_lowercase();
+    let country = country.to_ascii_uppercase();
     if !language_code_valid(&language) {
         return Err(LanguageTagRejection::Language);
     }

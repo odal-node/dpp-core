@@ -7,12 +7,17 @@ use serde::{Deserialize, Serialize};
 /// ✅ COMPLIANCE-PIN: ESPR (EU) 2024/1781 **Annex III point (l)** — *"the
 /// reference of the digital product passport service provider hosting the
 /// back-up copy of the digital product passport."*
+/// Commission Implementing Regulation (EU) 2026/1778 **Art. 8(9)(c)** makes it
+/// registration data the Commission stores: *"where relevant, reference to the
+/// digital product passport service provider"*.
 ///
 /// # Why this exists beside the back-up URL rather than inside it
 ///
 /// A URL is a location; this is a party, and the two are not recoverable from
 /// each other. Two providers can serve from one domain, one provider can serve
-/// from many, and a provider can be engaged with no link published at all.
+/// from many, and a provider can be engaged with no link published at all. IR
+/// 2026/1778 lists them apart: Art. 8(7)(e) confirms the link, Art. 8(9)(c) stores
+/// the reference.
 ///
 /// **Art. 10(4) is what makes the pair inseparable:** *"The economic operator,
 /// when placing the product on the market, shall make available a back-up copy

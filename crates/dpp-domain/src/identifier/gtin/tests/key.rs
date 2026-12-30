@@ -109,4 +109,12 @@ fn prepend_zero_to_valid_ean13_gives_valid_gtin14() {
     assert!(Gtin::parse("01234567890128").is_ok());
 }
 
+#[test]
+fn a_gtin_equals_its_canonical_text_and_no_other() {
+    let gtin = Gtin::parse("3801234567898").unwrap();
+    assert!(gtin == *"03801234567898");
+    assert!(gtin != *"3801234567898");
+    assert!(gtin != *"09506000134352");
+}
+
 // ── GLN ──────────────────────────────────────────────────────────────────

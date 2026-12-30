@@ -178,6 +178,28 @@ fn validate_runtime_registered_schema() {
     assert!(reg.validate("plastics", &v1, &invalid).is_err());
 }
 
+/// A compiled schema is kept, so replacing or removing the schema has to drop it.
+#[test]
+fn a_replaced_or_removed_schema_is_not_validated_against_any_more() {
+    let schema = |required: &str| {
+        serde_json::json!({ "type": "object", "required": [required] }).to_string()
+    };
+    let mut reg = VersionedSchemaRegistry::new();
+    let v: Version = "9.0.0".parse().unwrap();
+    let instance = serde_json::json!({ "before": 1 });
+
+    reg.register("battery", "9.0.0", schema("before")).unwrap();
+    assert!(reg.validate("battery", &v, &instance).is_ok());
+
+    reg.register_or_replace("battery", "9.0.0", schema("after"))
+        .unwrap();
+    assert!(reg.validate("battery", &v, &instance).is_err());
+
+    assert!(reg.unregister("battery", &v));
+    reg.register("battery", "9.0.0", schema("before")).unwrap();
+    assert!(reg.validate("battery", &v, &instance).is_ok());
+}
+
 #[test]
 fn carbon_footprint_class_bound_matches_the_schema() {
     // Drift guard: the newtype's length bound and the schema's `maxLength` are

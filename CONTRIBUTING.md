@@ -23,8 +23,8 @@ Documentation follows §10. The code of conduct is in
 | cargo-audit | latest | `cargo install cargo-audit` |
 | cargo-deny | latest | `cargo install cargo-deny` |
 
-The Wasm targets (`wasm32-wasip1` for plugins, `wasm32-unknown-unknown` for the
-wasm-safe crates) are only needed to build plugins or run `just wasm-build`.
+The `wasm32-unknown-unknown` target is only needed to build plugins or run
+`just wasm-build`.
 
 No Docker, database or external service is needed.
 
@@ -43,12 +43,15 @@ just check
 |---|---|
 | `just install-hooks` | Install the pre-commit hook that enforces Rule 5: no commit without a green `just check` |
 | `just check` | The local gate: format, clippy, plugin format and clippy, tests, doctests (each crate's README is compiled), plugin tests, plugin gate self-test, docs, lockfile check, `cargo audit` and `cargo deny`, the advisory register, and the repository guards in `scripts/` with their self-tests. It records the tree id so the pre-commit hook can verify it |
-| `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds (`build-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
+| `just ci` | `just check` plus the Wasm cross-compiles (`wasm-build`), the plugin builds and runs (`run-plugins`) and the test-count check (`test-count`). Run it before pushing. Hosted CI also runs jobs no recipe runs, such as the oracle suites |
 | `just test` | `cargo nextest run --workspace --all-features` (no doctests) |
 | `just test-doc` | Doctests, including the crate READMEs |
-| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
+| `just lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings`, then the published crates alone against `SHIPPED_LINTS` (in the `justfile`) |
 | `just fmt` | `cargo fmt --all` |
-| `just build-plugins` | Build every Wasm product group plugin for `wasm32-wasip1` |
+| `just build-plugins` | Build every product group plugin as a WebAssembly component |
+| `just run-plugins` | Build every plugin, then run each compiled component as a host does, with nothing granted |
+| `just try-plugin <plugin> <data>` | Run one compiled plugin on the data of one product and show what it answers |
+| `just demo [group]` | Take one passport of every product group, or of the one named, from its data to a signed public view, and show each step |
 | `just wasm-build` | Cross-compile the crates that must stay wasm-safe |
 | `just schema-changes` | Regenerate `docs/architecture/SCHEMA-CHANGES.md` from the schemas |
 
@@ -70,17 +73,20 @@ dpp-core/
       schemas/          versioned JSON Schemas, embedded with include_str!
     dpp-rules/          no_std, zero-dependency cross-field regulatory rules
     dpp-crypto/         Ed25519/ECDSA, AES-GCM, JWS, COSE, JAdES, SD-JWT, encrypted keystore
-    dpp-vc/             W3C VCs, did:web, status lists, LocalIdentityService, JSON-LD
+    dpp-vc/             W3C VCs, did:web, did:key, did:webvh, status lists, LocalIdentityService, JSON-LD
     dpp-digital-link/   GS1 Digital Link parser, link-type negotiation
     dpp-aas/            Asset Administration Shell shells and submodels
     dpp-calc/           EU-methodology calculators (CO2e, repairability)
-    dpp-plugin-traits/  Wasm plugin ABI
-    dpp-plugin-sdk/     guest-side SDK: export_plugin! macro and Validator
+    dpp-plugin-traits/  contract between a plugin and its host
+    dpp-plugin-sdk/     SDK for plugin authors: export_plugin! macro and Validator
     dpp-registry/       EU registry types (wasm32-safe)
     dpp-vocab/          external vocabulary register, one file per authority
     dpp-tests/          cross-crate integration tests and structural checks (not published)
   benches/              Criterion benchmarks
-  plugins/              11 product group plugins (wasm32-wasip1, outside the workspace)
+  plugins/              Wasm plugins, outside the workspace
+    product-groups/     11 product group plugins (Wasm components)
+    conformance/        runs the compiled plugins as a host does (a workspace of its own)
+    examples/           example plugins to copy
   docs/                 architecture, regulatory and governance documents
 ```
 
@@ -141,7 +147,8 @@ crate's `src/` root.
 Tests in `crates/dpp-tests/tests/` enforce most of these rules, so `just check` reports
 a violation before a reviewer does. Each test carries a baseline of files that already
 violate it. **Do not add a file to a baseline to make the check pass.** Fix the file, or
-mark it with a `// LAYOUT-DEVIATION: <reason>` comment that states why.
+mark it with a `// LAYOUT-DEVIATION(rule N): <reason>` comment that states which rule it breaks
+and why.
 
 ### No I/O in library code
 
@@ -175,9 +182,12 @@ output.
 
 ### Lints and formatting
 
-Code passes `cargo clippy --workspace --all-targets --all-features -- -D warnings` and
-`cargo fmt --all --check`. Library code prints nothing: the workspace lints refuse
-`println!`, `eprintln!` and `dbg!` outside tests and examples.
+Code passes `just lint` and `cargo fmt --all --check`. Library code prints nothing: the
+workspace lints refuse `println!`, `eprintln!` and `dbg!` outside tests and examples.
+
+Published crates and plugins are held to more, in `SHIPPED_LINTS` in the `justfile`: no
+`unsafe`, no `todo!`, no error dropped with `let _ =`, no text cut at a byte position. An
+exception is an `#[allow(..., reason = "...")]` at the place itself. Tests are not held to these.
 
 ## 5. Tests
 
@@ -275,7 +285,7 @@ to the change that made it true.
 ## 9. Security practices
 
 - **No hard-coded secrets**, including in tests. Use temporary files with random names.
-- **No `unsafe` code** without a recorded architecture decision.
+- **No `unsafe` code** without a recorded architecture decision. `just lint` refuses it.
 - **No `unwrap()` or `expect()` on library code paths.** Tests and examples may use them.
 - **`cargo audit` passes** in CI.
 

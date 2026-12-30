@@ -8,7 +8,8 @@ depend on network access or on a URL staying up.
 
 ## What is pinned
 
-Common to all three: source `https://github.com/admin-shell-io/aas-specs`, path
+Common to all three: source
+`https://github.com/admin-shell-io/aas-specs-metamodel`, named `aas-specs` when they were retrieved, path
 `schemas/json/aas.json`, JSON Schema dialect draft 2019-09, licence CC BY 4.0
 (per the upstream repository's licence metadata).
 
@@ -79,28 +80,32 @@ A separate CI workflow (`.github/workflows/aas-oracle.yml`) runs every committed
 Environment through two external AAS implementations, because the blind spot
 below means no schema can do this job.
 
-| | `aas-core3.0` | `aas-test-engines` |
+| | `aas-core3.0` and `aas-core3.1` | `aas-test-engines` |
 |---|---|---|
-| **From** | aas-core-works (Python) | IDTA's `admin-shell-io` organisation, "official test tooling for the Asset Administration Shell" (Python) |
-| **Pinned at** | `1.1.4` | `1.0.3` |
-| **Metamodel it implements** | AAS **3.0** | AAS **3.0** (metamodel 3.0.1); its `supported_versions()` lists no other |
+| **From** | aas-core-works, the Eclipse AAS Core Works project, at [`eclipse-aascw`](https://github.com/eclipse-aascw) on GitHub (Python) | IDTA's `admin-shell-io` organisation, "official test tooling for the Asset Administration Shell" (Python) |
+| **Pinned at** | `1.1.4` and `1.0.0` | `1.0.3` |
+| **Metamodel it implements** | AAS **3.0** and AAS **3.1** | AAS **3.0** (metamodel 3.0.1); its `supported_versions()` lists no other |
 | **Checks** | deserialisation, the specification's own constraint verification, and round-trip | the meta-model check (members, types, enums), then the constraints it implements |
 | **Script** | `.github/scripts/aas_loader_oracle.py` | `.github/scripts/aas_test_engines_oracle.py` |
 
-Both pins, and everything they install, are hash-locked in
+The pins, and everything they install, are hash-locked in
 `.github/oracle/aas/requirements.txt`, generated from `requirements.in`.
 
-**They cover metamodel 3.0 only.** We validate documents against the 3.0/3.1/3.2
-schemas but load them through 3.0 implementations, so the loader-level check,
-the one that catches members no schema sees, is 3.0-scoped. Do not round that
-claim up. The test tooling's own file check ignores its version argument, and
-aas-core-works publishes Python packages for 3.0 (`aas-core3.0`) and 3.1
-(`aas-core3.1`) and none for 3.2 on PyPI, so a 3.2 constraint check becomes
-possible if and when an implementation of it exists. `aas_test_engines_oracle.py` fails the day the tool
-lists a second version, so the claim cannot move without a decision.
+**Both cover metamodel 3.0, and one of them 3.1.** We validate documents against the
+3.0/3.1/3.2 schemas but load them through these, so the loader-level check, the one
+that catches members no schema sees, has two judges for 3.0, one for 3.1 and none for
+3.2. Do not round the claim up: it needs two. The test tooling's own file check ignores
+its version argument, and aas-core-works publishes 3.2 only as a release candidate
+(`aas-core3.2` 1.0.0rc3, 29 November 2026). `aas_test_engines_oracle.py` fails the day
+the tool lists a second version, so the claim cannot move without a decision.
+
+**`aas-core3.0` is no longer maintained, and is kept.** Its repository is archived, read on
+27 December 2026, and 1.1.4 is its last release. For the revision the claim is about it is
+the only judge of `AASd-021` and `AASd-077`. `aas-core3.1` is the member of the family that
+its project maintains.
 
 **The two cover each other's gaps.** The test tooling's source marks `AASd-021`
-and `AASd-077` as not implemented; `aas-core3.0` verifies both. Neither says
+and `AASd-077` as not implemented; the aas-core packages verify both. None says
 anything about the constraints 3.2 adds (`AASd-137`, `AASd-138`), or about the
 `Batch` value 3.2 adds to `AssetKind`.
 
@@ -114,8 +119,8 @@ unloadable. An oracle has to be strict to be an oracle, which is also why
 "opens in a GUI tool" is not evidence.
 
 Public wording: "passes `aas-core3.0` 1.1.4 and IDTA's `aas-test-engines` 1.0.3
-for metamodel 3.0". Never "IDTA-conformant" or "IDTA-certified": nobody certifies
-an AAS file, and neither tool says anything about submodel-template conformance.
+for metamodel 3.0", and for 3.1 "loads in `aas-core3.1` 1.0.0". Never "IDTA-conformant"
+or "IDTA-certified": nobody certifies an AAS file, and neither tool says anything about submodel-template conformance.
 
 ### The blind spot, named because it caught us
 
@@ -126,7 +131,7 @@ composes and the shell does not) for several releases, and no schema gate could
 ever have reported it. What rejects such a document is a strict AAS loader, not a
 validator.
 
-`the_shell_carries_no_member_outside_the_metamodel` is the separate gate for
+`no_element_carries_a_member_outside_the_metamodel` is the separate gate for
 that class of defect. It checks emitted members against the class's own member
 set, derived from these files by following the `allOf`/`$ref` inheritance chain.
 Upgrading revisions would not have helped: 3.0, 3.1 and 3.2 all accept the extra
@@ -136,7 +141,7 @@ member equally.
 
 Re-download from the tag, record the new tag, commit date, retrieval date, size
 and hash above, and state why the revision moved. Update the per-revision
-UTF-16 pattern count in `VENDORED_SCHEMAS` (`tests/all_product_groups_aas.rs`): the
+UTF-16 pattern count in `VENDORED_SCHEMAS` (`tests/all_product_groups_aas/main.rs`): the
 suite asserts each count exactly, so a changed schema fails loudly rather than
 dropping more constraints than intended.
 

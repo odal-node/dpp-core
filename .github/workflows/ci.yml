@@ -50,13 +50,14 @@ jobs:
   fmt:
     name: Format check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
           components: rustfmt
       - name: cargo fmt --check
         run: cargo fmt --all --check
@@ -64,30 +65,35 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: cargo clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: just
+      - name: just lint
+        run: just lint
 
   features:
     name: Every feature combination builds
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -108,13 +114,14 @@ jobs:
   test:
     name: Tests (unit + integration)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -138,13 +145,14 @@ jobs:
   doc:
     name: Docs (rustdoc + doctests)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -167,39 +175,55 @@ jobs:
       # `ReadmeDoctests` item, so this compiles those too.
       - name: cargo test --doc
         run: cargo test --doc --workspace --all-features
+      # Clippy compiles the examples and nothing ran them, so two ended in an error for
+      # whoever tried them first. Mirrors `just examples`.
+      - name: Run every example
+        run: |
+          set -euo pipefail
+          ran=0
+          for example in crates/*/examples/*.rs; do
+            crate="$(basename "$(dirname "$(dirname "$example")")")"
+            cargo run --quiet --all-features -p "$crate" \
+              --example "$(basename "$example" .rs)" > /dev/null
+            ran=$((ran + 1))
+          done
+          test "$ran" -gt 0
 
   package:
     name: Crates package and verify
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: just
       # Nothing else runs `cargo package`, so a crate that cannot be packaged
       # would surface only inside a release, after earlier crates were published.
-      # This runs the recipe the pre-release hook runs, on every pull request.
+      # This runs what the pre-release hook runs, on every pull request.
       - name: Package every publishable crate
-        run: just package-check
+        run: bash scripts/package-check.sh
+      # A release that is tried again has the version number of the first try, and that
+      # is where the check would have read the crates of the run before.
+      - name: Packaging check self-test
+        run: bash scripts/package-check.test.sh
 
   audit:
     name: Security audit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -211,23 +235,25 @@ jobs:
       # it still pinned the workspace crates at 0.10.0.
       - name: Lockfiles match their manifests
         run: |
-          for ws in . plugins fuzz; do
+          for ws in . plugins fuzz plugins/conformance; do
             (cd "$ws" && cargo metadata --locked --format-version 1 > /dev/null) || {
               echo "::error::$ws/Cargo.lock does not match $ws/Cargo.toml. Run 'just lock-regen' and commit the lockfile."
               exit 1
             }
           done
-      # All three lockfiles, matching `just audit`. `plugins/` and `fuzz/` are their own
-      # workspaces, so a scan of the root reads neither of them; they had only the
-      # `--locked` check above, which proves a lockfile matches its manifest and says
-      # nothing about advisories. Every workspace is scanned before the step fails, so one
-      # run names every finding.
+      # All four lockfiles, matching `just audit`. `plugins/`, `fuzz/` and
+      # `plugins/conformance/` are their own workspaces, so a scan of the root reads none
+      # of them; the first two had only the `--locked` check above, which proves a
+      # lockfile matches its manifest and says nothing about advisories. Every workspace is
+      # scanned before the step fails, so one run names every finding.
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit
       - name: cargo audit
         run: |
           rc=0
-          for ws in . plugins fuzz; do
+          for ws in . plugins fuzz plugins/conformance; do
             echo "::group::$ws"
             cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
             echo "::endgroup::"
@@ -252,7 +278,7 @@ jobs:
       - name: cargo deny
         run: |
           rc=0
-          for ws in . plugins fuzz; do
+          for ws in . plugins fuzz plugins/conformance; do
             echo "::group::$ws"
             cargo deny --manifest-path "$ws/Cargo.toml" check bans licenses sources || rc=1
             echo "::endgroup::"
@@ -262,13 +288,14 @@ jobs:
   plugins:
     name: Product group plugin tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -297,6 +324,7 @@ jobs:
   release-checks:
     name: Release checks refuse what they should
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,6 +343,7 @@ jobs:
   guards:
     name: Repository guards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Full history with its tags: the schema freeze compares the working tree
       # with the newest release tag.
@@ -332,14 +361,26 @@ jobs:
         run: |
           bash scripts/fuzz-targets-check.sh
           bash scripts/fuzz-targets-check.test.sh
+      - name: Every CI tool is pinned and every job has a time limit
+        run: |
+          bash scripts/ci-pins-check.sh
+          bash scripts/ci-pins-check.test.sh
       - name: Every guard script runs in CI
         run: |
           bash scripts/ci-guard-check.sh
           bash scripts/ci-guard-check.test.sh
+      # The check itself runs in each `*-oracle.yml`, on what the judge there wrote.
+      - name: The oracles' verdicts are held to their corpus
+        run: bash scripts/oracle-verdicts.test.sh
+      - name: No key, token or passphrase is written into a file
+        run: |
+          bash scripts/no-written-secrets.sh
+          bash scripts/no-written-secrets.test.sh
 
   check-tree:
     name: Pre-commit hook self-test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

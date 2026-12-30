@@ -187,6 +187,12 @@
               }
             ]
           }
+        },
+        {
+          "modelType": "Property",
+          "idShort": "country",
+          "valueType": "xs:string",
+          "value": "DE"
         }
       ]
     },
@@ -399,6 +405,42 @@
           "idShort": "durabilityScore",
           "valueType": "xs:double",
           "value": "7"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "countryOfRawMaterialOrigin",
+          "valueType": "xs:string",
+          "value": "IN"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "endOfLifeInstructions",
+          "valueType": "xs:string",
+          "value": "Return to store"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "expectedWashCycles",
+          "valueType": "xs:integer",
+          "value": "50"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "priorUseCycles",
+          "valueType": "xs:integer",
+          "value": "0"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "productWeightGrams",
+          "valueType": "xs:double",
+          "value": "250"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "recyclabilityClass",
+          "valueType": "xs:string",
+          "value": "mono-material"
         }
       ]
     }

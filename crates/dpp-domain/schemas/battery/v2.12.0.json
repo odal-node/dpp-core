@@ -124,7 +124,8 @@
         "null"
       ],
       "maxLength": 8,
-      "description": "Carbon footprint performance class label per Art. 7(2), verbatim from the delegated act that established the scale. Not enumerated here: Art. 7(2) defines no labels and requires the Commission to review the number of classes and their thresholds every three years. Meaningless without carbonFootprintClassRulesetId and carbonFootprintClassRulesetVersion.",
+      "pattern": "\\S",
+      "description": "Carbon footprint performance class label per Art. 7(2), verbatim from the delegated act that established the scale, and never blank. Not enumerated here: Art. 7(2) defines no labels and requires the Commission to review the number of classes and their thresholds every three years. Meaningless without carbonFootprintClassRulesetId and carbonFootprintClassRulesetVersion.",
       "x-disclosure": "public"
     },
     "carbonFootprintClassRulesetId": {

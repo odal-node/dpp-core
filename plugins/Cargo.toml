@@ -1,21 +1,25 @@
-# Shared workspace for the 11 product-group plugins. Deliberately separate from the
-# parent dpp-core workspace (excluded there via `exclude = ["plugins/*"]`)
-# because these compile to a different target (`wasm32-wasip1`) via
+# Shared workspace for the 11 product-group plugins and the examples. Deliberately
+# separate from the parent dpp-core workspace (excluded there via `exclude = ["plugins"]`)
+# because these compile to WebAssembly components via
 # `just build-plugins` / `just build-plugin <name>`.
+#
+# `conformance/` is in this directory and is no member. It runs the compiled
+# plugins, and the WebAssembly runtime it needs is nothing a plugin may depend on.
 [workspace]
 resolver = "2"
 members = [
-    "product-group-aluminium",
-    "product-group-battery",
-    "product-group-construction",
-    "product-group-detergent",
-    "product-group-electronics",
-    "product-group-furniture",
-    "product-group-mattress",
-    "product-group-steel",
-    "product-group-textile",
-    "product-group-toy",
-    "product-group-tyre",
+    "product-groups/product-group-aluminium",
+    "product-groups/product-group-battery",
+    "product-groups/product-group-construction",
+    "product-groups/product-group-detergent",
+    "product-groups/product-group-electronics",
+    "product-groups/product-group-furniture",
+    "product-groups/product-group-mattress",
+    "product-groups/product-group-steel",
+    "product-groups/product-group-textile",
+    "product-groups/product-group-toy",
+    "product-groups/product-group-tyre",
+    "examples/example-furniture",
 ]
 
 [workspace.package]
@@ -25,19 +29,22 @@ members = [
 # `cargo release` moves this line and runs `just relock` (see
 # `crates/dpp-tests/Cargo.toml`). A bump made by hand moves the line and runs it.
 #
-# 🚨 This is **artifact identity, not compatibility**. A host negotiates on
-# `AbiVersion` and `SchemaVersionRange` from `describe()`, and neither reads this
-# number — so a stale value breaks nothing at dispatch and is invisible to every
-# gate. It sat at 0.2.0 from core 0.11.0 to 0.20.0 for exactly that reason, while
-# the artifacts changed underneath it.
+# 🚨 This is **artifact identity, not compatibility**. A host decides on
+# the contract version and `SchemaVersionRange`, and neither reads this number — so
+# a stale value breaks nothing at dispatch and is invisible to every gate. It
+# sat at 0.2.0 from core 0.11.0 to 0.20.0 for exactly that reason, while the
+# artifacts changed underneath it.
 #
 # Lockstep rather than "bump it when a plugin changes", because a plugin changes
 # whenever `dpp-plugin-sdk`, `dpp-plugin-traits` or `dpp-rules` does, and none of
 # those is under this directory: over the eleven releases from 0.11.0 to 0.21.0
 # `plugins/` changed in four and that closure in seven.
-version = "0.25.0"
+version = "0.26.0"
 edition = "2024"
 license = "Apache-2.0"
+# Who these plugins say made them: each passes the three to its identity.
+authors = ["Odal Node <dev@odal-node.io>"]
+homepage = "https://github.com/odal-node/dpp-core"
 # Never published: they are built to Wasm and loaded by a host. Said here so that
 # `cargo deny`, which tells a private crate from a published one by this field,
 # applies its path-dependency rule to them as the private crates they are.

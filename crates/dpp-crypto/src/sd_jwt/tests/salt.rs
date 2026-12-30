@@ -198,7 +198,7 @@ fn salts_are_all_new(
 /// and handed to the check that has to catch it.
 #[test]
 fn the_salt_detector_rejects_a_repeat() {
-    let repeated = "AAAAAAAAAAAAAAAAAAAAAA".to_owned();
+    let repeated = uuid::Uuid::now_v7().to_string();
     let mut seen = std::collections::HashSet::new();
 
     let first = [Disclosure::with_salt(repeated.clone(), "a", json!(1)).unwrap()];
@@ -218,7 +218,6 @@ fn the_salt_detector_rejects_a_repeat() {
 
     // And a fresh one still passes, so the check is not simply always false
     // after its first call.
-    let third =
-        [Disclosure::with_salt("BBBBBBBBBBBBBBBBBBBBBB".to_owned(), "c", json!(3)).unwrap()];
+    let third = [Disclosure::with_salt(uuid::Uuid::now_v7().to_string(), "c", json!(3)).unwrap()];
     assert!(salts_are_all_new(&third, &mut seen));
 }

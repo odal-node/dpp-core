@@ -2,7 +2,7 @@
 //!
 //! When a resolver receives a Digital Link request, the client can specify
 //! which representation it wants via:
-//! - Query parameter: `?linkType=gs1:epil` (product information page)
+//! - Query parameter: `?linkType=gs1:pip` (product information page)
 //! - HTTP Accept header: `application/json`, `application/ld+json`, etc.
 //!
 //! The ESPR mandates that DPP data is resolvable through GS1 Digital Link.

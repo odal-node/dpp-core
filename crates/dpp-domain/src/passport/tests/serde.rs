@@ -31,7 +31,7 @@ fn product_group_data_mismatch_fails_validation() {
         crate::test_support::sample_battery_data(),
     )));
     let err = p.validate().unwrap_err().to_string();
-    assert!(err.contains("product_group must match"), "got: {err}");
+    assert!(err.contains("productGroup must match"), "got: {err}");
 }
 
 /// A passport with no commodity code validates: the regulation asks for one only where relevant.

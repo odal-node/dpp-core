@@ -1,6 +1,6 @@
 //! Errors of the JWS module.
 
-// LAYOUT-DEVIATION: Rule 14 requires all JWS error types to live in error.rs;
+// LAYOUT-DEVIATION(rule 1): rule 14 requires all JWS error types to live in error.rs;
 // splitting SignatureLengthError would violate that rule.
 
 use super::algorithm::KeyAlgorithm;

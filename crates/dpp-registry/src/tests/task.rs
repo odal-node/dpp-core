@@ -94,6 +94,34 @@ fn a_page_of_rows_is_read() {
     assert_eq!(row.succeeded(), None);
 }
 
+/// A result beside a status that is not final is not a result yet.
+#[test]
+fn a_running_task_has_no_result_whatever_its_outcome_says() {
+    let running = finished("PENDING", "SUCCEEDED", "VERIFIED");
+    assert!(!running.status.is_terminal());
+    assert_eq!(running.succeeded(), None);
+}
+
+/// A task that failed did not register anything, whatever its result says, and one that
+/// succeeded was not refused.
+#[test]
+fn a_reply_that_contradicts_itself_has_no_result() {
+    for (status, result) in [
+        ("ERROR", "SUCCEEDED"),
+        ("ERROR", "SUCCESS"),
+        ("FAILURE", "SUCCEEDED"),
+        ("SUCCESS", "FAILED"),
+    ] {
+        let task = finished(status, result, "VERIFIED");
+        assert!(task.status.is_terminal());
+        assert_eq!(task.succeeded(), None, "{status} with {result}");
+    }
+    assert_eq!(
+        finished("ERROR", "FAILED", "TECHNICAL_ERROR").succeeded(),
+        Some(false)
+    );
+}
+
 /// A finished row without an outcome says nothing about the result.
 #[test]
 fn a_finished_row_without_its_outcome_is_not_read_as_failed() {
@@ -188,6 +216,33 @@ fn a_refused_item_says_why() {
             .unique_registration_identifier,
         None
     );
+}
+
+/// The item example of the API Integration Guide v1.1, chapter 4.3. It has the name the
+/// dashboard API gave the granularity before 2.0.0.
+#[test]
+fn the_granularity_is_read_under_its_older_name_too() {
+    let item: RegistryTaskItem = serde_json::from_value(serde_json::json!({
+        "taskId": "task_01J1REG001",
+        "taskItemIndex": 1,
+        "taskType": "DPP_REGISTRATION",
+        "outcomeMessage": { "code": "ITEM_NON_COMPLIANT", "message": "UPI not resolvable" },
+        "outcomeDetails": [{ "code": "UPI_NOT_RESOLVABLE" }],
+        "specificTaskItemData": {
+            "uniqueProductIdentifier": "https://example.com/dpp/battery/0002",
+            "productGroup": "BATTERIES",
+            "productSubGroup": "EVB",
+            "submissionRequestId": "reg_01J1REG001",
+            "granularityLevel": "item",
+        },
+    }))
+    .unwrap();
+
+    let data = item.specific_task_item_data.unwrap();
+    assert_eq!(data.granularity.as_deref(), Some("item"));
+    let written = serde_json::to_value(&data).unwrap();
+    assert_eq!(written["granularity"], "item");
+    assert!(written.get("granularityLevel").is_none());
 }
 
 #[test]

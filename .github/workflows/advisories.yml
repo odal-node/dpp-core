@@ -31,13 +31,14 @@ jobs:
   advisories:
     name: RUSTSEC advisories against the committed lockfile
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - name: Install cargo-deny
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
@@ -47,14 +48,14 @@ jobs:
       # run rather than here — a nightly failure should mean something new is
       # known about the world, not that yesterday's policy still holds.
       #
-      # All three lockfiles: the root, `plugins/` and `fuzz/`. The last two are their own
-      # workspaces, so a scan run from the root reads neither, and an advisory against a
-      # crate only they use would reach nobody. Every one is scanned before the step fails,
-      # so one run names every finding.
+      # All four lockfiles: the root, `plugins/`, `fuzz/` and `plugins/conformance/`. The last
+      # three are their own workspaces, so a scan run from the root reads none, and an
+      # advisory against a crate only they use would reach nobody. Every one is scanned
+      # before the step fails, so one run names every finding.
       - name: cargo deny check advisories
         run: |
           rc=0
-          for ws in . plugins fuzz; do
+          for ws in . plugins fuzz plugins/conformance; do
             echo "::group::$ws"
             cargo deny --manifest-path "$ws/Cargo.toml" check advisories || rc=1
             echo "::endgroup::"
@@ -66,11 +67,13 @@ jobs:
       # away. `--deny yanked` catches the other thing that changes without a
       # commit: a crate withdrawn from the registry after we pinned it.
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit
       - name: cargo audit
         run: |
           rc=0
-          for ws in . plugins fuzz; do
+          for ws in . plugins fuzz plugins/conformance; do
             echo "::group::$ws"
             cargo audit -f "$ws/Cargo.lock" --deny yanked || rc=1
             echo "::endgroup::"

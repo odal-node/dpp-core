@@ -49,6 +49,23 @@ impl Drop for Run {
     }
 }
 
+/// The input is kept, and a verdict an earlier run left at the other path is not.
+#[test]
+fn an_output_that_is_also_read_is_kept_and_every_other_one_is_cleared() {
+    let run = Run::new("alias");
+    let input = run.write("in.json", fixture!("credential-minimal.json"));
+    let key = run.write("key.json", P256);
+    let stale = run.write("out.json", r#"{"result":"success"}"#);
+    let mut args = run.args("issue", "credential_jose", &input, &key);
+    args.splice(1..1, ["--output".to_owned(), input.clone()]);
+
+    let error = crate::answer(args).expect_err("the input is no place for a verdict");
+
+    assert!(error.contains("names a file to read"), "{error}");
+    assert!(std::path::Path::new(&input).exists());
+    assert!(!std::path::Path::new(&stale).exists());
+}
+
 #[test]
 fn a_verdict_is_written_for_a_supported_feature() {
     let run = Run::new("written");

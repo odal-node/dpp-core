@@ -1,6 +1,6 @@
 [package]
 name        = "dpp-plugin-traits"
-description = "Host/guest contract for Odal Node Wasm product group plugins"
+description = "Contract between Odal Node product group plugins and the host that runs them"
 keywords    = ["dpp", "wasm", "plugin", "product-group", "compliance"]
 categories  = ["wasm"]
 version.workspace     = true
@@ -16,7 +16,6 @@ name = "dpp_plugin_traits"
 path = "src/lib.rs"
 
 [dependencies]
-serde      = { workspace = true }
 serde_json = { workspace = true }
 thiserror  = { workspace = true }
 semver     = { workspace = true }

@@ -1,12 +1,26 @@
 use dpp_domain::BatteryData;
 
 use crate::builder::AasError;
-use crate::model::{AasCollection, AasReference, AasSemId, AasSubmodel, AasSubmodelElement};
+use crate::mapper::{members, set_value_type};
+use crate::model::{
+    AasCollection, AasDataType, AasReference, AasSemId, AasSubmodel, AasSubmodelElement,
+};
 use crate::property::{
-    double_property, enum_wire_str, integer_property, multi_language_property, opt_enum_wire_str,
-    string_property,
+    date_property, date_time_property, double_property, enum_wire_str, integer_property,
+    multi_language_property, opt_enum_wire_str, string_property,
 };
 use crate::semantic_ids;
+use crate::templates::SubmodelTemplate;
+
+// The Catena-X Battery Pass aspect model is a candidate here; its correspondence to this
+// submodel's field set is not yet established. See the `catena-x-battery-pass` vocabulary
+// record in `dpp-vocab`.
+/// Odal Node battery technical data template.
+pub(super) const TEMPLATE: SubmodelTemplate = SubmodelTemplate {
+    product_group_key: "battery",
+    semantic_id: "urn:odal-node:aas:submodel-template:battery-technical-data:1.0",
+    version: "1.0",
+};
 
 pub(super) fn build_battery_submodel(
     b: &BatteryData,
@@ -97,7 +111,8 @@ pub(super) fn build_battery_submodel(
     //   `wasteBatteryInformation`, `wasteBatteryManagement`,
     //   `separateCollectionSymbolApplied` (the statement about a marking, beside
     //   `markingInformation`),
-    //   `dueDiligenceAssurances` (a list of references to assurance documents) and
+    //   `dueDiligenceAssurances` (a list of references to assurance documents),
+    //   `dueDiligenceOperatorScope` (a statement about the operator) and
     //   `carbonFootprintDeclaration` (a declaration whose study and review are documents,
     //   and which the guidance has not filled yet).
     //   This submodel is a
@@ -119,13 +134,17 @@ pub(super) fn build_battery_submodel(
     //   `MultiLanguageProperty`.
     // - **Point 4(d) `usageHistory`** — see the note beside
     //   `dynamicPerformance` below.
+    // - **Legacy figures** — `internalResistanceMohm` and `roundTripEfficiencyPct` do not
+    //   say which measurement they are, so they are not a technical property. The fields
+    //   that replaced them project.
     //
-    // `expectedLifetime` and `stateOfHealth` are in none of those categories.
-    // Both are measurements and both belong in a technical snapshot; they are
-    // absent because nobody has mapped them, which is a gap rather than a
-    // decision, and the only one left in this mapper. The members added to
-    // them, the measured remaining capacity and power, the self-discharge
-    // series and the split of the harmful-event hours, share that gap.
+    // `expectedLifetime` and `stateOfHealth` are in none of those categories: both are
+    // measurements of the battery and belong in a technical snapshot. They project with
+    // every member they state.
+    let mut measured = members(b, |key| matches!(key, "expectedLifetime" | "stateOfHealth"));
+    set_value_type(&mut measured, "putIntoServiceDate", &AasDataType::Date);
+    set_value_type(&mut measured, "recordedAt", &AasDataType::DateTime);
+    elements.extend(measured);
     push_opt_double!(b.minimal_voltage_v, "minimalVoltageV");
     push_opt_double!(b.maximum_voltage_v, "maximumVoltageV");
     push_opt_double!(b.original_power_capability_w, "originalPowerCapabilityW");
@@ -177,11 +196,7 @@ pub(super) fn build_battery_submodel(
     push_opt_str!(b.battery_passport_number, "batteryPassportNumber");
     push_opt_str!(b.manufacturing_place, "manufacturingPlace");
     if let Some(when) = b.manufacturing_date {
-        elements.push(string_property(
-            "manufacturingDate",
-            &when.to_rfc3339(),
-            None,
-        ));
+        elements.push(date_time_property("manufacturingDate", when));
     }
 
     // Annex VI Part A points 8 and 9, and the Annex XIII point 1 conditions
@@ -252,11 +267,7 @@ pub(super) fn build_battery_submodel(
         ));
     }
     if let Some(date) = b.placed_on_market_date {
-        elements.push(string_property(
-            "placedOnMarketDate",
-            &date.to_string(),
-            None,
-        ));
+        elements.push(date_property("placedOnMarketDate", date));
     }
 
     // Annex XIII point 1(h), (i) and (l) each attach a temperature range to a
@@ -492,7 +503,7 @@ pub(super) fn build_battery_submodel(
         id_short: "BatteryTechnicalData".into(),
         model_type: "Submodel".into(),
         kind: "Instance".into(),
-        semantic_id: Some(AasSemId::external(semantic_ids::BATTERY_TECHNICAL_DATA)),
+        semantic_id: Some(AasSemId::external(TEMPLATE.semantic_id)),
         submodel_elements: elements,
     })
 }

@@ -25,15 +25,19 @@ asynchronous validation. The Commission published the registry's OpenAPI documen
   one whether it is published or this crate's own.
 - **The submission request** follows them: `SubmissionRequest` is the body of a
   registration and of a correction. `EuRegistryEnvelope` is not what the API takes.
-- **Task replies** follow them: `AcceptedOperation` for an accepted submission, then
-  `RegistryTask` and `RegistryTaskItem`. `SubmissionReceipt` and `PassportResult` are not
-  published bodies, and the replies of the registration record and product group routes
-  are not modelled.
-- **Authentication** is the least known part. The documents require a bearer token and do
-  not say how one is obtained, so `RegistryEndpoint::token_endpoint` and any exchange
-  against it are this crate's own construction. Do not treat them as an implementation
-  target. A token also proves nothing about the verified status of Art. 4, which needs a
-  qualified electronic seal or a qualified electronic attestation of attributes.
+- **Replies** follow them: `AcceptedOperation` for an accepted submission, then
+  `RegistryTask` and `RegistryTaskItem` for its task, and `RegistrationDetails` for the
+  registration record. A task whose status and result contradict each other has no result:
+  `RegistryTask::succeeded` answers `None`, never success. `SubmissionReceipt` and
+  `PassportResult` are not published bodies, and the replies of the product group routes are
+  not modelled.
+- **Authentication** is a bearer token. The Commission's *Service Account Technical
+  Integration Guide* of the same day says how one is obtained: a service account signs a
+  short-lived JWT with its own P-384 or P-521 key (`private_key_jwt`) and sends it to
+  `RegistryEndpoint::token_endpoint`. The registry takes no shared secret. This crate gives
+  the address, and signing and asking are the caller's part. A token proves nothing about
+  the verified status of Art. 4, which needs a qualified electronic seal or a qualified
+  electronic attestation of attributes.
 - **Transfer of a registration** has no published route.
 
 The item-by-item account, settled and open, is the EU Registry Readiness section of
@@ -44,6 +48,9 @@ The item-by-item account, settled and open, is the EU Registry Readiness section
 - You implement `RegistrySyncPort` and need the request and response types.
 - You model passport registration and transfer-notification payloads for the EU
   registry.
+- You need a battery passport in the Commission's battery model.
+  `semantic::project_battery` writes one document per access level, never fills in a value
+  the passport does not state, and lists every element it leaves out with the reason.
 
 ## Example
 

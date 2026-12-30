@@ -21,6 +21,226 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   form already carry. Nothing else in its output changes. **Migration:** read this member as
   `urn:uuid:` and the UUID. (#871)
 
+- **A key store from before 0.1.0 is no longer read.** Its private keys are encrypted under a bare SHA-256 of
+  the passphrase, with no salt and no cost, so whoever had a copy of the file could try passphrases at full
+  speed. `KeyStore::open_and_migrate` read one in order to upgrade it. Both doors now refuse a file that does
+  not name Argon2id, with the new `KeyStoreTooOld`, and leave it as it is. `UpgradeNeeded::LegacyKdf` is gone.
+  Every store written since 0.1.0 opens or upgrades as before. **Migration:** open such a store once with
+  `dpp-crypto` 0.26, through `KeyStore::open_and_migrate`, before you take this release. (#988)
+
+### Added
+
+- **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
+  EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,
+  `granularity`, `dppSchemaVersion`, `dppStatus`, `lastUpdated`, `economicOperatorId`, `facilityId`
+  and `contentSpecificationIds`. A mandatory value the passport does not hold is a
+  `PassportHeaderError` that names the member, and so is a data carrier link that does not name the
+  passport's GTIN at the header's level. A draft has no header. `dppSchemaVersion` names a
+  reference standard, so the caller states it. The new `ActorIdentifier::to_text` writes an operator
+  or facility identifier as `0199:…` or `(417)…`. `passport_iri` moves to `dpp-domain`, and `dpp-vc`
+  still exports it. The JSON-LD context defines every member. No conformance to EN 18223 is claimed:
+  the clauses that define its JSON have not been read. (#871)
+
+## [0.26.0] - 2026-12-29
+
+### Breaking
+
+- **A link in the product data has to be a web address.** `validate_passport` and
+  `validate_product_group_data` accepted any text there, `javascript:` included, which a page that offers it as
+  a link has its reader run. They refuse what does not begin with `http://` or `https://`, has no host or is
+  not printable ASCII, in `dueDiligenceUrl` of batteries, `repairManualUrl` and `disassemblyInstructionsUrl` of
+  electronics, `disassemblyInstructionsUrl` of furniture and mattresses and `epdUrl` of construction products.
+  `disassemblyInstructionsUrl` of batteries and `repairHistoryUrl` of textiles may also hold a text, as their
+  schemas say: there only what begins as an address has to be such a one. This looks at the form and is no
+  full check of a URL. A blank text still states nothing, and a stored passport still reads.
+  **Migration:** write the whole address, the host in its ASCII form (`xn--…`) and other characters
+  percent-encoded. Nothing is converted for you. (#977)
+
+- **A transfer is in a chain once.** A product that came back to an operator could be handed over again with
+  that operator's old, signed record. `TransferChain` refuses a `transfer_id` it already holds, on append and
+  on read, with the new `TransferError::RepeatedTransfer`. **Migration:** give every new transfer an id of its
+  own. A stored chain that repeats one no longer reads: keep it as evidence and find out which hand-over took
+  place. Do not write another id into a signed record, because the signatures cover it. (#977)
+
+- **Nothing opens the retention lock.** `RETENTION_MUTABLE_FIELDS` named `retentionLocked`, so a write to a
+  locked record could open it, and every other field with it. It is no longer there. The write that publishes
+  sets the lock before the list counts. **Migration:** a store that repeats the list takes the name out. (#977)
+
+- **A field that nobody classified is shown to nobody.** `filter_by_audience` and `sd_jwt_vc::issue` gave
+  every reader a member of `productGroupData` that no rule of the policy names. Both leave it out now, for
+  every audience, as `redact_passport` already did, and with it what `personalData` states about the member.
+  A class on something inside a member is not one on the member. What stands below a classified field goes
+  where that field goes. No view of a valid passport changes, because every schema of this crate classifies
+  all of its fields. **Migration:** in a schema of your own, give every property at the top an
+  `x-disclosure`. (#976)
+
+- **A schema with a class that cannot be read is refused.** `ProductGroupAccessPolicy::from_schema` read past
+  a misspelt `x-disclosure`, so one wrong letter made a restricted field public. It answers `None` now, as
+  for any schema it cannot read in full. So it does for a class that has no field to go by, for a schema that
+  states no class at all, and for two spellings of one name where one is `conformity` and the other
+  `individual`: which of them held was left to chance. A class on a property's `items`, on the target of its
+  `$ref` or in a branch was ignored. It counts for the property, and the strictest one holds. The policy of
+  every schema of this crate is the same as before. **Migration:** correct the classes of the
+  schema. (#976)
+
+- **`dpp-registry` follows the Commission's guides on registry access.** Published on 18 December 2026
+  beside the OpenAPI documents, they say what those leave open. A token is obtained at `TOKEN_PATH`,
+  which is `Published` now, with a JWT that a service account signs with its own key, and never with a
+  shared secret. `RegistryEndpoint` loses `mtls_required`: `production()` set it, and no published
+  document asks for mutual TLS. `MAX_SUBMISSION_BYTES` is 10 MB, the limit of the API, where it was the
+  1 GB of the web interface's file upload, and `fits_file_limit` is `fits_body_limit`. **Migration:**
+  leave the field out and use the new name. A stored endpoint that has the member is still read. (#943)
+
+- **One type names the service provider of a back-up copy.** `dpp_registry::ServiceProviderReference`
+  is gone. `RegistrationPayload` holds the `ServiceProviderRef` that `RegistrationRequest` holds, so
+  nobody copies four fields from one to the other. The JSON is unchanged, and so is what is refused.
+  **Migration:** use `dpp_domain::ports::registry_sync::ServiceProviderRef`, and call
+  `dpp_registry::validate_service_provider(&provider)` where you called `provider.validate()`. (#924)
+
+- **A verification method that gives its key twice resolves to nothing.** With both a `publicKeyJwk`
+  and a `publicKeyMultibase`, `resolve_verification_key` read the first and ignored the second, so two
+  verifiers could take two keys from one document. Controlled Identifiers v1.0 §2.2.1 forbids it, also
+  when the two agree. **Migration:** publish one of them. `build_did_document` always has. (#906)
+
+- **What a plausibility lint reports is in `dpp_domain::plausibility`.** `LintResult`, `LintFinding`
+  and `LintSeverity` were in `lint`, the module that reads a passport's data and judges it, so the
+  passport imported that module to hold its own `lint_result`. The values have a module of their own
+  now, below the passport. The JSON is unchanged, and so are the exports at the crate root.
+  **Migration:** import the three from `dpp_domain` or from `dpp_domain::plausibility`, and call
+  `dpp_domain::run_lint_pack(&data)` where you called `LintResult::compute(&data)`. (#905)
+
+- **Two names that each stood for two types stand for one.** `dpp_domain::unsold_goods::Disclosure`,
+  where the disclosure of a discard stands, is `DisclosureState`; `Disclosure` is the class that says
+  who may read a field. `dpp_calc::repairability::RepairabilityClass`, the band of the simplified
+  heuristic, is `RepairabilityBand`; `repairability_index::RepairabilityClass` is the class of
+  Regulation (EU) 2023/1669. The JSON of both is unchanged, and the result's field is still `class`.
+  **Migration:** rename at the import. (#905)
+
+- **A registration carries the category a battery is registered under.** The registry takes a battery
+  only with its sub-group, and nothing on `RegistrationRequest` said which one it was, so no adapter
+  could register a battery. The request gains `category_in_group`, the wire value of the group's own
+  category (`ev`, `lmt`, `industrial`), and `dpp_registry::registry_product_sub_group` gives the
+  registry's code for it. `IND` is assumed: the published examples show the other two. A portable or a
+  starting battery has no code. A request stored before this reads with `None`. **Migration:** a struct
+  literal adds `category_in_group: None`. (#904)
+
+- **`StatusResponse` is `RegistrationDetails`, the registry's own record.** What `GET /dpp/records/{uri}`
+  answers has neither a `registryId` nor an `updatedAt`, both of which the type required, so it could
+  read no published record. The new one is `DPPRegistrationDetails` of the *DPP Registry Service API*
+  2.0.0. **Migration:** `registry_id` is `unique_registration_identifier`, `updated_at` is
+  `last_updated`, and there is no `message`. (#904)
+
+- **A battery's chemistry and a textile's fibre need a name that is not blank.** A single space met the
+  schema's minimum length, so the data read as valid and the group's plugin then refused it. Both are
+  now refused when the data is validated. A stored or fetched passport still reads as it did.
+  **Migration:** name the chemistry and each fibre before validating. (#904)
+
+- **What belongs to one product group is in that group's own file.** Shared modules held rules of the
+  battery, the textile and others side by side, so a change for one group touched a file that all of
+  them depend on. Each group now answers for itself through `ProductGroupPayload`, and shared code only
+  asks. The trait gains two required methods: `cross_field_errors`, the rules between fields that a
+  schema cannot state, and `mandatory_content`, what the group's act has a passport state before its
+  first publish, as a `MandatoryContent`. Neither has a default. **Migration:** an implementation
+  outside this crate adds both; `Vec::new()` and `None` say that there is nothing to check. These
+  paths move, and the crate-root exports of `dpp-domain` stay where they were:
+
+  | Before | Now |
+  |---|---|
+  | `dpp_domain::validation::rules::validate_battery_operating_temp` | `dpp_domain::validate_battery_operating_temp` |
+  | `dpp_domain::validation::rules::battery_recycled_chemistry_conflicts` | `dpp_domain::battery_recycled_chemistry_conflicts` |
+  | `dpp_domain::validation::rules::validate_fibre_composition` | `dpp_domain::validate_fibre_composition` |
+  | `dpp_domain::validation::rules::validate_surfactants` | `dpp_domain::validate_surfactants` |
+  | `dpp_domain::validation::rules::validate_svhc_substances` | `dpp_domain::validate_svhc_substances` |
+  | `dpp_domain::validation::rules::unsold_goods_annex_vii_heading` | `dpp_domain::unsold_goods_annex_vii_heading` |
+  | `dpp_domain::validation::rules::unsold_goods_cn_depth_is_correct` | `dpp_domain::unsold_goods_cn_depth_is_correct` |
+  | `dpp_rules::batteries::schedule` | `dpp_rules::common::schedule` |
+  | `dpp_aas::semantic_ids::BATTERY_TECHNICAL_DATA` and the nine other templates of a group | `dpp_aas::product_group_submodel_template("battery")`, its `semantic_id` |
+
+  The same functions are gone from `dpp_domain::validation` itself. (#888)
+
+- **`ProductionRoute` is two types, `SteelProductionRoute` and `AluminiumProductionRoute`.** One enum
+  held the routes of both metals, so a steel passport could state `primary`. The JSON values are
+  unchanged. A route of the other metal, which no schema version ever allowed, reads as `Other`.
+  **Migration:** use the type of the metal. (#888)
+
+- **`product_group_calculator_map` returns an iterator.** Each product group lists its own
+  calculators, and the map joins the lists. **Migration:** drop the `.iter()`. The iterator goes
+  through the entries once, so call the function again for a second pass, and collect it for a length
+  or an index. (#889)
+
+- **A country that does not exist is refused in every product group's data.** `ZZ` is two capital
+  letters, which is all a schema asks for, so a passport with that country of origin passed
+  validation while the group's plugin refused it. `countryOfOrigin`, and a textile's
+  `countryOfRawMaterialOrigin`, must be an ISO 3166-1 alpha-2 code. **Migration:** correct the code
+  in the draft. (#888)
+
+- **The repairability class is that of the index itself, and not of one rounded to two decimals.**
+  Annex IV point 5 of Regulation (EU) 2023/1669 gives a formula and no rounding, and Annex II Table 4
+  sorts its result, so an index of 3.996 is class B. It was class A: the calculator rounded first, and
+  named a point 5.4 the act does not have. The index is added up in whole numbers, so a value a class
+  begins at is on the right side of it. Fasteners, software updates and repair information accept 1, 3
+  and 5 only, the scores the act gives them. `repairability_index::calculate` takes an
+  `AssessmentClock`, refuses a date before the act applies, and returns a `receipt` as the other
+  calculators do. `RepairabilityIndexResult` no longer implements `PartialEq`, since its receipt
+  does not. **Migration:** pass the clock, round the index where it is shown, and compare the
+  members you mean. (#887)
+
+- **A battery chemistry this build does not know keeps its name.** `BatteryChemistry::Other` holds the
+  declared text, so `wire_str` returns a `&str` borrowed from the value, where it returned a
+  `&'static str`, and is no longer `const`. Until now the text was lost, and the passport was
+  written back as `Other`. `ProjectionError::UnmappedChemistry` names it in `code`. **Migration:** match
+  on `Other(_)`. (#887)
+
+- **A JAdES signature cannot be assembled from an empty signature value.** A signing service that
+  answered with nothing left `header.payload.` with the type of a signature. `PreparedJades::assemble`
+  returns a `Result`, and takes `&self`, so a refusal costs nothing. It and
+  `assemble_with_unprotected_header` return the new `JadesAssemblyError`. **Migration:** handle the
+  error. (#902)
+
+- **A number that is infinite or not a number is refused.** JSON has no such number, so it was written
+  as `null`, and validation took the field for one left out. `Passport::validate` names those of the
+  passport's own members, `validate_product_group_data` those of the product data, and
+  `validate_passport` both. Data that arrives as JSON cannot hold one, so this meets only a program that
+  computes its figures. An infinite capacity is above 2 kWh for Art. 8 of Regulation (EU) 2023/1542 too,
+  as it was for the passport. **Migration:** state a finite number, or leave the field out where it is
+  optional. (#902)
+
+- **A date in the AAS export has the type of a date.** Every one was `xs:string`, which a reader cannot
+  tell from text. A calendar date is `xs:date` and an instant `xs:dateTime`, and the values are
+  unchanged. `AasDataType` gains `Date`. **Migration:** match on the new variant, and expect the types
+  of `manufacturingDate`, `placedOnMarketDate`, `putIntoServiceDate`, `recordedAt`,
+  `firmwareUpdateUntil`, `financialYearStart` and `financialYearEnd`. (#902)
+
+- **A selective disclosure cannot hide a member under a reserved name.** `sd_jwt::conceal_elements`
+  returns a `Result`. It refuses an element that reads as a placeholder, and `conceal` a member named
+  `_sd`, `_sd_alg` or `...`. A holder would have received a credential that no verifier reads. An
+  SD-JWT VC refuses the same as `SdJwtVcError::ReservedMember`. **Migration:** handle the error. (#886)
+
+- **An access credential that states `exp`, `nbf` or `aud` beside its credential is refused.** Those
+  claims were read past, so a token that had expired by its own claim opened a passport. The refusal
+  is `AuthenticationFailure::UnevaluatedClaim`. **Migration:** state the period in the credential's
+  `validFrom` and `validUntil`, as `sign_access_credential` does. (#886)
+
+- **A surfactant declared not to be biodegradable no longer stops a detergent's passport.**
+  Regulation (EU) 2026/405 exempts active substances used as disinfectants (Art. 4(2)), and publishing
+  refused them all, citing an article about authorised representatives. `SurfactantInput` has no
+  `biodegradable` any more. **Migration:** leave it out; the plugin still warns. (#887)
+
+- **An identifier that states one application identifier twice with two values is refused.**
+  `DigitalLinkError::ConflictingValues` names both, and a value stated twice alike is read once. An
+  optional part of a value is there whole or not at all, and an IPv4 address in front of `::` is no
+  address. (#886)
+
+- **The error for an unknown product group is at `/productGroup`.** `validate_raw_product_group_data`
+  named `/product_group`, a member no document has. **Migration:** match the new pointer. (#887)
+
+- **The passport's `productGroup` has to be that of its data at the first publish.** A battery could be
+  published as a textile. The refusal names `/productGroup`. (#887)
+
+- **`AssetIdentity::Named` refuses more names and lengths.** `passportId`, `serialId` and `batchId` are
+  the shell's own, so `RESERVED_ASSET_ID_NAMES` has six entries, and a name is at most 64 characters
+  and a value 2,000, as AAS Part 1 has it. (#886)
+
 - **Fifteen battery values are keyed by language, and four of them move to a new key.** Schema
   v2.12.0 now states the ten waste-battery information items and `detailedComposition` as a map
   from a language tag to the text, as `{"en-IE": "..."}`, changed in place because that version is
@@ -129,9 +349,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `sparePartsDocument` (restricted) beside `componentPartNumbers` and `sparePartsContacts`, and
   `detailedComposition` (restricted) beside the structured material arrays. `safetyMeasures`
   and `testReportResults` are now superseded: they keep their type and their class and still
-  read. `wasteBatteryInformation` is never read as any one of the ten items. No new text member
-  records a language. Each Annex XIII point is owed once in the content table. The table drops
-  the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
+  read. `wasteBatteryInformation` is never read as any one of the ten items. The ten items and
+  `detailedComposition` are keyed by language (see the entry on that). Each Annex XIII point is
+  owed once in the content table. The table drops the rows of `euDeclarationOfConformity`, `disassemblyInstructionsUrl`,
   `wasteBatteryInformation`, `hazardSymbol`, `safetyMeasures` and `testReportResults`, and adds
   a row for `euDeclarationOfConformityDocument`, `dismantlingInformationDocument`,
   `safetyMeasuresDocument`, `testReportDocument`, each of the ten waste items (named by its
@@ -226,10 +446,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   fallback recognises `http://`, `https://` and `mailto:` in any letter case, as URI schemes are
   case-insensitive, and emits the value as stated. The `website` takes its scheme in any
   letter case, as RFC 3986 section 3.1 has an implementation accept it, because it is
-  followed and never compared; identifiers keep the lower-case form. (#829)
-  **Migration:** add
+  followed and never compared; identifiers keep the lower-case form. **Migration:** add
   `website: None`, `email: None` and `telephone: None` to existing `ManufacturerInfo` struct
-  literals. (#824)
+  literals. (#824, #829)
 
 - **`FacilitySnapshot` gains `locality` and `region`, so a place of manufacture is not a text
   convention.** Annex VI Part A point 3 of Regulation (EU) 2023/1542 requires "the place of
@@ -356,25 +575,185 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   no error, after a rollback or during a rolling upgrade. `Passport::from_stored` now compares the
   document with what it would write back and records the difference in the new field
   `Passport::left_out`: a key at any depth, and a value read as `Other` because this build does not
-  know it, such as a new battery chemistry. `Passport::transition_to` refuses to publish such a
+  know it, such as a new life-cycle stage of a carbon footprint. `Passport::transition_to` refuses to publish such a
   passport, and the default `PassportRepository::patch_fields` refuses to change it, with the new
-  `DppError::LeftOut`, which names every key and value as a JSON pointer. Suspending or retiring it
-  stays possible. The field is not serialised, and a newer document read in full can be saved.
+  `DppError::LeftOut`, which names the keys and values as JSON pointers: the first 100, or fewer once
+  they hold 64 KiB of text. Suspending or retiring it stays possible. The field is not serialised,
+  and a newer document read in full can be saved.
   **Migration:** add `left_out: Default::default()` to `Passport` struct literals, and call
   `Passport::check_nothing_left_out` wherever a store or a back-up provider writes a whole
-  passport. A build without this check must not write to a store that a newer one has used. (#863)
+  passport. A build without this check must not write to a store that a newer one has used. (#863, #977)
+
+- **A plugin says itself whose it is.** `PluginIdentity` gains `license`, `author` and `homepage`,
+  and `DppProductGroupPlugin` no longer fills them in. Until now every plugin, a third party's
+  too, was described as written by Odal Node, under Apache-2.0, with this repository as its
+  homepage. A host reads them from `PluginDescriptor`, where `author` is a `String` and no longer an
+  `Option` (see the entry on the descriptor). **Migration:** state the
+  three in `plugin_identity`, for example as `env!("CARGO_PKG_LICENSE")`, `env!("CARGO_PKG_AUTHORS")`
+  and `Some(env!("CARGO_PKG_HOMEPAGE"))`, which read them from the plugin's `Cargo.toml`. (#875)
+
+- **A plugin's `Validator` tells a value of the wrong type from a missing one.** Every check reports
+  `type` for a value that is there and is not what it asks for, and `missing` only for one that is
+  absent or `null`. Ten checks reported `missing` for both, `optional_positive_int` reported
+  `invalid_type`, and three optional number checks `out_of_range`. A negative whole number, where one
+  of at least 1 is asked for, is `out_of_range`. **Migration:** match on `type` where a code is
+  read. (#875)
+
+- **`PluginResult::metrics` is a `BTreeMap`.** A result now lists its metrics in the same order every
+  time, and a compiled plugin no longer asks its host for random numbers, which it did only to seed
+  the `HashMap`. **Migration:** replace the type where the field is built by hand. (#875)
+
+- **A product group plugin is a WebAssembly component, and it may ask its host for nothing.** The
+  contract is version 2.0. It is a typed interface, `odal:plugin/product-group`, in the interface
+  file `wit/plugin.wit` of `dpp-plugin-traits` (also the constant `WIT`), and it replaces the seven
+  exported functions that passed JSON through shared memory. Product data is still JSON text,
+  everything else is typed. A plugin imports nothing, so it can reach neither files, network,
+  clock nor random numbers. A plugin compiles for `wasm32-unknown-unknown` with the linker
+  `wasm-component-ld`, which comes with Rust, and no longer for `wasm32-wasip1`. A plugin compiled
+  before this does not load. **Migration for a plugin:** set that linker in `.cargo/config.toml`,
+  add the parameter `context: &PluginContext` to `validate_input` and `calculate_metrics`, and
+  compile again. **Migration for a host:** generate bindings from the
+  interface file, and grant the component nothing. (#876)
+
+- **A host learns which contract a plugin was built for before the plugin runs.** The version is part
+  of the name a component exports, and `check_contract` reads it from the names alone. It refuses a
+  plugin that imports anything, one without the contract, one for another version, one whose version
+  cannot be read and one that exports the contract twice in the host's major version, each with its
+  own `PluginRefusal`. Until now a plugin was asked by running
+  it, and one that described itself in terms this build does not know gave an answer that could not
+  be read. `check_compatibility`, `CompatibilityStatus`, `AbiVersion`, `ABI_VERSION_MAJOR`
+  and `ABI_VERSION_MINOR` are removed, and `ContractVersion::CURRENT` is the version of this build.
+  **Migration:** call `check_contract` with the component's import and export names, then
+  `PluginDescriptor::check_product_group` and `check_schema_version`. (#876)
+
+- **What a plugin says about itself is one `PluginDescriptor`.** It replaces `PluginMeta` and
+  `PluginCapabilities`, and `DppProductGroupPlugin::descriptor` replaces `meta` and `capabilities`.
+  The capability list, the minimum host version and the plugin's own fuel and memory limits are
+  gone: every plugin here declared the same three capabilities and no limits, and limits are the
+  host's to set. `AbiResult` and
+  the `PluginError` variants `UnsupportedProductGroup` and `CapabilityNotAvailable` are removed, and
+  the contract types are no longer read or written as JSON. `PluginCapability` is removed, and so are
+  the functions of `dpp-plugin-sdk` that carried JSON over shared memory: `abi::host_alloc`,
+  `host_dealloc`, `read_input` and `write_output`, and `validate_bytes`, `describe_bytes`,
+  `metadata_bytes`, `calculate_metrics_bytes` and `generate_passport_bytes` with their `run_`
+  counterparts. `export_plugin!` replaces them all. (#876)
+
+- **A plugin refuses data in a schema version it does not declare.** A plugin built with
+  `dpp-plugin-sdk` answers `PluginError::UnsupportedSchemaVersion` when the context names a version
+  outside its range, also when the host did not check. (#876)
+
+- **`PluginHost::compute` takes the date whose law governs the product.** `ComplianceRegistry::compute`
+  has always been given it, and a registry that hands the work to a plugin had no way to pass it on.
+  **Migration:** pass `law_in_force_on` through, and hand it to the plugin as
+  `PluginContext::law_in_force_on`. Pass `None` when no date is known, and never today's date. (#878)
+
+- **Data that a plugin's `validate_input` refuses is never assessed.** The contract says so, and the
+  SDK left it to each plugin to call `validate_input` first. The SDK now calls it before
+  `calculate_metrics`. **Migration:** none, and a plugin may drop its own call. (#880)
+
+- **A metric that is not a finite number fails the assessment.** `PluginResult::with_metric` and
+  `maybe_metric` dropped such a value without a word, so a calculation that had gone wrong looked like
+  a metric that does not apply. The value is now kept, and the SDK refuses the result and names the
+  metric. **Migration:** leave out a metric that has no value, as `maybe_metric` does for `None`.
+  (#880)
+
+- **A plugin no longer returns the product data to store.** `generate_passport` is gone from the
+  contract and from `DppProductGroupPlugin`. Every plugin here returned the data it was given, and it
+  let a plugin change what an operator had declared before that was signed. A plugin assesses product
+  data and leaves it as it is. **Migration:** delete the method, and store the data the operator
+  declared. (#881)
+
+- **A plugin says that a product breaks the law only where a law says so.** Five plugins gave a
+  verdict that no act supports, and each now answers `NotAssessed` and passes the figures on.
+  Electronics called energy classes E to G and a repairability score below 4 non-compliant, and
+  Regulations (EU) 2023/1669 and 2023/1670 set no lowest class and no lowest score. Steel and
+  aluminium did so for a carbon intensity above a typical value, and called one below it compliant;
+  that value is gone from what they report.
+  Textile called fibres that add up to 100 % compliant. Detergent called a surfactant that is not
+  biodegradable non-compliant, where Regulation (EU) 2026/405 applies from 23 September 2029 and
+  Art. 4(2) exempts some: it is now a warning that names the surfactant. **Migration:** a host that
+  stopped a publication on one of these no longer does. (#883)
+
+- **The toy and battery plugins judge a product by the law of the day it was placed on the market.**
+  A toy without the CE marking is non-compliant when it was placed from 1 August 2030, when
+  Regulation (EU) 2025/2509 starts to apply, and gets a warning before that or without a date. A
+  battery with a recycled share below a minimum of Art. 8 of Regulation (EU) 2023/1542 that binds it
+  is now non-compliant, where the plugin said "binding for this battery" in a warning. A minimum that
+  does not bind it stays a warning, and so does one that may not: for a chemistry the check does not
+  know by name, and for an industrial battery, since Art. 8 leaves out those with exclusively external
+  storage and the data does not say which they are. `known_chemistry_metals` tells the chemistries
+  apart. (#883)
+
+- **A status and its violations have to agree.** A result is `NonCompliant` when a violation is named,
+  and only then. The SDK refuses any other, and `PluginResult::status_matches_violations` lets a host
+  do the same. Until now a verdict came without a word on what was broken, from all six plugins that gave
+  one. **Migration:** name each breach with `with_violation`. (#883)
+
+- **`Validator::threshold_status` is removed.** It turned a number and a limit into a verdict, and no
+  law sets the limits it was called with. **Migration:** compare the number, and name the law in a
+  violation. (#883)
+
+- **The textile plugin refuses a fibre composition that cannot be true.** Shares that do not add up to
+  about 100 %, a share outside 0 to 100 and an entry without a share are validation errors, by
+  the rule of `validate_fibre_composition`. They came back as a non-compliant product. (#883)
+
+- **An electric-vehicle and a light-transport battery owe each measured figure, and not only the
+  block they stand in.** Data points 51 to 56, 59 and 60 of the Commission's guidance are eight
+  mandatory figures of Annex XIII point 4(a), and the content table had one row for all of
+  `dynamicPerformance`. A block with one figure, or an empty one, passed a first publish. Each figure
+  has its own row now, and `annex_xiii_requirement("dynamicPerformance", ..)` answers `Unknown`.
+  Round trip efficiency and its fade stay conditional, and so does every figure of an industrial
+  battery. **Migration:** state `ratedCapacityAh`, `capacityFadePct`, `powerW`, `powerFadePct`,
+  `internalResistanceMohm`, `internalResistanceIncreasePct`, `expectedLifetimeCycles` and
+  `expectedLifetimeYears` before a first publish. (#884)
 
 ### Added
 
-- **A passport has an EN 18223 header.** `PassportHeader::from_passport` builds the attributes of
-  EN 18223:2026 Table 1 from a `Passport`: `digitalProductPassportId`, `uniqueProductIdentifier`,
-  `granularity`, `dppSchemaVersion`, `dppStatus`, `lastUpdated`, `economicOperatorId`, `facilityId`
-  and `contentSpecificationIds`. A mandatory value the passport does not hold is a
-  `PassportHeaderError` that names the member, and a draft has no header. `dppSchemaVersion` names a
-  reference standard, so the caller states it. The new `ActorIdentifier::to_text` writes an operator
-  or facility identifier as `0199:…` or `(417)…`. `passport_iri` moves to `dpp-domain`, and `dpp-vc`
-  still exports it. The JSON-LD context defines every member. No conformance to EN 18223 is claimed:
-  the clauses that define its JSON have not been read. (#871)
+- **A signature under a `did:webvh` can be checked.** The DID is a web address with a code, and its file
+  is a signed history of the keys, so it outlives a new key, a move to another address, and the address
+  itself. `dpp_vc::DidWebvhHistory::read` checks a whole history, fetched or copied, and
+  `resolve_verification_key` finds the key a token names in it, also for a token signed before a move.
+  `did_webvh_log_url` gives the URL. No I/O. A history that uses witnesses is refused.
+  A copy can be old: the answer is as of its last entry. (#906)
+
+- **A `did:webvh` can be started, changed and ended.** `dpp_vc::DidWebvhLog` writes the history that
+  `DidWebvhHistory` reads: `start`, `update_keys` after a rotation or a revocation, `move_to` another address,
+  and `finish`, after which nobody can change it and every passport signed by a key it still lists stays
+  valid. A key it lists stays listed until the key backend has it revoked, or `withdraw` names it, so a
+  maker whose computer broke loses no passport. Only a log written here can be changed. Each change is signed by a key the one before announced,
+  and the end by the key of the change before it. No key can be a change key and a
+  passport key, so a thief on the machine that signs cannot take over the DID. Two keys can be announced,
+  and either is enough. No I/O: storing and publishing are the caller's. `DidWebvhHistory::is_finished`
+  tells a verifier that a copy has not been cut off. (#908)
+
+- **A `did:key` can be made and read.** `dpp_vc::did_key_for` writes a public key as a DID, and
+  `did_key_document` gives the DID document it stands for, for all four key algorithms. It needs no
+  website, and says nothing about who holds the key. (#906)
+
+- **A key written as a Multikey is read.** `PublicKey::from_multikey` and `multikey`, for Ed25519, P-256,
+  P-384 and P-521, and `resolve_verification_key` takes a method's `publicKeyMultibase`. Until now a
+  document that wrote its keys that way, as many tools do, gave no key at all. (#906)
+
+- **The keys to publish are read at one moment.** `KeyBackend::public_keys` gives the current key and the
+  archived ones together. It is a provided method, so a backend of your own needs no change: it asks again
+  when a rotation came in between. `PublicKeyInfo` can be compared, cloned
+  and printed. (#908)
+
+- **`just demo` shows one passport of every product group going the whole way**: assessed by its
+  compiled plugin, refused without its identifier, labelled, published, shown to two audiences, signed
+  and exported. It ends in an error at the first step that does not hold, and CI runs it.
+  `just demo battery` does it for one group. (#902)
+
+- **A key store file of a later format is refused, with an error of its own.** `KeyStore::open` and
+  `open_and_migrate` opened one, dropped what they did not know at the next save, or called it tampered
+  with. They now return the new `KeyStoreTooNew`, which names both formats, and leave the file as it is.
+  No release has written such a file yet: this is for a host that will go back to this one. (#902)
+
+- **`Validator::refuse` records a failure of a plugin's own beside the others**, so that one answer
+  names them all, as the interface promises. The detergent and textile plugins gave two answers. (#887)
+
+- **`AasSubmodelElement::id_short` and `LegalEntityIdentifier::scheme`** read what every variant has.
+  (#886)
 
 - **The draft of a year's unsold-goods disclosure has a JSON form.** `Aggregation`, `ExcludedRecord`,
   `DeliveryComparison`, `FigureComparison` and `DisclosedTotals` are written and read as camelCase
@@ -389,8 +768,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   a submission and carries the task identifier. `RegistryTask` is a task as listed or in
   detail, with `TaskOutcome`, `SubmissionTaskData` and `ProcessingInfo`; `RegistryTaskItem` is
   the evidence for one item, with `ItemOutcome` and `SubmissionItemData`; `Page` is one page of
-  either list. `RegistryTask::succeeded` answers from the business result, not the status, and
-  is `None` where the reply carries none. (#867)
+  either list. `RegistryTask::succeeded` answers from the business result, which a `COMPLETED`
+  status alone does not give, and is `None` where the reply carries none or where the two
+  contradict each other. (#867)
 
 - **`dpp-registry` builds the published submission request.** `SubmissionRequest` is the body
   that registers passports and that corrects registered ones, with `SubmissionItem`,
@@ -455,7 +835,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 - **`dpp-domain` gains `DocumentReference`, a typed pointer to a document that any product group
   can use.** It holds a `url`, a `mediaType` and an optional `title`, serialised under those
-  names, and carries no language. The `url` is a locator and is checked with
+  names. Its optional `integrity` and `language` have entries of their own. The `url` is a locator and is checked with
   `check_web_locator`: an absolute `http` or `https` URL with a host, in printable ASCII, the
   scheme in any letter case. The media type is stored as the operator declares it, and is never
   fetched and never guessed from the extension of the link. A blank title is refused. The checks
@@ -506,7 +886,7 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   wrap a reference in `DocumentList::new(vec![..])`, and a stored value in an array. (#844)
 
 - **Battery schema v2.12.0 adds typed document references, the ten waste-battery items, the list of
-  chemical symbols and the plain-text detailed composition.** The keys, and why each sits beside
+  chemical symbols and the detailed composition.** The keys, and why each sits beside
   an earlier key and not in its place, are under Breaking. Every new property carries
   `x-disclosure`, the schema and the type are checked against each other by the schema
   parity tests, and a pass-through lens reads a v2.11.0 document forward. The schema and the
@@ -548,8 +928,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   nothing in a passport shows that. The self-discharge series is read as recorded, in the order
   it was written. Each of these is voluntary beside the member that carries the point, or has
   no existing member to carry it, and no requirement row is added. The AAS battery submodel
-  projects `remainingUsableEnergyKwh` with the other measured figures, and leaves the state of
-  health, the use history and the harmful events where they were, not projected.
+  projects `remainingUsableEnergyKwh` with the other measured figures, the state of health, and the
+  harmful events as part of the expected lifetime. The use history is not projected.
   (#788, #804, #811, #817)
 
   The same schema also adds model-level values, every one optional and none derived.
@@ -614,8 +994,8 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `resourceTitle` from the title. A passport that states only the superseded bare reference
   leaves the element out, with the reason, and no content type is invented. `chemicalSymbol`
   lists every symbol of `chemicalSymbols` and falls back to `hazardSymbol`. The ten waste items
-  and the detailed composition stay out, each with the reason that the model keys them by
-  language and core records none. (#787, #810, #825)
+  and the detailed composition are emitted as the model's language maps (see the entry on the
+  battery's language-keyed text). (#787, #810, #825)
 
   It also emits what the individual-battery tier now stores. `selfDischargingRateSet` is the
   dated series: `selfDischargingRate` holds each rate in time order, in `percent` and per year,
@@ -647,9 +1027,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   and is no longer inferred from the text of `markingInformation`: stated as applied it is
   `true`, and not stated, or stated as not applied, it is left out, with a reason for each.
   The Commission's model names no carbon footprint element, so a stored declaration, class or
-  figure is neither emitted nor listed as omitted. The oracle's observations are unchanged: 6 of
-  the 12 projected documents are valid under the Commission's schemas and 6 conform to its
-  shapes, and every one of them judges the passport node. (#804, #818, #819)
+  figure is neither emitted nor listed as omitted. All 12 projected
+  documents are valid under the Commission's schemas and conform to its shapes, and every one of
+  them judges the passport node. (#804, #818, #819)
 
 - **`dpp-rules` gains a check for a URL that is followed, beside the one for an identifier.**
   `dpp_rules::common::identifier` gains `check_web_locator` and `is_absolute_web_locator`.
@@ -694,10 +1074,17 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   Regulation (EU) 2023/1542, and a passport that states another level is refused. Portable
   and starting-lighting-ignition batteries have no subgroup and are refused, as is a
   chemistry, country or critical raw material that has no concept in the Commission's code
-  lists. Language-keyed text and typed resources are left out until core holds them in a
-  form the model accepts. A figure that is not a finite number and a cycle lifetime of
+  lists. Text keyed by language and typed resources are emitted where the passport holds
+  them in that form, and a text it states only as plain text is left out. A figure that is not a finite number and a cycle lifetime of
   zero, which the model cannot hold, are listed as omitted, and so is each member of the
   manufacturer and battery identification that the passport leaves out. (#803)
+
+- **A plugin is told what its host knows about a product.** `PluginContext` holds the date whose law
+  governs the product, and the schema version of the data. It comes beside the data, so the data
+  itself stays what a passport holds. (#876)
+
+- **`Validator::optional_object_range` checks a number inside an object**, such as `overall` in
+  `repairabilityScore`. (#883)
 
 ### Changed
 
@@ -707,7 +1094,129 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   from the rename listed under Breaking, and none of the three exposes a cause. `dpp-registry`
   now depends on `thiserror` directly. (#830)
 
+- **A served view no longer reads the schema again.** `ProductGroupAccessPolicy::for_schema_version` read
+  the policy out of the schema on every call, and every view of a passport calls it. For a battery that is
+  a schema of 114 KB: the public view of a small battery passport took 4.0 ms and takes 0.06 ms. A
+  policy is now kept once it has been read. What a view shows is unchanged. (#919)
+
 ### Fixed
+
+- **The audience filter is not held up by one long name.** A document of 64 KB with a name made of dashes kept
+  `filter_by_audience` busy for minutes in a test build, because every rule skipped the dashes again for every
+  field below. They are skipped once now. A long name above many hidden fields also made `redacted_fields`
+  far larger than the document. That list holds at most 1 MiB of text now, and what is withheld does not
+  depend on it. (#976)
+
+- **A passport's own assessments give away nothing about a hidden field.** `complianceResult` is public,
+  and its `inputHash` covers the whole of `productGroupData`, so a reader of the public view could guess a
+  hidden value and check the guess against it. `redact_passport` leaves the hash out of every view, and the
+  one in `receipt` out of all but an authority's. A note in `complianceResult` or `lintResult` names the
+  field it is about, and is now shown only to who may see that field: the public view said that a battery
+  was in its second life, while it hid `batteryStatus`. An SD-JWT VC carries neither of the two hashes and no
+  note about a hidden field, not even concealed. So the `receipt` in one is no evidence for an audit: take
+  that from an authority's view or the stored passport. `dpp_domain::access::without_revealing_details` does
+  the same for any other text made for every reader.
+  `filter_by_audience` takes both out when it withholds product data itself, so a view that is already
+  signed passes through it unchanged. A passport published before keeps what its signature covers, until a
+  new version replaces it: serve the view that was signed, because one made again from the stored passport
+  no longer matches its signature. The lint notice that a payload could not be read no longer repeats the
+  error, which can quote a value; `ProductGroupData::Unread` still holds it. (#965)
+
+- **An SD-JWT VC no longer carries the passport's signatures and seal.** `sd_jwt_vc::issue` concealed them
+  as conformity evidence, which an authority may be shown. A signature contains the text it signs, so the
+  authority could read the data of a single battery in it, such as its state of health, which it may not
+  see. The credential has a signature of its own. (#965)
+
+- **A task item keeps its granularity under the older name.** The registry's dashboard API renamed
+  `granularityLevel` to `granularity` in 2.0.0, and the Commission's API Integration Guide v1.1 still
+  shows the older one, which `SubmissionItemData` dropped without a word. It reads both now. (#943)
+
+- **A temporary copy of the key store that cannot be removed is named in the log.** A save
+  writes the store to a file beside it first. When that file could not be removed again,
+  nothing said so, and a copy of the store stayed, whole or cut short, under the passphrase
+  it had. (#932)
+
+- **`GhostSeal` answers a payload hash of any text.** It cut the first eight bytes off and
+  panicked when that fell inside a character of several bytes. (#932)
+
+- **A key revoked between two reads is no longer published.** `build_did_document` and
+  `build_issuer_metadata` asked the key backend for the current key and then for the archived ones. A
+  revocation between the two gave a document that listed the revoked key and not its successor, until it was
+  made again. (#908)
+
+- **A registry reply that contradicts itself is no longer read as a registration.**
+  `RegistryTask::succeeded` looked only at the result of a finished task, so `status` `ERROR` with
+  `outcomeResult` `SUCCEEDED` answered `Some(true)`. A status and a result that contradict each other now
+  answer `None`, as an unknown result does. No published reply has this form. (#913)
+
+- **An AAS export with a character no AAS document can hold is refused.** The AAS metamodel takes only
+  the characters XML 1.0 can write (constraint AASd-130). A passport can hold others, such as a control
+  character pasted into a name, and the export wrote them out: a document that every published AAS schema
+  refuses. `build_aas_environment`, `build_aas_from_passport` and `build_unsold_goods_environment` now
+  answer `AasError::UnwritableCharacter` with the name of the element and the character. The passport
+  stays valid. (#914)
+
+- **An AAS export with a value longer than AAS allows is refused.** AAS takes at most 2000 characters in
+  an identifier, in the key of a reference and in the value of an asset identifier (revisions 3.1 and 3.2
+  take 2048). A passport can hold a longer web address, link, DID, serial or batch, and the export wrote
+  it out: a document that the 3.0 schema refuses. So did a `globalAssetId` or an id that passes the limit
+  only with what is put around the asset value. `build_aas_environment`, `build_aas_from_passport` and
+  `build_unsold_goods_environment` now answer `AasError::ValueTooLong` with the name of the element and the
+  length, and `AssetIdentity::validate` does for a value that is too long by itself. Nothing is cut, and
+  the passport stays valid. (#935)
+
+- **The AAS export writes no reference to a blank web address.** An empty `didWebUrl`, or an empty
+  repair, due diligence or disassembly address, became a `ReferenceElement` with an empty key, which
+  every published AAS schema refuses. A blank address now has no element, as a blank serial or batch has
+  none. (#935)
+
+- **The warming factor of HFC-245fa is that of the IPCC's sixth report.** `gwp_factors::by_name` gave
+  858, which is the figure of the fifth report, beside figures that are all of the sixth. Table 7.SM.7
+  gives 962. Nothing in this workspace calls the function; a footprint a caller computed from it for
+  this gas was 11 % too low. (#916)
+
+- **The detergent schemas state the biodegradability rule as the act has it.** They said that no
+  surfactant is exempt and that `biodegradable: false` makes a product non-compliant. Regulation (EU)
+  2026/405 exempts active substances used as disinfectants on conditions (Art. 4(2)), and the rule
+  applies from 23 September 2029. The weight ranges of surfactants are those of Annex V of that act, not
+  Annex VII. Only descriptions changed, in versions 1.0.0 to 1.2.0. (#902)
+
+- **The AAS export no longer drops what an audience may see.** Textile left out twelve fields, electronics
+  four, the manufacturer eight and every group its facility; a battery its expected lifetime and its
+  state of health. The unsold-goods export did not say that a figure is an estimate, that the weight
+  includes packaging, how the goods were treated, why in detail, or for which undertakings. A typed
+  mapper now adds each field it does not write by hand, and a test compares every group with what its
+  audience is shown. A blank serial or batch is no element, and members whose name cannot be an
+  `idShort`, as in an identifier of an unknown scheme, are kept as text in `otherMembers`. A battery's
+  documents, contacts, use history and two legacy figures stay out on purpose, because they are not
+  technical data. (#886)
+
+- **Plugins refuse what their schema refuses.** Construction, detergent, furniture, steel and toy took
+  any text where the schema lists values, and textile a fibre without a name. A homepage left out of
+  `Cargo.toml` is none and not an empty one. (#887)
+
+- **Content negotiation reads `Accept` as RFC 9110 has it**: `q` in either case and at any place, media
+  types in either case, and a quoted parameter value as one text. A resolver address with a query, a
+  fragment or no host is refused before a QR code is printed with it. (#886)
+
+- **Recycled content is checked for the metals a cell may have.** NiMH and NiCd usually contain cobalt,
+  and `solid-state` does not name the electrodes, so a share declared for these is no contradiction. A
+  share below the minimum is a warning where the chemistry does not say that the battery contains the
+  metal. An unknown key in `RecycledContentInputs` is refused, so that a misspelled share is not taken
+  for one left out. (#887)
+
+- **A registration proof dated at the end of the calendar no longer panics.** An address with a space,
+  a control character or a backslash is not registered. (#886)
+
+- **A combined-nomenclature entry of one character is refused, and no longer panics.** (#887)
+
+- **A back-up copy keeps the rule about fields that were left out**, as every other store does. (#887)
+
+- **`did_for` reads a base address in any case and drops the user part**, and the credential context
+  defines `custom`. (#886)
+
+- **Two examples ended in an error for whoever ran them.** `just check` and CI run every example now.
+  The README of `dpp-plugin-sdk` says what makes the build write a `.wasm` file. (#887)
 
 - **`SubmissionOutcome` reads every value of the Commission's task status.** The registry's
   OpenAPI of 18 December 2026 (*DPP Activity Dashboard Service API* 2.0.0) gives a task a
@@ -814,6 +1323,38 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   registry fetches. The `https://` scheme is now accepted in any letter case and the value
   is kept as stated; `http://` in any case is still refused. The unique product identifier
   is compared as a string, and still must start with a lower-case `https://`. (#833)
+
+- **Each product group plugin declares the schema versions it accepts.** All eleven declared every
+  version from 1.0.0 and refused each one older than `productIdentifier`, which they require. The
+  lower bound is now the first version a plugin accepts: 2.7.0 for battery, 1.4.0 for electronics,
+  1.3.0 for furniture and textile, 1.1.0 for mattress and tyre, 1.2.0 for the other five. (#875)
+
+- **The text of `PluginError::ValidationErrors` can be read.** It lists each failure as
+  `field: message (code)`, where it printed the Rust type. (#875)
+
+- **A battery whose placing date stands only on the passport is assessed under the right law.** The
+  battery plugin read the date from the battery data alone. With the date on the passport and not
+  repeated in the data, it left out the recycled-content check of Art. 8 of Regulation (EU)
+  2023/1542 and reported that the date was missing. It now takes the date its host gives, and
+  refuses a battery whose data states a different one, as `BatteryData` does. (#878)
+
+- **The electronics plugin accepts a repairability score.** Since schema 1.1.0 the score is an object,
+  and the plugin asked for a number, so it refused every passport that stated one. It now reads
+  `overall`. (#883)
+
+- **The steel plugin reports its carbon figure in kilograms.** The schema states tonnes of CO₂e per
+  tonne of steel, and the metric `co2e_score` is in kilograms, so 1.8 t was reported as 1.8 kg. (#883)
+
+- **A battery that owes no passport is not told that its publishing will be refused.** The battery
+  plugin listed the content of Annex XIII as missing, and said so of batteries a first publish does
+  not ask for it: an industrial one of at most 2 kWh, and any placed on the market before 18 February
+  2027. The plugin and `Passport::check_mandatory_content` now ask one function,
+  `passport_scope::shown_to_owe_no_passport`. An industrial battery placed before that day is no longer
+  asked for its capacity either, because no capacity makes it owe a passport: `passport_scope` answers
+  `NotYetBinding` for it, where it answered `CapacityUnknown`. (#884)
+
+- **A compiled plugin does not name the folders of the machine that built it.** `just build-plugins` and
+  `just build-plugin` replace them. (#883)
 
 ## [0.25.0] - 2026-12-07
 

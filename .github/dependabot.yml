@@ -23,7 +23,9 @@ updates:
   - package-ecosystem: cargo
     directories:
       - "/"
-      - "/plugins/*"
+      - "/plugins/product-groups/*"
+      - "/plugins/examples/*"
+      - "/plugins/conformance"
       - "/fuzz"
     schedule:
       interval: weekly
@@ -33,6 +35,11 @@ updates:
     labels:
       - dependencies
       - rust
+    # `plugin-conformance` runs the plugins on the long-term line of the runtime, which is
+    # every twelfth major version. Moving to the next one is a decision and not an update.
+    ignore:
+      - dependency-name: "wasmtime"
+        update-types: ["version-update:semver-major"]
     groups:
       per-crate:
         group-by: dependency-name
@@ -57,20 +64,33 @@ updates:
   # the new release, and a bump that tightens fails there, where it can be read,
   # rather than on some unrelated pull request later. None of it is merged blind.
   #
-  # Not listed, and why:
-  #   - `.github/oracle/sdjwt-jvm`: `pom.xml` is paired with `jars.sha256`, which
-  #     is regenerated from `target/lib` in the same commit as the version. A pull
-  #     request that bumped only the `pom.xml` would fail the jar check by design,
-  #     every week.
-  #   - the commit of the W3C DID test suite, `SUITE_COMMIT` in `did-oracle.yml`:
-  #     no ecosystem reads a workflow's `env`. Moving it is a deliberate edit.
+  # Not listed, and why. Every folder under `.github/oracle` with a manifest is either
+  # an entry below or named here, and `oracles_are_watched.rs` holds this file to that:
+  #   - `.github/oracle/sdjwt-jvm` and `.github/oracle/battery-commission`: `pom.xml`
+  #     is paired with `jars.sha256`, which is regenerated from `target/lib` in the
+  #     same commit as the version. A pull request that bumped only the `pom.xml`
+  #     would fail the jar check by design, every week.
+  #   - the commits of the test suites, `SUITE_COMMIT` in the workflow that runs each: no
+  #     ecosystem reads a workflow's `env`. Moving one is a deliberate edit.
   #   - the pinned `actionlint` release in `workflow-lint.yml`, downloaded by URL
   #     and checked against a recorded SHA-256. Moving it is a deliberate edit.
   - package-ecosystem: npm
     directories:
       - "/.github/scripts"
+      - "/.github/oracle/jose"
       - "/.github/oracle/sdjwt"
       - "/.github/oracle/tokenstatuslist"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - ci
+
+  - package-ecosystem: gomod
+    directory: "/.github/oracle/cose"
     schedule:
       interval: weekly
       day: monday

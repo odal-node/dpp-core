@@ -33,7 +33,7 @@ running.
         ^             |
         | depends on  |
 +-------------------+ |
-|      dpp-vc       | |  W3C VCs, did:web,
+|      dpp-vc       | |  W3C VCs, DIDs,
 |  credentials,     | |  status lists,
 |  LocalIdentitySvc | |  JSON-LD context
 +-------------------+ |
@@ -46,7 +46,7 @@ running.
                       | re-exported by
 +------------------+  |  +------------------+   +---------------------+
 | dpp-plugin-traits|  +--|  dpp-plugin-sdk  |   | dpp-digital-link    |
-|     Wasm ABI     |-----| export_plugin!   |   | GS1 Digital Link    |
+|  plugin contract |-----| export_plugin!   |   | GS1 Digital Link    |
 +------------------+     +------------------+   +---------------------+
                                                 +---------------------+
                                                 |      dpp-aas        |
@@ -93,7 +93,7 @@ import graph, not a judgement about what each module does.
 | `catalog` | 3 | `ProductGroupCatalog`: identity, scope, schema versions, disclosure classes, plugin binding. It carries **no law** |
 | `credential` | 2 | The W3C Verifiable Credential 2.0 envelope that binds a passport to its signed payload |
 | `compliance` | 2 | The determination value objects: `ComplianceResult`, its findings, status and error |
-| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2 rather than 3 because `Passport::redact` takes an `Audience`, so the vocabulary cannot sit with the policy that filters by it |
+| `disclosure` | 2 | The Art. 77(2) lattice: `Audience`, `Disclosure`, and the per-field classification. Tier 2, because the product group catalog in tier 3 names the class of a field; the policy that filters by it is `access`, in tier 6 |
 | `document` | 2 | `DocumentReference`: a typed pointer to a document (link, media type, optional title) that any product group can use |
 | `eol` | 5 | End-of-life declarations, and the derogation a destruction the Art. 25 ban reaches must cite |
 | `field_error` | 2 | `FieldError` and `ValidationErrors`: the per-field detail of a validation failure. Split from `error` because the two sit at different levels, and holding them together was a cycle |
@@ -105,6 +105,7 @@ import graph, not a judgement about what each module does.
 | `material` | 2 | `MaterialEntry`: one declared constituent material |
 | `operator` | 2 | `ResponsibleOperator` and the `ResponsibilityBasis` that makes it answerable (Annex III(k)). Shared by `passport` and `transfer`, so owned by neither |
 | `personal_data` | 2 | The operator's statement about personal data for a field its schema marks as able to hold it, and the GDPR Art. 6(1) basis a record held outside the passport rests on. Tier 2 because `Passport` carries the statement |
+| `plausibility` | 2 | What a plausibility lint reports: `LintResult`, its findings and their severity. The checks are `lint`, in tier 6 |
 | `passport` | 4 | The aggregate root, its id, reference and audience-filtered view |
 | `product` | 5 | `ProductIdentity`: what identifies a product, independent of its passport |
 | `product_group` | 4 | The typed per-group payloads and the `ProductGroupData` union |
@@ -153,6 +154,7 @@ operator
 passport
 passthrough
 personal_data
+plausibility
 ports
 product
 product_group
@@ -189,8 +191,8 @@ Traits an application implements against its own infrastructure:
 | `RegistrySyncPort` | yes | EU registry registration and status sync |
 | `SealPort` | yes | eIDAS qualified electronic seal (ESPR Art. 13, eIDAS 910/2014) |
 
-The async traits use `async-trait`. The sync traits are plain Rust traits, compatible
-with `no_std` and `wasm32`.
+The async traits use `async-trait`. The sync traits are plain Rust traits. Both compile for
+`wasm32`.
 
 `dpp-vc` provides `LocalIdentityService`, an `IdentityPort` implementation backed by
 `dpp-crypto`'s local `KeyStore`.
@@ -224,7 +226,8 @@ AES-256-GCM, persisted as a JSON file on the local filesystem. `generate_key` ma
 default Ed25519 key; `generate_key_with` chooses another supported algorithm. The path is
 injected, so tests use temporary directories.
 
-- `open(path, passphrase)`: open or create a key store
+- `create(path, passphrase)` and `open(path, passphrase)`: make a key store, or open one
+  that exists
 - `generate_key(key_id)`: generate the default Ed25519 key pair
 - `load_key(key_id)`: load an existing key
 - `archive_key(key_id)` and `rotate_key(key_id)`: archive the current key, or archive it
@@ -261,11 +264,23 @@ validation evidence are supplied by the caller, and the module does not validate
 ## dpp-registry: EU registry interface
 
 Data types for the EU Digital Product Passport registry (ESPR Article 13).
-`wasm32`-safe: no I/O, no HTTP, no async runtime. It contains wire-format types
-(`RegistrationPayload`, `EuRegistryEnvelope`, `EuRegistryResponse`, `StatusResponse`,
-`TransferNotification`), the identifier structs (`ProductIdentifier`,
-`OperatorIdentifier`, `FacilityIdentifier`, `ProductItemIdentifier`), error types, and
-`RegistryEndpoint` with sandbox and production presets.
+`wasm32`-safe: no I/O, no HTTP, no async runtime. It contains:
+
+- what the Commission's published API documents define: the routes and headers (`endpoint`),
+  the body of a registration or a correction (`SubmissionRequest`), the replies
+  (`AcceptedOperation`, then `RegistryTask` and `RegistryTaskItem`), and the registration
+  record (`RegistrationDetails`);
+- the registration data of one passport (`RegistrationPayload`), which holds more than that
+  body, with the check that it agrees with the passport (`check_coherence`);
+- the identifier structs (`ProductIdentifier`, `OperatorIdentifier`, `FacilityIdentifier`,
+  `ProductItemIdentifier`), the error types, and `RegistryEndpoint` with sandbox and
+  production presets;
+- `semantic::project_battery`, which writes a battery passport in the Commission's battery
+  model and lists every element it leaves out, with the reason.
+
+`RegistryBasis` says of each wire detail whether it is published or this crate's own.
+[COMPLIANCE.md](../regulatory/COMPLIANCE.md#eu-registry-readiness) has the account of what is
+settled and what is open.
 
 The port trait (`RegistrySyncPort`) and its stub implementation (`GhostRegistrySync`)
 live in `dpp_domain::ports::registry_sync`, not here. A host implements the port with an
@@ -278,9 +293,9 @@ HTTP client and these types.
 
 Who may read a passport, and how that is proven: W3C Verifiable Credentials and
 presentations secured as VC-JOSE-COSE (`jose`: JWT, SD-JWT or COSE), SD-JWT VCs
-(`sd_jwt_vc`), `did:web` documents, revocation through a Bitstring Status List or a Token
-Status List (`token_status_list`), `LocalIdentityService` (the `IdentityPort`
-implementation), and the JSON-LD context these are expressed in. Depends on
+(`sd_jwt_vc`), `did:web`, `did:key` and `did:webvh` DIDs, revocation through a Bitstring
+Status List or a Token Status List (`token_status_list`), `LocalIdentityService` (the
+`IdentityPort` implementation), and the JSON-LD context these are expressed in. Depends on
 `dpp-crypto` for JWS, COSE, SD-JWT and key-backend interfaces; JAdES construction remains
 a separate API in `dpp-crypto`.
 
@@ -303,6 +318,16 @@ Builds `did:web` documents from a `KeyBackend`, commonly the local `KeyStore`:
 - `did_web_document_url(did)`: the HTTPS URL a `did:web` DID's document is served from, by the
   method specification's resolution rule, refusing a DID the method does not allow
   (`DidWebUrlError`). It does no I/O; the fetch contract is in [IDENTITY.md](IDENTITY.md).
+
+### Other DID methods
+
+For who signed, without I/O. [IDENTITY.md](IDENTITY.md) says how they compare.
+
+- `did_key`: `did_key_for(key)` and `did_key_document(did)`, a DID that is nothing but a key.
+- `did_webvh`: `did_webvh_log_url(did)`, and `DidWebvhHistory::read(did, log, now)`, which
+  checks a signed history of an address's keys, fetched or copied, and finds the key a token
+  names in it. `DidWebvhLog` writes one: `start`, `update_keys`, `withdraw`, `move_to` and
+  `finish`.
 
 ### LocalIdentityService
 
@@ -349,30 +374,26 @@ through the generic projection, because a hand-written mapper asserts an AAS sub
 template that no standards body has ratified. A CI test fails the build if a provisional
 product group gains a typed mapper.
 
-**AAS-shaped output with our own semantics.** Every emitted `semanticId` is either
+**The metamodel's shape with our own semantics.** Every emitted `semanticId` is either
 `urn:odal-node:*` or carries a provenance record naming who verified it against the
 authority's published source, and a test enforces this. The crate emits no third-party
-identifiers today, so no IDTA conformance is claimed.
+identifiers today, so no conformance to a published submodel template is claimed. What is
+claimed is the shape of the Environment, in the scope [STANDARDS.md](STANDARDS.md) states.
+
+**Refused, not cut.** A text that no AAS document can hold, because of its length or a character
+in it, refuses the whole export
+([the cases](../../crates/dpp-aas/README.md#when-an-export-is-refused)).
 
 ---
 
-## dpp-plugin-traits: Wasm plugin ABI
+## dpp-plugin-traits: the plugin contract
 
-Types for the host and guest contract. Uses `std` types (`String`, `Vec`, `HashMap`), so
-it is not `no_std`. Product group plugins compiled to `wasm32-wasip1` implement this ABI,
-which `dpp-plugin-sdk`'s `export_plugin!` macro generates:
-
-- `alloc(len: u32) -> u32`: allocate `len` bytes, return the pointer
-- `dealloc(ptr: u32, len: u32)`: the matching deallocation
-- `metadata() -> u64`: `PluginMeta` JSON
-- `describe() -> u64`: `PluginCapabilities` JSON (a host runs `check_compatibility`
-  before dispatch)
-- `validate(ptr, len) -> u64`: the `AbiResult` envelope
-- `calculate_metrics(ptr, len) -> u64`: `AbiResult` (`ok: PluginResult`)
-- `generate_passport(ptr, len) -> u64`: `AbiResult` (`ok: payload`)
-
-Each `-> u64` packs the output as `(out_ptr << 32) | out_len`. Input and output are UTF-8
-JSON in Wasm linear memory.
+The contract between a product group plugin and its host. A plugin is a WebAssembly
+component that exports one typed interface, `odal:plugin/product-group`, and imports
+nothing. The crate holds the interface file (`wit/plugin.wit`), the same types in Rust, and
+the checks a host makes before it runs a plugin. `dpp-plugin-sdk` turns an implementation of
+`DppProductGroupPlugin` into such a component. [PLUGIN-HOST.md](PLUGIN-HOST.md) describes
+the contract.
 
 ---
 
@@ -397,7 +418,7 @@ chosen over.
 | Target | Crates | Purpose |
 |---|---|---|
 | `wasm32-unknown-unknown` | dpp-domain, dpp-registry, dpp-digital-link, dpp-aas | Browser and edge runtimes hosted by JavaScript. Not `dpp-crypto` or `dpp-vc`: the RNG needs a platform entropy source |
-| `wasm32-wasip1` | product group plugins | The wasmtime sandbox (WASI Preview 1) |
+| `wasm32-unknown-unknown`, linked with `wasm-component-ld` | product group plugins | WebAssembly components that import nothing |
 
 `getrandom` uses its JavaScript backend for `wasm32-unknown-unknown`, configured in
 `.cargo/config.toml`.

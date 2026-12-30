@@ -8,7 +8,7 @@ use aes_gcm::{Aes256Gcm, Key};
 use anyhow::{Context, Result};
 use argon2::Argon2;
 use hmac::{Hmac, KeyInit, Mac};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use zeroize::Zeroize;
 
 use super::store::{KeyRecord, KeyRecordMap};
@@ -26,21 +26,11 @@ pub(crate) fn derive_aes_key_argon2(passphrase: &str, salt: &[u8]) -> Result<Key
         .map_err(|e| anyhow::anyhow!("invalid Argon2 params: {e}"))?;
     let argon2 = Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
 
-    let mut key_bytes = [0u8; 32];
+    let mut key = Key::<Aes256Gcm>::default();
     argon2
-        .hash_password_into(passphrase.as_bytes(), salt, &mut key_bytes)
+        .hash_password_into(passphrase.as_bytes(), salt, &mut key)
         .map_err(|e| anyhow::anyhow!("Argon2id key derivation failed: {e}"))?;
-
-    let key = Key::<Aes256Gcm>::from(key_bytes);
-    key_bytes.zeroize();
     Ok(key)
-}
-
-/// Legacy KDF: bare SHA-256 (no salt, no iterations).
-/// Only used for reading pre-0.1.0 key stores.
-pub(crate) fn derive_aes_key_sha256(passphrase: &str) -> Key<Aes256Gcm> {
-    let digest = Sha256::digest(passphrase.as_bytes());
-    Key::<Aes256Gcm>::try_from(digest.as_slice()).expect("SHA-256 digest is 32 bytes")
 }
 
 /// Derive a 32-byte integrity key for HMAC-SHA256 file integrity checks.
@@ -61,19 +51,18 @@ pub(crate) fn derive_integrity_key(passphrase: &str, salt: &[u8]) -> Result<[u8;
     // Take bytes 32..64 as the integrity key (first 32 would collide
     // with the AES key if params were identical, but the different output
     // length makes them independent).
-    let mut integrity_key = [0u8; 32];
-    integrity_key.copy_from_slice(&key_bytes[32..64]);
+    let integrity_key = key_bytes[32..64]
+        .try_into()
+        .context("take the integrity key from the derived bytes");
     key_bytes.zeroize();
-    Ok(integrity_key)
+    integrity_key
 }
 
 /// Compute HMAC-SHA256 over the full store envelope (`kdf`, `salt`, and `keys`).
 ///
-/// Covering `kdf` and `salt` in the HMAC prevents a downgrade attack where an
-/// attacker flips `kdf` to `null`, causing the store to be opened with the
-/// legacy SHA-256 path. Without coverage, such a flip would be a DoS
-/// (the store becomes unusable) rather than a key extraction, but the HMAC
-/// makes even that attack detectable.
+/// Covering `kdf` and `salt` in the HMAC makes a change to either detectable, so a
+/// second key derivation, should there ever be one, cannot be chosen by whoever
+/// can write the file.
 ///
 /// The outer BTreeMap ensures `kdf < keys < salt` field ordering, making the
 /// canonical bytes deterministic regardless of runtime map ordering.

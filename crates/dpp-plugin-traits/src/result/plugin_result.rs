@@ -1,16 +1,12 @@
-//! The results a plugin returns: findings, metrics and the ABI envelope.
+//! The results a plugin returns: a status, metrics and findings.
 
-use serde::{Deserialize, Serialize};
-
-use crate::error::PluginError;
+use std::collections::BTreeMap;
 
 /// Typed compliance determination returned by a plugin.
 ///
-/// Mirrors `dpp_domain::ports::compliance::ComplianceStatus` so the host maps
-/// directly from one typed enum to the other rather than parsing a string.
-/// Serialised as SCREAMING_SNAKE_CASE JSON strings for ABI stability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+/// The same five answers as `dpp_domain::compliance::ComplianceStatus`, so a host
+/// maps one enum to the other and never parses a string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PluginComplianceStatus {
     Compliant,
     NonCompliant,
@@ -34,14 +30,12 @@ pub const METRIC_RECYCLED_CONTENT_PCT: &str = "recycled_content_pct";
 /// (advisory/experimental — surfaced, never blocks). The vec encodes severity,
 /// so there is no separate severity field. Maps 1:1 onto the host's
 /// `ComplianceFinding`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginFinding {
     /// Stable machine-readable code, e.g. `"battery.recycled_content.cobalt_below_2031"`.
     pub code: String,
     /// JSON-pointer-style field locator (e.g. `"/recycledContentCobaltPct"`), or
     /// empty when the finding is not tied to a single field.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub field: String,
     /// Human-readable explanation.
     pub message: String,
@@ -62,28 +56,6 @@ impl PluginFinding {
     }
 }
 
-/// Serialise a metric map, failing on any non-finite value instead of letting
-/// `serde_json` silently emit `null` for it.
-fn serialize_finite_metrics<S>(
-    metrics: &std::collections::HashMap<String, f64>,
-    serializer: S,
-) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    use serde::ser::{Error, SerializeMap};
-    let mut map = serializer.serialize_map(Some(metrics.len()))?;
-    for (key, value) in metrics {
-        if !value.is_finite() {
-            return Err(S::Error::custom(format!(
-                "metric '{key}' is not finite ({value})"
-            )));
-        }
-        map.serialize_entry(key, value)?;
-    }
-    map.end()
-}
-
 /// Compliance result returned by the plugin.
 ///
 /// `metrics` is a product group-extensible map of named numeric values. Use the
@@ -99,29 +71,25 @@ where
 /// compliance_status    ← PluginComplianceStatus → ComplianceStatus (typed map)
 /// violations/warnings  ← PluginFinding → ComplianceFinding (host blocks on violations)
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PluginResult {
     /// Typed compliance determination.
-    pub compliance_status: PluginComplianceStatus,
-    /// ProductGroup-extensible keyed metric map (all values finite f64).
     ///
-    /// Serialisation **fails** on a non-finite value (`NaN`/`Infinity`) rather
-    /// than silently coercing it to JSON `null`, so a metric inserted directly
-    /// into this `pub` field (bypassing the `with_metric` guard) cannot slip
-    /// through the ABI envelope as a spurious success.
-    #[serde(default, serialize_with = "serialize_finite_metrics")]
-    pub metrics: std::collections::HashMap<String, f64>,
-    /// Non-numeric product group-specific data (free-form; stored verbatim in extra).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// `NonCompliant` when there is a violation, and only then:
+    /// [`Self::status_matches_violations`].
+    pub compliance_status: PluginComplianceStatus,
+    /// ProductGroup-extensible metrics, by name.
+    ///
+    /// Every value has to be finite. [`Self::non_finite_metric`] names one that is
+    /// not, and a result that holds one is refused on both sides of the contract.
+    pub metrics: BTreeMap<String, f64>,
+    /// Non-numeric product group-specific data (free-form).
     pub extra: Option<serde_json::Value>,
     /// Binding findings — the host blocks publish for an in-force product group. Empty
-    /// for passthrough / not-assessed determinations. (ABI 1.1+)
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// for passthrough / not-assessed determinations.
     pub violations: Vec<PluginFinding>,
     /// Advisory / experimental findings — surfaced but never block publish (e.g.
-    /// recycled-content thresholds that are not yet in force). (ABI 1.1+)
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// recycled-content thresholds that are not yet in force).
     pub warnings: Vec<PluginFinding>,
 }
 
@@ -130,29 +98,29 @@ impl PluginResult {
     pub fn new(status: PluginComplianceStatus) -> Self {
         Self {
             compliance_status: status,
-            metrics: std::collections::HashMap::new(),
+            metrics: BTreeMap::new(),
             extra: None,
             violations: Vec::new(),
             warnings: Vec::new(),
         }
     }
 
-    /// Insert a metric unconditionally (non-finite values are silently dropped).
+    /// Insert a metric.
+    ///
+    /// A value that is not finite is kept, and the call then fails with the metric's
+    /// name. Leaving it out would pass a broken calculation off as a metric that does
+    /// not apply.
     pub fn with_metric(mut self, key: &str, value: f64) -> Self {
-        if value.is_finite() {
-            self.metrics.insert(key.to_owned(), value);
-        }
+        self.metrics.insert(key.to_owned(), value);
         self
     }
 
-    /// Insert a metric only when `value` is `Some` (non-finite values dropped).
-    pub fn maybe_metric(mut self, key: &str, value: Option<f64>) -> Self {
-        if let Some(v) = value
-            && v.is_finite()
-        {
-            self.metrics.insert(key.to_owned(), v);
+    /// Insert a metric when there is a value, as [`Self::with_metric`] does.
+    pub fn maybe_metric(self, key: &str, value: Option<f64>) -> Self {
+        match value {
+            Some(value) => self.with_metric(key, value),
+            None => self,
         }
-        self
     }
 
     /// Attach free-form non-numeric extra data.
@@ -173,6 +141,30 @@ impl PluginResult {
         self
     }
 
+    /// The name of a metric whose value is not finite, if there is one.
+    ///
+    /// The SDK asks before it sends a result, and a host asks again, because it also
+    /// runs plugins it did not build.
+    #[must_use]
+    pub fn non_finite_metric(&self) -> Option<&str> {
+        self.metrics
+            .iter()
+            .find(|(_, value)| !value.is_finite())
+            .map(|(name, _)| name.as_str())
+    }
+
+    /// Whether the status and the violations say the same: a product is non-compliant
+    /// when a violation is named, and only then.
+    ///
+    /// A verdict without one cannot be acted on or contested, and a host that gates on
+    /// violations would let it through. Asked on both sides, as
+    /// [`Self::non_finite_metric`] is.
+    #[must_use]
+    pub fn status_matches_violations(&self) -> bool {
+        let non_compliant = self.compliance_status == PluginComplianceStatus::NonCompliant;
+        non_compliant != self.violations.is_empty()
+    }
+
     // ── Convenience accessors for the three well-known metrics ──────────────
 
     pub fn co2e_score(&self) -> Option<f64> {
@@ -185,48 +177,5 @@ impl PluginResult {
 
     pub fn recycled_content_pct(&self) -> Option<f64> {
         self.metrics.get(METRIC_RECYCLED_CONTENT_PCT).copied()
-    }
-}
-
-/// JSON envelope wrapping the outcome of a fallible plugin ABI call.
-///
-/// The low-level Wasm exports (`validate`, `calculate_metrics`,
-/// `generate_passport`) cannot return a Rust `Result` across the C ABI, so the
-/// outcome is serialised as this externally-tagged enum. On success, `ok`
-/// carries the method's return value (a [`PluginResult`] for
-/// `calculate_metrics`, the normalised payload for `generate_passport`, or
-/// `null` for `validate`). On failure, `error` carries a structured
-/// [`PluginError`]. The host deserialises this to recover the typed result.
-///
-/// ```json
-/// { "ok": { "co2eScore": 85.4, "complianceStatus": "NOT_ASSESSED", ... } }
-/// { "error": { "ValidationErrors": [ { "field": "/gtin", "code": "missing", ... } ] } }
-/// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AbiResult {
-    Ok(serde_json::Value),
-    Error(PluginError),
-}
-
-impl AbiResult {
-    /// Build a successful response by serialising `value`.
-    ///
-    /// If serialisation fails — e.g. a plugin inserted a non-finite `f64` into
-    /// `PluginResult.metrics`, bypassing the `with_metric` finite-value guard —
-    /// this returns the [`AbiResult::Error`] variant rather than a spurious
-    /// `Ok(null)`, so the failure is not silently swallowed.
-    pub fn ok<T: Serialize>(value: &T) -> Self {
-        match serde_json::to_value(value) {
-            Ok(v) => Self::Ok(v),
-            Err(e) => Self::Error(PluginError::Internal(format!(
-                "failed to serialise plugin result: {e}"
-            ))),
-        }
-    }
-
-    /// Returns `true` if this is the success variant.
-    pub fn is_ok(&self) -> bool {
-        matches!(self, Self::Ok(_))
     }
 }

@@ -9,9 +9,7 @@ use std::process::{Command, Stdio};
 use super::super::error::KeyStoreLocked;
 use super::super::lock::StoreLock;
 use super::super::store::KeyStore;
-use crate::test_support::{temp_dir, temp_path};
-
-const PASSPHRASE: &str = "lock-test-passphrase";
+use crate::test_support::{PASSPHRASE, new_passphrase, temp_dir, temp_path};
 
 /// `<store file>.lock` in the store's resolved directory, written out here and not
 /// taken from the code under test.
@@ -40,7 +38,7 @@ fn refused(opened: anyhow::Result<KeyStore>) -> KeyStoreLocked {
 #[test]
 fn a_second_open_of_a_file_is_refused_and_names_the_lock_file() {
     let path = temp_path("lock-second");
-    let first = KeyStore::create(&path, PASSPHRASE).expect("open");
+    let first = KeyStore::create(&path, &PASSPHRASE).expect("open");
     let issuer = first.generate_key("issuer").expect("generate");
     let on_disk = std::fs::read(&path).expect("the store was written");
 
@@ -49,12 +47,12 @@ fn a_second_open_of_a_file_is_refused_and_names_the_lock_file() {
     };
     // Both doors, and a passphrase that would fail anyway: the lock is the first thing
     // asked, so what is refused is the second handle and not what it carries.
-    assert_eq!(refused(KeyStore::open(&path, PASSPHRASE)), expected);
+    assert_eq!(refused(KeyStore::open(&path, &PASSPHRASE)), expected);
     assert_eq!(
-        refused(KeyStore::open_and_migrate(&path, PASSPHRASE)),
+        refused(KeyStore::open_and_migrate(&path, &PASSPHRASE)),
         expected
     );
-    assert_eq!(refused(KeyStore::open(&path, "another")), expected);
+    assert_eq!(refused(KeyStore::open(&path, &new_passphrase())), expected);
     assert!(
         expected
             .to_string()
@@ -73,7 +71,7 @@ fn a_second_open_of_a_file_is_refused_and_names_the_lock_file() {
         .expect("the holder still writes");
 
     drop(first);
-    let again = KeyStore::open(&path, PASSPHRASE).expect("a reopen after the drop");
+    let again = KeyStore::open(&path, &PASSPHRASE).expect("a reopen after the drop");
     assert!(again.has_key("issuer") && again.has_key("second-key"));
 }
 
@@ -83,7 +81,7 @@ fn the_lock_file_is_a_sibling_and_stays_after_the_handle_is_dropped() {
     let lock = sibling_lock(&path);
     assert!(!lock.exists(), "the control: nothing before the first open");
 
-    let store = KeyStore::create(&path, PASSPHRASE).expect("open");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("open");
     assert!(lock.exists(), "the open made it");
     let dir = path
         .parent()
@@ -108,8 +106,8 @@ fn the_lock_file_is_a_sibling_and_stays_after_the_handle_is_dropped() {
 /// directory.
 #[test]
 fn two_files_are_locked_independently() {
-    let first = KeyStore::create(temp_path("lock-one"), PASSPHRASE).expect("open one");
-    let second = KeyStore::create(temp_path("lock-two"), PASSPHRASE).expect("open another");
+    let first = KeyStore::create(temp_path("lock-one"), &PASSPHRASE).expect("open one");
+    let second = KeyStore::create(temp_path("lock-two"), &PASSPHRASE).expect("open another");
     first.generate_key("a").expect("generate");
     second.generate_key("b").expect("generate");
 }
@@ -123,11 +121,11 @@ fn two_spellings_of_one_path_are_one_lock() {
     let direct = dir.join("keys.json");
     let roundabout = dir.join("sub").join("..").join("keys.json");
 
-    let first = KeyStore::create(&direct, PASSPHRASE).expect("open");
-    let second = refused(KeyStore::open(&roundabout, PASSPHRASE));
+    let first = KeyStore::create(&direct, &PASSPHRASE).expect("open");
+    let second = refused(KeyStore::open(&roundabout, &PASSPHRASE));
     assert_eq!(second.lock_path, sibling_lock(&direct));
     drop(first);
-    KeyStore::open(&roundabout, PASSPHRASE).expect("free once the first is dropped");
+    KeyStore::open(&roundabout, &PASSPHRASE).expect("free once the first is dropped");
 }
 
 /// A symlink to a store file is that store, whichever name opens it first. The handle also
@@ -140,23 +138,23 @@ fn a_symlink_to_a_store_file_is_one_store_with_the_file() {
     std::fs::create_dir_all(&dir).expect("make the directory");
     let target = dir.join("keys.json");
     let link = dir.join("current.json");
-    let store = KeyStore::create(&target, PASSPHRASE).expect("open");
+    let store = KeyStore::create(&target, &PASSPHRASE).expect("open");
     store.generate_key("issuer").expect("generate");
     drop(store);
     std::os::unix::fs::symlink(&target, &link).expect("make the link");
 
     // The file first: the link is refused, with the file's lock.
-    let first = KeyStore::open(&target, PASSPHRASE).expect("open the file");
+    let first = KeyStore::open(&target, &PASSPHRASE).expect("open the file");
     assert_eq!(
-        refused(KeyStore::open(&link, PASSPHRASE)).lock_path,
+        refused(KeyStore::open(&link, &PASSPHRASE)).lock_path,
         sibling_lock(&target)
     );
     drop(first);
 
     // The link first: the file is refused, and a save keeps the link a link.
-    let through_link = KeyStore::open(&link, PASSPHRASE).expect("open the link");
+    let through_link = KeyStore::open(&link, &PASSPHRASE).expect("open the link");
     assert_eq!(
-        refused(KeyStore::open(&target, PASSPHRASE)).lock_path,
+        refused(KeyStore::open(&target, &PASSPHRASE)).lock_path,
         sibling_lock(&target)
     );
     through_link.generate_key("added").expect("generate");
@@ -168,7 +166,7 @@ fn a_symlink_to_a_store_file_is_one_store_with_the_file() {
         "a save through the link replaced the link"
     );
     drop(through_link);
-    let reopened = KeyStore::open(&target, PASSPHRASE).expect("reopen the file");
+    let reopened = KeyStore::open(&target, &PASSPHRASE).expect("reopen the file");
     assert!(
         reopened.has_key("issuer") && reopened.has_key("added"),
         "the save went to the file the link names"
@@ -183,9 +181,9 @@ fn a_store_file_cannot_be_named_like_a_lock_file() {
     let dir = temp_dir("lock-reserved");
     std::fs::create_dir_all(&dir).expect("make the directory");
     let keys = dir.join("keys");
-    let first = KeyStore::create(&keys, PASSPHRASE).expect("open");
+    let first = KeyStore::create(&keys, &PASSPHRASE).expect("open");
 
-    let Err(refusal) = KeyStore::open(dir.join("keys.lock"), PASSPHRASE) else {
+    let Err(refusal) = KeyStore::open(dir.join("keys.lock"), &PASSPHRASE) else {
         panic!("a store was opened on another store's lock file");
     };
     assert!(
@@ -204,11 +202,11 @@ fn a_store_file_cannot_be_named_like_a_lock_file() {
     // The lock on `keys` is intact, and a save does not disturb it.
     first.generate_key("issuer").expect("generate");
     assert_eq!(
-        refused(KeyStore::open(&keys, PASSPHRASE)).lock_path,
+        refused(KeyStore::open(&keys, &PASSPHRASE)).lock_path,
         sibling_lock(&keys)
     );
     // The control: a name that merely contains `lock` is a store like any other.
-    KeyStore::create(dir.join("lock.json"), PASSPHRASE).expect("a store named lock.json");
+    KeyStore::create(dir.join("lock.json"), &PASSPHRASE).expect("a store named lock.json");
 }
 
 /// An open that fails after it has the lock lets go of it: a wrong passphrase must not
@@ -216,18 +214,18 @@ fn a_store_file_cannot_be_named_like_a_lock_file() {
 #[test]
 fn an_open_that_fails_releases_the_lock() {
     let path = temp_path("lock-failed");
-    let store = KeyStore::create(&path, PASSPHRASE).expect("open");
+    let store = KeyStore::create(&path, &PASSPHRASE).expect("open");
     store.generate_key("issuer").expect("generate");
     drop(store);
 
-    let Err(wrong) = KeyStore::open(&path, "the wrong passphrase") else {
+    let Err(wrong) = KeyStore::open(&path, &new_passphrase()) else {
         panic!("a wrong passphrase opened the store");
     };
     assert!(
         wrong.downcast_ref::<KeyStoreLocked>().is_none(),
         "it failed on the passphrase, not on the lock: {wrong:#}"
     );
-    KeyStore::open(&path, PASSPHRASE).expect("the failed open let go of the lock");
+    KeyStore::open(&path, &PASSPHRASE).expect("the failed open let go of the lock");
 }
 
 /// A platform that cannot lock refuses the open, since a store that is not locked is
@@ -274,6 +272,8 @@ fn a_platform_that_cannot_lock_refuses_the_open() {
 /// The environment variable that tells the test below's other process which store to
 /// hold.
 const HOLDER_PATH: &str = "DPP_CRYPTO_KEYSTORE_LOCK_HOLDER";
+/// The one that tells it the passphrase, which is new in every process.
+const HOLDER_PASSPHRASE: &str = "DPP_CRYPTO_KEYSTORE_LOCK_HOLDER_PASSPHRASE";
 /// What the other process prints once it holds the store.
 const HELD: &str = "keystore-lock-held";
 
@@ -284,7 +284,8 @@ fn hold_the_store_for_the_cross_process_test() {
     let Some(path) = std::env::var_os(HOLDER_PATH) else {
         return;
     };
-    let _store = KeyStore::create(&path, PASSPHRASE).expect("the other process opens the store");
+    let passphrase = std::env::var(HOLDER_PASSPHRASE).expect("the passphrase to hold it under");
+    let _store = KeyStore::create(&path, &passphrase).expect("the other process opens the store");
     println!("{HELD}");
     // Hold it until the parent kills this process, or ends and closes its stdin.
     let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
@@ -304,6 +305,7 @@ fn a_store_held_by_another_process_is_refused_until_that_process_ends() {
             "--nocapture",
         ])
         .env(HOLDER_PATH, &path)
+        .env(HOLDER_PASSPHRASE, PASSPHRASE.as_str())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -314,16 +316,16 @@ fn a_store_held_by_another_process_is_refused_until_that_process_ends() {
     assert!(held, "the other process never reported holding the store");
 
     assert_eq!(
-        refused(KeyStore::open(&path, PASSPHRASE)).lock_path,
+        refused(KeyStore::open(&path, &PASSPHRASE)).lock_path,
         sibling_lock(&path)
     );
     assert_eq!(
-        refused(KeyStore::open_and_migrate(&path, PASSPHRASE)).lock_path,
+        refused(KeyStore::open_and_migrate(&path, &PASSPHRASE)).lock_path,
         sibling_lock(&path)
     );
 
     // Killed, not asked to stop: nothing in it runs to release the lock.
     other.kill().expect("kill the other process");
     other.wait().expect("reap it");
-    KeyStore::open(&path, PASSPHRASE).expect("the lock went with the process");
+    KeyStore::open(&path, &PASSPHRASE).expect("the lock went with the process");
 }

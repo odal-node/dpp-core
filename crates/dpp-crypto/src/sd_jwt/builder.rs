@@ -3,8 +3,8 @@
 use rand::RngExt;
 use serde_json::{Map, Value};
 
-use super::disclosure::{Disclosure, SD_HASH_ALG, decoy_digest, digest_of};
-use super::error::SdJwtError;
+use super::disclosure::{Disclosure, RESERVED, SD_HASH_ALG, decoy_digest, digest_of};
+use super::error::{DisclosureError, SdJwtError};
 
 /// The claim carrying an object's digests, RFC 9901 clause 4.2.4.1.
 pub(crate) const SD_CLAIM: &str = "_sd";
@@ -94,6 +94,11 @@ pub fn conceal(
 /// A count below the number hidden adds no decoys: the token is valid and shows the
 /// exact number, as an object with no count would. `at_least` of zero is [`conceal`]:
 /// a bucket of eight, and no `_sd` at all when nothing is hidden.
+///
+/// # Errors
+///
+/// [`DisclosureError::ReservedClaimName`] when `object` has a member `_sd`, `_sd_alg` or
+/// `...`, hidden or not. A verifier would read it as part of the mechanism and drop it.
 pub fn conceal_to(
     object: &Map<String, Value>,
     mut conceal_if: impl FnMut(&str) -> bool,
@@ -105,6 +110,8 @@ pub fn conceal_to(
     for (name, value) in object {
         if conceal_if(name) {
             disclosures.push(Disclosure::new(name.clone(), value.clone())?);
+        } else if RESERVED.contains(&name.as_str()) {
+            return Err(DisclosureError::ReservedClaimName.into());
         } else {
             kept.insert(name.clone(), value.clone());
         }
@@ -161,10 +168,16 @@ pub fn conceal_to(
 /// **It does not descend,** on purpose: an element that is itself an array or an
 /// object is hidden whole or left whole, and a caller wanting something inside it
 /// concealed calls [`conceal`] or this on that value first.
+///
+/// # Errors
+///
+/// [`DisclosureError::ReservedClaimName`] when an element left in the clear is
+/// itself `{"...": "<text>"}`. A verifier would take it for a placeholder and drop
+/// it, and the reader would never learn that the array had it.
 pub fn conceal_elements(
     items: &[Value],
     mut conceal_if: impl FnMut(usize, &Value) -> bool,
-) -> (Vec<Value>, Vec<Disclosure>) {
+) -> Result<(Vec<Value>, Vec<Disclosure>), SdJwtError> {
     let mut kept = Vec::with_capacity(items.len());
     let mut disclosures = Vec::new();
 
@@ -173,6 +186,8 @@ pub fn conceal_elements(
             let disclosure = Disclosure::element(item.clone());
             kept.push(placeholder(&disclosure.digest()));
             disclosures.push(disclosure);
+        } else if placeholder_digest(item).is_some() {
+            return Err(DisclosureError::ReservedClaimName.into());
         } else {
             kept.push(item.clone());
         }
@@ -185,7 +200,7 @@ pub fn conceal_elements(
         kept.insert(at, placeholder(&decoy_digest()));
     }
 
-    (kept, disclosures)
+    Ok((kept, disclosures))
 }
 
 /// `{"...": "<digest>"}`, the whole of what stands in an array for one element.

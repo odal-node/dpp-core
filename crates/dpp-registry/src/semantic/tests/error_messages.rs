@@ -22,7 +22,7 @@ fn every_projection_error_renders_its_pinned_text() {
         ),
         (
             ProjectionError::UnmappedChemistry {
-                code: "solid-state",
+                code: "solid-state".to_owned(),
             },
             "chemistry `solid-state` has no concept in the Commission battery-chemistry code list",
         ),

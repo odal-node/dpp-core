@@ -38,16 +38,28 @@
 use dpp_domain::identifier::ProductIdentifier;
 
 use crate::builder::AasError;
+use crate::model::MAX_VALUE_CHARS;
 
-/// The three `specificAssetId` names an [`AssetIdentity::Product`] derives,
-/// which a caller-chosen one may therefore not use.
+/// The `specificAssetId` names a shell gives itself, which a caller-chosen one may
+/// therefore not use: the three an [`AssetIdentity::Product`] derives, and those of the
+/// passport's id, its serial and its batch.
 ///
 /// 🚨 Reserved because the escape hatch would otherwise reproduce the exact
 /// defect this type removes: `Named { name: "gtin", value: <a DID> }` is the
 /// old behaviour, spelled out. A caller-chosen key exists for identities that
 /// are *not* the product identifier, so it never has a legitimate reason to
 /// claim one of these names.
-pub const RESERVED_ASSET_ID_NAMES: [&str; 3] = ["gtin", "identificationLink", "did"];
+pub const RESERVED_ASSET_ID_NAMES: [&str; 6] = [
+    "gtin",
+    "identificationLink",
+    "did",
+    "passportId",
+    "serialId",
+    "batchId",
+];
+
+/// The most characters IDTA AAS Part 1 allows the name of a `SpecificAssetId`.
+const MAX_NAME_CHARS: usize = 64;
 
 /// What the shell's `globalAssetId` and `specificAssetIds` describe.
 #[derive(Debug, Clone, Copy)]
@@ -93,7 +105,7 @@ impl<'a> AssetIdentity<'a> {
     /// # Errors
     ///
     /// [`AasError::ReservedAssetIdName`] if a [`Named`](Self::Named) identity
-    /// claims a name a scheme derives.
+    /// claims a name the shell gives itself.
     pub fn asset_id_name(&self) -> Result<&str, AasError> {
         match self {
             Self::Product(id) => Ok(id.value_kind()),
@@ -142,14 +154,29 @@ impl<'a> AssetIdentity<'a> {
     ///
     /// # Errors
     ///
-    /// [`AasError::ReservedAssetIdName`] if the name is one a scheme derives,
-    /// and [`AasError::UnusableAssetIdentity`] if the value cannot appear in a
-    /// URI.
+    /// [`AasError::ReservedAssetIdName`] if the name is one the shell gives itself,
+    /// [`AasError::UnusableAssetIdentity`] if the value cannot appear in a URI or the name
+    /// is longer than a `SpecificAssetId` holds, and [`AasError::ValueTooLong`] if the value
+    /// is.
     pub fn validate(&self) -> Result<(), AasError> {
         self.asset_id_name()?;
-        let Self::Named { value, .. } = self else {
+        let Self::Named { name, value } = self else {
             return Ok(());
         };
+        let chars = name.chars().count();
+        if chars > MAX_NAME_CHARS {
+            return Err(AasError::UnusableAssetIdentity(format!(
+                "the name of the asset identity has {chars} characters, and AAS allows \
+                 {MAX_NAME_CHARS}"
+            )));
+        }
+        let length = value.chars().count();
+        if length > MAX_VALUE_CHARS {
+            return Err(AasError::ValueTooLong {
+                id_short: (*name).to_owned(),
+                length,
+            });
+        }
         if value.trim().is_empty() {
             return Err(AasError::UnusableAssetIdentity(String::from(
                 "an empty asset identity names nothing",

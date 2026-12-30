@@ -88,11 +88,11 @@ pub fn category_of_cn_code(cn_code: &str) -> Option<&str> {
     if !matches!(cn_code.len(), 6 | 8 | 10) || !cn_code.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let heading = &cn_code[..4];
+    let heading = cn_code.get(..4)?;
     Some(if is_annex_ii_heading(heading) {
         heading
     } else {
-        &cn_code[..2]
+        cn_code.get(..2)?
     })
 }
 

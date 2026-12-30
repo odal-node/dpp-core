@@ -3,7 +3,7 @@
 use dpp_domain::unsold_goods::UnsoldGoodsReport;
 
 use super::submodel::build_unsold_goods_submodel;
-use crate::builder::AasError;
+use crate::builder::{AasError, refuse_unwritable};
 use crate::identity::AssetIdentity;
 use crate::model::{AasEnvironment, AasSemId, AasShell, AssetInformation, SpecificAssetId};
 
@@ -32,8 +32,11 @@ use crate::model::{AasEnvironment, AasSemId, AasShell, AssetInformation, Specifi
 /// # Errors
 ///
 /// [`AasError::ReservedAssetIdName`] if `asset_name` is one a scheme derives or is
-/// empty, and [`AasError::UnusableAssetIdentity`] if `asset_value` cannot appear in
-/// a URI.
+/// empty, [`AasError::UnusableAssetIdentity`] if `asset_value` cannot appear in
+/// a URI, [`AasError::UnwritableCharacter`] if a text of the report holds a character
+/// no AAS document can, and [`AasError::ValueTooLong`] if `asset_value`, or the
+/// `globalAssetId` or an id made from it, is longer than AAS takes: the ids put up to 34
+/// characters around it.
 pub fn build_unsold_goods_environment(
     report: &UnsoldGoodsReport,
     asset_name: &str,
@@ -64,9 +67,12 @@ pub fn build_unsold_goods_environment(
         submodels: vec![AasSemId::submodel(&submodel.id)],
     };
 
+    let submodels = vec![submodel];
+    refuse_unwritable(&shell, &submodels)?;
+
     Ok(AasEnvironment {
         asset_administration_shells: vec![shell],
-        submodels: vec![submodel],
+        submodels,
         concept_descriptions: Vec::new(),
     })
 }

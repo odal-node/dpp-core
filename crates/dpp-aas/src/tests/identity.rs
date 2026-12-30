@@ -122,24 +122,69 @@ fn a_scheme_issued_identity_cannot_carry_whitespace() {
     assert!(Gtin::parse("0950600013 52").is_err());
 }
 
+/// The metamodel holds 64 characters of name and 2000 of value.
+#[test]
+fn a_caller_chosen_key_longer_than_aas_allows_is_refused() {
+    let named = |name: usize, value: usize| {
+        let (name, value) = ("n".repeat(name), format!("urn:{}", "v".repeat(value - 4)));
+        AssetIdentity::Named {
+            name: &name,
+            value: &value,
+        }
+        .validate()
+    };
+    assert!(named(64, 2000).is_ok());
+    assert!(matches!(
+        named(65, 2000),
+        Err(AasError::UnusableAssetIdentity(_))
+    ));
+    // The same error as for every other value that is too long.
+    assert!(matches!(
+        named(64, 2001),
+        Err(AasError::ValueTooLong { length: 2001, .. })
+    ));
+}
+
+/// `validate` lets a blank serial and a blank batch through, and an AAS value has at least
+/// one character.
+#[test]
+fn a_blank_serial_or_batch_names_nothing() {
+    let mut passport = minimal_passport(ProductGroup::Battery);
+    passport.serial_number = Some(" ".into());
+    passport.batch_id = Some(String::new());
+    let (shell, submodels) =
+        build_aas_from_passport(&passport, identity_of(&passport), Audience::Authority)
+            .expect("a shell");
+    let document = serde_json::to_string(&(shell, submodels)).expect("JSON");
+    for name in ["serialId", "batchId", "serialNumber"] {
+        assert!(!document.contains(name), "{name} in {document}");
+    }
+}
+
 #[test]
 fn a_caller_chosen_key_that_is_not_a_uri_is_wrapped() {
     // The safe direction: wrapping a non-URI yields a valid URN, while failing
     // to wrap one yields a `globalAssetId` that is not an identifier at all.
     let passport = minimal_passport(ProductGroup::Textile);
-    let (shell, _) = build_aas_from_passport(
-        &passport,
-        AssetIdentity::Named {
+    let global_asset_id = |value| {
+        let identity = AssetIdentity::Named {
             name: "internalAssetKey",
-            value: "PLANT-7/LINE-2",
-        },
-        Audience::Public,
-    )
-    .expect("masking");
-    assert_eq!(
-        shell.asset_information.global_asset_id,
-        "urn:odal-node:product:PLANT-7/LINE-2"
-    );
+            value,
+        };
+        build_aas_from_passport(&passport, identity, Audience::Public)
+            .expect("masking")
+            .0
+            .asset_information
+            .global_asset_id
+    };
+    // No scheme, a scheme with nothing after it, and two that are no scheme: RFC 3986 has
+    // it begin with a letter and hold no `_`.
+    for key in ["PLANT-7/LINE-2", "plant:", "7plant:line", "my_plant:line"] {
+        assert_eq!(global_asset_id(key), format!("urn:odal-node:product:{key}"));
+    }
+    for uri in ["https://example.com/a/1", "urn:example:7", "x-a+b.c:1"] {
+        assert_eq!(global_asset_id(uri), uri);
+    }
 }
 
 #[test]

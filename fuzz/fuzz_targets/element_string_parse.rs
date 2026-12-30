@@ -21,6 +21,14 @@ fuzz_target!(|data: &[u8]| {
     let reparsed = DigitalLink::parse(&built)
         .unwrap_or_else(|error| panic!("built URI {built:?} did not parse: {error}"));
     assert_eq!(reparsed.gtin(), element_string.gtin.as_ref(), "{input:?}");
-    assert_eq!(reparsed.batch(), element_string.batch.as_deref(), "{input:?}");
-    assert_eq!(reparsed.serial(), element_string.serial.as_deref(), "{input:?}");
+    assert_eq!(
+        reparsed.batch(),
+        element_string.batch.as_deref(),
+        "{input:?}"
+    );
+    assert_eq!(
+        reparsed.serial(),
+        element_string.serial.as_deref(),
+        "{input:?}"
+    );
 });

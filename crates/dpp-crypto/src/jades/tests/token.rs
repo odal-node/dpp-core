@@ -121,3 +121,34 @@ fn refuses_a_length_wider_than_the_buffer_can_hold() {
     // Declared long form, but fewer length octets than declared.
     assert!(!is_time_stamp_token(&[0x30, 0x82, 0x0f]));
 }
+
+/// A real token is longer than one length octet can say, so its length is read across two
+/// or more, the most significant first. Four is as many as a length may take.
+#[test]
+fn accepts_a_token_longer_than_one_length_octet_can_say() {
+    let content = 300_u16.to_be_bytes();
+    let mut signed_data = vec![0x30, 0x82, content[0], content[1]];
+    signed_data.extend(std::iter::repeat_n(0x05, 300));
+    let explicit = u16::try_from(signed_data.len())
+        .expect("short")
+        .to_be_bytes();
+    let mut body = SIGNED_DATA.to_vec();
+    body.extend([0xa0, 0x82, explicit[0], explicit[1]]);
+    body.extend(&signed_data);
+
+    let whole = u16::try_from(body.len()).expect("short").to_be_bytes();
+    for length in [
+        vec![0x82, whole[0], whole[1]],
+        vec![0x84, 0x00, 0x00, whole[0], whole[1]],
+    ] {
+        let mut token = vec![0x30];
+        token.extend(&length);
+        token.extend(&body);
+        assert!(is_time_stamp_token(&token), "{length:02x?}");
+        token.pop();
+        assert!(
+            !is_time_stamp_token(&token),
+            "{length:02x?}, one octet short"
+        );
+    }
+}

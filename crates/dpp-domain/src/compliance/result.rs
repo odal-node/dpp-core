@@ -10,8 +10,8 @@ use super::status::ComplianceStatus;
 ///
 /// Carries computed metrics, an overall (regulatory-date-gated) status, and the
 /// individual findings split into binding `violations` and advisory `warnings`.
-/// A `ruleset_version` + `assessed_at` + `receipt` are populated when a
-/// `dpp-calc` calculation actually ran.
+/// `ruleset_version` and `assessed_at` say who made the determination and when. A
+/// `receipt` is there when a `dpp-calc` calculation actually ran.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComplianceResult {
@@ -31,7 +31,8 @@ pub struct ComplianceResult {
     /// recycled-content thresholds that are not yet in force).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<ComplianceFinding>,
-    /// Identifier + version of the resolved `dpp-calc` ruleset, when one ran.
+    /// Identifier + version of what made the determination: the resolved `dpp-calc`
+    /// ruleset, or the product group plugin, as `product-group-battery@0.26.0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ruleset_version: Option<String>,
     /// When the determination was computed.

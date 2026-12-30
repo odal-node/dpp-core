@@ -13,7 +13,7 @@ use super::super::shipped::{
     with_leaf,
 };
 use super::known_boundaries::{INTEGER_UNFIXTURABLE, covers, known_entries, table_shape_problems};
-use super::{BoundaryDirection, bounded_probe, collect_integer_paths, display_path};
+use super::walker::{BoundaryDirection, bounded_probe, collect_integer_paths, display_path};
 
 /// Record a disagreement between the schema and the stored read at one probe, if there is one.
 fn record_disagreement(

@@ -2,7 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Battery electrochemical chemistry with `#[serde(other)]` fallback for future types.
+/// The chemistry a battery declares: one of the codes this build knows, or
+/// [`Other`](Self::Other) with the text as declared.
+///
+/// The schema types it as free text, because no act closes the list and new chemistries
+/// reach the market. So nothing is replaced: `Na-ion` is read, stored and signed as
+/// `Na-ion`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum BatteryChemistry {
@@ -22,16 +27,15 @@ pub enum BatteryChemistry {
     LeadAcid,
     #[serde(rename = "solid-state")]
     SolidState,
-    /// Absorbs unknown chemistry codes on deserialization (forward compatibility).
-    #[serde(other)]
-    Other,
+    /// A chemistry this build has no code for, as it was declared.
+    #[serde(untagged)]
+    Other(String),
 }
 
 impl BatteryChemistry {
-    /// The serde wire tag for this chemistry code, e.g. `"LFP"`, `"lead-acid"`.
-    /// Equivalent to `serde_json::to_value(self)` but without the allocation
-    /// and `Value` round trip.
-    pub const fn wire_str(&self) -> &'static str {
+    /// The chemistry as it is written, e.g. `"LFP"`, `"lead-acid"`, or the declared text
+    /// of an [`Other`](Self::Other).
+    pub fn wire_str(&self) -> &str {
         match self {
             Self::Lfp => "LFP",
             Self::Nmc => "NMC",
@@ -41,7 +45,7 @@ impl BatteryChemistry {
             Self::NiCd => "NiCd",
             Self::LeadAcid => "lead-acid",
             Self::SolidState => "solid-state",
-            Self::Other => "Other",
+            Self::Other(declared) => declared,
         }
     }
 }

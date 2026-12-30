@@ -2,8 +2,8 @@
 
 use alloc::vec::Vec;
 
-use crate::batteries::schedule::{ChangeKind, ScheduledChange};
 use crate::common::date::CalendarDate;
+use crate::common::schedule::{ChangeKind, ScheduledChange};
 
 // BOUNDARY-EXCEPTION(taxonomy): "Phase 1" and "Phase 2" are the two stages of
 // Regulation (EU) 2023/1542 Art. 8(2) and 8(3), with statutory dates — the
@@ -224,7 +224,8 @@ pub fn art8_category_for(battery_type: &str, capacity_kwh: Option<f64>) -> Art8C
     } else if eq("lmt") {
         Art8Category::Lmt
     } else if eq("industrial") {
-        if capacity_kwh.is_some_and(|k| k.is_finite() && k > 2.0) {
+        // As `passport_scope` has it: NaN is above nothing, and an infinite capacity is.
+        if capacity_kwh.is_some_and(|k| k > 2.0) {
             Art8Category::IndustrialEvSli
         } else {
             Art8Category::NotCovered
@@ -354,16 +355,52 @@ pub struct RegulatedMetals {
 }
 
 /// Map a battery chemistry code (e.g. `"LFP"`, `"NMC"`, `"lead-acid"`) to the
-/// Art. 8 regulated metals it contains.
+/// Art. 8 regulated metals it may contain.
 ///
 /// Matching is case-insensitive. Unknown chemistries return **all `true`**
 /// (conservative: every declared value is checked, since we cannot rule a metal
 /// out). The caller still skips any metal whose declared percentage is absent.
+///
+/// `NiMH` and `NiCd` cells usually hold cobalt beside the nickel: in the hydrogen storage
+/// alloy of the one, and as an additive to the positive electrode of both. There are
+/// alloys without it.
+///
+/// That is right for a hint and not for a verdict: see [`known_chemistry_metals`].
 #[must_use]
 pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
+    match known_chemistry_metals(chemistry) {
+        Some(metals) => RegulatedMetals {
+            cobalt: metals.cobalt || is_nickel_based(chemistry),
+            ..metals
+        },
+        // Unknown chemistry — cannot exclude any metal; check whatever is declared.
+        None => RegulatedMetals {
+            cobalt: true,
+            lithium: true,
+            nickel: true,
+            lead: true,
+        },
+    }
+}
+
+fn is_nickel_based(chemistry: &str) -> bool {
+    ["NiMH", "NiCd"]
+        .iter()
+        .any(|name| chemistry.trim().eq_ignore_ascii_case(name))
+}
+
+/// The Art. 8 regulated metals every battery of a chemistry contains, as far as its name
+/// says, and `None` for a chemistry not known here by name.
+///
+/// A minimum of Art. 8(2) binds a battery that contains the metal "in active materials", so
+/// a verdict needs this and not what the battery may contain. A chemistry is free text:
+/// `LiFePO4` is not known although `LFP` is, and what it contains is not either.
+/// `solid-state` names the electrolyte and not the electrodes, whose metals it leaves open.
+#[must_use]
+pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
     let c = chemistry.trim();
     let eq = |s: &str| c.eq_ignore_ascii_case(s);
-    if eq("LFP") {
+    let metals = if eq("LFP") {
         RegulatedMetals {
             cobalt: false,
             lithium: true,
@@ -384,7 +421,8 @@ pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
             nickel: false,
             lead: false,
         }
-    } else if eq("NiMH") || eq("NiCd") {
+    } else if is_nickel_based(chemistry) {
+        // Cobalt is usual and not certain: see `chemistry_regulated_metals`.
         RegulatedMetals {
             cobalt: false,
             lithium: false,
@@ -398,22 +436,10 @@ pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
             nickel: false,
             lead: true,
         }
-    } else if eq("solid-state") {
-        RegulatedMetals {
-            cobalt: false,
-            lithium: true,
-            nickel: false,
-            lead: false,
-        }
     } else {
-        // Unknown chemistry — cannot exclude any metal; check whatever is declared.
-        RegulatedMetals {
-            cobalt: true,
-            lithium: true,
-            nickel: true,
-            lead: true,
-        }
-    }
+        return None;
+    };
+    Some(metals)
 }
 
 /// Metals whose recycled content is declared **> 0** but which the chemistry

@@ -121,3 +121,10 @@ fn only_the_standard_alphabet_and_only_the_last_characters_may_pad() {
         );
     }
 }
+
+#[test]
+fn the_yes_or_no_form_agrees_with_the_check() {
+    assert!(is_integrity(&sha256()));
+    assert!(!is_integrity("sha1-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
+    assert!(!is_integrity(""));
+}

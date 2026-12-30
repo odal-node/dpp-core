@@ -9,11 +9,13 @@ on:
     # Everything the two jobs build from: the crates they compile by path (as
     # `cargo tree` lists them for each target), the workspace manifest the
     # crates take their dependencies from, the lockfile, which a dependency bump
-    # changes alone (the plugins have their own, under `plugins/`), the cargo
-    # config that sets the wasm32 flags, the toolchain, and this file.
+    # changes alone (the plugins and the program that runs them have their own), the cargo
+    # config that sets the wasm32 flags, the toolchain, the script that builds a plugin, and
+    # this file.
     paths:
       - "crates/dpp-registry/**"
       - "crates/dpp-domain/**"
+      - "crates/dpp-crypto/**"
       - "crates/dpp-rules/**"
       - "crates/dpp-plugin-sdk/**"
       - "crates/dpp-plugin-traits/**"
@@ -25,6 +27,7 @@ on:
       - "Cargo.lock"
       - ".cargo/**"
       - "rust-toolchain.toml"
+      - "scripts/build-plugin.sh"
       - ".github/workflows/wasm-build.yml"
   workflow_dispatch:
 
@@ -43,6 +46,7 @@ jobs:
   wasm-build:
     name: WASM build — dpp-registry, dpp-domain, dpp-digital-link, dpp-aas
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,7 +55,7 @@ jobs:
       - name: Install Rust toolchain with wasm32 target
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
           targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -78,38 +82,65 @@ jobs:
   product-group-plugins:
     name: WASM build — product group plugins
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install Rust toolchain with wasm32-wasip1 target
+      - name: Install Rust toolchain with wasm32 target
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
-          targets: wasm32-wasip1
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: wasm-plugins
+          workspaces: |
+            plugins
+            plugins/conformance
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Discovered rather than listed. The ten steps that used to stand here
       # named `plugins/sector-*` and went stale the moment the directories were
       # renamed — and because this workflow only runs against `main`/`develop`,
       # nothing on a feature branch could notice. Mirrors `just test-plugins`.
-      - name: Build every plugin (wasm32-wasip1)
+      - name: Build every plugin (WebAssembly component)
         run: |
           set -euo pipefail
           built=0
-          for plugin in plugins/product-group-*; do
+          for plugin in plugins/product-groups/product-group-*; do
             [ -f "$plugin/Cargo.toml" ] || continue
             echo "::group::$plugin"
-            (cd "$plugin" && cargo build --target wasm32-wasip1 --release)
+            bash scripts/build-plugin.sh "$plugin"
             echo "::endgroup::"
             built=$((built + 1))
           done
           # A glob that matches nothing would leave this job green having built
           # nothing at all, which is the failure this step replaced.
-          [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-group-*"; exit 1; }
+          [ "$built" -gt 0 ] || { echo "ERROR: no plugins matched plugins/product-groups/product-group-*"; exit 1; }
           echo "Built $built plugins."
+
+      # A step of its own, so that an example never counts as one of the plugins above.
+      # Without a match, the first command fails on the pattern itself.
+      - name: Build the example plugins
+        run: |
+          set -euo pipefail
+          for plugin in plugins/examples/example-*; do
+            bash scripts/build-plugin.sh "$plugin"
+          done
+
+      # The plugins' own tests call their Rust code. This runs what is shipped: each
+      # component, in a runtime, with nothing granted.
+      - name: Run every compiled plugin
+        working-directory: plugins/conformance
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          # Mirrors `just run-plugins`: `just demo` has to keep working.
+          cargo run --locked --quiet --example every_product_group > /dev/null
+          cargo run --locked --quiet --example one_plugin -- \
+            ../target/wasm32-unknown-unknown/release/example_furniture.wasm \
+            ../examples/example-furniture/chair.json > /dev/null

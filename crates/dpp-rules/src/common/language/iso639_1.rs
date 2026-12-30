@@ -1,6 +1,4 @@
 //! ISO 639-1 two-letter language codes.
-//
-// LAYOUT-DEVIATION: rule 15 counts users among a bucket's siblings inside one crate; this check's user is `dpp-domain`, and the sharing is across crates, like `identifier`'s.
 
 /// The two-letter ISO 639-1 language codes this crate accepts, sorted for binary search.
 ///

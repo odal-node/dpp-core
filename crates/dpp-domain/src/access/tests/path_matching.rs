@@ -254,6 +254,23 @@ fn a_leaf_only_query_falls_back_to_the_most_restrictive_match() {
         "a leaf-only question must not answer Public just because one position is"
     );
 
+    // However many positions say otherwise, and in whatever order they are looked at.
+    let mut properties = serde_json::Map::new();
+    for n in 0..20 {
+        let class = if n == 7 { "individual" } else { "public" };
+        properties.insert(
+            format!("block{n}"),
+            json!({ "type": "object", "x-disclosure": "public", "properties": {
+                "recordedAt": { "type": "string", "x-disclosure": class }
+            }}),
+        );
+    }
+    let many = policy_from(&json!({ "properties": properties }));
+    assert_eq!(
+        many.disclosure_for_field("recordedAt"),
+        Disclosure::Individual
+    );
+
     // The precise question still gets the precise answer.
     assert_eq!(
         policy.disclosure_for_path(

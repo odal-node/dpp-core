@@ -16,21 +16,20 @@
 //! that let them drift, so the correction has the same shelf life as the last
 //! one unless something holds it.
 //!
-//! # Why a wrong value is currently invisible
+//! # Why a wrong value stays invisible
 //!
-//! The range is read by nothing at dispatch: the host calls
-//! `check_compatibility(…, None, …)` and a `None` schema version skips the
-//! check entirely. That is precisely why ten wrong bounds across ten crates
-//! went unnoticed — a value nothing reads cannot fail.
+//! The range is a claim to the host, and only a host that checks it before
+//! dispatch ever finds one wrong. Such a host then refuses passports the plugin
+//! could have assessed, or hands over ones it refuses. Nothing in this workspace
+//! dispatches to a plugin, so nothing here would notice either.
 //!
-//! So this is a trap rather than a live defect, and it is worth closing *while*
-//! it is one. The day dispatch-time schema enforcement is switched on, ten
-//! stale bounds become ten wrong answers, and which way each is wrong decides
-//! whether it refuses a valid passport or accepts one it cannot handle.
+//! The upper bound is held here. The lower bound has to be a version that exists;
+//! whether the plugin accepts that version is a question only running it answers, which
+//! `plugins/conformance/` does.
 //!
 //! # Why the source is read as text
 //!
-//! `plugins/*` are excluded from the workspace — `exclude = ["plugins/*"]` —
+//! The plugins are excluded from the workspace — `exclude = ["plugins"]` —
 //! so this crate cannot call `schema_version_range()`. It reads the literal out
 //! of the source instead, the same way `gtin_enforcement.rs` reads payload
 //! field declarations.
@@ -121,14 +120,14 @@ fn fmt(v: (u64, u64, u64)) -> String {
 #[test]
 fn every_plugin_declares_the_schema_versions_its_group_ships() {
     let root = workspace_root();
-    let plugins_dir = root.join("plugins");
+    let plugins_dir = root.join("plugins/product-groups");
 
     let mut checked = 0usize;
     let mut problems: Vec<String> = Vec::new();
 
-    let entries = fs::read_dir(&plugins_dir).expect("plugins/ must be readable");
+    let entries = fs::read_dir(&plugins_dir).expect("plugins/product-groups/ must be readable");
     let mut dirs: Vec<PathBuf> = entries
-        .map(|e| e.expect("reading an entry of plugins/"))
+        .map(|e| e.expect("reading an entry of plugins/product-groups/"))
         .map(|e| e.path())
         .filter(|p| {
             p.is_dir()
@@ -195,10 +194,8 @@ fn every_plugin_declares_the_schema_versions_its_group_ships() {
         problems.is_empty(),
         "\nA plugin's declared schema range disagrees with the schemas its \
          product group ships:\n\n  {}\n\n\
-         Nothing reads this range at dispatch today — the host passes `None` \
-         and the check is skipped — so a wrong value fails nothing until \
-         schema enforcement is switched on, and then fails everything at \
-         once.\n",
+         A host that checks the range before dispatch refuses valid passports \
+         on a bound that is too low.\n",
         problems.join("\n  ")
     );
 
@@ -226,9 +223,9 @@ fn a_product_group_without_a_plugin_is_one_someone_chose() {
         .filter_map(|e| e.file_name().to_str().map(str::to_owned))
         .collect();
 
-    let plugin_groups: BTreeSet<String> = fs::read_dir(root.join("plugins"))
-        .expect("plugins/ must be readable")
-        .map(|e| e.expect("reading an entry of plugins/"))
+    let plugin_groups: BTreeSet<String> = fs::read_dir(root.join("plugins/product-groups"))
+        .expect("plugins/product-groups/ must be readable")
+        .map(|e| e.expect("reading an entry of plugins/product-groups/"))
         .filter(|e| e.path().is_dir())
         .filter_map(|e| {
             e.file_name()

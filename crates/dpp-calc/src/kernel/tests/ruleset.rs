@@ -86,6 +86,24 @@ fn ensure_active_on_separates_undetermined_from_not_yet_effective() {
     assert!(past.ensure_active_on(&id, day(2020, 6, 1)).is_ok());
 }
 
+/// The first and the last day are both inside the period.
+#[test]
+fn a_ruleset_is_in_force_on_its_first_and_its_last_day() {
+    let id = RulesetId("test");
+    let period = in_force((2025, 6, 1), Some((2026, 12, 31)));
+
+    assert!(matches!(
+        period.ensure_active_on(&id, day(2025, 5, 31)),
+        Err(CalcError::RulesetNotYetEffective { .. })
+    ));
+    assert!(period.ensure_active_on(&id, day(2025, 6, 1)).is_ok());
+    assert!(period.ensure_active_on(&id, day(2026, 12, 31)).is_ok());
+    assert!(matches!(
+        period.ensure_active_on(&id, day(2027, 1, 1)),
+        Err(CalcError::RulesetExpired { .. })
+    ));
+}
+
 #[test]
 fn undetermined_error_names_the_empowerment_being_waited_on() {
     let id = RulesetId("laptop-repairability");
@@ -211,6 +229,18 @@ fn offered_weights() -> crate::parameters::RulesetParameters {
             }),
         )
         .expect("test weights serialise")
+}
+
+/// A group is found under its own name, and a set without one says that it is empty.
+#[test]
+fn a_parameter_group_is_found_by_its_name() {
+    let offered = offered_weights();
+    let weights = offered.group("weights").expect("the group is there");
+    assert_eq!(weights["disassembly"], 0.30);
+    assert!(offered.group("thresholds").is_none());
+
+    assert!(!offered.is_empty());
+    assert!(crate::parameters::RulesetParameters::new().is_empty());
 }
 
 /// A bundle may never rewrite a threshold that comes from an act.

@@ -1,6 +1,6 @@
 //! The submodel templates a product group projects onto.
 
-use crate::semantic_ids;
+use crate::product_groups::submodel_templates;
 
 /// Metadata for a single AAS submodel template binding.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,59 +32,6 @@ impl SubmodelTemplate {
     }
 }
 
-static SUBMODEL_TEMPLATES: &[SubmodelTemplate] = &[
-    SubmodelTemplate {
-        product_group_key: "battery",
-        semantic_id: semantic_ids::BATTERY_TECHNICAL_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "textile",
-        semantic_id: semantic_ids::TEXTILE_MATERIAL,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "electronics",
-        semantic_id: semantic_ids::ELECTRONICS_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "steel",
-        semantic_id: semantic_ids::STEEL_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "construction",
-        semantic_id: semantic_ids::CONSTRUCTION_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "tyre",
-        semantic_id: semantic_ids::TYRE_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "toy",
-        semantic_id: semantic_ids::TOY_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "aluminium",
-        semantic_id: semantic_ids::ALUMINIUM_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "furniture",
-        semantic_id: semantic_ids::FURNITURE_PRODUCT_DATA,
-        version: "1.0",
-    },
-    SubmodelTemplate {
-        product_group_key: "detergent",
-        semantic_id: semantic_ids::DETERGENT_PRODUCT_DATA,
-        version: "1.0",
-    },
-];
-
 /// Look up the AAS submodel template binding for a catalog product group key.
 ///
 /// Returns `None` for product groups that don't yet have a dedicated AAS template.
@@ -93,14 +40,12 @@ static SUBMODEL_TEMPLATES: &[SubmodelTemplate] = &[
 pub fn product_group_submodel_template(
     product_group_key: &str,
 ) -> Option<&'static SubmodelTemplate> {
-    SUBMODEL_TEMPLATES
-        .iter()
-        .find(|t| t.product_group_key == product_group_key)
+    submodel_templates().find(|t| t.product_group_key == product_group_key)
 }
 
 /// Returns every product group template whose semantic ID is still a placeholder.
 ///
 /// Use this in CI to gate placeholder IDs from being promoted as conformant.
 pub fn placeholder_templates() -> impl Iterator<Item = &'static SubmodelTemplate> {
-    SUBMODEL_TEMPLATES.iter().filter(|t| t.is_placeholder())
+    submodel_templates().filter(|t| t.is_placeholder())
 }

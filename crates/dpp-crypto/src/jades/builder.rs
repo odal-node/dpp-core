@@ -24,7 +24,7 @@ use base64::Engine;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::error::JadesRestoreError;
+use super::error::{JadesAssemblyError, JadesRestoreError};
 use super::header::{
     CertificateRef, EtsiUEncoding, JadesError, JadesHeader, JadesUnprotectedHeader,
 };
@@ -91,17 +91,23 @@ impl PreparedJades {
     ///
     /// `signature` is the raw signature octets as the signing algorithm defines
     /// them — not base64, not DER-wrapped-then-base64. This encodes them.
-    #[must_use]
-    pub fn assemble(self, signature: &[u8]) -> JadesSignature {
+    ///
+    /// # Errors
+    ///
+    /// [`JadesAssemblyError::EmptySignature`] for an empty signature.
+    pub fn assemble(&self, signature: &[u8]) -> Result<JadesSignature, JadesAssemblyError> {
+        if signature.is_empty() {
+            return Err(JadesAssemblyError::EmptySignature);
+        }
         let signature_b64 = B64.encode(signature);
-        JadesSignature {
+        Ok(JadesSignature {
             serialized: format!("{}.{}.{}", self.header_b64, self.payload_b64, signature_b64),
-            protected_b64: self.header_b64,
-            payload_b64: self.payload_b64,
+            protected_b64: self.header_b64.clone(),
+            payload_b64: self.payload_b64.clone(),
             signature_b64,
             unprotected_header: None,
             level: JadesSignatureLevel::Basic,
-        }
+        })
     }
 
     /// Attach a signature value and produce flattened JWS JSON Serialization
@@ -115,13 +121,17 @@ impl PreparedJades {
     ///
     /// # Errors
     ///
-    /// Returns the JSON serialization error if the flattened JWS could not be
+    /// [`JadesAssemblyError::EmptySignature`] for an empty signature, or
+    /// [`JadesAssemblyError::Serialization`] if the flattened JWS could not be
     /// serialized.
     pub fn assemble_with_unprotected_header(
         &self,
         signature: &[u8],
         unprotected_header: JadesUnprotectedHeader,
-    ) -> Result<JadesSignature, serde_json::Error> {
+    ) -> Result<JadesSignature, JadesAssemblyError> {
+        if signature.is_empty() {
+            return Err(JadesAssemblyError::EmptySignature);
+        }
         JadesSignature::from_flattened(
             self.header_b64.clone(),
             self.payload_b64.clone(),
@@ -129,6 +139,7 @@ impl PreparedJades {
             unprotected_header,
             JadesSignatureLevel::Custom,
         )
+        .map_err(JadesAssemblyError::Serialization)
     }
 
     /// Obtain an RFC 3161 time-stamp token for the signature and produce a

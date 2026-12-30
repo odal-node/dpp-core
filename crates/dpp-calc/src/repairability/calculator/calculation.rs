@@ -12,7 +12,7 @@ use crate::receipt::{CalculationReceipt, jcs_hash};
 ///
 /// Not a regulatory repairability class — see the module-level note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RepairabilityClass {
+pub enum RepairabilityBand {
     A,
     B,
     C,
@@ -20,7 +20,7 @@ pub enum RepairabilityClass {
     E,
 }
 
-impl RepairabilityClass {
+impl RepairabilityBand {
     /// Numeric ordinal for interop (A=5, B=4, C=3, D=2, E=1).
     pub fn as_ordinal(self) -> u8 {
         match self {
@@ -33,7 +33,7 @@ impl RepairabilityClass {
     }
 }
 
-impl std::fmt::Display for RepairabilityClass {
+impl std::fmt::Display for RepairabilityBand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
@@ -70,7 +70,7 @@ pub struct ParameterContributions {
 #[serde(rename_all = "camelCase")]
 pub struct RepairabilityResult {
     /// A–E heuristic band (not a regulatory class).
-    pub class: RepairabilityClass,
+    pub class: RepairabilityBand,
     /// Continuous numeric score in `[0.0, 10.0]`.
     pub numeric_score: f64,
     /// Per-parameter weighted contributions — sum equals `numeric_score`.
@@ -122,15 +122,15 @@ pub fn calculate(
 
     let t = ruleset.thresholds();
     let class = if numeric_score >= t.a {
-        RepairabilityClass::A
+        RepairabilityBand::A
     } else if numeric_score >= t.b {
-        RepairabilityClass::B
+        RepairabilityBand::B
     } else if numeric_score >= t.c {
-        RepairabilityClass::C
+        RepairabilityBand::C
     } else if numeric_score >= t.d {
-        RepairabilityClass::D
+        RepairabilityBand::D
     } else {
-        RepairabilityClass::E
+        RepairabilityBand::E
     };
 
     let output_hash = jcs_hash(&(numeric_score, class.as_ordinal()))?;

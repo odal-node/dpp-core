@@ -58,13 +58,23 @@
       "scope": ["crates/dpp-domain/**", "crates/dpp-aas/**", "crates/dpp-vc/**"]
     },
     {
+      "path": "docs/architecture/PUBLISHING.md",
+      "description": "The order in which a host validates, assesses, labels, publishes and signs a passport, and what the first publish checks.",
+      "scope": ["crates/dpp-domain/**", "crates/dpp-vc/**", "crates/dpp-crypto/**", "crates/dpp-digital-link/**"]
+    },
+    {
+      "path": "docs/architecture/KEY-STORE.md",
+      "description": "What the key store file holds, what an open refuses, and what a back-up, a lost passphrase or a stolen key means.",
+      "scope": ["crates/dpp-crypto/**"]
+    },
+    {
       "path": "docs/architecture/PERSISTED-SHAPES.md",
       "description": "Why a change to a stored shape is a data-migration question: stored and fetched passports, the lens escape hatch, the signed public view.",
       "scope": ["crates/dpp-domain/**"]
     },
     {
       "path": "docs/architecture/SCHEMA-CHANGES.md",
-      "description": "How a product group schema version is added, and why a published version is never edited in place.",
+      "description": "How a product group schema version is added, and why a published version changes in its prose only.",
       "scope": ["crates/dpp-domain/schemas/**", "crates/dpp-domain/src/**"]
     },
     {

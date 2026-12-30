@@ -287,6 +287,37 @@ fn from_stored_surfaces_a_same_version_mismatch_as_serialisation() {
     );
 }
 
+/// Data this build cannot read is kept as it is only when the schema it was written under
+/// accepts it. Data that schema refuses too is not a passport from another time.
+#[test]
+fn from_stored_refuses_unreadable_data_its_own_schema_refuses() {
+    let passport = Passport {
+        product_group: ProductGroup::Battery,
+        product_group_data: Some(ProductGroupData::Battery(Box::new(
+            crate::test_support::sample_battery_data(),
+        ))),
+        schema_version: crate::test_support::current_schema_version("battery"),
+        ..crate::test_support::sample_passport()
+    };
+    let mut doc = serde_json::to_value(&passport).expect("serialise");
+    doc["productGroupData"]["nominalVoltageV"] = "plenty".into();
+
+    let error = Passport::from_stored(doc, &LensRegistry::new(), &ProductGroupCatalog::new())
+        .expect_err("a voltage is a number in every version");
+    assert!(matches!(error, DppError::Serialisation(_)), "{error}");
+}
+
+/// A document written before passports had versions is the first version of its passport.
+#[test]
+fn from_stored_reads_a_document_without_a_version_as_the_first() {
+    let mut doc = serde_json::to_value(textile_passport()).expect("serialise");
+    doc.as_object_mut().expect("an object").remove("version");
+
+    let read = Passport::from_stored(doc, &LensRegistry::new(), &ProductGroupCatalog::new())
+        .expect("reads");
+    assert_eq!(read.version, 1);
+}
+
 /// A document carrying a removed envelope key is refused, not silently emptied.
 ///
 /// This is the case the check exists for, and it is the one a plain deserialize

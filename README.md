@@ -28,6 +28,9 @@ Checked in CI against independent implementations of the standards it follows:
 [![JAdES (EU DSS)](https://img.shields.io/github/actions/workflow/status/odal-node/dpp-core/jades-oracle.yml?branch=main&label=JAdES%20%28EU%20DSS%29)](https://github.com/odal-node/dpp-core/actions/workflows/jades-oracle.yml)
 [![AAS (IDTA)](https://img.shields.io/github/actions/workflow/status/odal-node/dpp-core/aas-oracle.yml?branch=main&label=AAS%20%28IDTA%29)](https://github.com/odal-node/dpp-core/actions/workflows/aas-oracle.yml)
 
+The [credits](https://github.com/odal-node/.github/blob/main/CREDITS.md) name the people and
+projects behind these checks, and those whose schemas and test vectors this repository copies.
+
 > [!NOTE]
 > **Status: alpha, pre-production.** Published on crates.io and tested in CI, but not
 > yet used in production. Before 1.0, a minor version may change public APIs; every
@@ -39,9 +42,13 @@ Validate product data against its regulatory schema, sign it, and verify the
 signature. This uses only the published crates.
 
 ```bash
+rustup update stable
 cargo new hello-dpp && cd hello-dpp
 cargo add dpp-domain dpp-crypto serde_json anyhow tempfile
 ```
+
+The first line matters. Each release needs a recent Rust, and with an older one `cargo add` takes an
+earlier release without saying so, which this example does not compile with.
 
 Replace `src/main.rs` with:
 
@@ -127,20 +134,21 @@ cargo run -p dpp-registry --example registry_identifiers   # EU registry identif
 |---|---|
 | [`dpp-domain`](crates/dpp-domain) | Passport data model, port traits, the instrument catalog (which act applies to which product group, from when), per-field disclosure policy, and the versioned JSON Schemas |
 | [`dpp-crypto`](crates/dpp-crypto) | Ed25519 and P-256/P-384/P-521 key management, JWS, COSE_Sign1, JCS, JAdES B-B/B-T/B-LT/B-LTA construction, SD-JWT selective disclosure, and an AES-256-GCM keystore with Argon2id key derivation |
-| [`dpp-vc`](crates/dpp-vc) | W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or COSE), SD-JWT VC, `did:web` documents, Bitstring Status List and Token Status List revocation, and the JSON-LD context |
+| [`dpp-vc`](crates/dpp-vc) | W3C Verifiable Credentials and presentations secured as VC-JOSE-COSE (JWT, SD-JWT or COSE), SD-JWT VC, `did:web`, `did:key` and `did:webvh` DIDs, Bitstring Status List and Token Status List revocation, and the JSON-LD context |
 | [`dpp-digital-link`](crates/dpp-digital-link) | GS1 Digital Link parsing and building, and link-type negotiation |
 | [`dpp-aas`](crates/dpp-aas) | Asset Administration Shell projection of a passport: shells and per-product-group submodels |
 | [`dpp-rules`](crates/dpp-rules) | Cross-field regulatory rules, `no_std` with no dependencies, shared by `dpp-domain` and the Wasm plugins |
 | [`dpp-calc`](crates/dpp-calc) | CO2e and repairability calculators following EU methodologies, as pure functions; licensed factor data is injected, never bundled |
 | [`dpp-registry`](crates/dpp-registry) | EU DPP registry request and response types, and the identifier mapping |
-| [`dpp-plugin-traits`](crates/dpp-plugin-traits) | Host and guest contract for Wasm product group plugins |
-| [`dpp-plugin-sdk`](crates/dpp-plugin-sdk) | Guest-side SDK: the `export_plugin!` macro and a field `Validator` |
+| [`dpp-plugin-traits`](crates/dpp-plugin-traits) | Contract between a product group plugin and its host: the interface file and the types |
+| [`dpp-plugin-sdk`](crates/dpp-plugin-sdk) | SDK for plugin authors: the `export_plugin!` macro and a field `Validator` |
 | [`dpp-vocab`](crates/dpp-vocab) | Register of external vocabularies: who publishes a term, under which licence, and what was verified |
 | `dpp-tests` | Cross-crate integration tests and structural checks (not published) |
 
-[`plugins/`](plugins) holds eleven product group plugins, built separately for
-`wasm32-wasip1`. `dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas` also
-build for `wasm32-unknown-unknown`.
+[`plugins/`](plugins) holds eleven product group plugins, built separately as
+WebAssembly components, and an [example](plugins/examples/example-furniture) to copy.
+`dpp-domain`, `dpp-registry`, `dpp-digital-link` and `dpp-aas` also build for
+`wasm32-unknown-unknown`.
 
 ## How it fits together
 
@@ -161,7 +169,7 @@ flowchart TB
         aas["dpp-aas"]
         reg["dpp-registry"]
     end
-    plugins["product group plugins<br/>(wasm32-wasip1)"]
+    plugins["product group plugins<br/>(Wasm components)"]
     app --> domain & vc & dl & aas & reg
     app -. "implements ports" .-> domain
     domain --> rules
@@ -237,8 +245,8 @@ attestation is not the incoming operator's signature. The authoritative record o
 who holds the obligations is the EU registry (Implementing Regulation (EU)
 2026/1778, Art. 6a).
 
-**Wasm plugins.** Product-group compliance checks can ship as sandboxed Wasm modules.
-The ABI negotiates capabilities and a supported schema-version range;
+**Wasm plugins.** Product-group compliance checks can ship as WebAssembly components.
+A plugin exports a versioned, typed interface and imports nothing, so it can only compute;
 `product-group-battery` is the reference implementation. See
 [`plugins/README.md`](plugins/README.md) and
 [`crates/dpp-plugin-sdk`](crates/dpp-plugin-sdk).
@@ -250,6 +258,9 @@ cargo build --workspace          # needs no database, no services, no environmen
 cargo nextest run --workspace    # unit and integration tests
 just check                       # the CI gate: fmt, clippy, tests, doctests, plugins, docs, lockfiles, audit
 ```
+
+`just demo` takes one passport of every product group from its data to a signed public view, through
+the compiled plugins, and shows each step. `just demo battery` does it for one group.
 
 `just check` compiles in parallel and can exhaust memory on a 16 GB machine; set
 `CARGO_BUILD_JOBS=3` if it does. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup,
@@ -263,6 +274,9 @@ conventions and the pull request flow.
   [DATA-MODEL.md](docs/architecture/DATA-MODEL.md),
   [IDENTITY.md](docs/architecture/IDENTITY.md),
   [PLUGIN-HOST.md](docs/architecture/PLUGIN-HOST.md).
+- **In practice:** [PUBLISHING.md](docs/architecture/PUBLISHING.md) takes product data to
+  a signed passport, step by step; [KEY-STORE.md](docs/architecture/KEY-STORE.md) covers
+  the file with your signing keys, its back-up and its loss.
 - **Regulation:** [COMPLIANCE.md](docs/regulatory/COMPLIANCE.md) maps code to law,
   article by article; [CONFORMITY.md](docs/regulatory/CONFORMITY.md) is the
   alignment statement for assessment bodies.

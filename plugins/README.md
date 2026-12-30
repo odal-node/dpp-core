@@ -13,45 +13,62 @@ data inside the product group that a plugin may branch on; it is **never** a dis
 key. One product group, one plugin, many product categories. See
 `docs/architecture/DATA-MODEL.md` §3.4.
 
+## What is where
+
+| Directory | Holds |
+|---|---|
+| `product-groups/` | The plugins, one for each product group |
+| `conformance/` | A small host that runs every compiled plugin, with nothing granted, on real documents: `just run-plugins`. It has a workspace of its own, because it needs a WebAssembly runtime and no plugin may depend on one |
+| `examples/` | [Example plugins](examples/README.md), each a complete folder to copy |
+
 ## Build
 
 ```bash
-rustup target add wasm32-wasip1
+rustup target add wasm32-unknown-unknown
 just build-plugins
 ```
 
 The plugins share one workspace (`plugins/Cargo.toml`), separate from the library
-workspace because they compile to `wasm32-wasip1`. Cargo writes the artifacts to
-`plugins/target/wasm32-wasip1/release/product_group_<name>.wasm`. How a host locates and
+workspace because they compile to WebAssembly components. Cargo writes the artifacts to
+`plugins/target/wasm32-unknown-unknown/release/product_group_<name>.wasm`. How a host locates and
 loads them is up to that host; check its documentation for the file name it expects.
 
 ## Write a plugin
 
+The shortest way is to copy [`examples/example-furniture`](examples/example-furniture), a complete
+plugin with a rule of its own, and to run it with `just try-plugin`.
+
 A plugin implements `DppProductGroupPlugin` from `dpp-plugin-traits` and calls
-`export_plugin!` once. The macro generates the whole Wasm ABI, so you never write
-`alloc`, `dealloc` or output structs by hand.
+`export_plugin!` once, which makes the crate a component that exports the contract. You
+write no interface code and handle no memory.
 
 ```rust
 use dpp_plugin_sdk::{export_plugin, traits::*};
-use serde_json::Value;
 
 #[derive(Default)]
 struct MyPlugin;
 
 impl DppProductGroupPlugin for MyPlugin {
-    fn plugin_identity(&self) -> PluginIdentity { /* product group key, name, version, description */ }
+    fn plugin_identity(&self) -> PluginIdentity { /* product group key, name, version, licence, author */ }
     fn schema_version_range(&self) -> SchemaVersionRange { /* supported schema versions */ }
-    fn validate_input(&self, input: &PluginInput) -> Result<(), PluginError> { /* field checks */ }
-    fn calculate_metrics(&self, input: &PluginInput) -> Result<PluginResult, PluginError> { /* metrics */ }
-    fn generate_passport(&self, input: PluginInput) -> Result<Value, PluginError> { /* normalise */ }
-    // meta()/capabilities() default to PluginIdentity + schema_version_range() above.
-    // Override them only if this plugin needs other values.
+    fn validate_input(&self, input: &PluginInput, context: &PluginContext) -> Result<(), PluginError> { /* field checks */ }
+    fn calculate_metrics(&self, input: &PluginInput, context: &PluginContext) -> Result<PluginResult, PluginError> { /* metrics */ }
 }
 
 export_plugin!(MyPlugin);
 ```
 
-**Inside this repository:** add `plugins/product-group-<name>/`, copy
+`context` is what the host knows and the data does not state: the date whose law governs the
+product, and the schema version of the data.
+
+**What a status may say.** `NonCompliant` means that a law which governs this product is broken,
+and the result names each breach as a violation. `Compliant` means that nothing the law asks of
+the product is open, which no plugin here can say today. Everything else is `NotAssessed`: a
+figure no law limits, a law that applies later, or an exemption the data does not settle. What a
+person should look at is then a warning. Data that cannot be true is refused in `validate_input`
+and is no verdict.
+
+**Inside this repository:** add `plugins/product-groups/product-group-<name>/`, copy
 `product-group-battery/Cargo.toml` (it inherits version, edition, licence and
 dependencies from the plugin workspace), and add the directory to `members` in
 `plugins/Cargo.toml`. If the product group is new, add its manifest and its first schema
@@ -65,35 +82,40 @@ under `crates/dpp-domain/` as described in [CONTRIBUTING.md](../CONTRIBUTING.md)
 name = "product-group-myname"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
+authors = ["Your organisation"]
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-dpp-plugin-sdk = "0.25.0"
+dpp-plugin-sdk = "0.26.0"
 serde_json     = "1"
 ```
+
+Then select the linker that writes a component. It comes with Rust. In
+`.cargo/config.toml`:
+
+```toml
+[target.wasm32-unknown-unknown]
+linker = "wasm-component-ld"
+```
+
+Build with `cargo build --target wasm32-unknown-unknown --release`. A host loads nothing
+else: without the linker setting the result is a plain module, and a WASI target makes a
+component that asks for files, clocks and a terminal, which a plugin may not.
 
 Plugins must stay free of I/O and async runtimes: no `tokio`, `reqwest`, `sqlx` or
 similar anywhere in the dependency tree, including for tests.
 
-## Generated ABI
+## The contract
 
-| Symbol | Signature | Returns (JSON) |
-|--------|-----------|----------------|
-| `alloc` | `(len: u32) -> u32` | pointer to `len` bytes |
-| `dealloc` | `(ptr: u32, len: u32)` | nothing |
-| `metadata` | `() -> u64` | `PluginMeta` |
-| `describe` | `() -> u64` | `PluginCapabilities` (a host runs `check_compatibility` before dispatch) |
-| `validate` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": null }` or `{ "error": … }`) |
-| `calculate_metrics` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": PluginResult }`) |
-| `generate_passport` | `(ptr, len) -> u64` | `AbiResult` (`{ "ok": payload }`) |
-
-Each `-> u64` packs the output as `(out_ptr << 32) | out_len`. Input and output are UTF-8
-JSON in linear memory.
+A plugin exports one typed interface, `odal:plugin/product-group`, and imports nothing. The
+interface is in [`wit/plugin.wit`](../crates/dpp-plugin-traits/wit/plugin.wit), and
+[PLUGIN-HOST.md](../docs/architecture/PLUGIN-HOST.md) says what a host does with it.
 
 ## Plugins in this directory
 
 `product-group-aluminium`, `-battery`, `-construction`, `-detergent`, `-electronics`,
 `-furniture`, `-mattress`, `-steel`, `-textile`, `-toy` and `-tyre`. Every one uses the
-SDK; none uses the older hand-written ABI.
+SDK.

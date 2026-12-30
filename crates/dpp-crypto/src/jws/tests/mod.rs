@@ -7,6 +7,7 @@ mod es384_es512;
 mod flattened;
 mod header_refusal;
 mod jcs_cross_check;
+mod multikey;
 mod properties;
 mod resolve;
 mod rfc8032;

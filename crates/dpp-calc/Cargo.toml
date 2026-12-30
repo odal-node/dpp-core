@@ -22,8 +22,7 @@ synthetic-factors = []
 
 # Gate licensed LCI factor-data implementations (ecoinvent, EF, Sphera).
 # This feature is DISABLED in the open-source build and MUST NOT be enabled
-# unless a valid reseller/embedding sublicense for the factor data is in place.
-# The platform build system enables it when deploying the managed service.
+# unless a licence for the factor data allows it.
 real-factors = []
 
 [dependencies]
@@ -46,8 +45,8 @@ thiserror  = { workspace = true }
 
 [dev-dependencies]
 # Test-only: the bundle-fill tests assemble a JWS-shaped manifest so they can
-# drive the real `verify_bundle` rather than a stand-in for it. Signing stays
-# engine-side, so only the base64 encoding is needed here.
+# drive the real `verify_bundle` rather than a stand-in for it. This crate signs
+# nothing, so only the base64 encoding is needed here.
 base64 = { workspace = true }
 proptest = { workspace = true }
 

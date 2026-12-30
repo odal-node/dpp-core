@@ -29,6 +29,14 @@ fn shares_that_would_round_up_together_still_total_one_hundred() {
     assert_eq!(shares, [0, 34, 33, 33, 0]);
 }
 
+/// The spare point goes to the largest remainder, not to the largest share: a sixth is
+/// 16.67 and loses more by flooring than the 83.33 beside it.
+#[test]
+fn the_spare_point_goes_to_the_largest_remainder() {
+    assert_eq!(whole_percentages([0, 1, 5, 0, 0]), [0, 17, 83, 0, 0]);
+    assert_eq!(whole_percentages([0, 5, 1, 0, 0]), [0, 83, 17, 0, 0]);
+}
+
 /// One operation holding all of the weight takes the whole 100.
 #[test]
 fn one_operation_takes_the_whole_line() {

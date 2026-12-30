@@ -8,8 +8,9 @@
 //! registered at runtime into a separate registry instance are **not** seen by
 //! these free functions (nor by `Passport::validate`); validate against those
 //! through that registry directly (its fail-closed `validate_strict`).
-//! Cross-field regulatory rules (which JSON Schema cannot express, e.g. "fibre
-//! percentages sum to ~100%") come from `dpp-rules` via the `dpp-domain` adapters.
+//!
+//! The rules a schema cannot express each product group states in its own file, as
+//! [`ProductGroupPayload::cross_field_errors`](crate::product_group::ProductGroupPayload::cross_field_errors).
 //!
 //! **Note**: excluded from wasm32 builds since jsonschema depends on reqwest's
 //! blocking API.
@@ -23,16 +24,12 @@
 //! - [`personal_data`] — the write-time check that a field able to hold personal
 //!   data carries the operator's statement about it.
 
-// Only the schema pass needs gating. `rules` is a thin adapter onto `dpp-rules`
-// and is pure, so it stays available on every target — the module-level gate
-// that used to sit here withheld it from wasm32 for no reason of its own.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod batch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod functions;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod personal_data;
-pub mod rules;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod validator;
 
@@ -48,11 +45,6 @@ pub use functions::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use personal_data::{PERSONAL_DATA_MARK, check_personal_data, personal_data_marks};
-pub use rules::{
-    battery_recycled_chemistry_conflicts, unsold_goods_annex_vii_heading,
-    unsold_goods_cn_depth_is_correct, validate_battery_operating_temp, validate_fibre_composition,
-    validate_surfactants, validate_svhc_substances,
-};
 #[cfg(not(target_arch = "wasm32"))]
 pub use validator::{ProductGroupValidator, ProductGroupValidatorRegistry};
 

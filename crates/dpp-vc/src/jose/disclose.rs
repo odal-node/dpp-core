@@ -65,26 +65,28 @@ pub(crate) fn conceal_paths(
     document: &Map<String, Value>,
     paths: &[ClaimPath],
 ) -> Result<(Map<String, Value>, Vec<Disclosure>), JoseError> {
-    check_no_reserved_member(&Value::Object(document.clone()))?;
+    if let Some(name) = document_reserved_member(document) {
+        return Err(JoseError::ReservedSdJwtMember { name });
+    }
     let pending: Vec<Pending<'_>> = paths.iter().map(|path| Pending { path, at: 0 }).collect();
     let mut disclosures = Vec::new();
     let concealed = conceal_object(document, &pending, &mut disclosures)?;
     Ok((concealed, disclosures))
 }
 
-fn check_no_reserved_member(value: &Value) -> Result<(), JoseError> {
-    match value {
-        Value::Object(map) => {
-            for name in RESERVED {
-                if map.contains_key(name) {
-                    return Err(JoseError::ReservedSdJwtMember { name });
-                }
-            }
-            map.values().try_for_each(check_no_reserved_member)
+/// The first member of `document`, at any depth, whose name SD-JWT reserves.
+pub(crate) fn document_reserved_member(document: &Map<String, Value>) -> Option<&'static str> {
+    fn within(value: &Value) -> Option<&'static str> {
+        match value {
+            Value::Object(map) => document_reserved_member(map),
+            Value::Array(items) => items.iter().find_map(within),
+            _ => None,
         }
-        Value::Array(items) => items.iter().try_for_each(check_no_reserved_member),
-        _ => Ok(()),
     }
+    RESERVED
+        .into_iter()
+        .find(|name| document.contains_key(*name))
+        .or_else(|| document.values().find_map(within))
 }
 
 fn conceal_value(
@@ -159,7 +161,10 @@ fn conceal_array(
     for (position, below) in deeper {
         rewritten[position] = conceal_value(&items[position], &below, disclosures)?;
     }
-    let (kept, mut produced) = conceal_elements(&rewritten, |position, _| hide.contains(&position));
+    let (kept, mut produced) = conceal_elements(&rewritten, |position, _| hide.contains(&position))
+        .map_err(|e| JoseError::Signing {
+            reason: e.to_string(),
+        })?;
     disclosures.append(&mut produced);
     Ok(kept)
 }

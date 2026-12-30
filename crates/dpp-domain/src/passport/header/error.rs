@@ -26,6 +26,14 @@ pub enum PassportHeaderError {
         /// What is wrong with the identifier.
         source: ActorIdentifierError,
     },
+    /// A value is recorded for a member, and the passport says something else.
+    #[error("`{member}` contradicts the passport: {reason}")]
+    Contradiction {
+        /// The member, as the standard names it.
+        member: &'static str,
+        /// What does not agree.
+        reason: &'static str,
+    },
     /// The level of the passport's identifier is not the one an act fixes.
     #[error("`granularity`: {0}")]
     Granularity(#[from] GranularityConflict),

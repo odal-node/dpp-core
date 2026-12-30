@@ -54,8 +54,11 @@ Before running `cargo release`:
 4. **No `TODO` or `FIXME` in public API docs:** `grep -rn 'TODO\|FIXME' crates/` returns
    nothing in public doc comments.
 5. **Doctests pass:** `just test-doc` (`cargo test --doc --workspace --all-features`).
-6. **READMEs are accurate:** the root README and each crate README match the current API
-   and features.
+6. **The documents are accurate:** every README, `CONTRIBUTING.md`, `SECURITY.md`, `CLAUDE.md`
+   and every page under `docs/` is read against what the release changes, and corrected before
+   the release pull request. `document_references.rs` finds a name, a path or a link that no
+   longer exists. It cannot see a sentence that has become wrong, or a new behaviour that no
+   page mentions.
 7. **Dependencies reviewed:** no new dependency brings a problematic licence. Every
    dependency must be compatible with Apache-2.0.
 8. **Standards re-read.** Re-read every row of
@@ -87,9 +90,9 @@ Before running `cargo release`:
    otherwise see. Check that the dry run shows `Replacing in ../../plugins/Cargo.toml` with
    the version you mean to ship, and the `relock` hook's dry-run line. The lockfiles move
    only on `--execute`, where the release commit names `plugins/Cargo.toml`,
-   `plugins/Cargo.lock` and `fuzz/Cargo.lock`. When the version bump comes in on a feature
-   pull request, that pull request does the same by hand: edit the line and run
-   `just relock`.
+   `plugins/Cargo.lock`, `fuzz/Cargo.lock` and `plugins/conformance/Cargo.lock`.
+   When the version bump comes in on a feature pull request, that pull request does the
+   same by hand: edit the line and run `just relock`.
 10. **A consumer passes against this commit.** A published crate cannot be taken back: a
     yank only stops new lockfiles resolving to it. And this repository's suites cannot
     see how a consumer stores what it returns. A lens every suite here passes can still
@@ -232,7 +235,7 @@ downstream `Cargo.lock` files.
 
 ## Product group plugins
 
-The Wasm product group plugins (`plugins/product-group-*`) are outside the workspace and
+The Wasm product group plugins (`plugins/product-groups/product-group-*`) are outside the workspace and
 are not published to crates.io, and no release ships their `.wasm` files. Their version and
 lockfile are still part of every release:
 
@@ -246,7 +249,7 @@ This is not "bump the plugins when a plugin changes". A plugin changes whenever
 `dpp-plugin-sdk`, `dpp-plugin-traits` or `dpp-rules` does, and none of those is under
 `plugins/`: over the eleven releases from 0.11.0 to 0.21.0, `plugins/` itself changed in
 four and that set of crates in seven. The version is an identity, not a compatibility
-signal (a host negotiates on `AbiVersion` and `SchemaVersionRange`), so a plugin version
+signal (a host decides on the contract version and `SchemaVersionRange`), so a plugin version
 that moves when no plugin changed costs nothing, while one that stays put through a change
 describes different artefacts with one string, as it did for nine releases.
 

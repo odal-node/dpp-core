@@ -11,8 +11,9 @@
 //!
 //! # What this checks
 //!
-//! - Every `pub const NAME: CalendarDate` in `dpp-rules` is the `date` of a
-//!   `SCHEDULE` entry in its own file, or is in [`NOT_SCHEDULED`] with a reason.
+//! - Every `const` or `static` of the type `CalendarDate` in `dpp-rules`, public or
+//!   not, is the `date` of a `SCHEDULE` entry in its own file, or is in
+//!   [`NOT_SCHEDULED`] with a reason.
 //! - Every id in every `SCHEDULE` is returned by the calendar.
 //! - Every file that lists a `SCHEDULE` carries a ✅ COMPLIANCE-PIN, since the
 //!   calendar reports its dates as sourced.
@@ -80,15 +81,28 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The names of the public `CalendarDate` constants `src` declares.
+/// `line` without a `pub`, or a `pub(crate)` or the like, in front.
+fn without_visibility(line: &str) -> &str {
+    let line = line.trim_start();
+    let Some(rest) = line.strip_prefix("pub") else {
+        return line;
+    };
+    let scoped = rest.strip_prefix('(').and_then(|rest| rest.split_once(')'));
+    scoped.map_or(rest, |(_, rest)| rest).trim_start()
+}
+
+/// The names of the `CalendarDate` constants `src` declares.
 fn date_constants(src: &str) -> Vec<String> {
     src.lines()
         .filter_map(|line| {
-            let rest = line.trim_start().strip_prefix("pub const ")?;
+            let line = without_visibility(line);
+            let rest = line
+                .strip_prefix("const ")
+                .or_else(|| line.strip_prefix("static "))?;
             let (name, ty) = rest.split_once(':')?;
-            ty.trim_start()
-                .starts_with("CalendarDate =")
-                .then(|| name.trim().to_owned())
+            // The type may be written with its path.
+            let ty = ty.split('=').next()?.trim().rsplit("::").next()?;
+            (ty == "CalendarDate").then(|| name.trim().to_owned())
         })
         .collect()
 }
@@ -226,5 +240,25 @@ fn the_detector_catches_a_planted_constant() {
             date: LISTED_FROM,\n\
         }];\n";
     assert_eq!(unreachable_constants(planted), ["PLANTED_FROM"]);
+    for declared in [
+        "pub(crate) const HIDDEN_FROM: CalendarDate = LISTED_FROM;",
+        "pub(in crate::batteries) const HIDDEN_FROM: CalendarDate =",
+        "const HIDDEN_FROM: CalendarDate = LISTED_FROM;",
+        "pub static HIDDEN_FROM: CalendarDate = LISTED_FROM;",
+        "    pub const HIDDEN_FROM: crate::common::date::CalendarDate = LISTED_FROM;",
+    ] {
+        assert_eq!(
+            unreachable_constants(declared),
+            ["HIDDEN_FROM"],
+            "{declared}"
+        );
+    }
+    for other in [
+        "pub const DAYS: u32 = 3;",
+        "pub fn from(date: CalendarDate) -> bool {",
+        "pub const DATES: &[CalendarDate] = &[];",
+    ] {
+        assert!(unreachable_constants(other).is_empty(), "{other}");
+    }
     assert_eq!(schedule_ids(planted), Some(vec!["test.listed".to_owned()]));
 }

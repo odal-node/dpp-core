@@ -118,3 +118,29 @@ fn accepts_valid_inputs_and_sums_correctly() {
     assert!((result.total_co2e_kg - 15.0).abs() < 1e-9);
     assert_eq!(result.material_breakdown.len(), 2);
 }
+
+/// Each part can be held and the two together not.
+#[test]
+fn rejects_a_total_that_overflows_from_two_parts_that_do_not() {
+    let inputs = Co2eInputs {
+        materials: vec![material(1e308, 1.0)],
+        energy_kwh: 1e308,
+        grid_factor_kg_co2e_per_kwh: 1.0,
+    };
+    assert!(matches!(
+        calculate(&inputs, &CradleToGateRuleset, in_force()),
+        Err(CalcError::Overflow(_))
+    ));
+}
+
+/// A grid with no emissions and a material with none are real inputs, and so is nothing at all.
+#[test]
+fn zero_is_accepted_for_every_input() {
+    let inputs = Co2eInputs {
+        materials: vec![material(0.0, 3.0), material(2.0, 0.0)],
+        energy_kwh: 0.0,
+        grid_factor_kg_co2e_per_kwh: 0.0,
+    };
+    let result = calculate(&inputs, &CradleToGateRuleset, in_force()).unwrap();
+    assert_eq!(result.total_co2e_kg, 0.0);
+}

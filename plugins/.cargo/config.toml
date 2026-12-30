@@ -1,0 +1,5 @@
+# Every plugin is a WebAssembly component that imports nothing. This target has no
+# operating system behind it, so its standard library brings no imports of its own,
+# and the linker, which comes with Rust, writes the component.
+[target.wasm32-unknown-unknown]
+linker = "wasm-component-ld"

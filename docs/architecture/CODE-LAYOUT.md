@@ -20,7 +20,7 @@ it does (see below).
 | Tier | Name | Holds | May import |
 |---|---|---|---|
 | 1 | vocabulary | Names things, decides nothing. `identifier` | nothing in this crate |
-| 2 | value | Value objects with no aggregate of their own. `compliance` `credential` `disclosure` `document` `facility` `field_error` `localized_text` `manufacturer` `material` `operator` `seal` `status` | tier 1 |
+| 2 | value | Value objects with no aggregate of their own. `compliance` `credential` `disclosure` `document` `facility` `field_error` `localized_text` `manufacturer` `material` `operator` `personal_data` `plausibility` `seal` `status` `trusted_list` | tier 1 |
 | 3 | reference | The embedded, data-driven registries. `catalog` `instrument` `schemas` | tiers 1 to 2 |
 | 4 | composition | The shapes that bring the tiers below together: the passport aggregate, the product-group union, the crate-wide error that wraps any of them, and the calendar that joins the instrument catalog's passport dates to the rules' scheduled changes. `calendar` `error` `passport` `product_group` | tiers 1 to 3 |
 | 5 | satellite | Records that hang off an aggregate. `eol` `graph` `product` `transfer` `unsold_goods` | tiers 1 to 4 |
@@ -28,18 +28,17 @@ it does (see below).
 | 7 | boundary | States what the outside must provide. `ports` | tiers 1 to 6 |
 | 8 | adapter | An implementation of a port, shipped as the open-source default. `passthrough` | tiers 1 to 7 |
 
-Imports within a tier are allowed but must stay acyclic. Four exist today
-(`eol → unsold_goods`, `instrument → catalog`, `passport → error`, `passport → product_group`), and a second
-test holds the whole graph acyclic.
+Imports within a tier are allowed but must stay acyclic, and a second test holds the whole
+graph acyclic.
 
 ### Eight tiers, because the graph has eight
 
 There were four tiers until 2026-08-26, and four was wrong: it put **sixteen of
 twenty-three modules in one tier**, a tier doing no work.
 
-The number is not a matter of taste. Levelling the import graph by longest path gives
-seven strata, and the eight above check against all forty production edges with **zero**
-upward imports. A tier boundary no edge crosses is a boundary the code does not have; a
+The number is not a matter of taste. Levelling the import graph by longest path gave
+seven strata when this was decided, and the eight above hold every import of today. A
+tier boundary no edge crosses is a boundary the code does not have; a
 tier holding most of the crate explains nothing.
 
 **The ladder is a dependency ordering, not a taxonomy of behaviour.** A module's tier is a
@@ -77,8 +76,13 @@ measured cycles with no rule for which way they should run.
 
 With the ladder, the wrong direction is named and the count is small. When it was first
 applied on 2026-08-25 it found 129 production edges with **five illegal**, four of them
-on one type. After those were fixed and the modules rehoused: **40 edges, zero illegal,
-and an empty baseline**.
+on one type. Those were fixed, the modules rehoused, and the baseline has
+been empty since.
+
+One had been missed. The check read `crate::name` and no other form, so `passport`
+importing `lint` inside a `use crate::{…}` passed from the first day until 2026-12-24. It
+reads every form now, a grouped import, a name `lib.rs` re-exports and a chain of `super::`
+that leads to the root, and it fails on a name it cannot place instead of skipping it.
 
 ### Rule 0: a type lives under `ports/<x>/` only if that port is its only consumer
 
@@ -88,6 +92,10 @@ This is the test for whether something really is tier 7.
 `SealedEnvelope` and `ComplianceResult` fail. Both are fields on `Passport`, so filing
 them under `ports/` makes a tier-4 composition import tier 7. They are model values that
 were misfiled, and moving the *types* fixes it without touching the aggregate.
+
+The same holds for any tier above the aggregate. `LintResult` is a field on `Passport` and
+sat in `lint`, which decides. The value is in `plausibility` now, in tier 2, and `lint`
+produces it.
 
 **An aggregate keeps its own invariants.** Enforcing them is what an aggregate is for,
 and moving that logic out to satisfy a layer diagram produces an anaemic model: a worse
@@ -120,9 +128,14 @@ it, which is common and fine.
 
 ### Rule 2: `mod.rs` is a pure index
 
-Module docs, `pub use` re-exports and submodule declarations. Zero `pub struct`,
-`pub enum`, `pub trait` or `pub fn`. Every `mod.rs` stays skimmable, and a new type has to
-go into its own named file as a module grows.
+Module docs, `pub use` re-exports and submodule declarations. It defines nothing, public or
+private: no type, trait, function, `impl`, constant or macro. Every `mod.rs` stays
+skimmable, and a new item has to go into its own named file as a module grows.
+
+**This is a choice against the Rust Reference**, which encourages `foo.rs` beside `foo/` and
+gives its reason: a project full of files called `mod.rs`. Clippy has a lint for either
+style and takes no side. `mod.rs` keeps a module in one directory (rule 11), and because it
+defines nothing there is rarely a reason to have one open.
 
 ### Rule 3: free functions group by verb and domain *(guidance)*
 
@@ -162,7 +175,7 @@ is no baseline and no exception: a `src/endpoint.rs` is `src/endpoint/mod.rs` pl
 ### Rule 7: a test lives in a directory named `tests`, and nowhere else
 
 - A test that uses only the crate's public API may live in the crate's own `tests/`
-  directory (`crates/<crate>/tests/`, `plugins/<plugin>/tests/`).
+  directory (`crates/<crate>/tests/`, `plugins/product-groups/<plugin>/tests/`).
 - A test that needs a private item lives in the `tests/` directory of the module it
   tests, `src/<module>/tests/`. The module declares it once, `#[cfg(test)] mod tests;`;
   for `lib.rs` or `main.rs` the crate root's tests are `src/tests/`. `tests/mod.rs` is a
@@ -222,6 +235,9 @@ find gets rewritten instead of reused.
 behind a feature and sits outside every `tests/` directory, and it holds no `#[test]`.
 Helpers that only one module's tests use are not scaffolding: they go in that module's
 `tests/common.rs` (rule 7).
+
+Scaffolding that needs more than one file is the directory `test_support/` (rule 11), with
+each product group's sample in a file of its own (rule 16).
 
 ### Rule 10: integration tests are named for their kind *(guidance)*
 
@@ -334,14 +350,37 @@ Both halves matter, and the second decays quietly:
   many of us use*; putting one sibling's type there makes that untrue for everything else
   in it, and the next person adds to the bucket because that is what it seems to be for.
 
-The second failure is in this crate, which is where the rule comes from.
-`product_group/enums/` documents itself as holding enums shared by more than one product
-group. Measured on 2026-08-25: **nine enums, one of them shared**. Four are battery-only,
-two electronics-only, and two are used by no product group. Under this rule the four go
-to `battery/`, the two to `electronics/`, the shared one stays, and the bucket's
-description becomes true again.
+**One name means one type in a crate.** Two public types of the same name in two files are
+either one concept with two homes, or two concepts that a reader of a call site cannot tell
+apart. Merge the first kind and rename the second.
+
+The second failure was in this crate, which is where the rule comes from. A directory
+`product_group/enums/` said it held enums shared by more than one product group. Measured
+on 2026-08-25: **nine enums, one of them shared**. Four were battery-only, two
+electronics-only, and two were used by no product group. The directory is gone: each enum
+is with its group, and what several groups use is in `product_group/data/common/`.
 
 **A "reusable" type that only one caller uses is not shared. It is misfiled.**
+
+### Rule 16: a product group is named in its own files
+
+What is specific to one product group is in that group's own file or directory: its data,
+the rules between its fields, the content its act asks for, its lints, its schema lenses,
+its AAS mapper and template, its calculators. That file names no other group. A shared
+file names none, so a change for one group never touches a file the others depend on.
+
+Shared code learns about a group by asking. `ProductGroupPayload` is the list of questions,
+it has no default answers, and each group answers in its own file. A helper that several
+groups use is shared and stays in `common/` (rule 15), and it names none of them.
+
+**One kind of shared file may name groups: one that lists them, or picks one and hands
+over to it.** Something has to say which groups there are. Those files are in the
+`DISPATCH` list of the check, each with what it does, and an entry that is no longer
+needed fails. A file that also decides something for the group it picked does not belong
+on that list.
+
+A word can have another meaning: a phone has a battery, and a toy can be made of textile.
+The check has a list for those too, with the meaning.
 
 ---
 
@@ -350,12 +389,17 @@ description becomes true again.
 A file that knowingly breaks an enforced rule carries a marker on its own line:
 
 ```rust
-// LAYOUT-DEVIATION: <the reason, in one line>
+// LAYOUT-DEVIATION(rule 15): <the reason, in one line>
 ```
 
-The check honours the marker and the file stops failing. It stays visible: the marker is
-greppable, and reviewing the markers periodically is how the rules get revised rather
-than quietly abandoned.
+It excuses the file from that rule and from no other; a file that breaks two carries two.
+It stays visible: the marker is greppable, and reviewing the markers periodically is how
+the rules get revised rather than quietly abandoned. A marker that names no rule fails, and
+so does one whose file no longer breaks the rule. Rule 2 has no marker, since moving an item
+into a named file is always possible, and rule 16 has the lists of its own check.
+
+Until 2026-12-24 a marker excused its file from every rule. Two of the ten excused nothing,
+and one hid a second violation behind the one it explained.
 
 A rule with no escape hatch is deleted the first time it is inconvenient. A rule with a
 *counted* escape hatch survives.
@@ -364,14 +408,14 @@ A rule with no escape hatch is deleted the first time it is inconvenient. A rule
 
 ## 4. What enforces what
 
-Every enforced rule except rule 2 lives in `crates/dpp-tests/tests/layout.rs`, one
-`#[test]` each (rules 7 and 11 have two), sharing one directory walk. Rule 2 has its own file because it predates
-the rest.
+Every enforced rule except rules 2 and 16 lives in `crates/dpp-tests/tests/layout.rs`, one
+or two tests each, sharing one directory walk. Rule 2 has its own file because it predates
+the rest, and rule 16 because it carries its lists of exceptions.
 
 | Rule | Test | Fails when |
 |---|---|---|
 | 1, 5 | `layout::rule_1_one_public_type_per_file` | a source file declares 3 or more public types |
-| 2 | `mod_rs_is_pure_index` | a `mod.rs` declares a public item |
+| 2 | `mod_rs_is_pure_index` | a `mod.rs` defines an item, public or private |
 | 3 | none | *guidance only* |
 | 4 | `layout::rule_4_tests_files_are_navigable` | a file in a `tests/` directory under `src/` exceeds 500 lines (400 target plus 100 tolerance) |
 | 6, 9 | `layout::rule_6_only_lib_rs_at_src_root` | a crate has a `.rs` in its `src/` root other than `lib.rs`, `main.rs` or `test_support.rs` |
@@ -379,20 +423,23 @@ the rest.
 | 7 | `layout::rule_7_no_test_word_inside_tests` | a file or directory inside any `tests/` directory, crate-level ones included, has `test` or `tests` as a word in its name (`fixtures/` excepted) |
 | 8 | `layout::rule_8_every_file_has_module_docs` | a `.rs` file has no `//!` in its first three lines |
 | 10 | none | *guidance only* |
-| 0 | `layout::rule_0_tier_imports_point_up` | a module imports a higher tier, or is missing from the tier table |
+| 0 | `layout::rule_0_tier_imports_point_up` | a module imports a higher tier, is missing from the tier table, or names something below the crate root that the check cannot place |
 | 0 | `layout::rule_0_module_graph_is_acyclic` | two modules import each other, directly or through a chain |
 | 11 | `layout::rule_11_an_outgrown_concept_is_a_directory` | two files in one directory share a stem prefix (`gtin.rs` beside `gtin_check_digit.rs`) |
 | 11 | `layout::rule_11_a_module_with_a_directory_is_a_directory` | a `foo.rs` sits beside a `foo/` directory, anywhere under a `src/` |
 | 12 | `layout::rule_12_no_name_repeats_its_directory` | a filename begins with its parent directory's name |
 | 13 | `layout::rule_13_hyphens_outside_module_paths` | a `-` appears under `src/`, or a `_` in a crate or data directory |
 | 14 | `layout::rule_14_errors_live_in_error_rs` | a `pub enum …Error` is declared outside an `error.rs` |
-| 15 | `layout::rule_15_shared_means_shared` | a type in a shared parent has fewer than two consumers among its siblings, or two siblings declare the same public type name |
+| 15 | `layout::rule_15_shared_means_shared` | a type in a shared parent has fewer than two consumers among its siblings |
+| 15 | `layout::rule_15_one_name_is_one_type` | two files of a crate declare the same public type name |
+| 16 | `product_group_isolation` | the code of a file under `src/` names a product group that is not its own, or an exception on the lists is no longer needed |
+| §3 | `layout::every_marker_names_a_rule_the_file_breaks` | a marker names no rule, gives no reason, or excuses its file from a rule it does not break |
 
 The crates and plugins each test scans are **discovered from the directory tree**, not
 listed. A hard-coded roster is how a new crate ends up unchecked, which is the failure
 these tests exist to prevent.
 
-Two of these checks are **proxies**, like rule 1's, and the document says so rather than
+Three of these checks are **proxies**, like rule 1's, and the document says so rather than
 implying the test is the rule:
 
 - **Rule 11, the stem-prefix check.** A test cannot tell whether two files are one concept. It can tell that
@@ -403,10 +450,9 @@ implying the test is the rule:
   does not count a `mod.rs`: re-exporting a type is indexing it, not using it, and
   counting the index would make every bucket look shared one level up.
 
-Rule 15 measures at the level it is given. `ProductionRoute` really is used by two product
-groups, but both sit under `data/`, so from `enums/` they are one sibling and it reports
-one user. That resolves itself when the groups become siblings of `common/`; until then it
-is in the baseline, with the reason here.
+- **Rule 16.** The check sees that a file names a group. It cannot tell handing over from
+  deciding, so whoever adds a file to its `DISPATCH` list says what that file does, and a
+  review reads it.
 
 **Rule 1's check is a proxy, not the rule.** It fires at three public types because a type
 plus its error is idiomatic and should not need a marker. Two unrelated types in one file
@@ -449,16 +495,17 @@ go red, revert. A check nobody has watched fail may not be wired up at all.
 
 ## 6. Scope
 
-§2's rules govern `crates/*/src/`, `plugins/*/src/` and `crates/dpp-tests/tests/`. §1's
-scope rule governs the same trees. Rule 13 reaches further, because it is about directory
-names rather than code: it also governs `crates/`, `plugins/` and the data directories
+§2's rules govern `crates/*/src/` and the `src/` of every crate below `plugins/`. §1's tiers are those of `dpp-domain`,
+the crate that grew a cycle. Rule 13 reaches further, because it is about directory
+names rather than code: it also governs `crates/`, `plugins/` with what is in it, and the data directories
 beside them. Rule 7's naming check reaches the crate-level `tests/` directories as well,
 since a `_tests` file is as redundant there as under `src/`; rule 4 does not.
 
 ### Most layout changes are invisible. The scope rule is not.
 
 A move within a module is internal, and `pub use` in `lib.rs` keeps the public path
-stable. That holds for rules 1 to 14 and is the normal case.
+stable. That holds for rules 1 to 14 and is the normal case. Rule 16 can move a public
+path as well, when a group's item sat in a shared module.
 
 **§1 is the exception, on purpose.** Placing a module in its tier can mean it stops being
 where it was: dissolving a wrapper module renames every path beneath it, and every caller

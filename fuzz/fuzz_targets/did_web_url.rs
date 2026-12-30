@@ -34,10 +34,14 @@ fn expected_components(did: &str) -> Option<(String, Option<u16>, String)> {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(text) = std::str::from_utf8(data) else { return };
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
     let prefixed = format!("did:web:{text}");
     for did in [text, prefixed.as_str()] {
-        let Ok(document_url) = dpp_vc::did_web_document_url(did) else { continue };
+        let Ok(document_url) = dpp_vc::did_web_document_url(did) else {
+            continue;
+        };
         let parsed = match Url::parse(&document_url) {
             Ok(parsed) => parsed,
             // Fails closed: see the module docs.
@@ -56,7 +60,10 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(parsed.query(), None, "{did:?} -> {document_url:?}");
         assert_eq!(parsed.fragment(), None, "{did:?} -> {document_url:?}");
         assert!(parsed.path().ends_with("/did.json"), "{did:?}");
-        assert_eq!(parsed.port_or_known_default(), Some(expected_port.unwrap_or(443)));
+        assert_eq!(
+            parsed.port_or_known_default(),
+            Some(expected_port.unwrap_or(443))
+        );
         assert_eq!(parsed.path(), expected_path, "{did:?} -> {document_url:?}");
     }
 });

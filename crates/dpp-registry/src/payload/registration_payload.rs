@@ -1,6 +1,7 @@
 //! The registration payload and its envelope.
 
 use chrono::{DateTime, Utc};
+use dpp_domain::ports::registry_sync::ServiceProviderRef;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -8,7 +9,7 @@ use crate::error::RegistryValidationError;
 use crate::granularity::{Granularity, RegistrationLevel};
 use crate::identifiers::{
     FacilityIdentifier, OperatorIdentifier, ProductIdentifier, ProductItemIdentifier,
-    ServiceProviderReference,
+    validate_service_provider,
 };
 use crate::submission::{MAX_PRODUCT_IDENTIFIER_CHARS, RegistrationSubmission};
 
@@ -84,7 +85,7 @@ pub struct RegistrationPayload {
     /// URL with no provider beside it describes a back-up that, as a matter of
     /// law, someone is hosting — and Annex III(l) is the point that says who.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_provider: Option<ServiceProviderReference>,
+    pub service_provider: Option<ServiceProviderRef>,
 }
 
 impl RegistrationPayload {
@@ -155,7 +156,7 @@ impl RegistrationPayload {
                     "serviceProvider".into(),
                 ));
             }
-            (_, Some(provider)) => provider.validate()?,
+            (_, Some(provider)) => validate_service_provider(provider)?,
             (None, None) => {}
         }
         for (name, value) in [
@@ -200,10 +201,19 @@ pub(super) fn check_product_identifier(url: &str) -> Result<(), RegistryValidati
 
 /// What the registry would refuse about `url` as a unique product identifier.
 ///
-/// Checks the scheme and the authority only. Anything a structural check cannot
-/// see — a disallowed domain, a redirect the registry will not follow — is the
+/// Checks the characters, the scheme and the authority only. Anything a structural check
+/// cannot see — a disallowed domain, a redirect the registry will not follow — is the
 /// registry's to report when it fetches the URL.
+#[allow(
+    clippy::string_slice,
+    reason = "each cut is beside a `]` or a `:` that was found, one byte each"
+)]
 fn upi_url_defect(url: &str) -> Option<&'static str> {
+    // No URL holds these. A parser drops or rewrites them, so what is registered and what
+    // is fetched would be two addresses.
+    if url.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\') {
+        return Some("contains a space, a control character or a backslash");
+    }
     let Some(rest) = url.strip_prefix("https://") else {
         return Some("must start with https://");
     };
@@ -230,9 +240,8 @@ fn upi_url_defect(url: &str) -> Option<&'static str> {
 
 /// Wrapper envelope for all requests to the EU registry.
 ///
-/// Includes authentication metadata and the payload. The actual authentication
-/// mechanism (OIDC, mTLS, etc.) is specified by the EU and handled by the
-/// platform's HTTP adapter.
+/// Includes request metadata and the payload. Authentication is a bearer token in a
+/// header, which the HTTP client that sends the request obtains and adds.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EuRegistryEnvelope {

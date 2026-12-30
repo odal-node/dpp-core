@@ -1,0 +1,8 @@
+{
+  "productGroup": "furniture",
+  "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
+  "productType": "chair",
+  "primaryMaterial": "solid-wood",
+  "countryOfOrigin": "DE",
+  "recycledContentPct": 20
+}

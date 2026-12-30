@@ -178,6 +178,7 @@ fn protected_header_of(header: &JadesHeader) -> Value {
     let compact = prepare(header, br#"{"passportId":"p"}"#)
         .expect("prepares")
         .assemble(&[0u8; 64])
+        .expect("assembles")
         .into_string();
     let segment = compact
         .split('.')

@@ -2,7 +2,7 @@
 
 use dpp_domain::ProductGroup;
 
-use super::super::{PRODUCT_GROUP_BATTERIES, registry_product_group};
+use super::super::{PRODUCT_GROUP_BATTERIES, registry_product_group, registry_product_sub_group};
 
 #[test]
 fn batteries_are_named_by_the_registry_s_code_not_ours() {
@@ -27,4 +27,26 @@ fn a_group_the_registry_does_not_list_has_no_code() {
     ] {
         assert_eq!(registry_product_group(&group), None, "{group:?}");
     }
+}
+
+/// The three battery sub-groups of the Commission's model, from the category a passport
+/// states. The published submission request is refused without one.
+#[test]
+fn a_battery_s_category_names_its_sub_group() {
+    for (category, code) in [("ev", "EVB"), ("lmt", "LMT"), ("industrial", "IND")] {
+        let sub_group = registry_product_sub_group(&ProductGroup::Battery, category);
+        assert_eq!(sub_group.unwrap().as_str(), code, "{category}");
+    }
+}
+
+#[test]
+fn no_sub_group_is_invented() {
+    for category in ["portable", "starting-lighting-ignition", "EVB", "", "van"] {
+        let sub_group = registry_product_sub_group(&ProductGroup::Battery, category);
+        assert_eq!(sub_group, None, "{category}");
+    }
+    assert_eq!(
+        registry_product_sub_group(&ProductGroup::Textile, "ev"),
+        None
+    );
 }

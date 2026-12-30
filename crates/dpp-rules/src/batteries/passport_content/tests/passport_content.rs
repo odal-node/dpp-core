@@ -166,6 +166,41 @@ fn the_deferred_data_points_are_barred_for_every_category() {
     );
 }
 
+/// Data points 51 to 60 are ten figures. One of them, or an empty block, is not the others.
+#[test]
+fn an_ev_and_an_lmt_battery_owe_each_measured_figure() {
+    let owed = [
+        "dynamicPerformance.ratedCapacityAh",
+        "dynamicPerformance.capacityFadePct",
+        "dynamicPerformance.powerW",
+        "dynamicPerformance.powerFadePct",
+        "dynamicPerformance.internalResistanceMohm",
+        "dynamicPerformance.internalResistanceIncreasePct",
+        "dynamicPerformance.expectedLifetimeCycles",
+        "dynamicPerformance.expectedLifetimeYears",
+    ];
+    let measured = |battery_type| {
+        mandatory_fields(battery_type, NO_FACTS)
+            .filter(|field| field.starts_with("dynamicPerformance"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(measured("ev"), owed);
+    assert_eq!(measured("lmt"), owed);
+    assert!(measured("industrial").is_empty());
+    for field in [
+        "dynamicPerformance.roundTripEfficiencyPct",
+        "dynamicPerformance.roundTripEfficiencyFadePct",
+    ] {
+        for battery_type in ["ev", "lmt", "industrial"] {
+            assert_eq!(
+                annex_xiii_requirement(field, battery_type, NO_FACTS),
+                Requirement::Conditional,
+                "{field}, {battery_type}"
+            );
+        }
+    }
+}
+
 #[test]
 fn portable_and_sli_are_unknown_not_exempt() {
     // The guidance covers three categories. Answering "not applicable" for

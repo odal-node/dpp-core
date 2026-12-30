@@ -83,11 +83,12 @@
 //! - **Optional, so no row**: data points 5 and 40 (the discharge C-rate of the
 //!   cycle-life test). The table has no `Optional` level, and a field with no row
 //!   is owed by no category and barred in none.
-//! - **One block, many rows**: data points 51 to 60 are the ten members of
-//!   `DynamicPerformance`, 61 to 66 the two disjoint `StateOfHealth`
+//! - **One block, many rows**: data points 61 to 66 are the two disjoint `StateOfHealth`
 //!   parameter sets, and 68 to 71 the four members of `UsageHistory`. Each
 //!   block is one row here because the block is what a passport carries or
-//!   omits; the per-member conditions live in the types.
+//!   omits; the per-member conditions live in the types. Data points 51 to 60, the ten
+//!   figures of `DynamicPerformance`, and the ten waste items of data point 44 have a row
+//!   each, because no type requires one of them.
 //! - **One point, one key**: data point 47 is the part numbers and the contacts of
 //!   sources for spares as one point, carried by `sparePartsDocument`, so
 //!   `componentPartNumbers` and `sparePartsContacts` have no row. Data point 46 is

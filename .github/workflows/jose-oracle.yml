@@ -65,6 +65,7 @@ jobs:
   judge:
     name: VC-JOSE-COSE tokens are read the same way by an independent JOSE library
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # The token is not kept. This job installs third-party code that touches
       # signing, and nothing here ever pushes.
@@ -78,7 +79,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -108,7 +109,7 @@ jobs:
         run: node .github/oracle/jose/issue.mjs
 
       - name: Verify what it signed
-        run: CHECK_JOSE_ORACLE_ISSUED=target/jose-oracle/issued.json cargo test -p dpp-vc --lib jose::tests::oracle::reverse -- --nocapture
+        run: CHECK_JOSE_ORACLE_ISSUED=target/jose-oracle/issued.json cargo test -p dpp-vc --lib jose::tests::oracle::reverse -- --include-ignored --nocapture
 
       # Our own signatures are RFC 6979 deterministic, so the corpus must be byte for
       # byte the same. The library's are not: Ed25519 is, and ECDSA draws a fresh
@@ -125,11 +126,20 @@ jobs:
           node .github/oracle/jose/issue.mjs target/jose-oracle/issued-again.json
           node .github/oracle/jose/same.mjs target/jose-oracle/issued-first.json target/jose-oracle/issued-again.json
 
-      # What failed, in a form that can be read without rerunning anything.
-      - name: Keep the corpus
-        if: failure()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          corpus=target/jose-oracle/corpus.json
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/jose.json "$(jq '.cases | length' "$corpus")" "$corpus"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jose-oracle
-          path: target/jose-oracle
-          retention-days: 7
+          path: |
+            target/oracle-verdicts
+            target/jose-oracle
+          if-no-files-found: warn

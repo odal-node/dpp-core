@@ -188,7 +188,8 @@ fn is_ipv6(address: &str) -> bool {
     match address.split_once("::") {
         None => groups_of(address) == Some(8),
         Some((head, tail)) => {
-            if tail.contains("::") {
+            // The IPv4 form is the last 32 bits, so it never stands before `::`.
+            if tail.contains("::") || head.contains('.') {
                 return false;
             }
             match (groups_of(head), groups_of(tail)) {

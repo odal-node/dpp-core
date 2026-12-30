@@ -226,6 +226,7 @@ mod tests;
 
 pub use cose_sign::{sign_credential_cose, sign_presentation_cose};
 pub use cose_verify::{verify_credential_cose, verify_presentation_cose};
+pub(crate) use disclose::document_reserved_member;
 pub use error::JoseError;
 pub use options::{KeyBindingRequirement, MAX_LEEWAY_SECONDS, VerifyOptions};
 pub use presentation::verify_presentation;

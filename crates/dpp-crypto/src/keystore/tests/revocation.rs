@@ -13,6 +13,7 @@ use super::super::{
 use super::common::{temp_store, temp_store_at, with_failing_dir_sync};
 use crate::jws::algorithm::KeyAlgorithm;
 use crate::jws::public_key::PublicKey;
+use crate::test_support::PASSPHRASE;
 
 /// Every backend that shares a revocation with its entries, each in its own store.
 fn every_store() -> Vec<(&'static str, Box<dyn KeyBackend>)> {
@@ -227,7 +228,7 @@ fn a_revocation_whose_save_fails_leaves_an_entry_loaded_before_it_signing() {
 /// the key back unrevoked.
 #[test]
 fn a_revocation_whose_directory_sync_fails_still_reaches_an_entry_loaded_before_it() {
-    let (store, path) = temp_store_at("revocation-sync-fails", "test-passphrase");
+    let (store, path) = temp_store_at("revocation-sync-fails");
     store.generate_key("iss").expect("generate");
     let loaded = store.load_key("iss").expect("load");
 
@@ -245,7 +246,7 @@ fn a_revocation_whose_directory_sync_fails_still_reaches_an_entry_loaded_before_
 
     store.generate_key("other").expect("a later save");
     drop(store);
-    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     assert_eq!(
         reopened.load_key("iss").expect("load").fingerprint,
         successor.fingerprint
@@ -313,14 +314,14 @@ fn an_in_memory_stores_entries_keep_their_state_once_it_is_dropped() {
 
 #[test]
 fn an_entry_whose_store_is_gone_does_not_see_a_revocation_another_handle_makes() {
-    let (store, path) = temp_store_at("revocation-reopen", "test-passphrase");
+    let (store, path) = temp_store_at("revocation-reopen");
     store.generate_key("iss").expect("generate");
     let loaded = store.load_key("iss").expect("load");
     drop(store);
 
     // The lock is free, so another handle can revoke the key. The entry cannot know, and
     // so it refuses to sign.
-    let reopened = KeyStore::open(&path, "test-passphrase").expect("reopen");
+    let reopened = KeyStore::open(&path, &PASSPHRASE).expect("reopen");
     reopened
         .revoke_and_rotate("iss")
         .expect("revoke and rotate");
@@ -394,4 +395,23 @@ fn the_closed_error_names_the_key_and_the_remedy() {
     assert!(message.contains(&entry.fingerprint), "{message}");
     assert!(message.contains("closed"), "{message}");
     assert!(message.contains("load the key again"), "{message}");
+}
+
+/// One key can be held by two records. Only when every one of them is revoked does an entry
+/// for it stop signing.
+#[test]
+fn a_key_is_revoked_once_every_record_that_holds_it_is() {
+    use super::super::revocation::{KeyState, RevocationRegistry};
+
+    for records in [
+        [("print", true), ("print", false)],
+        [("print", false), ("print", true)],
+    ] {
+        let registry = RevocationRegistry::keeping();
+        let cell = registry.cell("print", false);
+        registry.reconcile(records);
+        assert_eq!(cell.state(), KeyState::Live, "{records:?}");
+        registry.reconcile([("print", true), ("print", true)]);
+        assert_eq!(cell.state(), KeyState::Revoked);
+    }
 }

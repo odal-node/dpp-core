@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::field_error::FieldError;
 use crate::identifier::ProductIdentifier;
+use crate::product_group::MandatoryContent;
 use crate::product_group::{SvhcSubstance, payload::ProductGroupPayload};
 
 /// Tyre product group data for EU tyre labelling compliance.
@@ -42,6 +44,16 @@ pub struct TyreData {
 }
 
 impl ProductGroupPayload for TyreData {
+    /// This act sets no rule between fields that the schema does not state.
+    fn cross_field_errors(&self) -> Vec<FieldError> {
+        Vec::new()
+    }
+
+    /// This act has no list of what a passport must state yet.
+    fn mandatory_content(&self) -> Option<&dyn MandatoryContent> {
+        None
+    }
+
     /// This act's data names no economic operator or facility by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {
         Vec::new()

@@ -1,4 +1,7 @@
 //! [`EvidenceKind`] — the documents the acts have an operator keep for a discard.
+//!
+//! ✅ COMPLIANCE-PIN: EU 2026/2, Art. 4 (OJ L, 2026/2, 10.2.2026), and EU 2026/296, Art. 3
+//! (OJ L, 2026/296, 22.4.2026), read on 2026-12-23.
 
 use serde::{Deserialize, Serialize};
 

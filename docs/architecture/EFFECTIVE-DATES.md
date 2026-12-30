@@ -3,7 +3,7 @@
 How `dpp-calc` decides which law governs a product, and the one piece that is
 deliberately not built yet.
 
-**Status:** current as of 2026-07-25. The regulatory research and citations behind these
+**Status:** read against the code on 2026-12-24. The regulatory research and citations behind these
 dates are kept separately; this document covers the *model*, not the facts it encodes.
 
 ---
@@ -148,7 +148,7 @@ struct Trigger {
 ```
 
 > **`TriggerKind` above is a sketch and is deliberately *not* named `InstrumentKind`.** A
-> real `InstrumentKind` now exists in `dpp-domain::catalog` with the variants
+> real `InstrumentKind` now exists in `dpp_domain::instrument` with the variants
 > **Framework · Delegated · Direct · Adjacent**. It classifies what kind of act an
 > instrument is, not what starts a date offset. The two answer different questions; reuse
 > the real one only if its variants genuinely fit.
@@ -176,11 +176,12 @@ Two rules for whoever builds it:
 ### Triggers to watch
 
 The instruments that would first make this worth building, with their deadlines from the
-regulation text (all unadopted as of 2026-07-25):
+regulation text. All were unadopted when the regulation was read on 2026-07-25, and a search on
+2026-12-24 found drafts and no adopted act. Every deadline below has passed:
 
 | Empowerment | Deadline | Starts |
 |---|---|---|
 | Art. 8(1), 3rd subparagraph: recycled content methodology | 18 Aug 2026 | Art. 8(1) declaration duty |
 | Art. 7(2), 4th subparagraph (a): CF performance classes, industrial | 18 Aug 2026 | Art. 7(2) class and label |
-| Art. 10(5), 1st subparagraph: minimum performance values, industrial | 18 Feb 2026 (passed) | Art. 10(2) |
+| Art. 10(5), 1st subparagraph: minimum performance values, industrial | 18 Feb 2026 | Art. 10(2) |
 | Art. 77(9): passport access rights | 18 Aug 2026 | Art. 78(b), (f) |

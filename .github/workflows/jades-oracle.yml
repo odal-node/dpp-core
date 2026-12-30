@@ -54,6 +54,7 @@ jobs:
     # adding the new name beside this one, and only then here.
     name: DSS recognises the signature as JAdES-BASELINE-B
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,7 +62,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          toolchain: stable
+          toolchain: 1.100.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -85,23 +86,32 @@ jobs:
           EMIT_JADES_ARTIFACT: "1"
         run: cargo test -p dpp-crypto --test jades_oracle_artifact -- --nocapture
 
-      - name: Record what is actually being run
-        working-directory: .github/oracle/jades
-        run: mvn -q -B org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate -Dexpression=dss.version -DforceStdout && echo
-
       - name: Build the oracle
         working-directory: .github/oracle/jades
         run: mvn -q -B package
 
+      # From the jar that judges. Asking Maven downloads a plugin only to print the version, and
+      # that download failed a run when Maven Central answered "too many requests".
+      - name: Record what is actually being run
+        run: unzip -p .github/oracle/jades/target/jades-oracle.jar META-INF/maven/eu.europa.ec.joinup.sd-dss/dss-jades/pom.properties
+
       - name: Ask DSS to recognise all baseline levels
         run: bash .github/oracle/jades/check-artefacts.sh
 
-      # Kept so a failure can be read without re-running locally, and so the
-      # exact bytes DSS judged are recoverable.
-      - name: Upload the artefacts
-        if: always()
+      # Also after a judge that failed: what it said about every document is what is worth
+      # keeping then. The count comes from the corpus, so a judge that skipped one is caught.
+      - name: Hold the verdicts to the corpus
+        if: ${{ !cancelled() }}
+        run: |
+          artefacts=(target/jades-oracle/*.jws)
+          bash scripts/oracle-verdicts.sh target/oracle-verdicts/dss.json "${#artefacts[@]}" "${artefacts[@]}"
+
+      - name: Keep the verdicts and what was judged
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jades-artefact
-          path: target/jades-oracle/
+          path: |
+            target/oracle-verdicts
+            target/jades-oracle
           if-no-files-found: warn

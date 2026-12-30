@@ -21,16 +21,20 @@ pub enum DppMediaType {
 
 impl DppMediaType {
     /// Parse from a MIME type string.
+    ///
+    /// Parameters such as `; charset=utf-8` are left out, and the type is read in
+    /// either case: RFC 9110 §8.3.1 makes type and subtype case-insensitive. A
+    /// [`Custom`](Self::Custom) type is kept in lower case, so two spellings of one
+    /// type are equal.
     pub fn parse(s: &str) -> Self {
-        // Strip parameters (e.g., "; charset=utf-8")
-        let base = s.split(';').next().unwrap_or(s).trim();
-        match base {
+        let base = s.split(';').next().unwrap_or(s).trim().to_ascii_lowercase();
+        match base.as_str() {
             "application/json" => Self::Json,
             "application/ld+json" => Self::JsonLd,
             "text/html" => Self::Html,
             "application/pdf" => Self::Pdf,
             "application/cbor" => Self::Cbor,
-            other => Self::Custom(other.to_owned()),
+            _ => Self::Custom(base),
         }
     }
 

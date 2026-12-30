@@ -19,7 +19,7 @@ pub struct PassportCredential {
     pub credential_type: Vec<String>,
     /// Unique credential ID (`urn:uuid:…`) — generated fresh per signing call.
     pub id: String,
-    /// DID of the signing issuer (`did:web:…`).
+    /// DID of the signing issuer, such as `did:web:…`.
     pub issuer: String,
     /// Credential issuance timestamp (W3C VC 2.0 `validFrom`).
     pub valid_from: DateTime<Utc>,

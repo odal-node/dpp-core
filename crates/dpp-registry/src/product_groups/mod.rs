@@ -12,5 +12,6 @@ mod sub_group;
 #[cfg(test)]
 mod tests;
 
-pub use code::{PRODUCT_GROUP_BATTERIES, registry_product_group};
+pub(crate) use code::needs_sub_group;
+pub use code::{PRODUCT_GROUP_BATTERIES, registry_product_group, registry_product_sub_group};
 pub use sub_group::ProductSubGroup;

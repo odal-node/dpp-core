@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use dpp_crypto::keystore::KeyBackend;
 use dpp_crypto::sd_jwt::{Disclosure, SdJwt, build_payload, conceal_to, holder_key_confirmation};
 use dpp_domain::Disclosure as DisclosureClass;
-use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy};
+use dpp_domain::access::{DocumentScope, ProductGroupAccessPolicy, without_revealing_details};
 
 use crate::token_status_list::StatusReference;
 
@@ -90,6 +90,18 @@ pub struct Issuance<'a> {
 /// public view of a passport is public, and hiding it behind a disclosure would
 /// make an anonymous read require a holder to cooperate.
 ///
+/// # What is left out, and not concealed
+///
+/// - The passport's own signatures and its seal. A signature contains the text it signs, so one
+///   that is disclosed shows every field in that text. The credential has a signature of its own.
+/// - The hash over the product data in `complianceResult`, and each note about a field that not
+///   everybody who sees the note may see: a reader could work a concealed value out from either.
+/// - The `inputHash` in a calculation's `receipt`, for the same reason. What a credential carries of
+///   the receipt says which rules were applied and is no evidence for an audit. Whoever audits the
+///   calculation takes the whole receipt from the view for an authority or from the stored passport.
+///
+/// See [`without_revealing_details`].
+///
 /// # The claims the Issuer sets are never concealed
 ///
 /// RFC 9901 clause 9.7: *"An Issuer MUST NOT allow any content to be selectively
@@ -113,6 +125,8 @@ pub struct Issuance<'a> {
 /// # Errors
 ///
 /// [`SdJwtVcError::PayloadNotAnObject`] if `payload` is not a JSON object,
+/// [`SdJwtVcError::ReservedMember`] if a member of it is named `_sd`, `_sd_alg` or
+/// `...`, which a Verifier would drop,
 /// [`SdJwtVcError::EmptyValidityWindow`] if the credential would expire when it is
 /// issued or before it starts, [`SdJwtVcError::Unbounded`] if it has neither an `exp`
 /// nor a status reference, [`SdJwtVcError::MalformedStatus`] if the status reference
@@ -126,6 +140,14 @@ pub fn issue(
     policy: &ProductGroupAccessPolicy,
     credential: &Issuance<'_>,
 ) -> Result<SdJwt, SdJwtVcError> {
+    // The document as it was handed in, before anything is left out of it.
+    if let Some(name) = payload
+        .as_object()
+        .and_then(crate::jose::document_reserved_member)
+    {
+        return Err(SdJwtVcError::ReservedMember { name });
+    }
+    let payload = without_revealing_details(payload, policy);
     let Some(object) = payload.as_object() else {
         return Err(SdJwtVcError::PayloadNotAnObject);
     };

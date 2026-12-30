@@ -289,8 +289,9 @@ fn member_manifests() -> Vec<Manifest> {
 
 /// Every product group plugin's manifest. Discovered, not listed.
 fn plugin_manifests() -> Vec<Manifest> {
-    let dir = workspace_root().join("plugins");
-    reject_renames(&read(&dir.join("Cargo.toml")));
+    let workspace = workspace_root().join("plugins");
+    reject_renames(&read(&workspace.join("Cargo.toml")));
+    let dir = workspace.join("product-groups");
     let found: Vec<Manifest> = fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
         .flatten()
@@ -300,7 +301,7 @@ fn plugin_manifests() -> Vec<Manifest> {
         .collect();
     assert!(
         found.len() >= 10,
-        "expected to discover the plugins, found {} — has plugins/ moved?",
+        "expected to discover the plugins, found {} — has plugins/product-groups/ moved?",
         found.len()
     );
     found

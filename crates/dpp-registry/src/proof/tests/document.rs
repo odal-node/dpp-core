@@ -1,6 +1,6 @@
 //! What the Art. 9 proof admits, refuses, and how its ninety days are counted.
 
-use chrono::{Duration, TimeZone, Utc};
+use chrono::{DateTime, Duration, TimeZone, Utc};
 
 use super::super::{AVAILABILITY_DAYS, ProofOfRegistration};
 use crate::error::RegistryValidationError;
@@ -128,6 +128,16 @@ fn availability_runs_ninety_days_from_generation() {
     // would be wrong by five seconds — small enough to survive a spot check and
     // arbitrarily large for a proof generated long after its registration.
     assert_ne!(p.available_until(), p.registered_at + Duration::days(90));
+}
+
+/// `generatedAt` comes from outside, and the last days of the calendar can be written.
+#[test]
+fn a_proof_from_the_end_of_the_calendar_does_not_panic() {
+    let mut p = proof();
+    p.generated_at = DateTime::<Utc>::MAX_UTC;
+    assert_eq!(p.available_until(), DateTime::<Utc>::MAX_UTC);
+    assert!(p.is_available_at(p.generated_at));
+    assert!(p.is_available_at(DateTime::<Utc>::MIN_UTC));
 }
 
 /// The boundary, and the reason the method is named for availability.

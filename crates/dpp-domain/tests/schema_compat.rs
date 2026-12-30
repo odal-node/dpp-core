@@ -257,10 +257,6 @@ fn every_frozen_document_still_reads_through_from_stored() {
 /// The other half of the tripwire above. A field that is removed from a type
 /// while stored documents still carry it breaks no read: the key is ignored, and
 /// it is gone the next time the passport is saved. It shows up here.
-///
-/// Some battery documents are the exception, and a correct one:
-/// they declare the chemistry `x`, which no build knows. It is read as `Other`,
-/// and saving that would replace what the document declares.
 #[test]
 fn every_frozen_document_survives_a_read_and_a_write() {
     let lenses = LensRegistry::new();
@@ -271,24 +267,14 @@ fn every_frozen_document_survives_a_read_and_a_write() {
         let Some(fixture) = load_fixture(&product_group, &version) else {
             continue; // reported by the fixture-presence test
         };
-        let unknown_chemistry = fixture.get("batteryChemistry") == Some(&Value::from("x"));
         let doc = stored_passport(&product_group, &version, fixture);
         let passport = Passport::from_stored(doc, &lenses, &catalog)
             .unwrap_or_else(|error| panic!("{product_group} v{version}: {error}"));
 
-        let read_as_typed = !matches!(
-            passport.product_group_data,
-            Some(dpp_domain::product_group::ProductGroupData::Unread { .. })
-        );
-        let expected: &[&str] = if unknown_chemistry && read_as_typed {
-            &["/productGroupData/batteryChemistry"]
-        } else {
-            &[]
-        };
-        assert_eq!(
-            passport.left_out.pointers(),
-            expected,
-            "{product_group} v{version}"
+        assert!(
+            passport.left_out.is_empty(),
+            "{product_group} v{version}: {:?}",
+            passport.left_out.pointers()
         );
         compared += 1;
     }

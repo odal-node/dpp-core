@@ -16,7 +16,7 @@ use super::super::common::stub_jwt;
 /// Clause 4.2.6's example: every nationality hidden, then the array itself.
 fn nationalities() -> (SdJwt, Vec<Disclosure>, Disclosure) {
     let (placeholders, elements) =
-        conceal_elements(&[json!("DE"), json!("FR"), json!("UK")], |_, _| true);
+        conceal_elements(&[json!("DE"), json!("FR"), json!("UK")], |_, _| true).unwrap();
     let mut claims = Map::new();
     claims.insert("family_name".to_owned(), json!("Möbius"));
     claims.insert("nationalities".to_owned(), Value::Array(placeholders));

@@ -218,3 +218,29 @@ fn portable_and_sli_batteries_are_not_refused_for_a_barred_field() {
             .expect("no source covers this category");
     }
 }
+
+/// The bar is part of what an owed passport looks like. A voluntary one may state such a
+/// field, whether the battery is outside the obligation by its day or by its capacity, and
+/// whether or not it states a capacity its day makes irrelevant.
+#[test]
+fn a_voluntary_passport_is_not_refused_for_a_barred_field() {
+    let before = chrono::NaiveDate::from_ymd_opt(2027, 2, 17);
+    for (category, capacity_kwh, placed) in [
+        (BatteryType::Ev, None, before),
+        (BatteryType::Lmt, None, before),
+        (BatteryType::Industrial, Some(48.0), before),
+        (BatteryType::Industrial, None, before),
+        (BatteryType::Industrial, Some(2.0), Some(MARCH_2027)),
+    ] {
+        let case = format!("{category:?} {capacity_kwh:?} {placed:?}");
+        let mut p = publishable_battery(category);
+        p.placed_on_market_date = placed;
+        battery_field(&mut p, |b| {
+            b.rated_capacity_kwh = capacity_kwh;
+            b.co2e_per_unit_kg = Some(85.4);
+            b.due_diligence_url = Some("https://example.com/report".to_owned());
+        });
+        p.transition_to(PassportStatus::Published)
+            .unwrap_or_else(|e| panic!("{case}: {e}"));
+    }
+}

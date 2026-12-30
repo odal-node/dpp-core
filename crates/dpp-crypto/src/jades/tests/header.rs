@@ -19,7 +19,7 @@ use super::common::*;
 #[test]
 fn a_b_b_header_carries_exactly_what_the_standard_requires() {
     let prepared = prepare(&header(), b"payload").expect("prepares");
-    let signed = prepared.assemble(&[0u8; 64]);
+    let signed = prepared.assemble(&[0u8; 64]).expect("assembles");
     let h = decode_header(signed.as_str());
 
     assert_eq!(h["alg"], "EdDSA");
@@ -55,7 +55,7 @@ fn a_b_b_header_carries_exactly_what_the_standard_requires() {
 #[test]
 fn iat_is_a_whole_number_of_seconds() {
     let prepared = prepare(&header(), b"payload").expect("prepares");
-    let h = decode_header(prepared.assemble(&[0u8; 64]).as_str());
+    let h = decode_header(prepared.assemble(&[0u8; 64]).expect("assembles").as_str());
     let iat = &h["iat"];
     assert!(iat.is_i64(), "iat must be an integer, got {iat}");
     assert_eq!(iat.as_i64(), Some(1_770_000_000));
@@ -79,7 +79,7 @@ fn iat_is_a_whole_number_of_seconds() {
 #[test]
 fn an_attached_payload_emits_neither_sigd_nor_crit() {
     let prepared = prepare(&header(), b"payload").expect("prepares");
-    let h = decode_header(prepared.assemble(&[0u8; 64]).as_str());
+    let h = decode_header(prepared.assemble(&[0u8; 64]).expect("assembles").as_str());
     assert!(
         h.get("sigD").is_none(),
         "clause 5.2.8.1 forbids sigD when attached"
@@ -102,7 +102,10 @@ fn the_output_verifies_as_an_ordinary_jws() {
 
     let prepared = prepare(&header(), payload).expect("prepares");
     let signature = key.sign(prepared.signing_input());
-    let compact = prepared.assemble(&signature.to_bytes()).into_string();
+    let compact = prepared
+        .assemble(&signature.to_bytes())
+        .expect("assembles")
+        .into_string();
 
     let parts: Vec<&str> = compact.split('.').collect();
     assert_eq!(parts.len(), 3, "compact serialisation is three segments");
@@ -138,7 +141,10 @@ fn a_tampered_payload_no_longer_verifies() {
     let key = SigningKey::generate(&mut crate::os_rng());
     let prepared = prepare(&header(), b"original").expect("prepares");
     let signature = key.sign(prepared.signing_input());
-    let compact = prepared.assemble(&signature.to_bytes()).into_string();
+    let compact = prepared
+        .assemble(&signature.to_bytes())
+        .expect("assembles")
+        .into_string();
 
     let parts: Vec<&str> = compact.split('.').collect();
     let tampered = format!("{}.{}", parts[0], B64.encode(b"substituted"));

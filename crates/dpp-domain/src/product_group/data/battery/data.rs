@@ -866,6 +866,15 @@ pub struct BatteryData {
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {
+    fn cross_field_errors(&self) -> Vec<crate::field_error::FieldError> {
+        super::cross_field::cross_field_errors(self)
+    }
+
+    /// Annex XIII, and the Commission's guidance on its data points.
+    fn mandatory_content(&self) -> Option<&dyn crate::product_group::MandatoryContent> {
+        Some(self)
+    }
+
     /// The manufacturing plant the carbon footprint declaration names, when it
     /// names one by identifier.
     fn actor_identifiers(&self) -> Vec<(&'static str, &crate::identifier::ActorIdentifier)> {

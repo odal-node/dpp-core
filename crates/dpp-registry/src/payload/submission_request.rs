@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::registration_payload::{RegistrationPayload, check_product_identifier};
 use crate::error::RegistryValidationError;
 use crate::granularity::{Granularity, RegistrationLevel};
-use crate::product_groups::{PRODUCT_GROUP_BATTERIES, ProductSubGroup};
+use crate::product_groups::{ProductSubGroup, needs_sub_group};
 use crate::submission::{
     MAX_ITEM_IDENTIFIER_CHARS, MAX_PASSPORTS_PER_SUBMISSION, RegistrationSubmission,
 };
@@ -119,7 +119,7 @@ impl SubmissionRequest {
                 "productGroup".into(),
             ));
         }
-        if self.product_group == PRODUCT_GROUP_BATTERIES && self.product_sub_group.is_none() {
+        if needs_sub_group(&self.product_group) && self.product_sub_group.is_none() {
             return Err(RegistryValidationError::MissingRequiredField(
                 "productSubGroup".into(),
             ));

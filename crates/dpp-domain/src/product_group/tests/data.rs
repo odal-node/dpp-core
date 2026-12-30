@@ -3,7 +3,7 @@
 
 use super::super::*;
 use super::common::{cotton_fibre, polyester_fibre};
-use crate::validation::rules::{
+use crate::product_group::{
     validate_fibre_composition, validate_surfactants, validate_svhc_substances,
 };
 
@@ -128,6 +128,18 @@ fn surfactants_valid_list_passes() {
         biodegradable: true,
         concentration_band: "5-15%".into(),
         cas_number: Some("9004-82-4".into()),
+    }];
+    assert!(validate_surfactants(&surfactants).is_ok());
+}
+
+/// Regulation (EU) 2026/405 exempts a disinfectant's active substance (Art. 4(2)).
+#[test]
+fn a_surfactant_that_is_not_biodegradable_can_be_declared() {
+    let surfactants = vec![SurfactantEntry {
+        name: "Didecyldimethylammonium chloride".into(),
+        biodegradable: false,
+        concentration_band: "<5%".into(),
+        cas_number: Some("7173-51-5".into()),
     }];
     assert!(validate_surfactants(&surfactants).is_ok());
 }

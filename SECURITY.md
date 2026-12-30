@@ -31,11 +31,11 @@ This policy covers every crate published from this repository.
 | Crate | Security-relevant surface |
 |---|---|
 | `dpp-crypto` | Ed25519 and ECDSA keys, JWS and COSE signing/verification, the encrypted keystore, JAdES construction, SD-JWT selective disclosure |
-| `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, status lists |
+| `dpp-vc` | Verifiable Credential issuance and verification, `did:web` documents, `did:key` and `did:webvh` keys, status lists |
 | `dpp-domain` | Disclosure classes and redaction, schema validation, transfer-chain integrity |
 | `dpp-digital-link` | GS1 Digital Link parsing (untrusted input) |
 | `dpp-aas` | Audience filtering of the AAS projection |
-| `dpp-plugin-traits`, `dpp-plugin-sdk` | The Wasm plugin ABI boundary |
+| `dpp-plugin-traits`, `dpp-plugin-sdk` | The boundary between a product group plugin and its host |
 | `dpp-registry` | EU registry request and response types |
 | `dpp-rules`, `dpp-calc`, `dpp-vocab` | Rule and calculation correctness, vocabulary records |
 
@@ -79,7 +79,8 @@ On every push and pull request:
 
 - `cargo audit` against the [RustSec Advisory Database](https://rustsec.org/), and again
   daily on a schedule.
-- `cargo clippy` with warnings as errors.
+- `cargo clippy` with warnings as errors. In the published crates and the plugins it also refuses
+  `unsafe` code and a dropped error.
 - The full test suite, including RFC vectors for Ed25519 (RFC 8032), JOSE/JWA and ECDSA
   (RFC 7515/7518 and Wycheproof), COSE (RFC 9052), JCS (RFC 8785) and Argon2 (RFC 9106).
 

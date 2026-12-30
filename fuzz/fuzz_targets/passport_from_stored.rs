@@ -6,9 +6,9 @@
 
 use std::sync::{LazyLock, OnceLock};
 
-use dpp_domain::{Passport, ProductGroup};
 use dpp_domain::catalog::ProductGroupCatalog;
 use dpp_domain::schemas::LensRegistry;
+use dpp_domain::{Passport, ProductGroup};
 use dpp_tests::fixtures::{passport_with, schema_compat_fixture};
 use libfuzzer_sys::fuzz_target;
 

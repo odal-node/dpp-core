@@ -9,6 +9,7 @@ mod common;
 mod eu_profile;
 mod header;
 mod lifecycle;
+mod restore_certificate_refs;
 mod restore_evidence;
 mod restore_refusals;
 mod signing;
