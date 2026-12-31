@@ -2,6 +2,7 @@
 
 use chrono::{Datelike, NaiveDate};
 use dpp_rules::batteries::battery_facts::BatteryFacts;
+use dpp_rules::batteries::degradation::{Annex7ParameterSet, annex_vii_parameter_set_for};
 use dpp_rules::batteries::passport_content::{
     EMPTY_SAYS_NONE, MissingFact, NEVER_FALSE, awaits_use, fields_not_applicable,
     mandatory_alternatives, mandatory_fields, undetermined_fields,
@@ -9,7 +10,7 @@ use dpp_rules::batteries::passport_content::{
 use dpp_rules::batteries::passport_scope::shown_to_owe_no_passport;
 use dpp_rules::common::date::CalendarDate;
 
-use super::BatteryData;
+use super::{BatteryData, StateOfHealth};
 use crate::field_error::FieldError;
 use crate::product_group::content_rules::MandatoryContent;
 
@@ -171,6 +172,19 @@ impl MandatoryContent for BatteryData {
             }),
         );
 
+        // The table has a row for each value and none for the list they are in, so an empty list of
+        // the other category would pass it.
+        if self.has_the_health_list_of_another_category() {
+            errors.push(FieldError {
+                field: "/productGroupData/stateOfHealth/parameterSet".to_owned(),
+                message: format!(
+                    "'stateOfHealth' has the list Annex VII Part A gives another category than a \
+                     '{battery_type}' battery; state the list of this category, or leave the state \
+                     of health out while the battery is new"
+                ),
+            });
+        }
+
         for field in NEVER_FALSE.iter().filter(|field| value[**field] == false) {
             errors.push(FieldError {
                 field: format!("/productGroupData/{field}"),
@@ -209,6 +223,23 @@ impl MandatoryContent for BatteryData {
             }
         }));
         errors
+    }
+}
+
+impl BatteryData {
+    /// Whether the state of health is the list Annex VII Part A gives another category.
+    fn has_the_health_list_of_another_category(&self) -> bool {
+        let owed = annex_vii_parameter_set_for(self.battery_type.wire_str());
+        matches!(
+            (self.state_of_health.as_deref(), owed),
+            (
+                Some(StateOfHealth::ElectricVehicle { .. }),
+                Some(Annex7ParameterSet::StationaryOrLmt)
+            ) | (
+                Some(StateOfHealth::StationaryOrLmt { .. }),
+                Some(Annex7ParameterSet::ElectricVehicle)
+            )
+        )
     }
 }
 
