@@ -86,8 +86,13 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
         };
         list.split(", ").map(first).collect()
     };
-    let (mut fields, mut awaited) = (BTreeSet::new(), BTreeSet::new());
+    let (mut fields, mut awaited) = (Vec::new(), BTreeSet::new());
     for warning in assessment.warnings {
+        if warning.code == "battery.annex_vii.wrong_state_of_health_parameter_set"
+            && warning.message.contains("Publishing will be refused")
+        {
+            fields.push("stateOfHealth.parameterSet".to_owned());
+        }
         let Some(what) = warning.code.strip_prefix("battery.annex_xiii.") else {
             continue;
         };
@@ -104,9 +109,12 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
                 .or_else(|| what.strip_suffix("_missing"))
                 .or_else(|| what.strip_suffix("_false"))
                 .unwrap_or_else(|| panic!("a finding this test does not know: {what}"));
-            fields.insert(field.to_owned());
+            fields.push(field.to_owned());
         }
     }
+    let told = fields.len();
+    let fields: BTreeSet<String> = fields.into_iter().collect();
+    assert_eq!(told, fields.len(), "a field is named twice: {data}");
     // Told to wait for a value and refused for it: an author cannot do both.
     assert!(
         awaited.is_disjoint(&fields),

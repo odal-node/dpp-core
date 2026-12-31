@@ -151,7 +151,8 @@ A non-additive change to `product_group_data` is allowed when it ships with:
 version at a time, and stops at the first version the types read. A later lens may drop a value the
 types still hold: the step to battery v3.0.0 drops the keys that version has no place for. Such a
 lens is marked lossy. It is for showing a passport as a newer version beside the passport itself, and
-a stored read must not get that far while an earlier version can be read.
+a stored read never uses it. A document that only such a lens would make readable is kept whole, as
+described below.
 
 A passport is held to the schema version it **declares** when it is written, so one published under
 an earlier version can still change its status or its text. `validate_passport` does this. A

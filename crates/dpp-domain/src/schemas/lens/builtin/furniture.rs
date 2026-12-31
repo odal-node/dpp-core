@@ -33,7 +33,7 @@ pub(super) fn lenses() -> Vec<Lens> {
             "furniture",
             Version::new(1, 1, 0),
             Version::new(1, 2, 0),
-            true,
+            false,
             "ESPR Working Plan 2025-2030 v1.2.0: productType no longer admits `mattress` \
              — the plan selects mattresses as a product group of their own, ranked and \
              dated separately. A furniture record declaring `mattress` describes a \
@@ -47,8 +47,8 @@ pub(super) fn lenses() -> Vec<Lens> {
 /// Furniture `v1.1.0 → v1.2.0`: refuses a record whose `productType` is
 /// `mattress`, which v1.2.0 removed.
 ///
-/// Lossy and refusing rather than lossy and guessing: a mattress is not a
-/// furniture type any more, and no other value describes the same product.
+/// Refusing rather than guessing: a mattress is not a furniture type any more, and no other value
+/// describes the same product. Every other record passes through whole, so nothing is lost.
 fn furniture_v1_1_to_v1_2(v: &Value) -> Result<Value, LensError> {
     let Some(object) = v.as_object() else {
         return Err(LensError(

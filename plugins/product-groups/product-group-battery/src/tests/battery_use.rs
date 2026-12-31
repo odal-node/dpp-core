@@ -28,6 +28,20 @@ fn an_ev_battery_declaring_the_stationary_parameter_set_is_flagged() {
         codes(&result)
     );
 
+    // A first publish refuses it where the battery owes a passport, also without a value.
+    data["stateOfHealth"] = json!({ "parameterSet": "stationaryOrLmt" });
+    for (placed, refused) in [("2027-02-18", true), ("2027-02-17", false)] {
+        data["placedOnMarketDate"] = json!(placed);
+        let result = assess(&data);
+        let told = result
+            .warnings
+            .iter()
+            .find(|w| w.code == "battery.annex_vii.wrong_state_of_health_parameter_set")
+            .expect("the wrong list");
+        let says_so = told.message.contains("Publishing will be refused");
+        assert_eq!(says_so, refused, "placed on {placed}: {}", told.message);
+    }
+
     data["stateOfHealth"] = json!({ "parameterSet": "electricVehicle", "socePct": 97.0 });
     let result = assess(&data);
     assert!(
@@ -105,4 +119,8 @@ fn a_battery_without_a_status_is_asked_for_it() {
         "{}",
         asked.message
     );
+    let naming = warnings
+        .iter()
+        .filter(|w| w.message.contains("batteryStatus"));
+    assert_eq!(naming.count(), 1, "once, and with what waits on it");
 }

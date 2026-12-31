@@ -341,9 +341,10 @@ date of putting into service that is not the placing date. A count of zero shows
 | Used, health | `socePct` | the remaining capacity (as a share or in Ah) and the self-discharge (the rate or the series) | nothing |
 | Used, use | the number of cycles, the negative events, the temperature and the state of charge (each as a histogram or as readings) | the same | the same |
 
-The values that Annex VII has "where possible" are owed by nobody. For an industrial battery the whole
-health list depends on whether it is stationary storage with a management system, which the table does
-not see. The list of the other category is not to be filled. The battery plugin tells the author of a
+The gate does not ask for the values that Annex VII has "where possible", because whether that is so
+cannot be seen in the data. For an industrial battery the whole health list depends on whether it is
+stationary storage with a management system, which the table does not see either. The list of the other
+category is not to be filled, and naming it without a value is refused too. The battery plugin tells the author of a
 new battery what is not yet available, and never that the point is met. Without a status the gate asks
 for it, and names what waits on it.
 
@@ -380,7 +381,9 @@ is also what `x-disclosure` records:
 `restricted` is the whole of point 2, and the four classes under it are its parts. A reader of
 `restricted` reads all four, and no reader has only some of them today. An act under Art. 77(9)
 can give one reader the composition and withhold the part numbers, and then only the table of
-readers changes. A field that a schema puts in two parts is for whoever reads the whole.
+readers changes. That holds for a passport whose schema version names the four classes. An earlier
+version has one class for the whole point, so a reader of only some letters would see nothing of it
+there. A field that a schema puts in two parts is for whoever reads the whole.
 
 Point 4 is per **item** rather than per model, so those fields nest into
 `DynamicPerformance`, `StateOfHealth`, `UsageHistory` and `ExpectedLifetime` instead of

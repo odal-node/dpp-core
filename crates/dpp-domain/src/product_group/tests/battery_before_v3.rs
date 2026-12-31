@@ -13,10 +13,13 @@ use crate::catalog::ProductGroupCatalog;
 use crate::disclosure::DisclosureSet;
 use crate::passport::Passport;
 use crate::personal_data::PersonalDataStatement;
-use crate::product_group::{BatteryChemistries, BatteryData, ProductGroup, ProductGroupData};
+use crate::product_group::{
+    AsWritten, BatteryChemistries, BatteryData, BatteryStatus, HazardSymbol, Histogram,
+    HistogramBin, HistogramRangeUnit, HistogramValueUnit, ProductGroup, ProductGroupData,
+};
 use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
-use crate::validation::{personal_data_marks, validate_passport};
+use crate::validation::{check_personal_data, personal_data_marks, validate_passport};
 
 /// A passport that declares v2.12.0 and states everything that version has.
 fn passport_of_v2_12() -> Passport {
@@ -134,6 +137,51 @@ fn a_passport_is_held_to_the_version_it_declares() {
     assert!(refused.contains("/batteryChemistry"), "{refused}");
 }
 
+/// What is set on a published passport is stated in the words of the version it declares. The codes
+/// are those of v3.0.0, and an earlier version refuses them.
+#[test]
+fn a_value_set_on_an_earlier_passport_takes_the_word_of_its_version() {
+    let histogram = Histogram::new(
+        HistogramRangeUnit::Celsius,
+        HistogramValueUnit::Hours,
+        vec![HistogramBin::new(0.0, 40.0, 1.0)],
+    )
+    .expect("a histogram");
+    let changed = |status, symbol: AsWritten<HazardSymbol>, temperature: Histogram| {
+        let mut battery = battery_of_v2_12();
+        battery.battery_status = Some(status);
+        battery.chemical_symbols = Some(vec![symbol].try_into().expect("one symbol"));
+        let usage = battery.usage_history.as_mut().expect("a use history");
+        usage.temperature_histogram = Some(temperature.try_into().expect("in Celsius"));
+        validate_passport(&Passport {
+            product_group_data: Some(ProductGroupData::Battery(Box::new(battery))),
+            ..passport_of_v2_12()
+        })
+    };
+
+    changed(
+        AsWritten::earlier(BatteryStatus::ReUsed),
+        AsWritten::earlier(HazardSymbol::Lead),
+        histogram.clone().in_earlier_words(),
+    )
+    .expect("v2.12.0 knows these words");
+    let refused = changed(
+        BatteryStatus::ReUsed.into(),
+        HazardSymbol::Lead.into(),
+        histogram,
+    )
+    .expect_err("v2.12.0 has no codes")
+    .to_string();
+    for field in [
+        "/batteryStatus",
+        "/chemicalSymbols/0",
+        "/rangeUnit",
+        "/valueUnit",
+    ] {
+        assert!(refused.contains(field), "{field}: {refused}");
+    }
+}
+
 /// The other way round too: a passport cannot state a list under a version that has one text.
 #[test]
 fn the_forms_of_v3_are_refused_under_an_earlier_version() {
@@ -153,6 +201,56 @@ fn a_field_only_an_earlier_version_has_still_needs_its_statement() {
         .expect_err("the statement is missing")
         .to_string();
     assert!(refused.contains("negativeEvents"), "{refused}");
+}
+
+/// v2.6.0 and v2.7.0 do not mark the negative events, and v3.0.0 no longer has them. The versions
+/// between mark them, so a passport that old needs its statement too, and may make it.
+#[test]
+fn a_field_marked_between_the_declared_and_the_current_version_needs_its_statement() {
+    let marked = "usageHistory.negativeEvents";
+    for version in ["2.6.0", "2.7.0"] {
+        let marks = personal_data_marks("battery", version).expect("a shipped version");
+        assert!(!marks.contains(marked), "{version}");
+        let mut passport = Passport {
+            schema_version: version.into(),
+            ..passport_of_v2_12()
+        };
+        assert_eq!(check_personal_data(&passport), [], "{version}");
+
+        passport.personal_data.remove(marked);
+        let refused = check_personal_data(&passport);
+        assert_eq!(refused.len(), 1, "{version}: {refused:?}");
+        assert_eq!(
+            refused[0].field,
+            "/productGroupData/usageHistory/negativeEvents"
+        );
+    }
+}
+
+/// The step to v3.0.0 would make this passport readable by leaving out the document this build
+/// cannot read, and every superseded key with it. A stored read keeps the passport whole instead.
+#[test]
+fn a_read_never_uses_a_lens_that_may_lose_something() {
+    let mut stored = serde_json::to_value(passport_of_v2_12()).expect("serialises");
+    let data = &mut stored["productGroupData"];
+    assert!(data.get("hazardSymbol").is_some(), "a superseded key");
+    // `ZZ` is a well-formed region and no country, and the document has no digest.
+    data["dismantlingInformationDocument"] = json!([{
+        "url": "https://example.com/dismantling.pdf",
+        "mediaType": "application/pdf",
+        "language": "en-ZZ"
+    }]);
+
+    let read = read(stored.clone());
+    assert!(
+        matches!(
+            read.product_group_data,
+            Some(ProductGroupData::Unread { .. })
+        ),
+        "{:?}",
+        read.product_group_data
+    );
+    assert_eq!(serde_json::to_value(&read).expect("serialises"), stored);
 }
 
 /// A passport this old is read through the lenses, because its `gtin` has another form now. The

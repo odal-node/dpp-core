@@ -262,16 +262,27 @@ fn a_used_lmt_battery_states_its_capacity_and_its_self_discharge() {
     }
 }
 
-/// The list of the other batteries is not to be filled, new or not.
+/// The list of the other batteries is not to be filled, new or not, and naming it is refused even
+/// where it holds no value.
 #[test]
 fn a_health_list_of_another_category_is_refused() {
-    let mut p = without_health_and_use(BatteryType::Lmt);
-    with(
-        &mut p,
-        "stateOfHealth",
-        json!({ "parameterSet": "electricVehicle", "socePct": 99.0 }),
-    );
-    assert_eq!(refusal_paths(&p), [HEALTH_OF_AN_EV]);
+    let list = "/productGroupData/stateOfHealth/parameterSet";
+    let capacity = "/productGroupData/stateOfHealth/remainingCapacityPct";
+    let ev = json!({ "parameterSet": "electricVehicle", "socePct": 99.0 });
+    let empty = json!({ "parameterSet": "stationaryOrLmt" });
+    let filled = json!({ "parameterSet": "stationaryOrLmt", "remainingCapacityPct": 90.0 });
+    for (battery_type, health, refused) in [
+        (BatteryType::Lmt, &ev, vec![HEALTH_OF_AN_EV, list]),
+        (BatteryType::Industrial, &ev, vec![HEALTH_OF_AN_EV, list]),
+        (BatteryType::Ev, &filled, vec![capacity, list]),
+        (BatteryType::Ev, &empty, vec![list]),
+        (BatteryType::Ev, &ev, vec![]),
+        (BatteryType::Lmt, &empty, vec![]),
+    ] {
+        let mut p = without_health_and_use(battery_type.clone());
+        with(&mut p, "stateOfHealth", health.clone());
+        assert_eq!(refusal_paths(&p), refused, "{battery_type:?} with {health}");
+    }
 }
 
 /// One refusal, which says what waits on the status.

@@ -34,6 +34,7 @@ use dpp_plugin_sdk::traits::{
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 mod recycled_content;
 
@@ -70,8 +71,9 @@ impl DppProductGroupPlugin for BatteryPlugin {
     ) -> Result<(), PluginError> {
         let mut validator = Validator::new(input);
         // One text up to v2.12.0, and a list from v3.0.0 on.
-        if input.get("batteryChemistry").is_some_and(Value::is_array) {
+        if let Some(stated) = input.get("batteryChemistry").and_then(Value::as_array) {
             validator.require_non_empty_array("batteryChemistry");
+            refuse_unreadable_chemistries(stated, &mut validator);
         } else {
             validator.require_str("batteryChemistry");
         }
@@ -141,7 +143,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
         let mut warnings: Vec<PluginFinding> = Vec::new();
 
         warnings.extend(annex_xiii_content_findings(input, context, battery_type));
-        warnings.extend(annex_vii_state_of_health_finding(input, battery_type));
+        warnings.extend(annex_vii_state_of_health_finding(
+            input,
+            context,
+            battery_type,
+        ));
         let recycled = recycled_content::recycled_content_findings(
             input,
             placed_on_market(input, context),
@@ -206,6 +212,21 @@ impl DppProductGroupPlugin for BatteryPlugin {
     }
 }
 
+/// Refuse an entry of the list of chemistries that is no text, one that is blank and one that is
+/// stated twice. The schema refuses them too.
+fn refuse_unreadable_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
+    let mut seen = BTreeSet::new();
+    for (at, entry) in stated.iter().enumerate() {
+        let (code, message) = match entry.as_str() {
+            None => ("type", "a chemistry must be a text"),
+            Some(text) if text.trim().is_empty() => ("empty", "a chemistry must be named"),
+            Some(text) if !seen.insert(text) => ("duplicate", "a chemistry is stated once"),
+            Some(_) => continue,
+        };
+        validator.refuse(format!("/batteryChemistry/{at}"), code, message);
+    }
+}
+
 /// Annex XIII content the battery's category owes, and content it must not
 /// carry — the Commission's per-category data-point table, read at create time.
 ///
@@ -267,8 +288,17 @@ fn annex_xiii_content_findings(
                 states_nothing(path, v) || v.as_object().is_some_and(|map| map.values().all(blank))
             })
     };
+    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
+    for (field, fact) in undetermined_fields(battery_type, facts) {
+        match waiting.iter_mut().find(|(f, _)| *f == fact) {
+            Some((_, fields)) => fields.push(field),
+            None => waiting.push((fact, vec![field])),
+        }
+    }
+    // A fact that is asked for below, with what waits on it, is not listed here as well.
+    let asked_for = |field: &str| waiting.iter().any(|(fact, _)| fact.field() == field);
     let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
-        .filter(|f| absent(f))
+        .filter(|f| absent(f) && !asked_for(f))
         .map(str::to_owned)
         .collect();
     // A point several fields can meet is met by any one of them: it is missing only when
@@ -362,13 +392,6 @@ fn annex_xiii_content_findings(
         }
     }
 
-    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
-    for (field, fact) in undetermined_fields(battery_type, facts) {
-        match waiting.iter_mut().find(|(f, _)| *f == fact) {
-            Some((_, fields)) => fields.push(field),
-            None => waiting.push((fact, vec![field])),
-        }
-    }
     for (fact, fields) in waiting {
         let source = fact.field();
         let consequence = match fact {
@@ -489,9 +512,11 @@ fn put_into_service_on_another_day(input: &PluginInput, placed: Option<CalendarD
 /// electric-vehicle battery reports state of certified energy and nothing else,
 /// while stationary storage and LMT batteries report a five-parameter list.
 /// Declaring the wrong one is not a missing field — it is the wrong parameter
-/// set, which a completeness check cannot see.
+/// set, which a completeness check cannot see. A first publish refuses it, where the battery owes a
+/// passport.
 fn annex_vii_state_of_health_finding(
     input: &PluginInput,
+    context: &PluginContext,
     battery_type: &str,
 ) -> Option<PluginFinding> {
     let declared = input.get("stateOfHealth")?.get("parameterSet")?.as_str()?;
@@ -502,12 +527,22 @@ fn annex_vii_state_of_health_finding(
     if declared == expected {
         return None;
     }
+    let owes_no_passport = shown_to_owe_no_passport(
+        battery_type,
+        num(input, "ratedCapacityKwh"),
+        placed_on_market(input, context),
+    );
+    let consequence = if owes_no_passport {
+        ""
+    } else {
+        " Publishing will be refused until that list is stated or, for a new battery, none."
+    };
     Some(PluginFinding::new(
         "battery.annex_vii.wrong_state_of_health_parameter_set",
         "/stateOfHealth/parameterSet",
         format!(
             "state of health is declared as '{declared}', but Annex VII Part A asks a \
-             '{battery_type}' battery for '{expected}'."
+             '{battery_type}' battery for '{expected}'.{consequence}"
         ),
     ))
 }

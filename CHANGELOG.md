@@ -39,14 +39,16 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `wasteBatteryInformation` and `usageHistory.negativeEvents`. A first publish also refuses
   `separateCollectionSymbolApplied: false`, because Article 13(4) exempts no battery from the symbol.
 
-  A passport stored under an earlier version reads as before and is written back letter for letter, so its
-  signatures still fit. A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
+  A passport stored under v2.7.0 or later reads as before and is written back letter for letter, so its
+  signatures still fit. The `gtin` of an older one is converted when it is read, as it was before.
+  A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
   is a `BatteryChemistries`, and `BatteryChemistry` has `Lmo`, `LithiumMetal` and `SodiumIon`, has no
   `SolidState`, and has `code()` in place of `wire_str()`. `state_of_health_pct` is an `Option<Option<f64>>`,
   because the `null` that was always written is signed too. `battery_status`, `hazard_symbol` and the
   entries of `ChemicalSymbols` are an `AsWritten`, which reads the code and the earlier word and writes back
-  the one it read: `BatteryStatus::ReUsed.into()` makes one, and `value()` gives the status. The materials
-  are in `dpp_rules::batteries::critical_raw_material`. The two values of `StateOfHealth` are options.
+  the one it read: `BatteryStatus::ReUsed.into()` makes one, and `value()` gives the status. For a passport
+  that declares an earlier version, `AsWritten::earlier` and `Histogram::in_earlier_words` give its words.
+  The materials are in `dpp_rules::batteries::critical_raw_material`. The two values of `StateOfHealth` are options.
   The functions of `dpp_rules::batteries::recycled_content` that take a chemistry take a list of them.
   **Migration:** write new battery passports as v3.0.0. A draft of an earlier version is not converted.
   A battery that owes a passport cannot be published with one, because it has no
@@ -78,12 +80,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   battery passport published under v2.12.0 can so still change its status or its text. One so old that the
   read converts its data, from a `gtin` to a `productIdentifier` for example, is held to the form it was
   converted to, within the same major version. An unknown version is held to the current one as before.
-  `check_personal_data` asks for a statement on every field that either of the two versions marks. (#854, #996)
+  `check_personal_data` asks for a statement on every field that a version from the declared one to the
+  current one marks. (#854, #996)
 
 - **`Passport::from_stored` converts an old document only as far as it has to.** It stops at the first
   version the types can read, where it went on to the newest one. The conversion to battery v3.0.0 drops the
-  superseded keys, and a stored read must not. `LensRegistry::upcasts_str_toward` gives each version in
-  turn. (#854, #996)
+  superseded keys, and a stored read must not. So it never uses a lens marked `lossy`, and a passport that
+  only such a lens would make readable stays whole, as `ProductGroupData::Unread`.
+  `LensRegistry::upcasts_str_toward` gives each version in turn. (#854, #996)
 
 - **Who reads what in a battery passport follows Article 77(2) of the Battery Regulation.** Every
   credential that was not an authority's opened points 2 and 4 of Annex XIII together, a distributor's
@@ -171,7 +175,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Dismantling` and `Safety`, written `composition`, `parts`, `dismantling` and `safety` in `x-disclosure`.
   `Restricted` is the whole of point 2: whoever reads it reads all four, and the name of such a view stays
   `public+restricted`. So the readers of today read what they did, and an act that gives a reader some of
-  the letters changes one table. A field that a schema puts in two of the four is `Restricted`. (#854, #995)
+  the letters changes one table. That holds for a passport whose schema version names the four classes: an
+  earlier version has one class for the whole point, and such a reader sees nothing of it there. A field
+  that a schema puts in two of the four is `Restricted`. (#854, #995)
 
 - **A battery's purchaser has a role.** `CredentialRole::Purchaser` and
   `CredentialRole::PurchaserRepresentative`, written `purchaser` and `purchaser_representative`, read the
@@ -1256,6 +1262,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   policy is now kept once it has been read. What a view shows is unchanged. (#919)
 
 ### Fixed
+
+- **The furniture lens from v1.1.0 to v1.2.0 is not marked `lossy` any more.** It refuses a mattress and passes
+  every other record through whole, so nothing is lost. (#995)
 
 - **The audience filter is not held up by one long name.** A document of 64 KB with a name made of dashes kept
   `filter_by_audience` busy for minutes in a test build, because every rule skipped the dashes again for every
