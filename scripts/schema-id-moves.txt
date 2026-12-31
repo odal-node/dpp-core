@@ -1,0 +1,62 @@
+# Released schemas whose `$id` moved: the released `$id`, then the new one.
+#
+# scripts/schema-freeze-check.sh reads this. It allows the move of the `$id` and nothing
+# else, so the rest of such a file must still match what was released.
+#
+# All of them moved once, from a host that never existed to a permanent address. A schema
+# that is released under its new `$id` needs no line. A new line here is a decision: whoever
+# keeps a schema by its `$id` no longer finds it under the old one.
+https://schema.odal-node.io/dpp/delivery-figure-v1.0.0.json https://w3id.org/odal-node/schema/delivery-figure/1.0.0
+https://schema.odal-node.io/dpp/discard-record-v1.0.0.json https://w3id.org/odal-node/schema/discard-record/1.0.0
+https://schema.odal-node.io/dpp/line-descriptions-v1.0.0.json https://w3id.org/odal-node/schema/line-descriptions/1.0.0
+https://schema.odal-node.io/dpp/unsold-goods-v2.0.0.json https://w3id.org/odal-node/schema/unsold-goods/2.0.0
+https://schema.odal-node.io/dpp/unsold-goods-v2.1.0.json https://w3id.org/odal-node/schema/unsold-goods/2.1.0
+https://schema.odal-node.io/dpp/aluminium-v1.0.0.json https://w3id.org/odal-node/schema/aluminium/1.0.0
+https://schema.odal-node.io/dpp/aluminium-v1.1.0.json https://w3id.org/odal-node/schema/aluminium/1.1.0
+https://schema.odal-node.io/dpp/aluminium-v1.2.0.json https://w3id.org/odal-node/schema/aluminium/1.2.0
+https://schema.odal-node.io/dpp/battery-v1.0.0.json https://w3id.org/odal-node/schema/battery/1.0.0
+https://schema.odal-node.io/dpp/battery-v2.0.0.json https://w3id.org/odal-node/schema/battery/2.0.0
+https://schema.odal-node.io/dpp/battery-v2.1.0.json https://w3id.org/odal-node/schema/battery/2.1.0
+https://schema.odal-node.io/dpp/battery-v2.2.0.json https://w3id.org/odal-node/schema/battery/2.2.0
+https://schema.odal-node.io/dpp/battery-v2.3.0.json https://w3id.org/odal-node/schema/battery/2.3.0
+https://schema.odal-node.io/dpp/battery-v2.4.0.json https://w3id.org/odal-node/schema/battery/2.4.0
+https://schema.odal-node.io/dpp/battery-v2.5.0.json https://w3id.org/odal-node/schema/battery/2.5.0
+https://schema.odal-node.io/dpp/battery-v2.6.0.json https://w3id.org/odal-node/schema/battery/2.6.0
+https://schema.odal-node.io/dpp/battery-v2.7.0.json https://w3id.org/odal-node/schema/battery/2.7.0
+https://schema.odal-node.io/dpp/battery-v2.8.0.json https://w3id.org/odal-node/schema/battery/2.8.0
+https://schema.odal-node.io/dpp/battery-v2.9.0.json https://w3id.org/odal-node/schema/battery/2.9.0
+https://schema.odal-node.io/dpp/battery-v2.10.0.json https://w3id.org/odal-node/schema/battery/2.10.0
+https://schema.odal-node.io/dpp/battery-v2.11.0.json https://w3id.org/odal-node/schema/battery/2.11.0
+https://schema.odal-node.io/dpp/battery-v2.12.0.json https://w3id.org/odal-node/schema/battery/2.12.0
+https://schema.odal-node.io/dpp/construction-v1.0.0.json https://w3id.org/odal-node/schema/construction/1.0.0
+https://schema.odal-node.io/dpp/construction-v1.1.0.json https://w3id.org/odal-node/schema/construction/1.1.0
+https://schema.odal-node.io/dpp/construction-v1.2.0.json https://w3id.org/odal-node/schema/construction/1.2.0
+https://schema.odal-node.io/dpp/detergent-v1.0.0.json https://w3id.org/odal-node/schema/detergent/1.0.0
+https://schema.odal-node.io/dpp/detergent-v1.1.0.json https://w3id.org/odal-node/schema/detergent/1.1.0
+https://schema.odal-node.io/dpp/detergent-v1.2.0.json https://w3id.org/odal-node/schema/detergent/1.2.0
+https://schema.odal-node.io/dpp/electronics-v1.0.0.json https://w3id.org/odal-node/schema/electronics/1.0.0
+https://schema.odal-node.io/dpp/electronics-v1.1.0.json https://w3id.org/odal-node/schema/electronics/1.1.0
+https://schema.odal-node.io/dpp/electronics-v1.2.0.json https://w3id.org/odal-node/schema/electronics/1.2.0
+https://schema.odal-node.io/dpp/electronics-v1.3.0.json https://w3id.org/odal-node/schema/electronics/1.3.0
+https://schema.odal-node.io/dpp/electronics-v1.4.0.json https://w3id.org/odal-node/schema/electronics/1.4.0
+https://schema.odal-node.io/dpp/electronics-v1.5.0.json https://w3id.org/odal-node/schema/electronics/1.5.0
+https://schema.odal-node.io/dpp/electronics-v1.6.0.json https://w3id.org/odal-node/schema/electronics/1.6.0
+https://schema.odal-node.io/dpp/furniture-v1.0.0.json https://w3id.org/odal-node/schema/furniture/1.0.0
+https://schema.odal-node.io/dpp/furniture-v1.1.0.json https://w3id.org/odal-node/schema/furniture/1.1.0
+https://schema.odal-node.io/dpp/furniture-v1.2.0.json https://w3id.org/odal-node/schema/furniture/1.2.0
+https://schema.odal-node.io/dpp/furniture-v1.3.0.json https://w3id.org/odal-node/schema/furniture/1.3.0
+https://schema.odal-node.io/dpp/mattress-v1.0.0.json https://w3id.org/odal-node/schema/mattress/1.0.0
+https://schema.odal-node.io/dpp/mattress-v1.1.0.json https://w3id.org/odal-node/schema/mattress/1.1.0
+https://schema.odal-node.io/dpp/steel-v1.0.0.json https://w3id.org/odal-node/schema/steel/1.0.0
+https://schema.odal-node.io/dpp/steel-v1.1.0.json https://w3id.org/odal-node/schema/steel/1.1.0
+https://schema.odal-node.io/dpp/steel-v1.2.0.json https://w3id.org/odal-node/schema/steel/1.2.0
+https://schema.odal-node.io/dpp/textile-v1.0.0.json https://w3id.org/odal-node/schema/textile/1.0.0
+https://schema.odal-node.io/dpp/textile-v1.1.0.json https://w3id.org/odal-node/schema/textile/1.1.0
+https://schema.odal-node.io/dpp/textile-v1.2.0.json https://w3id.org/odal-node/schema/textile/1.2.0
+https://schema.odal-node.io/dpp/textile-v1.3.0.json https://w3id.org/odal-node/schema/textile/1.3.0
+https://schema.odal-node.io/dpp/textile-v1.4.0.json https://w3id.org/odal-node/schema/textile/1.4.0
+https://schema.odal-node.io/dpp/toy-v1.0.0.json https://w3id.org/odal-node/schema/toy/1.0.0
+https://schema.odal-node.io/dpp/toy-v1.1.0.json https://w3id.org/odal-node/schema/toy/1.1.0
+https://schema.odal-node.io/dpp/toy-v1.2.0.json https://w3id.org/odal-node/schema/toy/1.2.0
+https://schema.odal-node.io/dpp/tyre-v1.0.0.json https://w3id.org/odal-node/schema/tyre/1.0.0
+https://schema.odal-node.io/dpp/tyre-v1.1.0.json https://w3id.org/odal-node/schema/tyre/1.1.0

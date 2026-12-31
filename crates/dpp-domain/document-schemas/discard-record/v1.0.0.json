@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.odal-node.io/dpp/discard-record-v1.0.0.json",
+  "$id": "https://w3id.org/odal-node/schema/discard-record/1.0.0",
   "title": "Odal Node — Discard of Unsold Consumer Products (v1.0.0)",
   "description": "One discard of unsold consumer products and what the acts have an operator keep for it: ESPR Article 24(1) has the operator disclose the number and weight discarded, the reasons, and the proportion delivered to each treatment, and Article 24(2) has it demonstrate the delivery and reception of the discarded products on request. The reason vocabulary is the derogation list of Commission Delegated Regulation (EU) 2026/296 (CELEX 32026R0296), Article 2. The yearly disclosure of Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002) Annex I is computed from a year of these.",
   "type": "object",

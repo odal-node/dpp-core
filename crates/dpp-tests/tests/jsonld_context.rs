@@ -62,9 +62,9 @@ fn every_remote_context_is_verified_resolvable() {
 ///
 /// Both `PassportCredential` and `DppAccessCredential` hard-code their own
 /// `@context` array, so neither was covered by the passport-envelope-only
-/// check above, which is why each independently grew a dead
-/// `schema.odal-node.io` entry. This is the guard that stops a third type
-/// from doing the same.
+/// check above, which is why each independently grew an entry on a host that
+/// does not exist. This is the guard that stops a third type from doing the
+/// same.
 #[test]
 fn every_context_array_the_workspace_can_emit_is_verified_resolvable() {
     let passport_credential = PassportCredential::new(
@@ -182,13 +182,13 @@ fn the_withdrawn_context_urls_stay_out() {
     for dead in [
         "https://odal-node.io/schemas/dpp/v1",
         "https://ref.gs1.org/standards/digital-link/context/",
-        "https://schema.odal-node.io/credentials/dpp-passport/v1",
-        "https://schema.odal-node.io/credentials/dpp-access/v1",
+        // The host of every term until 0.26.0, and of two contexts before that.
+        "https://schema.odal-node.io/",
     ] {
         assert!(
             !serialised.contains(dead),
             "'{dead}' does not resolve — no DNS record — and must not be \
-             referenced as a remote context"
+             named in a context"
         );
     }
 }
@@ -213,7 +213,7 @@ fn every_declared_prefix_is_ours_or_verified() {
     // JSON-LD convention, distinct from `dpp_vocab::OWN_NAMESPACE`
     // (`urn:odal-node:`), which is `dpp-aas`'s `semanticId` scheme. Two
     // conventions for one project, each right for its own door.
-    const OWN_JSONLD_NAMESPACE: &str = "https://schema.odal-node.io/dpp#";
+    const OWN_JSONLD_NAMESPACE: &str = "https://w3id.org/odal-node/dpp#";
 
     let ctx = context_value();
     let inline = ctx

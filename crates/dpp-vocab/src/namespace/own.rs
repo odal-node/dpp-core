@@ -32,10 +32,16 @@ pub const OWN_NAMESPACE: &str = "urn:odal-node:";
 /// whose entire job is to refuse exactly that. The two forms are kept apart on
 /// purpose, and a caller that means the JSON-LD one names it.
 ///
-/// Not dereferenced. A prefix IRI names a vocabulary; it is not fetched during
-/// expansion, so this URL carries no obligation to resolve — unlike a string
-/// entry in an `@context` array, which does.
-pub const OWN_JSONLD_NAMESPACE: &str = "https://schema.odal-node.io/dpp#";
+/// # Why an address at w3id.org
+///
+/// A term outlives the website that explains it: it is in the signed bytes of every
+/// passport that uses it. w3id.org forwards a permanent address to wherever the page
+/// about it is now, so the page can move and the term stays.
+///
+/// Nothing fetches it to read a document. A prefix IRI is put in front of a term and is
+/// not followed during expansion, unlike a string entry in an `@context` array. It is
+/// there for a person who wants to know what a term means.
+pub const OWN_JSONLD_NAMESPACE: &str = "https://w3id.org/odal-node/dpp#";
 
 /// Whether `iri` is one of our own identifiers.
 ///

@@ -70,10 +70,12 @@ impl Gs1LinkType {
             "gs1:safetyInfo" | "https://ref.gs1.org/voc/safetyInfo" => Self::SafetyInfo,
             "gs1:traceability" | "https://ref.gs1.org/voc/traceability" => Self::Traceability,
             "gs1:dpp" | "https://ref.gs1.org/voc/dpp" => Self::DigitalProductPassport,
-            "odal:predecessor" | "https://ref.odal-node.io/voc/predecessor" => Self::Predecessor,
-            "odal:successor" | "https://ref.odal-node.io/voc/successor" => Self::Successor,
-            "odal:hasComponent" | "https://ref.odal-node.io/voc/hasComponent" => Self::HasComponent,
-            "odal:isComponentOf" | "https://ref.odal-node.io/voc/isComponentOf" => {
+            "odal:predecessor" | "https://w3id.org/odal-node/dpp#predecessor" => Self::Predecessor,
+            "odal:successor" | "https://w3id.org/odal-node/dpp#successor" => Self::Successor,
+            "odal:hasComponent" | "https://w3id.org/odal-node/dpp#hasComponent" => {
+                Self::HasComponent
+            }
+            "odal:isComponentOf" | "https://w3id.org/odal-node/dpp#isComponentOf" => {
                 Self::IsComponentOf
             }
             other => Self::Custom(other.to_owned()),
@@ -94,10 +96,10 @@ impl Gs1LinkType {
             Self::SafetyInfo => "https://ref.gs1.org/voc/safetyInfo",
             Self::Traceability => "https://ref.gs1.org/voc/traceability",
             Self::DigitalProductPassport => "https://ref.gs1.org/voc/dpp",
-            Self::Predecessor => "https://ref.odal-node.io/voc/predecessor",
-            Self::Successor => "https://ref.odal-node.io/voc/successor",
-            Self::HasComponent => "https://ref.odal-node.io/voc/hasComponent",
-            Self::IsComponentOf => "https://ref.odal-node.io/voc/isComponentOf",
+            Self::Predecessor => "https://w3id.org/odal-node/dpp#predecessor",
+            Self::Successor => "https://w3id.org/odal-node/dpp#successor",
+            Self::HasComponent => "https://w3id.org/odal-node/dpp#hasComponent",
+            Self::IsComponentOf => "https://w3id.org/odal-node/dpp#isComponentOf",
             Self::Custom(uri) => uri.as_str(),
         }
     }

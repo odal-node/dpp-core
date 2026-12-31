@@ -240,9 +240,9 @@ fn every_embedded_schema_announces_its_own_version() {
         let id = parsed["$id"].as_str().unwrap_or_else(|| {
             panic!("{group} v{version} has no $id");
         });
-        assert!(
-            id.ends_with(&format!("-v{version}.json")),
-            "{group} v{version} announces itself as {id}"
+        assert_eq!(
+            id,
+            format!("https://w3id.org/odal-node/schema/{group}/{version}")
         );
 
         let title = parsed["title"].as_str().unwrap_or_else(|| {

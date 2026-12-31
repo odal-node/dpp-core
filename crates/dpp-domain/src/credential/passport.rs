@@ -42,7 +42,7 @@ impl PassportCredential {
     /// such obligation.
     fn dpp_terms() -> Value {
         json!({
-            "dpp": "https://schema.odal-node.io/dpp#",
+            "dpp": "https://w3id.org/odal-node/dpp#",
             "DppPassportCredential": "dpp:DppPassportCredential",
             "payloadHash": "dpp:payloadHash",
         })

@@ -21,12 +21,19 @@
 # reworded description passes, and so does a file moved with its `$id`; a changed
 # keyword, a changed `x-*` annotation and a deleted file do not.
 #
+# A `$id` that moved is looked up in ID_MOVES, which names each released one with its
+# new one. The released file is compared as if it had carried the new `$id`, so
+# everything else in it must still match. A `$id` that moved without a line there is
+# a schema that is gone.
+#
 # Inputs: SCHEMA_DIRS (default: dpp-domain's `schemas` and `document-schemas`),
+# ID_MOVES (default: `scripts/schema-id-moves.txt`; none is no moves),
 # RELEASE_REF (default: the newest `v*` tag reachable from HEAD). Compares that
 # ref with the working tree. Needs the tags (a CI checkout with fetch-depth: 0).
 set -euo pipefail
 
 dirs="${SCHEMA_DIRS:-crates/dpp-domain/schemas crates/dpp-domain/document-schemas}"
+moves="${ID_MOVES:-scripts/schema-id-moves.txt}"
 
 fail() {
     printf '::error::%s\n' "$1" >&2
@@ -63,6 +70,21 @@ strip'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# Released `$id` -> its new one. Two released schemas never become one.
+declare -A moved taken
+if [ -f "$moves" ]; then
+    while read -r from to rest; do
+        case "$from" in '' | '#'*) continue ;; esac
+        if [ -z "$to" ] || [ -n "$rest" ]; then
+            fail "$moves: a line names a released \$id and its new one, and this does not: $from $to $rest"
+        fi
+        [ -z "${moved[$from]:-}" ] || fail "$moves: $from is named twice."
+        [ -z "${taken[$to]:-}" ] || fail "$moves: $to is the new \$id of two schemas."
+        moved["$from"]="$to"
+        taken["$to"]=1
+    done < "$moves"
+fi
+
 # `$id` -> path, for every schema in the working tree.
 declare -A current
 for dir in $dirs; do
@@ -81,6 +103,12 @@ while IFS= read -r path; do
     old="$work/old.json"
     git show "$release:$path" > "$old"
     id="$(jq -r '."$id" // empty' "$old")"
+    if [ -n "${moved[${id:-none}]:-}" ]; then
+        id="${moved[$id]}"
+        # shellcheck disable=SC2016 # `$to` and `$id` are jq's, not the shell's.
+        jq --arg to "$id" '."$id" = $to' "$old" > "$work/moved.json"
+        old="$work/moved.json"
+    fi
     now="${current[${id:-$path}]:-}"
     if [ -z "$now" ]; then
         printf '::error::%s (%s) was released in %s and is gone. A released schema version stays, so a stored passport that names it can still be read.\n' \

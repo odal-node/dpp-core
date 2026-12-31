@@ -46,6 +46,21 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   before this one does not know `passports`, so it takes a repairer's credential that names some for one
   without a limit. (#991)
 
+- **Our terms, link relations and schemas stand at one permanent address.** They named two hosts that never
+  existed, `schema.odal-node.io` and `ref.odal-node.io`.
+
+  | | Before | Now |
+  |---|---|---|
+  | JSON-LD terms, `OWN_JSONLD_NAMESPACE` | `https://schema.odal-node.io/dpp#` | `https://w3id.org/odal-node/dpp#` |
+  | The `$id` of a schema | `https://schema.odal-node.io/dpp/<name>-v<version>.json` | `https://w3id.org/odal-node/schema/<name>/<version>` |
+  | `predecessor`, `successor`, `hasComponent`, `isComponentOf` | `https://ref.odal-node.io/voc/` | `https://w3id.org/odal-node/dpp#` |
+
+  So each term expands to another IRI. A credential issued before still verifies: its context travels inside
+  it, and the signature covers the JSON. What a schema version accepts and shows is unchanged.
+  `Gs1LinkType::parse` reads an old link relation as `Custom`. **Migration:** replace the old addresses in
+  stored RDF, and in whatever keeps a schema by its `$id`. The names `Gs1LinkType` is serialised under did not
+  change. (#795, #993)
+
 - **`lintResult` is in no view and no SD-JWT credential.** It is the operator's own note on how plausible
   their data looks, and every repairer and authority received it. It may also be written again after
   publishing, and a signed view that held it no longer matched the passport then. `redact_passport` and

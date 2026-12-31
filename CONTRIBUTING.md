@@ -205,11 +205,13 @@ No test needs Docker, a database or network access.
 A published schema version is never edited, except in its prose (`title`, `description`,
 `$comment`, `examples`): a passport validated against it must stay valid against it, and
 receive the same disclosure. Every other change is a new version, and
-`scripts/schema-freeze-check.sh` refuses it in a file a release tag already holds.
+`scripts/schema-freeze-check.sh` refuses it in a file a release tag already holds. A `$id`
+moves only with a line in `scripts/schema-id-moves.txt`, as all of them did once.
 
 To add a version to an existing product group:
 
-1. Add `crates/dpp-domain/schemas/<product-group>/v<version>.json`.
+1. Add `crates/dpp-domain/schemas/<product-group>/v<version>.json`, with the `$id`
+   `https://w3id.org/odal-node/schema/<product-group>/<version>`.
 2. Add an `EmbeddedSchema` entry for it in `crates/dpp-domain/src/schemas/embedded.rs`.
 3. If it becomes the current version, update `currentSchemaVersion` in
    `crates/dpp-domain/product-groups/<product-group>.json`.
