@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.odal-node.io/dpp/line-descriptions-v1.0.0.json",
+  "$id": "https://w3id.org/odal-node/schema/line-descriptions/1.0.0",
   "title": "Odal Node — Descriptions for the Lines of an Unsold-Goods Disclosure (v1.0.0)",
   "description": "The wording a discloser gives the lines of its yearly disclosure of discarded unsold consumer products. Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002) Annex I note (e) has each line described on the basis of the combined nomenclature or in more detail. A line that no entry names is described by its CN categories. Two entries that name the same categories, in any order, are refused when the list is read, which this schema cannot express.",
   "type": "array",

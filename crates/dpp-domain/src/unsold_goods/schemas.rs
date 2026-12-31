@@ -33,9 +33,9 @@
 //! # The version numbers are kept
 //!
 //! v2.0.0 moved out of the product-group schemas byte for byte. The shape is the
-//! same, the schema's `$id` is the one already published, and a published schema
-//! version is never modified, so it is neither renumbered nor republished as a
-//! first version. The key is kept for the same reason.
+//! same, and what a published schema version accepts is never modified, so it is
+//! neither renumbered nor republished as a first version. The key is kept for the
+//! same reason.
 //!
 //! v2.0.0 is the format Impl. Reg. (EU) 2026/2 Annex I prescribes. v2.1.0 stops
 //! requiring a reason on a line, since Annex I note (h) asks for one only where a

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.odal-node.io/dpp/delivery-figure-v1.0.0.json",
+  "$id": "https://w3id.org/odal-node/schema/delivery-figure/1.0.0",
   "title": "Odal Node — Figure Stated by a Delivery or Reception Document (v1.0.0)",
   "description": "What one document showing the delivery of discarded unsold consumer products to a waste treatment operator, or their reception by it, states: a number of units, a weight, or both. Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002) Annex III has a competent national authority verify the disclosed number or weight against the number calculated from that documentation, and Article 4 has the operator keep it. The figure belongs to the document and not to a discard: one delivery note can cover several discards, and one discard can rest on several notes. A document that states neither figure is valid and says nothing, and is counted as stating none, not as stating zero.",
   "type": "object",

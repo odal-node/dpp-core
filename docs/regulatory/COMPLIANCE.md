@@ -98,6 +98,11 @@ in the module documentation of `dpp_domain::schemas`, beside the table that embe
 versions, where a reader who vendored the crate finds them: `battery/v2.0.0`'s "Annex XIII §6", `battery/v2.6.0`'s Art. 13(4) marking
 citations, and the `textile` `allergens` description in v1.1.0 and v1.2.0.
 
+**The `$id` of every version moved once**, from `https://schema.odal-node.io/dpp/`, a host
+that never existed, to `https://w3id.org/odal-node/schema/`. Nothing a version accepts or
+shows changed with it. `scripts/schema-id-moves.txt` lists each old `$id` with its new one,
+and the check holds the rest of the file to what was released.
+
 > **This covers descriptions only.** A wrong *constant*, threshold or enumerated category is
 > a defect that needs a new schema version, because something branches on it.
 

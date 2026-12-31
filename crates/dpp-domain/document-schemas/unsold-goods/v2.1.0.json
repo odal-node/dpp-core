@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.odal-node.io/dpp/unsold-goods-v2.1.0.json",
+  "$id": "https://w3id.org/odal-node/schema/unsold-goods/2.1.0",
   "title": "Odal Node — Discarded Unsold Consumer Products Disclosure (v2.1.0)",
   "description": "The disclosure required by EU ESPR Article 24, in the format prescribed by Commission Implementing Regulation (EU) 2026/2 (CELEX 32026R0002), Article 2(1) and Annex I. Reason vocabulary is the derogation list of Commission Delegated Regulation (EU) 2026/296 (CELEX 32026R0296), Article 2. Numbers carry no separators and are rounded to the nearest whole number (Annex I, Section 2); an estimated figure is shown with a leading '±' by the renderer, which is what the `estimated` flag drives.",
   "type": "object",

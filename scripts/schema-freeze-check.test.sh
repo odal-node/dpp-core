@@ -54,7 +54,11 @@ new_version() {
         "$released" > schemas/widget/v1.1.0.json
 }
 delete() { rm "$released"; }
+# The `$id` moves as the line in $MOVES says, then the change is made.
+renamed_then() { printf '%s\n' "$1" > moves.txt && edit '."$id" = "https://example.test/schema/widget/1.0.0"' && edit "$2"; }
 corrupt() { printf '{' > "$released"; }
+
+MOVE="https://example.test/widget-v1.0.0.json https://example.test/schema/widget/1.0.0"
 
 pass=0
 fail=0
@@ -68,7 +72,7 @@ run_case() {
     git -C "$repo" clean -qfd
     (cd "$repo" && "$@")
     local got
-    if (cd "$repo" && env -i PATH="$PATH" SCHEMA_DIRS="schemas document-schemas" \
+    if (cd "$repo" && env -i PATH="$PATH" SCHEMA_DIRS="schemas document-schemas" ID_MOVES=moves.txt \
         GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 bash "$GATE" > /dev/null 2>&1); then
         got=accept
     else
@@ -103,6 +107,22 @@ run_case "moved with its \$id, a rule changed" reject move_then '.required = []'
 run_case "the released file deleted" reject delete
 run_case "the \$id changed" reject edit '."$id" = "https://example.test/other.json"'
 run_case "invalid JSON" reject corrupt
+
+# A `$id` that moved by a line of the map. Only the `$id` may.
+run_case "the \$id moved as the map says" accept renamed_then "$MOVE" .
+run_case "moved by the map, prose reworded" accept renamed_then "$MOVE" '.description = "Reworded."'
+run_case "moved by the map, a comment in the map" accept renamed_then "# why
+$MOVE" .
+run_case "moved by the map, a minimum changed" reject renamed_then "$MOVE" '.properties.mass.minimum = 1'
+run_case "moved by the map, a field made required" reject renamed_then "$MOVE" '.required += ["colour"]'
+run_case "moved by the map, a disclosure annotation changed" reject renamed_then "$MOVE" '.properties.mass."x-disclosure" = "restricted"'
+run_case "moved to another \$id than the map says" reject renamed_then "$MOVE" '."$id" = "https://example.test/schema/widget/1.0.1"'
+run_case "moved, and the map names another schema" reject renamed_then "https://example.test/gadget.json https://example.test/schema/widget/1.0.0" .
+run_case "a line in the map without the new \$id" reject renamed_then "https://example.test/widget-v1.0.0.json" .
+run_case "a released \$id named twice in the map" reject renamed_then "$MOVE
+$MOVE" .
+run_case "two released schemas under one new \$id" reject renamed_then "$MOVE
+https://example.test/gadget.json https://example.test/schema/widget/1.0.0" .
 
 # No release tag at all: nothing to compare with must not read as nothing changed.
 git -C "$repo" tag -d v0.1.0 > /dev/null

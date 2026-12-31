@@ -171,15 +171,13 @@ pub const REMOTE_CONTEXTS: &[&str] = &[];
 ///
 /// # These IRIs are names, not addresses
 ///
-/// `dpp:` expands into [`OWN_JSONLD_NAMESPACE`], which does not resolve and is
-/// under no obligation to — the reasoning is on the constant itself in
-/// `dpp-vocab`, and it is the standing position rather than an oversight. A
-/// prefix IRI is concatenated with the term and never fetched, so minting
-/// names under it costs nothing and promises nothing. The
-/// obligation that *is* real belongs to a **string entry** in the `@context`
-/// array, which a consumer does fetch; that is [`REMOTE_CONTEXTS`], and it is
-/// deliberately short for exactly this reason. Do not read the one rule onto
-/// the other.
+/// `dpp:` expands into [`OWN_JSONLD_NAMESPACE`], a permanent address whose
+/// reasoning is on the constant itself in `dpp-vocab`. A prefix IRI is
+/// concatenated with the term and never fetched, so a document is read the same
+/// whether or not anything answers there. It does for a **string entry** in the
+/// `@context` array, which a consumer does fetch; that is [`REMOTE_CONTEXTS`],
+/// and it is deliberately short for exactly this reason. Do not read the one
+/// rule onto the other.
 const PASSPORT_TERMS: &[(&str, &str)] = &[
     ("applicableInstruments", "dpp:applicableInstruments"),
     ("batchId", "dpp:batchId"),

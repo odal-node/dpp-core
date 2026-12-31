@@ -1,4 +1,5 @@
 use chrono::Utc;
+use dpp_vocab::OWN_JSONLD_NAMESPACE;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -25,7 +26,7 @@ const VC_BASE_CONTEXT: &str = "https://www.w3.org/ns/credentials/v2";
 /// spelling that matters, so the term follows it.
 fn dpp_terms() -> Value {
     json!({
-        "dpp": "https://schema.odal-node.io/dpp#",
+        "dpp": OWN_JSONLD_NAMESPACE,
         "DppAccessCredential": "dpp:DppAccessCredential",
         "role": "dpp:role",
         // `CredentialRole::Custom` is an object, `{"custom": "refurbisher"}`. With no
