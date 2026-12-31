@@ -1,9 +1,10 @@
 //! What Regulation (EU) 2023/1542 has a battery's passport state before its first publish.
 
 use chrono::{Datelike, NaiveDate};
+use dpp_rules::batteries::battery_facts::BatteryFacts;
 use dpp_rules::batteries::passport_content::{
-    MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives, mandatory_fields,
-    undetermined_fields,
+    EMPTY_SAYS_NONE, MissingFact, NEVER_FALSE, awaits_use, fields_not_applicable,
+    mandatory_alternatives, mandatory_fields, undetermined_fields,
 };
 use dpp_rules::batteries::passport_scope::shown_to_owe_no_passport;
 use dpp_rules::common::date::CalendarDate;
@@ -68,8 +69,9 @@ impl MandatoryContent for BatteryData {
     }
 
     /// Some obligations turn on facts about the battery rather than on its category alone:
-    /// today, whether `dueDiligenceUrl` is owed turns on the placing-on-market date and,
-    /// from 18 August 2028, on the operator's Art. 47 declaration. A fact an obligation
+    /// whether `dueDiligenceUrl` is owed turns on the placing-on-market date and, from 18 August
+    /// 2028, on the operator's Art. 47 declaration, and the state of health and the use history are
+    /// owed once the battery is used. A fact an obligation
     /// needs and does not have is **one** refusal, naming every field waiting on it.
     ///
     /// Two placing dates that disagree are refused for that alone, because neither can be
@@ -79,6 +81,7 @@ impl MandatoryContent for BatteryData {
             Ok(facts) => facts,
             Err(disagreement) => return vec![disagreement],
         };
+        let placed = placed_on_market.or(self.placed_on_market_date);
         let Ok(value) = serde_json::to_value(self) else {
             return Vec::new();
         };
@@ -88,22 +91,40 @@ impl MandatoryContent for BatteryData {
         // never reaches the wire, so an explicit null came from somewhere else
         // and carries no value either way. A dotted name is a member of an
         // object, absent when the object or the member is. Text that is only
-        // whitespace states nothing, so it is absent too, for every path.
+        // whitespace states nothing, so it is absent too, for every path, and so is an
+        // empty list, but for the two that say "none" with one.
         let absent = |path: &str| {
             path.split('.')
                 .try_fold(&value, |at, key| at.get(key))
                 .is_none_or(|v| {
-                    v.is_null() || v.as_str().is_some_and(|text| text.trim().is_empty())
+                    v.is_null()
+                        || v.as_str().is_some_and(|text| text.trim().is_empty())
+                        || (v.as_array().is_some_and(Vec::is_empty)
+                            && !EMPTY_SAYS_NONE.contains(&path))
                 })
         };
+        // Why a field a new battery can leave without a value is asked of this one.
+        let use_shown = |field: &str| {
+            if !awaits_use(field) {
+                return String::new();
+            }
+            let signs = self.signs_of_use(placed);
+            format!(
+                ". A new battery can leave it without a value, and this passport shows a use: {}",
+                quoted(&signs)
+            )
+        };
+        let waiting = waiting_fields(battery_type, facts);
+        let asked_for = |field: &str| waiting.iter().any(|(fact, _)| fact.field() == field);
         let mut errors: Vec<FieldError> = mandatory_fields(battery_type, facts)
-            .filter(|f| absent(f))
+            .filter(|f| absent(f) && !asked_for(f))
             .map(|f| FieldError {
                 field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
                     "'{f}' is mandatory for a '{battery_type}' battery and is absent or blank; \
                      a passport omitting it does not carry the content the Battery \
-                     Regulation requires of this category"
+                     Regulation requires of this category{}",
+                    use_shown(f)
                 ),
             })
             .collect();
@@ -116,28 +137,31 @@ impl MandatoryContent for BatteryData {
                     field: format!("/productGroupData/{}", group[0].replace('.', "/")),
                     message: format!(
                         "one of {} is mandatory for a '{battery_type}' battery and none is \
-                         stated or all are blank; a passport must identify the battery by at \
-                         least one of them",
-                        quoted(group)
+                         stated or all are blank{}",
+                        quoted(group),
+                        use_shown(group[0])
                     ),
                 });
             }
         }
 
-        // The other half of the table: a field the guidance bars for this battery. Only a
-        // top-level key can be one, and a key with no value states nothing.
-        let present: Vec<&str> = value
+        // The other half of the table: a field the guidance bars for this battery. It is a
+        // top-level key or a member of one, and a key with no value states nothing.
+        let keys: Vec<String> = value
             .as_object()
-            .map(|o| {
-                o.keys()
-                    .map(String::as_str)
-                    .filter(|key| !absent(key))
-                    .collect()
+            .into_iter()
+            .flatten()
+            .flat_map(|(key, member)| {
+                let members = member.as_object().into_iter().flat_map(|map| map.keys());
+                let members = members.map(move |name| format!("{key}.{name}"));
+                std::iter::once(key.clone()).chain(members)
             })
-            .unwrap_or_default();
+            .filter(|key| !absent(key))
+            .collect();
+        let present: Vec<&str> = keys.iter().map(String::as_str).collect();
         errors.extend(
             fields_not_applicable(&present, battery_type, facts).map(|f| FieldError {
-                field: format!("/productGroupData/{f}"),
+                field: format!("/productGroupData/{}", f.replace('.', "/")),
                 message: format!(
                     "'{f}' is not to be filled for a '{battery_type}' battery on the \
                      Commission's data-point guidance, because its format is not yet set, \
@@ -157,13 +181,6 @@ impl MandatoryContent for BatteryData {
             });
         }
 
-        let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
-        for (field, fact) in undetermined_fields(battery_type, facts) {
-            match waiting.iter_mut().find(|(f, _)| *f == fact) {
-                Some((_, fields)) => fields.push(field),
-                None => waiting.push((fact, vec![field])),
-            }
-        }
         errors.extend(waiting.into_iter().map(|(fact, fields)| {
             let (path, what) = match fact {
                 MissingFact::PlacingDate => (
@@ -175,6 +192,10 @@ impl MandatoryContent for BatteryData {
                     format!("/productGroupData/{}", fact.field()),
                     "the operator's declaration against Regulation (EU) 2023/1542 Art. 47, \
                      first paragraph ('subject' or 'belowTurnoverThreshold')",
+                ),
+                MissingFact::Status => (
+                    format!("/productGroupData/{}", fact.field()),
+                    "the status of this battery ('original' for a new one)",
                 ),
             };
             FieldError {
@@ -189,6 +210,21 @@ impl MandatoryContent for BatteryData {
         }));
         errors
     }
+}
+
+/// Each fact an obligation needs and does not have, with the fields that wait on it.
+fn waiting_fields(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> Vec<(MissingFact, Vec<&'static str>)> {
+    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
+    for (field, fact) in undetermined_fields(battery_type, facts) {
+        match waiting.iter_mut().find(|(f, _)| *f == fact) {
+            Some((_, fields)) => fields.push(field),
+            None => waiting.push((fact, vec![field])),
+        }
+    }
+    waiting
 }
 
 /// The names in quotes, with commas between them.

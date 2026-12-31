@@ -3,9 +3,11 @@
 //!
 //! ✅ COMPLIANCE-PIN: EU 2023/1542, Art. 47 and Art. 48(1) as replaced by
 //! Regulation (EU) 2025/1561, read verbatim from the consolidated text
-//! `02023R1542 -- EN -- 31.07.2025 -- 002.004`, p. 45, on 2026-10-21. The date
-//! is the article's; the turnover figure is quoted below and deliberately not
-//! encoded anywhere.
+//! `02023R1542 -- EN -- 31.07.2025 -- 002.004`, p. 45, on 2026-10-21. Art. 47, first
+//! paragraph, and Art. 52(3) as replaced by Regulation (EU) 2026/2835, Art. 5
+//! (OJ L, 2026/2835, 29.12.2026), read on 2026-12-31. It enters into force on the
+//! twentieth day after its publication, 18 January 2027. The dates are the articles';
+//! the turnover figure is quoted below and deliberately not encoded anywhere.
 //!
 //! Art. 48(1):
 //!
@@ -22,24 +24,24 @@
 //!
 //! ## Two dates, and why they differ
 //!
-//! The **obligations** apply from 18 August 2027 ([`DUE_DILIGENCE_REQUIRED_FROM`]),
-//! which is the law. The **passport** carries the report's address from 18 August
-//! 2028 ([`DUE_DILIGENCE_PASSPORT_FROM`]): data point 19 of version 4 of the
-//! Commission's guidance (19 November 2026) reads *"as envisaged by Article 52(3),
-//! required from 18 August 2028"*, and the data point is the information of the
-//! report. The guidance extends no obligation of the Regulation, so the law's date
-//! stays as it is, and the passport answers by the guidance's. A battery placed
-//! between the two dates owes due diligence and does not yet carry its address.
+//! The **obligations** apply from 18 August 2027 ([`DUE_DILIGENCE_REQUIRED_FROM`]).
+//! The **report** is due a year later: Art. 52(3) has the operator make it public *"at
+//! the latest by 18 August 2028 and at least every five years thereafter"*. So the
+//! **passport** carries its address from that day ([`DUE_DILIGENCE_PASSPORT_FROM`]), and
+//! data point 19 of version 5 of the Commission's guidance (23 December 2026) says the
+//! same: *"as envisaged by Article 52(3), required from 18 August 2028"*. A battery
+//! placed between the two dates owes due diligence and does not yet carry the address.
 //!
 //! ## Art. 47 takes two cases out of the chapter
 //!
-//! Art. 47, first and second paragraphs, same page:
+//! Art. 47, first paragraph as replaced in 2026, and second paragraph:
 //!
 //! > "This Chapter does not apply to economic operators that had a net turnover
-//! > of less than EUR 40 million in the financial year preceding the last
+//! > of less than EUR 200 million in the financial year preceding the last
 //! > financial year, and that are not part of a group, consisting of parent and
-//! > subsidiary undertakings, which, on a consolidated basis, exceeds the limit
-//! > of EUR 40 million."
+//! > subsidiary undertakings, whose net turnover on a consolidated basis equals or
+//! > exceeds the limit of EUR 200 million in the financial year preceding the last
+//! > financial year."
 //!
 //! > "This Chapter does not apply to economic operators in relation to the
 //! > placing on the market or putting into service of batteries that have been
@@ -49,7 +51,7 @@
 //!
 //! Neither case has a report for the field to point at. The Commission's data-point
 //! guidance does not mention Art. 47: version 2.0 (row 19) said only *"as provided in
-//! Article 48(1), required from August 2027"*, and version 4 (data point 19) says *"as
+//! Article 48(1), required from August 2027"*, and since version 4 data point 19 says *"as
 //! envisaged by Article 52(3), required from 18 August 2028"*. The guidance also says
 //! it introduces no requirement of its own, so it cannot be read as setting the
 //! article aside.
@@ -59,8 +61,8 @@
 //! The first paragraph turns on a figure about the operator in a past financial
 //! year. A passport cannot carry that figure honestly, and this crate cannot
 //! check it. So the operator **declares** which side of the threshold it is on
-//! ([`OperatorScope`]), and the amount never appears in code. If the threshold
-//! is amended, a citation changes and no branch does.
+//! ([`OperatorScope`]), and the amount never appears in code. The threshold was
+//! EUR 40 million until it was amended: a citation changed and no branch did.
 //!
 //! An undeclared scope is **not** an exemption. Reading the absence as "below
 //! the threshold" would excuse every operator that left the field out.

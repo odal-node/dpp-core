@@ -39,8 +39,8 @@ pub enum StateOfHealth {
         /// 1. The remaining capacity, as a percentage of rated capacity.
         #[serde(skip_serializing_if = "Option::is_none")]
         remaining_capacity_pct: Option<f64>,
-        /// The remaining capacity as measured, in ampere-hours, beside the percentage of
-        /// item 1, which carries the item. Stored, never computed from the percentage: the
+        /// The remaining capacity as measured, in ampere-hours, beside the percentage. Either
+        /// of the two states item 1. Stored, never computed from the percentage: the
         /// two hold together only if they were measured under the same conditions, and
         /// nothing in a passport shows that.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -48,8 +48,8 @@ pub enum StateOfHealth {
         /// 2. *Where possible*, the remaining power capability (percentage).
         #[serde(skip_serializing_if = "Option::is_none")]
         remaining_power_capability_pct: Option<f64>,
-        /// The remaining power capability as measured, in watts, beside the percentage of
-        /// item 2, which carries the item. Stored, never computed from the percentage, as
+        /// The remaining power capability as measured, in watts, beside the percentage.
+        /// Either of the two states item 2. Stored, never computed from the percentage, as
         /// `remaining_capacity_ah` is.
         #[serde(skip_serializing_if = "Option::is_none")]
         remaining_power_capability_w: Option<f64>,
@@ -61,8 +61,8 @@ pub enum StateOfHealth {
         self_discharge_rate_pct_per_month: Option<f64>,
         /// The same item as a series: each rate with the moment it was measured and its
         /// unit, "the evolution of self-discharging rates" of item 4. It stands beside
-        /// `self_discharge_rate_pct_per_month`, which stays the current rate and carries
-        /// the item's duty. No entry is derived from another and none is read as the
+        /// `self_discharge_rate_pct_per_month`, which stays the current rate, and either of
+        /// the two states the item. No entry is derived from another and none is read as the
         /// current rate. An empty list states nothing.
         #[serde(skip_serializing_if = "Option::is_none")]
         self_discharge_rate_series: Option<Vec<SelfDischargeReading>>,

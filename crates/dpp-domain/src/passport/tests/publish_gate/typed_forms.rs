@@ -67,7 +67,7 @@ fn a_symbol_list_is_never_owed() {
         .expect("the symbol is owed only where one applies");
 }
 
-/// A point is owed once, through the key that states the format version 4 of the guidance
+/// A point is owed once, through the key that states the format the guidance
 /// gives it. The key that loses the row is optional: a battery that leaves out the structured
 /// composition, the part numbers and the contacts publishes, and one that states them publishes
 /// too.

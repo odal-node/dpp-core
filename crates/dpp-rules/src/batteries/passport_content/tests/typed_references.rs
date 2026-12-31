@@ -111,7 +111,7 @@ fn a_superseded_key_has_no_row() {
     }
 }
 
-/// Each data point is owed once, through the key that states the format version 4 of the
+/// Each data point is owed once, through the key that states the format the
 /// guidance gives it: a yes or a no for the symbol of Art. 13(4) (data point 41), free text
 /// for the detailed composition (46), and web link(s) for the part numbers and the contacts
 /// of sources for spares (47).
@@ -178,7 +178,7 @@ fn the_symbol_statement_has_the_row_of_the_marking_point() {
     }
 }
 
-/// Data points 5 and 40 are optional in version 4, and the table has no optional level: a
+/// Data points 5 and 40 are optional, and the table has no optional level: a
 /// field with no row is owed by no category and barred in none. The rated capacity of data
 /// point 25 repeats data point 11, and has no row either: the Ah figure is owed through
 /// `nominalCapacityAh`.

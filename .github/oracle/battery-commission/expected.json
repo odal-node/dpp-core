@@ -983,7 +983,7 @@
     },
     "v3/crosswalk/count/disagreements" : {
       "verdict" : "COUNTED",
-      "results" : 35,
+      "results" : 42,
       "messages" : ""
     },
     "v3/crosswalk/count/not-carried" : {

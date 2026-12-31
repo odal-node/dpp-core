@@ -79,17 +79,25 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
         .expect("an answer this host takes")
         .0
         .unwrap_or_else(|e| panic!("{e:?}: {data}"));
-    let mut fields = BTreeSet::new();
+    let first_names = |list: &str| -> Vec<String> {
+        let first = |field: &str| {
+            let name = field.trim_start_matches("one of ").split(" / ").next();
+            name.expect("a field").to_owned()
+        };
+        list.split(", ").map(first).collect()
+    };
+    let (mut fields, mut awaited) = (BTreeSet::new(), BTreeSet::new());
     for warning in assessment.warnings {
         let Some(what) = warning.code.strip_prefix("battery.annex_xiii.") else {
             continue;
         };
         if what == "mandatory_content_incomplete" {
             let (_, list) = warning.message.rsplit_once(": ").expect("a list of fields");
-            fields.extend(list.split(", ").map(|field| {
-                let first = field.trim_start_matches("one of ").split(" / ").next();
-                first.expect("a field").to_owned()
-            }));
+            fields.extend(first_names(list));
+        } else if what == "not_yet_available" {
+            let (_, list) = warning.message.split_once(": ").expect("a list of fields");
+            let (list, _) = list.split_once(". ").expect("the end of the list");
+            awaited.extend(first_names(list));
         } else {
             let field = what
                 .strip_suffix("_not_applicable")
@@ -99,7 +107,31 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
             fields.insert(field.to_owned());
         }
     }
+    // Told to wait for a value and refused for it: an author cannot do both.
+    assert!(
+        awaited.is_disjoint(&fields),
+        "{awaited:?} and {fields:?}: {data}"
+    );
     fields
+}
+
+/// `data` without the field at this dotted path.
+fn without(data: &mut Value, path: &str) {
+    let (block, field) = path.rsplit_once('.').unwrap_or(("", path));
+    let at = match block {
+        "" => data,
+        block => &mut data[block],
+    };
+    at.as_object_mut().expect("an object").remove(field);
+}
+
+/// The values of Annex VII Part A for a battery that is not an electric vehicle's.
+fn stationary_or_lmt_health() -> Value {
+    json!({
+        "parameterSet": "stationaryOrLmt",
+        "remainingCapacityPct": 91.0,
+        "selfDischargeRatePctPerMonth": 1.5
+    })
 }
 
 /// `battery` as it is, once more for each field without it, or with nothing in it, and once with
@@ -161,11 +193,14 @@ fn the_plugin_announces_what_publishing_refuses_and_nothing_else() {
                 let mut everything = full_battery();
                 everything["batteryType"] = battery_type.into();
                 everything["ratedCapacityKwh"] = capacity.into();
+                if battery_type != "ev" {
+                    everything["stateOfHealth"] = stationary_or_lmt_health();
+                }
                 // What it may not state is refused, so a battery with every field is never
                 // publishable, and one without these fields has to be.
                 let mut allowed = everything.clone();
                 for field in refused(&passport(&everything, placed)) {
-                    allowed.as_object_mut().expect("an object").remove(&field);
+                    without(&mut allowed, &field);
                 }
                 for start in [everything, allowed] {
                     for (change, battery) in variants(&start) {
@@ -224,9 +259,13 @@ fn the_plugin_and_publishing_agree_on_batteries_put_together_by_chance() {
         // Few gaps in some, and in others hardly anything but gaps.
         let gaps = round % 10;
         let ten: Vec<Value> = (0..10).map(Value::from).collect();
-        // Only of these two is each member owed by itself. Another block without a member is
+        // Only of these three is each member owed by itself. Another block without a member is
         // mostly one that no battery can hold.
-        for block in ["dynamicPerformance", "wasteBatteryManagement"] {
+        for block in [
+            "dynamicPerformance",
+            "wasteBatteryManagement",
+            "usageHistory",
+        ] {
             for item in full[block].as_object().expect("an object").keys() {
                 if pick(&ten).as_i64() < Some(gaps) {
                     let members = battery[block].as_object_mut().expect("an object");
@@ -272,6 +311,36 @@ fn the_plugin_and_publishing_agree_on_batteries_put_together_by_chance() {
             "remanufactured".into(),
             "waste".into(),
         ]);
+        // New, used, and used as far as one block shows and the other does not.
+        let nothing_used = json!({ "chargeDischargeCycles": 0, "stateOfCharge": [] });
+        battery["usageHistory"] = pick(&[
+            Value::Null,
+            nothing_used,
+            battery["usageHistory"].clone(),
+            battery["usageHistory"].clone(),
+        ]);
+        let lifetime = |kwh: f64, put_into_service: &str| {
+            json!({
+                "putIntoServiceDate": put_into_service,
+                "energyThroughputKwh": kwh,
+                "capacityThroughputAh": 0.0,
+                "harmfulEvents": { "deepDischargeEvents": 0 },
+                "fullEquivalentCycles": 0.0
+            })
+        };
+        battery["expectedLifetime"] = pick(&[
+            Value::Null,
+            lifetime(0.0, "2027-02-18"),
+            lifetime(0.0, "2028-08-18"),
+            lifetime(0.1, "2027-02-18"),
+        ]);
+        battery["stateOfHealth"] = pick(&[
+            Value::Null,
+            full["stateOfHealth"].clone(),
+            stationary_or_lmt_health(),
+            json!({ "parameterSet": "stationaryOrLmt" }),
+            json!({ "parameterSet": "stationaryOrLmt", "selfDischargeRateSeries": [] }),
+        ]);
         battery["dueDiligenceOperatorScope"] = pick(&[
             Value::Null,
             "subject".into(),
@@ -289,9 +358,11 @@ fn the_plugin_and_publishing_agree_on_batteries_put_together_by_chance() {
         let passport = passport(&battery, placed.as_str());
         let refused = refused(&passport);
         let announced = announced(&plugin, &passport, placed.as_str());
-        assert_eq!(
-            refused, announced,
-            "round {round}, placed {placed}: {battery}"
+        assert!(
+            refused == announced,
+            "round {round}, placed {placed}: only refused {:?}, only announced {:?}: {battery}",
+            refused.difference(&announced).collect::<Vec<_>>(),
+            announced.difference(&refused).collect::<Vec<_>>(),
         );
         if refused.is_empty() {
             publishable += 1;

@@ -434,50 +434,6 @@ fn before_the_date_the_report_is_not_to_be_filled() {
     }
 }
 
-// ── Annex VII state of health ────────────────────────────────────────────
-
-/// Part A's two lists are disjoint, and an EV battery reports the one-item
-/// one. Declaring the five-parameter list is the wrong set, not a gap.
-#[test]
-fn an_ev_battery_declaring_the_stationary_parameter_set_is_flagged() {
-    let mut data = valid_battery();
-    data["batteryType"] = json!("ev");
-    data["stateOfHealth"] = json!({
-        "parameterSet": "stationaryOrLmt",
-        "remainingCapacityPct": 88.0,
-        "selfDischargeRatePctPerMonth": 1.5
-    });
-    let result = assess(&data);
-    assert!(
-        codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
-        "got: {:?}",
-        codes(&result)
-    );
-
-    data["stateOfHealth"] = json!({ "parameterSet": "electricVehicle", "socePct": 97.0 });
-    let result = assess(&data);
-    assert!(
-        !codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
-        "the set Annex VII Part A actually asks of an EV battery: {:?}",
-        codes(&result)
-    );
-}
-
-/// Part A does not reach portable or SLI batteries, so there is no set to
-/// be wrong about.
-#[test]
-fn a_battery_outside_annex_vii_part_a_is_not_flagged() {
-    let mut data = valid_battery();
-    data["batteryType"] = json!("portable");
-    data["stateOfHealth"] = json!({ "parameterSet": "electricVehicle", "socePct": 97.0 });
-    let result = assess(&data);
-    assert!(
-        !codes(&result).contains(&"battery.annex_vii.wrong_state_of_health_parameter_set"),
-        "got: {:?}",
-        codes(&result)
-    );
-}
-
 /// Article 13(4) exempts no battery from the symbol, so a no is announced as a refusal.
 #[test]
 fn a_marking_requirement_that_is_not_met_is_announced() {

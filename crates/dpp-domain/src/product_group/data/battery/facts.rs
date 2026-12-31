@@ -7,8 +7,10 @@
 
 use chrono::{Datelike, NaiveDate};
 use dpp_rules::batteries::battery_facts::BatteryFacts;
+use dpp_rules::batteries::battery_use::{BatteryUse, SIGNS_OF_USE};
 use dpp_rules::batteries::due_diligence::DueDiligenceSecondLife;
 use dpp_rules::common::date::CalendarDate;
+use serde_json::Value;
 
 use super::{BatteryData, BatteryStatus};
 use crate::field_error::FieldError;
@@ -27,6 +29,8 @@ impl BatteryData {
     /// before that operation, which is the condition Art. 47's second paragraph
     /// sets. Every other status, and an unstated one, takes no limb.
     ///
+    /// The battery is new when its status is `original` and nothing in its data shows a use.
+    ///
     /// # Errors
     ///
     /// The refusal for two placing dates that differ, which the gate gives too.
@@ -35,6 +39,7 @@ impl BatteryData {
         placed_on_market: Option<NaiveDate>,
     ) -> Result<BatteryFacts, FieldError> {
         let placed = self.declared_placing_date(placed_on_market)?;
+        let used = !self.signs_of_use(placed).is_empty();
         let second_life = match self.battery_status.map(|status| status.value()) {
             Some(
                 BatteryStatus::Repurposed | BatteryStatus::ReUsed | BatteryStatus::Remanufactured,
@@ -46,7 +51,33 @@ impl BatteryData {
                 .map(|d| CalendarDate::new(d.year(), d.month() as u8, d.day() as u8)),
             second_life,
             operator_scope: self.due_diligence_operator_scope.map(Into::into),
+            battery_use: BatteryUse::shown(self.battery_status.is_some(), used),
         })
+    }
+
+    /// The fields that show this battery has been used: a status only a used battery gets, a
+    /// recorded use, or a date of putting into service that is not the placing date.
+    pub(super) fn signs_of_use(&self, placed: Option<NaiveDate>) -> Vec<&'static str> {
+        let mut signs = Vec::new();
+        let status = self.battery_status.map(|status| status.value());
+        if status.is_some_and(|status| status != BatteryStatus::Original) {
+            signs.push("batteryStatus");
+        }
+        let data = serde_json::to_value(self).unwrap_or_default();
+        signs.extend(SIGNS_OF_USE.iter().filter(|path| {
+            let path: Vec<&str> = path.split('.').collect();
+            states_something(&data, &path)
+        }));
+        let put_into_service = self
+            .expected_lifetime
+            .as_ref()
+            .and_then(|lifetime| lifetime.put_into_service_date);
+        if let (Some(service), Some(placed)) = (put_into_service, placed)
+            && service != placed
+        {
+            signs.push("expectedLifetime.putIntoServiceDate");
+        }
+        signs
     }
 
     /// The placing date a determination may use: whichever of `placed_on_market`
@@ -62,6 +93,20 @@ impl BatteryData {
             }
             (envelope, product_group) => Ok(envelope.or(product_group)),
         }
+    }
+}
+
+/// Whether `path` leads to a count above zero, or to a text. A list on the way is searched whole.
+fn states_something(at: &Value, path: &[&str]) -> bool {
+    match (at, path) {
+        (Value::Array(items), _) => items.iter().any(|item| states_something(item, path)),
+        (_, [key, rest @ ..]) => at
+            .get(key)
+            .is_some_and(|member| states_something(member, rest)),
+        (Value::Object(members), []) => members.values().any(|value| states_something(value, &[])),
+        (Value::Number(count), []) => count.as_f64().is_some_and(|count| count > 0.0),
+        (Value::String(text), []) => !text.trim().is_empty(),
+        _ => false,
     }
 }
 

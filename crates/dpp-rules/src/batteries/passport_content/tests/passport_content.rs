@@ -1,6 +1,7 @@
 //! Tests of the `passport_content` module.
 
 use super::super::super::battery_facts::BatteryFacts;
+use super::super::super::battery_use::BatteryUse;
 use super::super::super::due_diligence::{
     DUE_DILIGENCE_PASSPORT_FROM, DUE_DILIGENCE_REQUIRED_FROM, DueDiligenceSecondLife, OperatorScope,
 };
@@ -12,6 +13,7 @@ const NO_FACTS: BatteryFacts = BatteryFacts {
     placed_on_market: None,
     second_life: DueDiligenceSecondLife::None,
     operator_scope: None,
+    battery_use: BatteryUse::NotStated,
 };
 
 /// An original battery placed on the first day of the passport duty, before
@@ -238,6 +240,7 @@ fn not_applicable_is_the_only_verdict_that_bars_presence() {
         Requirement::Conditional,
         Requirement::Unknown,
         Requirement::Exempt,
+        Requirement::NotYetAvailable,
         Requirement::Undetermined(MissingFact::PlacingDate),
     ] {
         assert!(r.permits_presence());
@@ -268,7 +271,7 @@ fn row_19_follows_the_placing_date_in_every_category() {
     }
 }
 
-/// Data point 19 of version 4 of the guidance has the passport carry the address of the
+/// Data point 19 of the guidance has the passport carry the address of the
 /// report from 18 August 2028, while Art. 48(1) applies the due diligence obligations from
 /// 18 August 2027. A battery placed in between is not to state it, in every category and
 /// whatever its operator declares, and the row asks for no declaration there. Both edges of
@@ -391,13 +394,16 @@ fn the_gate_inputs_see_the_scheduled_row() {
     assert!(mandatory_fields("ev", on_the_date).any(|f| f == "dueDiligenceUrl"));
     assert!(!mandatory_fields("ev", PLACED_FEBRUARY_2027).any(|f| f == "dueDiligenceUrl"));
 
-    let mut waiting = undetermined_fields("lmt", NO_FACTS);
+    let on_a_date = |facts| {
+        undetermined_fields("lmt", facts)
+            .filter(|(_, fact)| *fact != MissingFact::Status)
+            .collect::<alloc::vec::Vec<_>>()
+    };
     assert_eq!(
-        waiting.next(),
-        Some(("dueDiligenceUrl", MissingFact::PlacingDate))
+        on_a_date(NO_FACTS),
+        [("dueDiligenceUrl", MissingFact::PlacingDate)]
     );
-    assert_eq!(waiting.next(), None, "only row 19 depends on a fact today");
-    assert_eq!(undetermined_fields("lmt", PLACED_FEBRUARY_2027).count(), 0);
+    assert_eq!(on_a_date(PLACED_FEBRUARY_2027), []);
 
     // An exempt battery may still carry the address; it is not flagged.
     let exempt = placed(
@@ -416,4 +422,5 @@ fn a_missing_fact_names_the_field_that_supplies_it() {
         MissingFact::OperatorScope.field(),
         "dueDiligenceOperatorScope"
     );
+    assert_eq!(MissingFact::Status.field(), "batteryStatus");
 }

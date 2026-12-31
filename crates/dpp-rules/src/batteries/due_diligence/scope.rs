@@ -3,10 +3,11 @@
 //!
 //! ✅ COMPLIANCE-PIN: EU 2023/1542, Art. 48(1) as replaced by Regulation (EU)
 //! 2025/1561 (consolidated text 31.07.2025, p. 45), read on 2026-10-21: the duty
-//! applies from 18 August 2027. The Commission's guidance, *Digital Batteries
-//! Passport, data points by category*, version 4 (19 November 2026), data point
-//! 19, has the information of the Art. 52(3) report required in the passport from
-//! 18 August 2028, which is the date the passport answers by.
+//! applies from 18 August 2027. Art. 52(3) as replaced by Regulation (EU) 2026/2835,
+//! Art. 5 (OJ L, 2026/2835, 29.12.2026), read on 2026-12-31: the report is public at the
+//! latest by 18 August 2028. The Commission's guidance, *Digital Batteries Passport, data
+//! points by category*, version 5 (23 December 2026), data point 19, has its information
+//! required in the passport from the same day, which is the date the passport answers by.
 
 use super::{DueDiligenceSecondLife, OperatorScope};
 use crate::common::date::CalendarDate;
@@ -22,19 +23,19 @@ use crate::common::schedule::{ChangeKind, ScheduledChange};
 pub const DUE_DILIGENCE_REQUIRED_FROM: CalendarDate = CalendarDate::new(2027, 8, 18);
 
 // ✅ COMPLIANCE-PIN: Commission guidance, Digital Batteries Passport, data points by
-// category, version 4 (19 November 2026), data point 19, read on 2026-12-16: "not to be
+// category, version 5 (23 December 2026), data point 19, read on 2026-12-31: "not to be
 // filled/displayed as of 18 February 2027 ... as envisaged by Article 52(3), required from
-// 18 August 2028". Art. 52(3) is the annual report on the due diligence policy, and Annex XIII
-// point 1(d) puts the information of that report in the passport. Art. 48(1), as replaced by
+// 18 August 2028". Art. 52(3), as replaced by Regulation (EU) 2026/2835, has the report on the
+// due diligence policy public "at the latest by 18 August 2028", and Annex XIII point 1(d) puts
+// the information of that report in the passport. Art. 48(1), as replaced by
 // Regulation (EU) 2025/1561, applies the due diligence duty from 18 August 2027, which is
 // [`DUE_DILIGENCE_REQUIRED_FROM`] and is not this date.
 /// First day a battery's passport carries the address of the Art. 52(3) report:
 /// 18 August 2028.
 ///
 /// The point is the information "as indicated in the report ... referred to in Article
-/// 52(3)", so it follows the report's own date in the guidance and not the date from which
-/// the obligations apply. The law has not moved, and the guidance says it extends no
-/// obligation.
+/// 52(3)", so it follows the date by which that article has the report published, and not the
+/// date from which the obligations apply.
 pub const DUE_DILIGENCE_PASSPORT_FROM: CalendarDate = CalendarDate::new(2028, 8, 18);
 
 /// The change [`DUE_DILIGENCE_PASSPORT_FROM`] schedules.
@@ -42,9 +43,10 @@ pub const SCHEDULE: &[ScheduledChange] = &[ScheduledChange {
     id: "battery.due-diligence-report",
     date: DUE_DILIGENCE_PASSPORT_FROM,
     kind: ChangeKind::ContentRequirement,
-    citation: "Regulation (EU) 2023/1542 Art. 52(3) and Annex XIII point 1(d); Commission \
-               guidance, Digital Batteries Passport data points by category, version 4 \
-               (19 November 2026), data point 19",
+    citation: "Regulation (EU) 2023/1542 Art. 52(3), as replaced by Regulation (EU) \
+               2026/2835, and Annex XIII point 1(d); Commission \
+               guidance, Digital Batteries Passport data points by category, version 5 \
+               (23 December 2026), data point 19",
     summary: "The passport of a battery placed on the market from this date carries the \
               address of its operator's due diligence report, unless Art. 47 takes the \
               operator or the battery out of the due diligence chapter.",

@@ -112,8 +112,8 @@ fn the_window_includes_both_ends_and_a_reversed_one_is_empty() {
 }
 
 /// The date from which the passport carries the due diligence report's address, with its
-/// citation, reaching the three categories that carry a passport. It is the date of version 4
-/// of the guidance and Art. 52(3), a year after Art. 48(1) applies the due diligence
+/// citation, reaching the three categories that carry a passport. It is the date of Art. 52(3)
+/// and of version 5 of the guidance, a year after Art. 48(1) applies the due diligence
 /// obligations. The date of the duty is not a change of the passport's content, so it is not
 /// an event.
 #[test]
@@ -127,7 +127,8 @@ fn the_due_diligence_report_is_on_the_calendar() {
     assert_eq!(event.date, day(2028, 8, 18));
     assert_eq!(event.kind, ObligationKind::ContentRequirement);
     assert!(event.citation.contains("Art. 52(3)"), "{}", event.citation);
-    assert!(event.citation.contains("version 4"), "{}", event.citation);
+    assert!(event.citation.contains("2026/2835"), "{}", event.citation);
+    assert!(event.citation.contains("version 5"), "{}", event.citation);
     assert_eq!(event.categories, ["ev", "lmt", "industrial"]);
     assert_eq!(event.product_group.as_deref(), Some("battery"));
 }

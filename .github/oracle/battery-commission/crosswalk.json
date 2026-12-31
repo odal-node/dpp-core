@@ -26,7 +26,7 @@
       "core": [
         "battery:dueDiligenceUrl"
       ],
-      "note": "Optional in the shapes; core owes it from 18 August 2028, the date version 4 of the Commission's guidance gives for it (Article 52(3)), unless Article 47 exempts the battery. The due diligence obligations of Article 48(1) apply from 18 August 2027."
+      "note": "Optional in the shapes; core owes it from 18 August 2028, the date the Commission's guidance gives for it (Article 52(3)), unless Article 47 exempts the battery. The due diligence obligations of Article 48(1) apply from 18 August 2027."
     },
     {
       "path": "bat:Battery/bat:hasBatteryStatus",
@@ -45,7 +45,7 @@
       "core": [
         "battery:componentPartNumbers"
       ],
-      "note": "A list of texts. Version 4 of the Commission's guidance gives the part numbers and the contacts of sources for replacement spares as one data point, as links to documents, and core owes it through sparePartsDocument.",
+      "note": "A list of texts. The Commission's guidance gives the part numbers and the contacts of sources for replacement spares as one data point, as links to documents, and core owes it through sparePartsDocument.",
       "disagreement": "Core's content table has no row for componentPartNumbers: it owes the point through sparePartsDocument, a list of references to documents, which is mandatory for every category. The shapes require the part numbers."
     },
     {
@@ -140,7 +140,7 @@
         "battery:electrolyteMaterial"
       ],
       "note": "The active materials by location, as three lists, beside detailedComposition, which carries the point in core's content table as free text.",
-      "disagreement": "Core's content table has no row for the three lists: version 4 of the Commission's guidance gives the detailed composition as free text, and core owes it through detailedComposition, which is mandatory for every category. The shapes require the materials by location."
+      "disagreement": "Core's content table has no row for the three lists: the Commission's guidance gives the detailed composition as free text, and core owes it through detailedComposition, which is mandatory for every category. The shapes require the materials by location."
     },
     {
       "path": "bat:Battery/batmat:renewableContentShare",
@@ -307,7 +307,7 @@
         "battery:dynamicPerformance.ratedCapacityAh"
       ],
       "note": "The model-level Ah figure is nominalCapacityAh (Annex VI Part A point 6); the measured figure of the individual battery is dynamicPerformance.ratedCapacityAh.",
-      "disagreement": "Core's content table has no row for the rated capacity of Annex XIII point 1(g): version 4 of the Commission's guidance marks it not to be filled, as a repetition of data point 11, and core owes the Ah figure through nominalCapacityAh, which is mandatory for every category. The shapes require the rated capacity."
+      "disagreement": "Core's content table has no row for the rated capacity of Annex XIII point 1(g): the Commission's guidance marks it not to be filled, as a repetition of data point 11, and core owes the Ah figure through nominalCapacityAh, which is mandatory for every category. The shapes require the rated capacity."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryPerformance/batperf:roundTripEnergyEfficiencyAt50PercentCycleLife",
@@ -353,6 +353,7 @@
       "core": [
         "battery:stateOfHealth.selfDischargeRatePctPerMonth"
       ],
+      "disagreement": "Core's content table owes this for LMT batteries once the battery is used, and lets a new battery leave it out; the shapes require it from every LMT battery.",
       "note": "Required by the shapes for LMT batteries; core states it in percent per month, and the shapes comment says percent per year."
     },
     {
@@ -393,7 +394,7 @@
         "battery:expectedLifetime.fullEquivalentCycles"
       ],
       "note": "The cycles of the individual battery, and the full equivalent cycles of Annex VII Part B.",
-      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require the number of full cycles from every battery."
+      "disagreement": "Core's content table owes this once the battery is used, and lets a new battery leave it out; the shapes require the number of full cycles from every battery."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:numberOfOverchargeEvents",
@@ -410,6 +411,7 @@
       "core": [
         "battery:stateOfHealth.ohmicResistanceMohm"
       ],
+      "disagreement": "Core's content table does not owe this, because Annex VII Part A says 'where possible'; the shapes require it for LMT batteries.",
       "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries."
     },
     {
@@ -429,6 +431,7 @@
         "battery:stateOfHealth.remainingCapacityPct",
         "battery:stateOfHealth.remainingCapacityAh"
       ],
+      "disagreement": "Core's content table owes this for LMT batteries once the battery is used, and lets a new battery leave it out; the shapes require it from every LMT battery.",
       "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries, as core has it: the percentage carries Annex VII Part A item 1 and the Ah figure is the measured value."
     },
     {
@@ -439,6 +442,7 @@
         "battery:stateOfHealth.remainingPowerCapabilityPct",
         "battery:stateOfHealth.remainingPowerCapabilityW"
       ],
+      "disagreement": "Core's content table does not owe this, because Annex VII Part A says 'where possible'; the shapes require it for LMT batteries.",
       "note": "Required by the shapes for LMT batteries."
     },
     {
@@ -448,6 +452,7 @@
       "core": [
         "battery:stateOfHealth.remainingRoundTripEfficiencyPct"
       ],
+      "disagreement": "Core's content table does not owe this, because Annex VII Part A says 'where possible'; the shapes require it for LMT batteries.",
       "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries."
     },
     {
@@ -474,6 +479,7 @@
       "core": [
         "battery:stateOfHealth.selfDischargeRateSeries"
       ],
+      "disagreement": "Core's content table owes this for LMT batteries once the battery is used, and lets a new battery leave it out; the shapes require it from every LMT battery.",
       "note": "Required by the shapes for LMT batteries and forbidden for electric vehicle batteries: a series of rates, each with the moment and the unit it was measured in."
     },
     {
@@ -483,6 +489,7 @@
       "core": [
         "battery:stateOfHealth.socePct"
       ],
+      "disagreement": "Core's content table owes this once the battery is used, and lets a new battery leave it out; the shapes require it from every electric vehicle battery.",
       "note": "Required by the shapes for electric vehicle batteries and forbidden for LMT and industrial batteries, as core has it."
     },
     {
@@ -493,7 +500,7 @@
         "battery:usageHistory.stateOfCharge[].stateOfChargePct"
       ],
       "note": "A series of dated readings.",
-      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require a state of charge from every battery."
+      "disagreement": "Core's content table owes this once the battery is used, and lets a new battery leave it out; the shapes require a state of charge from every battery."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:temperatureInformation",
@@ -503,7 +510,7 @@
         "battery:usageHistory.operatingConditions[].temperatureC"
       ],
       "note": "A series of dated readings.",
-      "disagreement": "Core's content table owes the usageHistory block as 'if applicable' for EV, LMT and industrial batteries; the shapes require temperature information from every battery."
+      "disagreement": "Core's content table owes this once the battery is used, and lets a new battery leave it out; the shapes require temperature information from every battery."
     },
     {
       "path": "bat:Battery/batperf:hasBatteryStateRecord/batperf:timeSpentChargingInExtremeTemperaturesAboveBoundary",

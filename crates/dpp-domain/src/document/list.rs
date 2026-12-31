@@ -8,7 +8,7 @@ use super::{DocumentListError, DocumentReference};
 
 /// A list of references to the documents of one data point, each stated once.
 ///
-/// Version 4 of the Commission's guidance asks for a "web link(s) to the document(s)" for the
+/// The Commission's guidance asks for a "web link(s) to the document(s)" for the
 /// spare parts, the dismantling information, the safety measures and the test reports, so a data
 /// point may be several documents. A battery's due diligence assurances are a list of the same
 /// kind, one document for each third-party assurance. One [`DocumentReference`] to each, so the
