@@ -45,8 +45,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `SolidState`, and has `code()` in place of `wire_str()`. `state_of_health_pct` is an `Option<Option<f64>>`,
   because the `null` that was always written is signed too. `battery_status`, `hazard_symbol` and the
   entries of `ChemicalSymbols` are an `AsWritten`, which reads the code and the earlier word and writes back
-  the one it read: `BatteryStatus::ReUsed.into()` makes one, and `value()` gives the status. The materials
-  are in `dpp_rules::batteries::critical_raw_material`. The two values of `StateOfHealth` are options.
+  the one it read: `BatteryStatus::ReUsed.into()` makes one, and `value()` gives the status. For a passport
+  that declares an earlier version, `AsWritten::earlier` and `Histogram::in_earlier_words` give its words.
+  The materials are in `dpp_rules::batteries::critical_raw_material`. The two values of `StateOfHealth` are options.
   The functions of `dpp_rules::batteries::recycled_content` that take a chemistry take a list of them.
   **Migration:** write new battery passports as v3.0.0. A draft of an earlier version is not converted.
   A battery that owes a passport cannot be published with one, because it has no

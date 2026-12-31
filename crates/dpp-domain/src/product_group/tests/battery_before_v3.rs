@@ -13,7 +13,10 @@ use crate::catalog::ProductGroupCatalog;
 use crate::disclosure::DisclosureSet;
 use crate::passport::Passport;
 use crate::personal_data::PersonalDataStatement;
-use crate::product_group::{BatteryChemistries, BatteryData, ProductGroup, ProductGroupData};
+use crate::product_group::{
+    AsWritten, BatteryChemistries, BatteryData, BatteryStatus, HazardSymbol, Histogram,
+    HistogramBin, HistogramRangeUnit, HistogramValueUnit, ProductGroup, ProductGroupData,
+};
 use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
 use crate::validation::{personal_data_marks, validate_passport};
@@ -132,6 +135,51 @@ fn a_passport_is_held_to_the_version_it_declares() {
         .expect_err("v3.0.0 has none of the earlier forms")
         .to_string();
     assert!(refused.contains("/batteryChemistry"), "{refused}");
+}
+
+/// What is set on a published passport is stated in the words of the version it declares. The codes
+/// are those of v3.0.0, and an earlier version refuses them.
+#[test]
+fn a_value_set_on_an_earlier_passport_takes_the_word_of_its_version() {
+    let histogram = Histogram::new(
+        HistogramRangeUnit::Celsius,
+        HistogramValueUnit::Hours,
+        vec![HistogramBin::new(0.0, 40.0, 1.0)],
+    )
+    .expect("a histogram");
+    let changed = |status, symbol: AsWritten<HazardSymbol>, temperature: Histogram| {
+        let mut battery = battery_of_v2_12();
+        battery.battery_status = Some(status);
+        battery.chemical_symbols = Some(vec![symbol].try_into().expect("one symbol"));
+        let usage = battery.usage_history.as_mut().expect("a use history");
+        usage.temperature_histogram = Some(temperature.try_into().expect("in Celsius"));
+        validate_passport(&Passport {
+            product_group_data: Some(ProductGroupData::Battery(Box::new(battery))),
+            ..passport_of_v2_12()
+        })
+    };
+
+    changed(
+        AsWritten::earlier(BatteryStatus::ReUsed),
+        AsWritten::earlier(HazardSymbol::Lead),
+        histogram.clone().in_earlier_words(),
+    )
+    .expect("v2.12.0 knows these words");
+    let refused = changed(
+        BatteryStatus::ReUsed.into(),
+        HazardSymbol::Lead.into(),
+        histogram,
+    )
+    .expect_err("v2.12.0 has no codes")
+    .to_string();
+    for field in [
+        "/batteryStatus",
+        "/chemicalSymbols/0",
+        "/rangeUnit",
+        "/valueUnit",
+    ] {
+        assert!(refused.contains(field), "{field}: {refused}");
+    }
 }
 
 /// The other way round too: a passport cannot state a list under a version that has one text.

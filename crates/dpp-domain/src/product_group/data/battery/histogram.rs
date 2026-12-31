@@ -104,6 +104,17 @@ impl Histogram {
         })
     }
 
+    /// This histogram with its units as the schema versions before v3.0.0 wrote them, for a passport
+    /// that declares one of those. See [`AsWritten::earlier`].
+    #[must_use]
+    pub fn in_earlier_words(self) -> Self {
+        Self {
+            range_unit: AsWritten::earlier(self.range_unit()),
+            value_unit: AsWritten::earlier(self.value_unit()),
+            ..self
+        }
+    }
+
     /// The unit the bins' bounds are stated in.
     #[must_use]
     pub const fn range_unit(&self) -> HistogramRangeUnit {

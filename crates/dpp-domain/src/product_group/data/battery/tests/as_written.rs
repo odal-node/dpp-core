@@ -24,6 +24,15 @@ where
         let by_word = read(word).expect("an earlier word is read");
         assert_eq!(by_word.value(), *value);
         assert_eq!(written(by_word), json!(word), "it is written back");
+        assert_eq!(AsWritten::earlier(*value), by_word, "and can be stated");
+    }
+    let has_a_word = |value: &C| C::EARLIER_WORDS.iter().any(|(code, _)| code == value);
+    for (value, code) in codes.iter().filter(|(value, _)| !has_a_word(value)) {
+        assert_eq!(
+            written(AsWritten::earlier(*value)),
+            json!(code),
+            "the same word"
+        );
     }
     for unknown in ["", "Original", "none"] {
         assert!(read(unknown).is_err(), "{unknown}");
