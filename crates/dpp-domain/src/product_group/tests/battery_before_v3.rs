@@ -19,7 +19,7 @@ use crate::product_group::{
 };
 use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
-use crate::validation::{personal_data_marks, validate_passport};
+use crate::validation::{check_personal_data, personal_data_marks, validate_passport};
 
 /// A passport that declares v2.12.0 and states everything that version has.
 fn passport_of_v2_12() -> Passport {
@@ -201,6 +201,56 @@ fn a_field_only_an_earlier_version_has_still_needs_its_statement() {
         .expect_err("the statement is missing")
         .to_string();
     assert!(refused.contains("negativeEvents"), "{refused}");
+}
+
+/// v2.6.0 and v2.7.0 do not mark the negative events, and v3.0.0 no longer has them. The versions
+/// between mark them, so a passport that old needs its statement too, and may make it.
+#[test]
+fn a_field_marked_between_the_declared_and_the_current_version_needs_its_statement() {
+    let marked = "usageHistory.negativeEvents";
+    for version in ["2.6.0", "2.7.0"] {
+        let marks = personal_data_marks("battery", version).expect("a shipped version");
+        assert!(!marks.contains(marked), "{version}");
+        let mut passport = Passport {
+            schema_version: version.into(),
+            ..passport_of_v2_12()
+        };
+        assert_eq!(check_personal_data(&passport), [], "{version}");
+
+        passport.personal_data.remove(marked);
+        let refused = check_personal_data(&passport);
+        assert_eq!(refused.len(), 1, "{version}: {refused:?}");
+        assert_eq!(
+            refused[0].field,
+            "/productGroupData/usageHistory/negativeEvents"
+        );
+    }
+}
+
+/// The step to v3.0.0 would make this passport readable by leaving out the document this build
+/// cannot read, and every superseded key with it. A stored read keeps the passport whole instead.
+#[test]
+fn a_read_never_uses_a_lens_that_may_lose_something() {
+    let mut stored = serde_json::to_value(passport_of_v2_12()).expect("serialises");
+    let data = &mut stored["productGroupData"];
+    assert!(data.get("hazardSymbol").is_some(), "a superseded key");
+    // `ZZ` is a well-formed region and no country, and the document has no digest.
+    data["dismantlingInformationDocument"] = json!([{
+        "url": "https://example.com/dismantling.pdf",
+        "mediaType": "application/pdf",
+        "language": "en-ZZ"
+    }]);
+
+    let read = read(stored.clone());
+    assert!(
+        matches!(
+            read.product_group_data,
+            Some(ProductGroupData::Unread { .. })
+        ),
+        "{:?}",
+        read.product_group_data
+    );
+    assert_eq!(serde_json::to_value(&read).expect("serialises"), stored);
 }
 
 /// A passport this old is read through the lenses, because its `gtin` has another form now. The

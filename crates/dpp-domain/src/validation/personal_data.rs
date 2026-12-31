@@ -110,10 +110,12 @@ fn collect_marks(
 ///
 /// # Which schema, and which acts
 ///
-/// Marks are read from two schemas together: the product group's **current** version, and the
-/// version the passport **declares**, which is the one [`super::validate_passport`] holds the
-/// data to. A field that only an earlier version has still needs its statement in a passport of
-/// that version, and a field that was marked later needs one in every passport that is written.
+/// Marks are read from every version of the product group's schema, from the one the passport
+/// **declares**, which [`super::validate_passport`] holds the data to, up to the **current** one.
+/// A field that only an earlier version has still needs its statement in a passport of that
+/// version, and a field that was marked later needs one in every passport that is written. The
+/// versions between the two count as well, because a field can be marked in one of them and be
+/// gone from the current one.
 ///
 /// The governing acts are the passport's
 /// [`applicable_instruments`](Passport::applicable_instruments). When it records
@@ -145,11 +147,7 @@ pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
         }];
     }
     let key = passport.product_group.catalog_key();
-    let marks: BTreeSet<String> = [None, Some(passport.schema_version.as_str())]
-        .into_iter()
-        .filter_map(|declared| personal_data_marks(key, schema_version_for(key, declared)?))
-        .flatten()
-        .collect();
+    let marks = marks_since(key, &passport.schema_version);
 
     let mut errors = Vec::new();
 
@@ -217,6 +215,25 @@ pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
     }
 
     errors
+}
+
+/// The marks of every version of `key`'s schema from the one `declared` up to the current one.
+fn marks_since(key: &str, declared: &str) -> BTreeSet<String> {
+    let version = |declared| {
+        schema_version_for(key, declared)?
+            .parse::<semver::Version>()
+            .ok()
+    };
+    let (Some(declared), Some(current)) = (version(Some(declared)), version(None)) else {
+        return BTreeSet::new();
+    };
+    default_registry()
+        .versions_for(key)
+        .into_iter()
+        .filter(|version| (&declared..=&current).contains(version))
+        .filter_map(|version| personal_data_marks(key, &version.to_string()))
+        .flatten()
+        .collect()
 }
 
 /// A lawful basis as the operator wrote it, for a message that quotes it back.

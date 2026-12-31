@@ -745,8 +745,10 @@ impl Passport {
     /// The fallback upcasts one version at a time toward the product group's current version
     /// ([`crate::schemas::lens::LensRegistry::upcasts_str_toward`]) and stops at the first one
     /// the current types read. It goes no further than it has to, because a later hop may drop
-    /// a value these types still hold. It does not need a chain that lands on the current
-    /// version exactly. A product group whose schema has moved on
+    /// a value these types still hold, and it never uses a hop marked
+    /// [`lossy`](crate::schemas::lens::Lens::lossy): a passport that only such a hop would make
+    /// readable is kept whole, as [`ProductGroupData::Unread`]. It does not need a chain that lands
+    /// on the current version exactly. A product group whose schema has moved on
     /// additively since its last lens has no hop ending at the current version,
     /// and requiring one would refuse every document the lenses it *does* have
     /// would have made readable. The additive remainder needs no transform by
@@ -825,9 +827,12 @@ impl Passport {
             ) {
                 Ok(upcasts) => {
                     // The first version this build can read, and no further: a later hop may
-                    // drop a value that the typed model still holds.
+                    // drop a value that the typed model still holds. A view that may have lost
+                    // something is never the passport: what it lost is on neither side of the
+                    // comparison that finds what was left out.
                     for derived in upcasts {
                         match derived {
+                            Ok(derived) if derived.lossy => {}
                             Ok(derived) => {
                                 let mut upcast_doc = doc.clone();
                                 upcast_doc["productGroupData"] = derived.data;

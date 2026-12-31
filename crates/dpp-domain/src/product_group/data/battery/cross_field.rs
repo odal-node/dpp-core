@@ -4,7 +4,7 @@ use super::super::common::cross_field::{link_error, link_or_text_error};
 use dpp_rules::batteries::chemistry::listed_chemistry;
 use dpp_rules::batteries::critical_raw_material::critical_raw_material;
 
-use super::{BatteryChemistry, BatteryData};
+use super::{BatteryChemistries, BatteryChemistry, BatteryData};
 use crate::field_error::FieldError;
 
 /// Validate a battery's operating temperature range (`min < max` when both are
@@ -34,6 +34,17 @@ pub fn battery_recycled_chemistry_conflicts(
         nickel_pct,
         lead_pct,
     )
+}
+
+/// Whether a passport from before v3.0.0 states one of the codes as its text.
+///
+/// Those versions had words and no codes, so to them it was free text, whose metals nobody knows.
+/// It stays that: a passport they accepted is published, and has to stay valid to change its status.
+fn is_a_code_in_an_earlier_text(stated: &BatteryChemistries) -> bool {
+    let Some(text) = stated.earlier_text().map(str::trim) else {
+        return false;
+    };
+    listed_chemistry(text).is_some_and(|listed| listed.code.eq_ignore_ascii_case(text))
 }
 
 /// What is wrong with the chemistries as they are written.
@@ -126,13 +137,18 @@ pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
     // Recycled content declared for a metal the chemistry does not contain
     // is a data-integrity contradiction (e.g. cobalt on LFP).
     let chemistries = battery.battery_chemistry.as_written();
-    for metal in battery_recycled_chemistry_conflicts(
-        &chemistries,
-        battery.recycled_content_cobalt_pct,
-        battery.recycled_content_lithium_pct,
-        battery.recycled_content_nickel_pct,
-        battery.recycled_content_lead_pct,
-    ) {
+    let conflicts = if is_a_code_in_an_earlier_text(&battery.battery_chemistry) {
+        Vec::new()
+    } else {
+        battery_recycled_chemistry_conflicts(
+            &chemistries,
+            battery.recycled_content_cobalt_pct,
+            battery.recycled_content_lithium_pct,
+            battery.recycled_content_nickel_pct,
+            battery.recycled_content_lead_pct,
+        )
+    };
+    for metal in conflicts {
         let field = match metal {
             "cobalt" => "/recycledContentCobaltPct",
             "lithium" => "/recycledContentLithiumPct",
