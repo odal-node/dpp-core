@@ -555,8 +555,8 @@ pub struct BatteryData {
     // that submodel is a technical-data snapshot.
     /// Part numbers for components — Annex XIII point 2(b).
     ///
-    /// `restricted`: point 2 is available to notified bodies, market
-    /// surveillance authorities **and** holders of a legitimate interest. The
+    /// `parts`, and `restricted` before schema v3.0.0: point 2 is available to notified bodies,
+    /// market surveillance authorities **and** holders of a legitimate interest. The
     /// other half of 2(b) is [`BatteryData::spare_parts_contacts`].
     ///
     /// Optional detail, with no row in the content table: version 4 of the guidance
@@ -567,7 +567,7 @@ pub struct BatteryData {
     pub component_part_numbers: Option<Vec<String>>,
 
     /// Contact details of sources for replacement spares — Annex XIII point
-    /// 2(b). `restricted`.
+    /// 2(b). `parts`, and `restricted` before schema v3.0.0.
     ///
     /// Optional detail, with no row in the content table: the point is carried by
     /// [`spare_parts_document`](Self::spare_parts_document). Stays readable.
@@ -642,7 +642,7 @@ pub struct BatteryData {
     pub eu_declaration_of_conformity_document: Option<DocumentReference>,
 
     /// The dismantling information — Annex XIII point 2(c) — as typed references to
-    /// the documents, one to each. `restricted`. Supersedes
+    /// the documents, one to each. `dismantling`, and `restricted` before schema v3.0.0. Supersedes
     /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
     ///
     /// A list, as version 4 of the Commission's guidance asks for "web link(s)" to
@@ -652,7 +652,7 @@ pub struct BatteryData {
     pub dismantling_information_document: Option<DocumentList>,
 
     /// The documents giving the spare part replacement details — Annex XIII point
-    /// 2(b) — as typed references, one to each. `restricted`.
+    /// 2(b) — as typed references, one to each. `parts`, and `restricted` before schema v3.0.0.
     ///
     /// **Beside**, and not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
@@ -669,7 +669,7 @@ pub struct BatteryData {
     pub spare_parts_document: Option<DocumentList>,
 
     /// The documents setting out the safety measures — Annex XIII point 2(d) — as
-    /// typed references, one to each. `restricted`. Supersedes
+    /// typed references, one to each. `safety`, and `restricted` before schema v3.0.0. Supersedes
     /// [`safety_measures`](Self::safety_measures).
     ///
     /// A list, never empty and never repeating, in the schema and in the type. See
@@ -705,7 +705,7 @@ pub struct BatteryData {
     pub chemical_symbols: Option<ChemicalSymbols>,
 
     /// The detailed composition of the battery, as free text keyed by language, for Annex XIII
-    /// point 2(a). `restricted`.
+    /// point 2(a). `composition`, and `restricted` before schema v3.0.0.
     ///
     /// Beside, and not instead of, the structured
     /// [`cathode_material`](Self::cathode_material),
@@ -806,7 +806,7 @@ pub struct BatteryData {
     pub power_to_energy_ratio_w_per_wh: Option<f64>,
 
     /// The self-discharge rate of the model when new, with the unit it is stated
-    /// in. `restricted`: the rate is not in the public tier.
+    /// in. `public`, and `restricted` before schema v3.0.0.
     ///
     /// Not [`StateOfHealth`]'s current rate or its series, which belong to one
     /// battery and sit in the individual tier.

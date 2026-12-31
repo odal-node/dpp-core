@@ -35,8 +35,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `wasteBatteryInformation` and `usageHistory.negativeEvents`. A first publish also refuses
   `separateCollectionSymbolApplied: false`, because Article 13(4) exempts no battery from the symbol.
 
-  A passport stored under an earlier version reads as before and is written back letter for letter, so its
-  signatures still fit. A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
+  A passport stored under v2.7.0 or later reads as before and is written back letter for letter, so its
+  signatures still fit. The `gtin` of an older one is converted when it is read, as it was before.
+  A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
   is a `BatteryChemistries`, and `BatteryChemistry` has `Lmo`, `LithiumMetal` and `SodiumIon`, has no
   `SolidState`, and has `code()` in place of `wire_str()`. `state_of_health_pct` is an `Option<Option<f64>>`,
   because the `null` that was always written is signed too. The two values of `StateOfHealth` are options.
@@ -49,12 +50,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   battery passport published under v2.12.0 can so still change its status or its text. One so old that the
   read converts its data, from a `gtin` to a `productIdentifier` for example, is held to the form it was
   converted to, within the same major version. An unknown version is held to the current one as before.
-  `check_personal_data` asks for a statement on every field that either of the two versions marks. (#854, #996)
+  `check_personal_data` asks for a statement on every field that a version from the declared one to the
+  current one marks. (#854, #996)
 
 - **`Passport::from_stored` converts an old document only as far as it has to.** It stops at the first
   version the types can read, where it went on to the newest one. The conversion to battery v3.0.0 drops the
-  superseded keys, and a stored read must not. `LensRegistry::upcasts_str_toward` gives each version in
-  turn. (#854, #996)
+  superseded keys, and a stored read must not. So it never uses a lens marked `lossy`, and a passport that
+  only such a lens would make readable stays whole, as `ProductGroupData::Unread`.
+  `LensRegistry::upcasts_str_toward` gives each version in turn. (#854, #996)
 
 - **Who reads what in a battery passport follows Article 77(2) of the Battery Regulation.** Every
   credential that was not an authority's opened points 2 and 4 of Annex XIII together, a distributor's

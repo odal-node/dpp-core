@@ -178,7 +178,8 @@ fn metrics_reject_invalid_input() {
     );
 }
 
-/// The chemistry is one text up to v2.12.0 and a list from v3.0.0 on. Neither may be empty.
+/// The chemistry is one text up to v2.12.0 and a list from v3.0.0 on. Neither may be empty, and
+/// each entry of the list names one that is not stated before.
 #[test]
 fn a_chemistry_is_a_text_or_a_list_and_says_something() {
     for (chemistry, valid) in [
@@ -186,6 +187,10 @@ fn a_chemistry_is_a_text_or_a_list_and_says_something() {
         (json!(["lithiumIonLFP"]), true),
         (json!(""), false),
         (json!([]), false),
+        (json!(["lithiumIonLFP", "solid-state"]), true),
+        (json!([null]), false),
+        (json!([" "]), false),
+        (json!(["lithiumIonLFP", "lithiumIonLFP"]), false),
         (json!(1), false),
         (json!(null), false),
     ] {

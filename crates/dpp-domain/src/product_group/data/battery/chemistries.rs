@@ -33,6 +33,9 @@ enum Written {
 impl BatteryChemistries {
     /// Build the list, refusing an empty one, a blank entry and a chemistry stated twice.
     ///
+    /// A code given as [`Other`](BatteryChemistry::Other) becomes the chemistry it names, as it does
+    /// when the list is read back.
+    ///
     /// # Errors
     ///
     /// [`BatteryChemistriesError`], naming the position of the first entry at fault.
@@ -40,6 +43,10 @@ impl BatteryChemistries {
         if chemistries.is_empty() {
             return Err(BatteryChemistriesError::Empty);
         }
+        let chemistries: Vec<BatteryChemistry> = chemistries
+            .into_iter()
+            .map(|chemistry| BatteryChemistry::from(String::from(chemistry)))
+            .collect();
         for (at, chemistry) in chemistries.iter().enumerate() {
             if chemistry.code().trim().is_empty() {
                 return Err(BatteryChemistriesError::Blank { at });
