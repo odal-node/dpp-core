@@ -118,10 +118,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:separateCollectionSymbolApplied",
-        "battery:markingInformation"
+        "battery:separateCollectionSymbolApplied"
       ],
-      "note": "Core states whether the Article 13(4) symbol is applied, which carries the point in its content table as version 4 of the Commission's guidance gives it (Yes/No), and the markings as text, which are optional; it holds no IRI of the symbol."
+      "note": "Core states whether the marking requirement of Article 13(4) is met; it holds no IRI of the symbol."
     },
     {
       "path": "bat:Battery/batmat:hasBatteryChemistry",
@@ -637,9 +636,9 @@
       "cirpass2Requires": true,
       "outcome": "carried",
       "core": [
-        "battery:euDeclarationOfConformityDocument.url"
+        "battery:euDeclarationsOfConformity[].url"
       ],
-      "note": "The typed reference; the bare euDeclarationOfConformity text is superseded and still readable."
+      "note": "One typed reference to each document."
     },
     {
       "path": "bat:Battery/dpp:hasEconomicOperator",

@@ -3,6 +3,7 @@
 use alloc::{format, string::String, vec::Vec};
 
 use super::super::{LintFinding, LintSeverity};
+use crate::batteries::chemistry::chemistry_perhaps_meant;
 
 /// Borrowing view over the battery fields these lints inspect.
 #[derive(Debug, Clone, Copy)]
@@ -20,6 +21,8 @@ pub struct BatteryLintInput<'a> {
     pub cathode_material_pct: &'a [f64],
     pub anode_material_pct: &'a [f64],
     pub electrolyte_material_pct: &'a [f64],
+    /// The chemistries a battery states as text, because no code on the Commission's list was used.
+    pub chemistries_as_text: &'a [&'a str],
 }
 
 const ENERGY_CAPACITY_TOLERANCE_PCT: f64 = 20.0;
@@ -179,6 +182,29 @@ pub fn operating_temp_absurd_range(input: &BatteryLintInput<'_>) -> Vec<LintFind
     out
 }
 
+/// Wording check: a chemistry stated as text that reads like another way to write one on the
+/// Commission's list. A reader who looks for the code does not find the text, so the author is
+/// asked. Nothing is replaced: only the author knows what was meant.
+#[must_use]
+pub fn chemistry_text_for_a_listed_one(input: &BatteryLintInput<'_>) -> Vec<LintFinding> {
+    input
+        .chemistries_as_text
+        .iter()
+        .filter_map(|text| {
+            let code = chemistry_perhaps_meant(text)?.code;
+            Some(LintFinding {
+                code: "battery.chemistry_text_for_a_listed_one",
+                field: "batteryChemistry",
+                severity: LintSeverity::Notice,
+                message: format!(
+                    "batteryChemistry states '{text}' as text, and the Commission's list has \
+                     '{code}' — is that the one meant?"
+                ),
+            })
+        })
+        .collect()
+}
+
 /// Run every battery plausibility lint and collect the findings.
 #[must_use]
 pub fn lint_battery(input: &BatteryLintInput<'_>) -> Vec<LintFinding> {
@@ -188,5 +214,6 @@ pub fn lint_battery(input: &BatteryLintInput<'_>) -> Vec<LintFinding> {
     out.extend(material_composition_sums(input));
     out.extend(manufacturing_date_in_future(input));
     out.extend(operating_temp_absurd_range(input));
+    out.extend(chemistry_text_for_a_listed_one(input));
     out
 }

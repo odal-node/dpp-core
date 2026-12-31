@@ -2,7 +2,7 @@
 
 use chrono::{Datelike, NaiveDate};
 use dpp_rules::batteries::passport_content::{
-    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives, mandatory_fields,
     undetermined_fields,
 };
 use dpp_rules::batteries::passport_scope::shown_to_owe_no_passport;
@@ -146,6 +146,16 @@ impl MandatoryContent for BatteryData {
                 ),
             }),
         );
+
+        for field in NEVER_FALSE.iter().filter(|field| value[**field] == false) {
+            errors.push(FieldError {
+                field: format!("/productGroupData/{field}"),
+                message: format!(
+                    "'{field}' is false, which says that a requirement of Regulation (EU) \
+                     2023/1542 is not met, and no battery is exempt from it"
+                ),
+            });
+        }
 
         let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
         for (field, fact) in undetermined_fields(battery_type, facts) {

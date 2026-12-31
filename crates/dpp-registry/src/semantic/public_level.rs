@@ -52,11 +52,13 @@ pub(super) fn emit(
         Some(battery.nominal_capacity_ah),
         "the nominal capacity is not recorded",
     );
-    draft.emit(
-        PUB,
-        "batteryChemistry",
-        json!([vocabulary::chemistry(&battery.battery_chemistry)?]),
-    );
+    let chemistries = battery
+        .battery_chemistry
+        .as_slice()
+        .iter()
+        .map(vocabulary::chemistry)
+        .collect::<Result<Vec<_>, _>>()?;
+    draft.emit(PUB, "batteryChemistry", json!(chemistries));
     draft.put(
         PUB,
         "hazardousSubstances",
@@ -133,11 +135,17 @@ pub(super) fn emit(
         chemical_symbols(battery)?,
         "no chemical symbol is recorded",
     );
-    draft.put_document(
-        PUB,
-        "euDeclarationOfConformity",
-        battery.eu_declaration_of_conformity_document.as_ref(),
-    );
+    match &battery.eu_declarations_of_conformity {
+        Some(declarations) => {
+            draft.put_documents(PUB, "euDeclarationOfConformity", Some(declarations));
+        }
+        // A passport from before v3.0.0 holds one under the earlier key.
+        None => draft.put_document(
+            PUB,
+            "euDeclarationOfConformity",
+            battery.eu_declaration_of_conformity_document.as_ref(),
+        ),
+    }
     waste_battery_information(draft, battery);
     subgroup_elements(draft, battery, subgroup);
     Ok(())

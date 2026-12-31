@@ -12,6 +12,7 @@ fn the_descriptor_names_the_product_group_and_the_current_schema() {
     let descriptor = BatteryPlugin.descriptor();
     assert_eq!(descriptor.check_product_group("battery"), Ok(()));
     assert_eq!(descriptor.check_schema_version("2.12.0"), Ok(()));
+    assert_eq!(descriptor.check_schema_version("3.0.0"), Ok(()));
 }
 
 #[test]
@@ -175,4 +176,22 @@ fn metrics_reject_invalid_input() {
             .calculate_metrics(&data, &PluginContext::default())
             .is_err()
     );
+}
+
+/// The chemistry is one text up to v2.12.0 and a list from v3.0.0 on. Neither may be empty.
+#[test]
+fn a_chemistry_is_a_text_or_a_list_and_says_something() {
+    for (chemistry, valid) in [
+        (json!("LFP"), true),
+        (json!(["lithiumIonLFP"]), true),
+        (json!(""), false),
+        (json!([]), false),
+        (json!(1), false),
+        (json!(null), false),
+    ] {
+        let mut data = crate::test_support::valid_battery();
+        data["batteryChemistry"] = chemistry.clone();
+        let result = BatteryPlugin.validate_input(&data, &PluginContext::default());
+        assert_eq!(result.is_ok(), valid, "{chemistry}");
+    }
 }

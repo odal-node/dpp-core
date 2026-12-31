@@ -1,6 +1,31 @@
-//! [`ChemicalSymbolsError`] and [`HistogramError`] — why a list of symbols or a histogram was refused.
+//! Why a list of chemistries, a list of symbols or a histogram was refused.
+
+// LAYOUT-DEVIATION(rule 1): rule 14 has every error of this module in this file, and each of the
+// three belongs to a type of its own.
 
 use super::hazardous_substance::HazardSymbol;
+
+/// Error from constructing a [`BatteryChemistries`](super::BatteryChemistries). The schema refuses
+/// the same lists.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BatteryChemistriesError {
+    /// A battery has a chemistry, so a list with none states nothing.
+    #[error("a battery states at least one chemistry")]
+    Empty,
+    /// An entry with no text names no chemistry.
+    #[error("chemistry {at} is blank")]
+    Blank {
+        /// The position of the first blank entry.
+        at: usize,
+    },
+    /// A chemistry is stated more than once.
+    #[error("chemistry {at} repeats an earlier one")]
+    Repeated {
+        /// The position of the first entry that repeats an earlier one.
+        at: usize,
+    },
+}
 
 /// Error from constructing a [`ChemicalSymbols`](super::ChemicalSymbols).
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

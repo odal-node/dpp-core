@@ -257,15 +257,15 @@ fn product_group_data_preserved_round_trip() {
     let mut passport = make_passport();
     passport.product_group = ProductGroup::Battery; // keep product_group consistent with the data
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(BatteryData {
-        state_of_health_pct: Some(95.3),
+        state_of_health_pct: Some(Some(95.3)),
         rated_capacity_kwh: Some(32.0),
         ..crate::test_support::sample_battery_data()
     })));
     let json = serde_json::to_string(&passport).unwrap();
     let back: Passport = serde_json::from_str(&json).unwrap();
     if let Some(ProductGroupData::Battery(ref b)) = back.product_group_data {
-        assert_eq!(b.battery_chemistry, BatteryChemistry::Lfp);
-        assert_eq!(b.state_of_health_pct, Some(95.3));
+        assert_eq!(b.battery_chemistry.as_slice(), [BatteryChemistry::Lfp]);
+        assert_eq!(b.state_of_health_pct, Some(Some(95.3)));
     } else {
         panic!("expected Battery product_group data");
     }

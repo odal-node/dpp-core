@@ -18,6 +18,7 @@ mod textile;
 mod toy;
 mod tyre;
 
-pub(super) use battery::battery;
+pub(in crate::product_group::tests) use battery::battery;
+pub(in crate::product_group::tests) use battery::battery_of_v2_12;
 pub(in crate::product_group::tests) use every_group::fully_populated_samples;
 pub(super) use shared::gs1_identifier;

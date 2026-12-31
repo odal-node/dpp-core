@@ -164,3 +164,32 @@ fn a_bare_gtin_is_no_product_identifier_in_the_public_view() {
         }
     }
 }
+
+/// The codes of one of the release's vocabularies, in its order: the last part of each concept it
+/// lists as a top concept.
+fn codes(files: &BTreeMap<String, Vec<u8>>, vocabulary: &str) -> Vec<String> {
+    let name = format!("products/batteries/2.0.0/vocabs/{vocabulary}.ttl");
+    let text = std::str::from_utf8(&files[&name]).expect("Turtle is UTF-8");
+    let (_, list) = text
+        .split_once("skos:hasTopConcept")
+        .expect("a list of concepts");
+    let (list, _) = list.split_once(';').expect("the end of the list");
+    list.split(',')
+        .map(|concept| {
+            let (_, code) = concept.split_once(':').expect("a prefixed name");
+            code.trim().to_owned()
+        })
+        .collect()
+}
+
+/// The chemistries a passport states by a code are the ones on the Commission's list, in its order.
+/// `otherChemistry` stands for every other one, which a passport states as text.
+#[test]
+fn the_listed_chemistries_are_the_commissions() {
+    let ours: Vec<&str> = dpp_rules::batteries::chemistry::LISTED_CHEMISTRIES
+        .iter()
+        .map(|listed| listed.code)
+        .chain(["otherChemistry"])
+        .collect();
+    assert_eq!(codes(&release(), "battery-chemistry"), ours);
+}

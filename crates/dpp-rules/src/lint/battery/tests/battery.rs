@@ -16,6 +16,7 @@ fn base_input() -> BatteryLintInput<'static> {
         cathode_material_pct: &[],
         anode_material_pct: &[],
         electrolyte_material_pct: &[],
+        chemistries_as_text: &[],
     }
 }
 
@@ -105,6 +106,21 @@ fn absurd_temp_range_triggers_both_bounds() {
     assert_eq!(findings.len(), 2);
 }
 
+// ── chemistry_text_for_a_listed_one ─────────────────────────────────────
+
+/// Only a text that reads like a listed chemistry is asked about, and the question names its code.
+#[test]
+fn a_chemistry_written_another_way_is_asked_about() {
+    let input = BatteryLintInput {
+        chemistries_as_text: &["solid-state", "Ni-MH", "lithium-sulfur"],
+        ..base_input()
+    };
+    let findings = chemistry_text_for_a_listed_one(&input);
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert!(findings[0].message.contains("'Ni-MH'"));
+    assert!(findings[0].message.contains("'nickelMetalHydride'"));
+}
+
 // ── lint_battery aggregator ─────────────────────────────────────────────
 
 #[test]
@@ -121,6 +137,7 @@ fn a_battery_that_trips_every_lint_gets_every_finding() {
         operating_temp_max_c: Some(151.0),
         manufacturing_date_unix: Some(3_000),
         cathode_material_pct: &[50.0],
+        chemistries_as_text: &["LiFePO4"],
         ..base_input()
     };
     let findings: alloc::vec::Vec<_> = lint_battery(&input)
@@ -141,6 +158,10 @@ fn a_battery_that_trips_every_lint_gets_every_finding() {
             (
                 "battery.operating_temp_range_implausible",
                 "operatingTempMaxC"
+            ),
+            (
+                "battery.chemistry_text_for_a_listed_one",
+                "batteryChemistry"
             ),
         ]
     );

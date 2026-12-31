@@ -14,32 +14,30 @@ use crate::document::{DocumentList, DocumentReference};
 use crate::product_group::{BatteryData, ChemicalSymbols};
 use crate::schemas::VersionedSchemaRegistry;
 
-/// The five properties that hold document references.
-const DOCUMENT_KEYS: [&str; 5] = [
-    "euDeclarationOfConformityDocument",
+/// The five data points that link documents. Each holds a list of references.
+pub(super) const DOCUMENT_KEYS: [&str; 5] = [
+    "euDeclarationsOfConformity",
     "dismantlingInformationDocument",
     "sparePartsDocument",
     "safetyMeasuresDocument",
     "testReportDocument",
 ];
 
-/// The four of them whose point links several documents, and so hold a list of references.
-const LIST_KEYS: [&str; 4] = [
-    "dismantlingInformationDocument",
-    "sparePartsDocument",
-    "safetyMeasuresDocument",
-    "testReportDocument",
-];
+/// A digest in the one form both the schema of the five data points and the type accept.
+pub(super) const DIGEST: &str = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
 
-/// A battery with the reference `member` at `key`: as the one reference, or as the only
-/// member of the list where the key holds a list.
-fn battery_with_document(key: &str, member: Value) -> Value {
-    let value = if LIST_KEYS.contains(&key) {
-        json!([member])
-    } else {
-        member
-    };
-    battery_with(key, value)
+/// A battery with the reference `member` as the only one of the list at `key`.
+pub(super) fn battery_with_document(key: &str, member: Value) -> Value {
+    battery_with(key, json!([member]))
+}
+
+/// A battery with the reference `member` where the schema has one reference and not a list, the
+/// public study of the carbon footprint declaration.
+pub(super) fn battery_with_study(member: Value) -> Value {
+    battery_with(
+        "carbonFootprintDeclaration",
+        json!({ "publicStudyDocument": member }),
+    )
 }
 
 /// A battery that validates against the current schema, with `member` set at `key`.
@@ -94,7 +92,7 @@ const URLS: [&str; 22] = [
 fn the_schema_and_the_type_agree_on_which_links_are_locators() {
     for key in DOCUMENT_KEYS {
         for url in URLS {
-            let member = json!({ "url": url, "mediaType": "application/pdf" });
+            let member = json!({ "url": url, "mediaType": "application/pdf", "integrity": DIGEST });
             let by_schema = schema_accepts(&battery_with_document(key, member));
             let by_type = DocumentReference::new(url, "application/pdf", None, None).is_ok();
             assert_eq!(by_schema, by_type, "{key}: {url:?}");
@@ -124,7 +122,11 @@ fn the_schema_and_the_type_agree_on_which_media_types_are_names() {
         " application/pdf",
         "application/pdf ",
     ] {
-        let member = json!({ "url": "https://example.com/d", "mediaType": media_type });
+        let member = json!({
+            "url": "https://example.com/d",
+            "mediaType": media_type,
+            "integrity": DIGEST
+        });
         let by_schema = schema_accepts(&battery_with_document("testReportDocument", member));
         let by_type =
             DocumentReference::new("https://example.com/d", media_type, None, None).is_ok();
@@ -144,8 +146,12 @@ fn the_schema_and_the_type_agree_on_blank_titles() {
             json!("\t\n"),
             json!("\u{a0}"),
         ] {
-            let member =
-                json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": title });
+            let member = json!({
+                "url": "https://example.com/d",
+                "mediaType": "text/html",
+                "title": title,
+                "integrity": DIGEST
+            });
             let by_schema = schema_accepts(&battery_with_document(key, member));
             let text = title.as_str().map(str::to_owned);
             let by_type =
@@ -153,19 +159,23 @@ fn the_schema_and_the_type_agree_on_blank_titles() {
             assert_eq!(by_schema, by_type, "{key}: {title}");
         }
         // Absent is fine to both; a stored null reads as absent.
-        let absent = json!({ "url": "https://example.com/d", "mediaType": "text/html" });
-        assert!(schema_accepts(&battery_with_document(key, absent)));
-        let null =
-            json!({ "url": "https://example.com/d", "mediaType": "text/html", "title": null });
+        let absent = json!({
+            "url": "https://example.com/d",
+            "mediaType": "text/html",
+            "integrity": DIGEST
+        });
+        assert!(schema_accepts(&battery_with_document(key, absent.clone())));
+        let mut null = absent;
+        null["title"] = Value::Null;
         assert!(serde_json::from_value::<DocumentReference>(null.clone()).is_ok());
         // The schema allows the null for one reference and not inside a list, where it would
         // be a reference the schema's `uniqueItems` tells apart from the same one without it
         // and the type reads as equal.
-        assert_eq!(
-            schema_accepts(&battery_with_document(key, null)),
-            !LIST_KEYS.contains(&key),
+        assert!(
+            !schema_accepts(&battery_with_document(key, null.clone())),
             "{key}"
         );
+        assert!(schema_accepts(&battery_with_study(null)));
     }
 }
 
@@ -218,38 +228,46 @@ fn integrity_values() -> Vec<String> {
     ]
 }
 
+/// The type takes each digest Subresource Integrity allows, and so does the schema for a document
+/// no data point of the Commission's model carries. The five data points take SHA-256 only, the one
+/// algorithm that model and this syntax both have, so there the schema is the stricter side.
 #[test]
 fn the_schema_and_the_type_agree_on_which_integrity_values_are_one_hash() {
-    for key in DOCUMENT_KEYS {
-        for integrity in integrity_values() {
-            let member = json!({
-                "url": "https://example.com/d",
-                "mediaType": "application/pdf",
-                "integrity": integrity
-            });
-            let by_schema = schema_accepts(&battery_with_document(key, member));
-            let by_type = DocumentReference::new(
-                "https://example.com/d",
-                "application/pdf",
-                None,
-                Some(integrity.clone()),
-            )
-            .is_ok();
-            assert_eq!(by_schema, by_type, "{key}: {integrity:?}");
-        }
-        // A stored null reads as absent. The schema allows it for one reference and, as for
-        // a title, not inside a list.
-        let null = json!({
+    for integrity in integrity_values() {
+        let member = json!({
             "url": "https://example.com/d",
             "mediaType": "application/pdf",
-            "integrity": null
+            "integrity": integrity
         });
-        assert!(serde_json::from_value::<DocumentReference>(null.clone()).is_ok());
-        assert_eq!(
-            schema_accepts(&battery_with_document(key, null)),
-            !LIST_KEYS.contains(&key),
-            "{key}"
-        );
+        let by_type = serde_json::from_value::<DocumentReference>(member.clone()).is_ok();
+        for battery in [
+            battery_with_study(member.clone()),
+            battery_with_document("dueDiligenceAssurances", member.clone()),
+        ] {
+            assert_eq!(schema_accepts(&battery), by_type, "{integrity:?}");
+        }
+        for key in DOCUMENT_KEYS {
+            assert_eq!(
+                schema_accepts(&battery_with_document(key, member.clone())),
+                by_type && integrity.starts_with("sha256-"),
+                "{key}: {integrity:?}"
+            );
+        }
+    }
+    // A digest is owed at the five, so one that is absent or null is refused there. Elsewhere it
+    // is optional, and a stored null reads as absent.
+    let absent = json!({ "url": "https://example.com/d", "mediaType": "application/pdf" });
+    let mut null = absent.clone();
+    null["integrity"] = Value::Null;
+    for member in [absent, null] {
+        assert!(serde_json::from_value::<DocumentReference>(member.clone()).is_ok());
+        assert!(schema_accepts(&battery_with_study(member.clone())));
+        for key in DOCUMENT_KEYS {
+            assert!(
+                !schema_accepts(&battery_with_document(key, member.clone())),
+                "{key}"
+            );
+        }
     }
     // Both ends of the corpus are as expected, so agreeing on refusing everything would fail.
     let accepted = integrity_values()
@@ -262,19 +280,23 @@ fn the_schema_and_the_type_agree_on_which_integrity_values_are_one_hash() {
     assert_eq!(accepted, 3);
 }
 
-/// Every place a reference sits, the carbon footprint declaration's two among them, carries
-/// the member under one pattern.
+/// Every place a reference sits declares one of two patterns: SHA-256 at the five data points,
+/// and any digest of the syntax at the assurances, the study and the review report.
 #[test]
-fn every_place_a_reference_sits_declares_the_same_integrity_pattern() {
+fn every_place_a_reference_sits_declares_one_of_two_integrity_patterns() {
     let registry = VersionedSchemaRegistry::new();
     let (_, schema) = registry.latest("battery").expect("battery schema exists");
     let schema: Value = serde_json::from_str(schema).expect("the schema is JSON");
     let mut patterns = Vec::new();
     collect_integrity_patterns(&schema, &mut patterns);
-    // The five document keys, the due diligence assurances, the study and the review report.
-    assert_eq!(patterns.len(), 8);
-    patterns.dedup();
-    assert_eq!(patterns.len(), 1, "{patterns:?}");
+    let (sha256, any): (Vec<_>, Vec<_>) = patterns
+        .into_iter()
+        .partition(|pattern| !pattern.contains("sha512"));
+    assert_eq!((sha256.len(), any.len()), (5, 3));
+    for mut same in [sha256, any] {
+        same.dedup();
+        assert_eq!(same.len(), 1, "{same:?}");
+    }
 }
 
 fn collect_integrity_patterns(value: &Value, out: &mut Vec<String>) {
@@ -301,23 +323,32 @@ fn collect_integrity_patterns(value: &Value, out: &mut Vec<String>) {
 /// reference that differs in any member is another reference to both.
 #[test]
 fn the_schema_and_the_type_agree_on_which_lists_of_references_are_valid() {
-    let reference = |name: &str| json!({ "url": format!("https://example.com/{name}"), "mediaType": "application/pdf" });
+    let reference = |name: &str| {
+        json!({
+            "url": format!("https://example.com/{name}"),
+            "mediaType": "application/pdf",
+            "integrity": DIGEST
+        })
+    };
     let (a, b) = (reference("a"), reference("b"));
-    let digest = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
     let mut titled = a.clone();
     titled["title"] = json!("A");
-    let mut sealed = a.clone();
-    sealed["integrity"] = json!(digest);
+    let mut other_digest = a.clone();
+    other_digest["integrity"] = json!(DIGEST.replace("47DE", "48DE"));
     let mut other_type = a.clone();
     other_type["mediaType"] = json!("text/html");
     // The same reference with its members in another order is the same reference.
-    let reordered = json!({ "mediaType": "application/pdf", "url": "https://example.com/a" });
+    let reordered = json!({
+        "integrity": DIGEST,
+        "mediaType": "application/pdf",
+        "url": "https://example.com/a"
+    });
 
     let cases = [
         (json!([a.clone()]), true),
         (json!([a.clone(), b.clone()]), true),
         (json!([a.clone(), titled]), true),
-        (json!([a.clone(), sealed]), true),
+        (json!([a.clone(), other_digest]), true),
         (json!([a.clone(), other_type]), true),
         (json!([]), false),
         (json!([a.clone(), a.clone()]), false),
@@ -327,7 +358,7 @@ fn the_schema_and_the_type_agree_on_which_lists_of_references_are_valid() {
         (a.clone(), false),
         (json!("https://example.com/a"), false),
     ];
-    for key in LIST_KEYS {
+    for key in DOCUMENT_KEYS {
         for (list, valid) in &cases {
             let by_schema = schema_accepts(&battery_with(key, list.clone()));
             let by_type = serde_json::from_value::<DocumentList>(list.clone()).is_ok();
@@ -336,7 +367,6 @@ fn the_schema_and_the_type_agree_on_which_lists_of_references_are_valid() {
         }
     }
     // One reference is not a list at the key that holds one.
-    let single = battery_with("euDeclarationOfConformityDocument", json!([a.clone()]));
-    assert!(!schema_accepts(&single));
+    assert!(!schema_accepts(&battery_with_study(json!([a.clone()]))));
     assert!(serde_json::from_value::<DocumentReference>(json!([a])).is_err());
 }

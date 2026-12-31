@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 
 use super::convert::convert;
 use crate::plausibility::LintFinding;
-use crate::product_group::BatteryData;
+use crate::product_group::{BatteryChemistry, BatteryData};
 
 pub(super) fn lint_battery(b: &BatteryData, as_of: DateTime<Utc>) -> Vec<LintFinding> {
     let cathode: Vec<f64> = b
@@ -28,6 +28,17 @@ pub(super) fn lint_battery(b: &BatteryData, as_of: DateTime<Utc>) -> Vec<LintFin
         .iter()
         .map(|m| m.weight_pct)
         .collect();
+    // The text of a passport from before v3.0.0 had no code to use, so it is not asked about.
+    let chemistries_as_text: Vec<&str> = match b.battery_chemistry.earlier_text() {
+        Some(_) => Vec::new(),
+        None => b
+            .battery_chemistry
+            .as_slice()
+            .iter()
+            .filter(|chemistry| matches!(chemistry, BatteryChemistry::Other(_)))
+            .map(BatteryChemistry::code)
+            .collect(),
+    };
     let input = dpp_rules::lint::battery::BatteryLintInput {
         nominal_voltage_v: b.nominal_voltage_v,
         nominal_capacity_ah: b.nominal_capacity_ah,
@@ -40,6 +51,7 @@ pub(super) fn lint_battery(b: &BatteryData, as_of: DateTime<Utc>) -> Vec<LintFin
         cathode_material_pct: &cathode,
         anode_material_pct: &anode,
         electrolyte_material_pct: &electrolyte,
+        chemistries_as_text: &chemistries_as_text,
     };
     dpp_rules::lint::battery::lint_battery(&input)
         .into_iter()

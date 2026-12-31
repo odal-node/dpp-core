@@ -41,8 +41,15 @@
 //! battery DPP, the minimum must be strictly less than the maximum. JSON Schema
 //! cannot express this comparison across two fields.
 
+//!
+//! ## Names
+//! [`LISTED_CHEMISTRIES`] has the Commission's code for each chemistry on its list, the word that
+//! earlier schema versions had for it, and other ways to write it.
+
 mod limits;
+mod names;
 #[cfg(test)]
 mod tests;
 
 pub use limits::*;
+pub use names::{LISTED_CHEMISTRIES, ListedChemistry, chemistry_perhaps_meant, listed_chemistry};

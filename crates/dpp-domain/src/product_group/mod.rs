@@ -35,19 +35,20 @@ pub use carbon_footprint::{
 };
 pub use content_rules::MandatoryContent;
 pub use data::{
-    AluminiumData, AluminiumProductionRoute, BatteryChemistry, BatteryData, BatteryStatus,
-    BatteryType, CarbonFootprintByStage, CarbonFootprintDeclaration, CarbonFootprintReview,
-    CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError, ConstructionData,
-    CriticalRawMaterial, DetergentData, DeviceType, DueDiligenceOperatorScope, DynamicPerformance,
-    ElectronicsData, EnergyEfficiencyClass, EnvironmentalReading, ExpectedLifetime, FibreEntry,
-    FurnitureData, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
-    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition, MattressData,
-    ProductGroupData, SelfDischargeRate, SelfDischargeReading, SelfDischargeUnit,
-    StateOfChargeHistogram, StateOfChargeReading, StateOfHealth, SteelData, SteelProductionRoute,
-    SurfactantEntry, SvhcSubstance, TemperatureHistogram, TemperatureRange, TextileData, ToyData,
-    TyreData, UnmodelledPayload, UsageHistory, WasteBatteryManagement,
-    battery_recycled_chemistry_conflicts, validate_battery_operating_temp,
-    validate_fibre_composition, validate_surfactants, validate_svhc_substances,
+    AluminiumData, AluminiumProductionRoute, BatteryChemistries, BatteryChemistriesError,
+    BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprintByStage,
+    CarbonFootprintDeclaration, CarbonFootprintReview, CarbonFootprintReviewType, ChemicalSymbols,
+    ChemicalSymbolsError, ConstructionData, CriticalRawMaterial, DetergentData, DeviceType,
+    DueDiligenceOperatorScope, DynamicPerformance, ElectronicsData, EnergyEfficiencyClass,
+    EnvironmentalReading, ExpectedLifetime, FibreEntry, FurnitureData, HarmfulEvents, HazardSymbol,
+    HazardousSubstance, Histogram, HistogramBin, HistogramError, HistogramRangeUnit,
+    HistogramValueUnit, MaterialComposition, MattressData, ProductGroupData, SelfDischargeRate,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+    StateOfHealth, SteelData, SteelProductionRoute, SurfactantEntry, SvhcSubstance,
+    TemperatureHistogram, TemperatureRange, TextileData, ToyData, TyreData, UnmodelledPayload,
+    UsageHistory, WasteBatteryManagement, battery_recycled_chemistry_conflicts,
+    validate_battery_operating_temp, validate_fibre_composition, validate_surfactants,
+    validate_svhc_substances,
 };
 pub use group::ProductGroup;
 pub use payload::ProductGroupPayload;

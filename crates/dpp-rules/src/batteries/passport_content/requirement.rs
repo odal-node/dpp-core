@@ -240,11 +240,11 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // field with no row is owed by no category. `cycleLifeDischargeCRate` carries it.
     //
     // 1(q), data point 41: "the marking requirements laid down in Article 13(4)
-    // [Yes/No]", mandatory for all three categories. Its format is a yes or a no, so
-    // the row is `separateCollectionSymbolApplied`, the statement that the separate
-    // collection symbol is or is not applied: **either answer satisfies it, and absent
-    // does not**. `markingInformation`, the markings as text, keeps no row. It stays
-    // readable and optional, and is never read as that statement.
+    // [Yes/No]", mandatory for all three categories. The row is
+    // `separateCollectionSymbolApplied`, the statement that the marking requirement is
+    // met. This table asks only whether it is stated, and `NEVER_FALSE` holds that a no
+    // is refused. `markingInformation`, the markings
+    // as text, keeps no row and is never read as that statement.
     //
     // **Do not "correct" these two against the OJ text of 1(q).** It reads
     // "the marking requirements laid down in Article 13(3) and (4)", while the
@@ -260,9 +260,9 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // like the other superseded fields that stay readable.
     ("chemicalSymbols", C, C, C),
     // 1(r), data point 43, "[web link to the document and corresponding integrities]":
-    // one document, so one reference, whose `integrity` is the corresponding integrity.
-    // The typed reference supersedes the bare `euDeclarationOfConformity`.
-    ("euDeclarationOfConformityDocument", M, M, M),
+    // a list, because the declaration can be drawn up in several documents, and the
+    // Commission's model has a list too. Each reference has its own `integrity`.
+    ("euDeclarationsOfConformity", M, M, M),
     // Data point 45, the instructions for use of 1(t), is *"not to be filled/displayed
     // as of 18 February 2027"* while its application provisions are on hold pending the
     // Omnibus adoption, and has no field at all.
@@ -521,6 +521,13 @@ pub fn mandatory_alternatives(
         })
     })
 }
+
+/// The yes-or-no statements that a publishable passport cannot answer with no, because no battery is
+/// exempt from what they are about. A no states that the law is not met.
+///
+/// `separateCollectionSymbolApplied` is the marking requirement of Art. 13(4), which is met on the
+/// battery or, where the article allows it, on its packaging and the documents that come with it.
+pub const NEVER_FALSE: &[&str] = &["separateCollectionSymbolApplied"];
 
 /// Every field whose answer is [`Requirement::Undetermined`], with the fact it
 /// is waiting on, in table order.

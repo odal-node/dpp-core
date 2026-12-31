@@ -13,7 +13,7 @@ use super::samples::gs1_identifier;
 
 /// How a type and its schema disagree at one position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Direction {
+pub(in crate::product_group::tests) enum Direction {
     /// The type emits a key the schema does not declare there.
     EmittedButUndeclared,
     /// The schema declares a property the type does not emit there.
@@ -25,7 +25,7 @@ pub(super) enum Direction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Mismatch {
+pub(in crate::product_group::tests) struct Mismatch {
     pub(super) direction: Direction,
     /// `$` is the payload, `.key` a property and `[i]` an array item.
     pub(super) path: String,
@@ -331,12 +331,12 @@ fn state_of_health_alternatives() -> Vec<Value> {
         serde_json::to_value(StateOfHealth::ElectricVehicle { soce_pct: 98.0 })
             .expect("serialises"),
         serde_json::to_value(StateOfHealth::StationaryOrLmt {
-            remaining_capacity_pct: 90.0,
+            remaining_capacity_pct: Some(90.0),
             remaining_capacity_ah: Some(88.5),
             remaining_power_capability_pct: Some(88.0),
             remaining_power_capability_w: Some(3100.0),
             remaining_round_trip_efficiency_pct: Some(91.0),
-            self_discharge_rate_pct_per_month: 2.0,
+            self_discharge_rate_pct_per_month: Some(2.0),
             self_discharge_rate_series: Some(crate::test_support::sample_self_discharge_series()),
             ohmic_resistance_mohm: Some(1.5),
         })
@@ -346,7 +346,11 @@ fn state_of_health_alternatives() -> Vec<Value> {
 
 /// The mismatches for one payload: the payload against the schema, then each
 /// alternative value the group lists, compared at its property. Sorted by path.
-pub(super) fn mismatches(schema: &Value, group: &str, payload: &Value) -> Vec<Mismatch> {
+pub(in crate::product_group::tests) fn mismatches(
+    schema: &Value,
+    group: &str,
+    payload: &Value,
+) -> Vec<Mismatch> {
     let mut out = Vec::new();
     compare(schema, schema, payload, "$", &mut out);
     for (name, values) in alternative_values(group) {
@@ -402,7 +406,7 @@ pub(super) fn group_key(sample: &ProductGroupData) -> String {
 }
 
 /// A sample's JSON as a schema validates it: the product group tag stripped.
-pub(super) fn payload_of(sample: &ProductGroupData) -> Value {
+pub(in crate::product_group::tests) fn payload_of(sample: &ProductGroupData) -> Value {
     let mut value = serde_json::to_value(sample).expect("serialise product group data");
     value
         .as_object_mut()
@@ -412,7 +416,7 @@ pub(super) fn payload_of(sample: &ProductGroupData) -> Value {
 }
 
 /// The version the catalog names as current for a group.
-pub(super) fn current_version(group: &str) -> String {
+pub(in crate::product_group::tests) fn current_version(group: &str) -> String {
     ProductGroupCatalog::new()
         .resolve_schema_version(group, None)
         .unwrap_or_else(|| panic!("no catalog entry for {group}"))

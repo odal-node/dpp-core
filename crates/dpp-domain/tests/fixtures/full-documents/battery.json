@@ -6,10 +6,11 @@
       "weightPct": 20.0
     }
   ],
-  "batteryChemistry": "NMC",
+  "batteryChemistry": [
+    "lithiumIonNMC"
+  ],
   "batteryModelId": "EX-4680-LFP",
   "batteryOtherIdentificationElement": "Series 4680, cell format B",
-  "batteryPassportNumber": "00000000-0000-4000-8000-000000000001",
   "batteryProductNumber": "PN-4680-LFP",
   "batteryStatus": "original",
   "batteryType": "ev",
@@ -89,7 +90,6 @@
   "detailedComposition": {
     "en-IE": "Cathode LiFePO4, anode graphite, electrolyte LiPF6"
   },
-  "disassemblyInstructionsUrl": "https://example.com/disassembly",
   "dismantlingInformationDocument": [
     {
       "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
@@ -137,14 +137,15 @@
       "weightPct": 8.0
     }
   ],
-  "euDeclarationOfConformity": "https://example.com/declaration",
-  "euDeclarationOfConformityDocument": {
-    "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
-    "language": "en-IE",
-    "mediaType": "application/pdf",
-    "title": "Document declaration-of-conformity",
-    "url": "https://example.invalid/docs/declaration-of-conformity.pdf"
-  },
+  "euDeclarationsOfConformity": [
+    {
+      "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "language": "en-IE",
+      "mediaType": "application/pdf",
+      "title": "Document declaration-of-conformity",
+      "url": "https://example.invalid/docs/declaration-of-conformity.pdf"
+    }
+  ],
   "expectedLifetime": {
     "capacityThroughputAh": 9000.0,
     "energyThroughputKwh": 1250.0,
@@ -162,11 +163,9 @@
     "putIntoServiceDate": "2026-06-01"
   },
   "expectedLifetimeCycles": 3000,
-  "expectedLifetimeReferenceTest": "IEC 62660-1:2018",
   "extinguishingAgent": {
     "en-IE": "Dry powder"
   },
-  "hazardSymbol": "lead",
   "hazardousSubstances": [
     {
       "casNumber": "7439-92-1",
@@ -181,10 +180,8 @@
   },
   "internalCellResistanceMohm": 0.8,
   "internalPackResistanceMohm": 2.4,
-  "internalResistanceMohm": 1.2,
   "manufacturingDate": "2026-06-01T12:00:00Z",
   "manufacturingPlace": "DE:Munich",
-  "markingInformation": "Li-ion, see the label",
   "maximumVoltageTemperatureRange": {
     "maxC": 45.0,
     "minC": 10.0
@@ -208,7 +205,6 @@
   "notInUseTemperatureRangeTest": {
     "en-IE": "IEC 62620"
   },
-  "notInUseTemperatureReferenceTest": "IEC 62620",
   "operatingTempMaxC": 60.0,
   "operatingTempMinC": -20.0,
   "originalPowerCapabilityW": 4000.0,
@@ -234,8 +230,6 @@
   "recycledContentReportingYear": 2026,
   "renewableContentPct": 10.0,
   "roundTripEfficiencyAtHalfCycleLifePct": 94.5,
-  "roundTripEfficiencyPct": 95.0,
-  "safetyMeasures": "Fuse and thermal cut-off",
   "safetyMeasuresDocument": [
     {
       "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
@@ -261,7 +255,6 @@
     "parameterSet": "electricVehicle",
     "socePct": 98.0
   },
-  "stateOfHealthPct": 100.0,
   "testReportDocument": [
     {
       "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
@@ -271,15 +264,10 @@
       "url": "https://example.invalid/docs/test-report.pdf"
     }
   ],
-  "testReportResults": "pass",
-  "usableExtinguishingAgent": "dry powder",
   "usageHistory": {
     "chargeDischargeCycles": 120,
     "chargingCycles": 125,
     "dischargingCycles": 118,
-    "negativeEvents": [
-      "overcurrent"
-    ],
     "negativeEventsDescription": {
       "en-IE": "Overcurrent on 2026-05-03"
     },
@@ -334,11 +322,6 @@
       "valueUnit": "hours"
     }
   },
-  "voltageTemperatureRange": {
-    "maxC": 45.0,
-    "minC": -10.0
-  },
-  "wasteBatteryInformation": "Return to a collection point",
   "wasteBatteryManagement": {
     "batteryLabelSymbolMeaning": {
       "en-IE": "Text of label meaning"

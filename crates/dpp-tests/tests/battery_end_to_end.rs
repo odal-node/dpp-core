@@ -23,10 +23,10 @@ use dpp_domain::access::{
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::product_group::CriticalRawMaterial;
 use dpp_domain::{
-    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass,
-    ChemicalSymbols, DisclosureSet, DocumentList, DocumentReference, Gtin, HazardSymbol,
-    LocalizedText, ManufacturerInfo, MaterialComposition, MaterialEntry, Passport, ProductGroup,
-    ProductGroupData, RepairabilityScore, run_lint_pack,
+    BatteryChemistries, BatteryChemistry, BatteryData, BatteryType, CarbonFootprint,
+    CarbonFootprintClass, ChemicalSymbols, DisclosureSet, DocumentList, DocumentReference, Gtin,
+    HazardSymbol, LocalizedText, ManufacturerInfo, MaterialComposition, MaterialEntry, Passport,
+    ProductGroup, ProductGroupData, RepairabilityScore, run_lint_pack,
 };
 use dpp_tests::fixtures::{base_passport, every_role, make_subject};
 use dpp_vc::credential::{
@@ -95,7 +95,8 @@ fn make_battery_passport() -> Passport {
             ProductGroup::Battery,
             ProductGroupData::Battery(Box::new(BatteryData {
                 product_identifier: ProductIdentifier::gs1(Gtin::parse(VALID_GTIN).unwrap()),
-                battery_chemistry: BatteryChemistry::Lfp,
+                battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+            .expect("one chemistry"),
                 nominal_voltage_v: 3.2,
                 nominal_capacity_ah: 100.0,
                 expected_lifetime_cycles: Some(6000),
@@ -103,7 +104,7 @@ fn make_battery_passport() -> Passport {
                 recycled_content_cobalt_pct: Some(12.0),
                 recycled_content_lithium_pct: Some(6.0),
                 recycled_content_nickel_pct: Some(9.0),
-                state_of_health_pct: Some(100.0),
+                state_of_health_pct: None,
                 state_of_health: None,
                 hazardous_substances: None,
                 usable_extinguishing_agent: None,
@@ -143,7 +144,6 @@ fn make_battery_passport() -> Passport {
                         "chargeDischargeCycles": 120,
                         "chargingCycles": 125,
                         "dischargingCycles": 118,
-                        "negativeEvents": [],
                         "operatingConditions": [
                             { "recordedAt": "2026-06-01T00:00:00Z", "temperatureC": 22.0 }
                         ],
@@ -170,7 +170,8 @@ fn make_battery_passport() -> Passport {
                     .expect("the usage history"),
                 )),
                 due_diligence_operator_scope: None,
-                eu_declaration_of_conformity_document: Some(document("declaration-of-conformity")),
+                eu_declaration_of_conformity_document: None,
+                eu_declarations_of_conformity: Some(documents("declaration-of-conformity")),
                 dismantling_information_document: Some(documents("dismantling")),
                 spare_parts_document: Some(documents("spare-parts")),
                 safety_measures_document: Some(documents("safety-measures")),
@@ -245,9 +246,7 @@ fn make_battery_passport() -> Passport {
                     weight_grams: Some(820.0),
                     country_of_origin: Some("AU".into()),
                 }]),
-                disassembly_instructions_url: Some(
-                    "https://voltdynamics.example.com/disassembly".into(),
-                ),
+                disassembly_instructions_url: None,
                 soh_methodology: Some("IEC 62660-1:2018".into()),
                 operating_temp_min_c: Some(-20.0),
                 operating_temp_max_c: Some(60.0),
@@ -265,8 +264,8 @@ fn make_battery_passport() -> Passport {
                 manufacturing_date: Some(now),
                 manufacturing_place: Some("DE:München".into()),
                 battery_model_id: Some("VD-4680-LFP".into()),
-                battery_passport_number: Some("b6c2f0a1-0000-4000-8000-000000000001".into()),
-                // The model-level values of v2.12.0. The rate and the assurances are built
+                battery_passport_number: None,
+                // The model-level values. The rate and the assurances are built
                 // from their wire forms: the rate is non-exhaustive and the list is checked.
                 cycle_life_discharge_c_rate: Some(0.5),
                 battery_product_number: Some("VD-4680-LFP-PN".into()),
@@ -340,7 +339,7 @@ fn make_battery_passport() -> Passport {
                 ),
                 separate_collection_symbol_applied: Some(true),
             })),
-            "2.0.0",
+            "3.0.0",
         )
     }
 }
@@ -351,7 +350,7 @@ fn document(name: &str) -> DocumentReference {
         format!("https://voltdynamics.example.com/docs/{name}.pdf"),
         "application/pdf",
         None,
-        None,
+        Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".to_owned()),
     )
     .expect("a valid document reference")
 }
@@ -375,7 +374,7 @@ fn battery_passport_serialisation_round_trip() {
     assert_eq!(back.schema_version, passport.schema_version);
 
     if let Some(ProductGroupData::Battery(bd)) = &back.product_group_data {
-        assert_eq!(bd.battery_chemistry, BatteryChemistry::Lfp);
+        assert_eq!(bd.battery_chemistry.as_slice(), [BatteryChemistry::Lfp]);
         assert_eq!(bd.expected_lifetime_cycles, Some(6000));
         assert_eq!(bd.battery_type, BatteryType::Ev);
         assert_eq!(
@@ -541,7 +540,8 @@ fn recycler_credential_unlocks_professional_battery_fields() {
         assert!(pro.filtered_data.get("dueDiligenceUrl").is_some());
         assert!(pro.filtered_data.get("criticalRawMaterials").is_some());
         assert!(pro.filtered_data.get("cathodeMaterial").is_some());
-        assert!(pro.filtered_data.get("sohMethodology").is_some());
+        // The method belongs to the state of health of one battery, which is not a recycler's.
+        assert!(pro.filtered_data.get("sohMethodology").is_none());
     } else {
         panic!("expected Valid result for recycler credential");
     }
@@ -575,7 +575,7 @@ fn battery_annex_xiii_points_hold_through_the_filter() {
     assert!(public_obj.contains_key("productIdentifier"));
     assert!(public_obj.contains_key("dueDiligenceUrl"));
     assert!(public_obj.contains_key("criticalRawMaterials"));
-    assert!(!public_obj.contains_key("disassemblyInstructionsUrl"));
+    assert!(!public_obj.contains_key("dismantlingInformationDocument"));
 
     // Authority sees Restricted and Conformity fields. It does *not* see
     // `Individual` ones — Annex XIII point 4 is for the battery's purchaser, which
@@ -583,7 +583,7 @@ fn battery_annex_xiii_points_hold_through_the_filter() {
     let authority =
         at(ProductGroup::Battery.classes_for(&CredentialRole::MarketSurveillanceAuthority));
     let conf_obj = authority.as_object().unwrap();
-    assert!(conf_obj.contains_key("disassemblyInstructionsUrl"));
+    assert!(conf_obj.contains_key("dismantlingInformationDocument"));
     assert!(conf_obj.contains_key("dueDiligenceUrl"));
 }
 
@@ -681,10 +681,6 @@ fn the_state_and_usage_members_are_served_to_the_purchaser_only() {
 fn each_holder_of_a_credential_sees_their_part_of_a_battery_passport() {
     use CredentialRole as Role;
     let mut passport = make_battery_passport();
-    let Some(ProductGroupData::Battery(battery)) = &mut passport.product_group_data else {
-        panic!("a battery");
-    };
-    battery.test_report_results = Some("Report 42: pass".into());
     passport.lint_result = passport.product_group_data.as_ref().map(run_lint_pack);
     let public = redact_passport(&passport, DisclosureSet::PUBLIC).into_value();
 
@@ -722,7 +718,7 @@ fn each_holder_of_a_credential_sees_their_part_of_a_battery_passport() {
             }
         };
         assert_eq!(sees("cathodeMaterial"), model, "{role:?}: point 2");
-        assert_eq!(sees("testReportResults"), tests, "{role:?}: point 3");
+        assert_eq!(sees("testReportDocument"), tests, "{role:?}: point 3");
         assert_eq!(sees("dynamicPerformance"), item, "{role:?}: point 4");
         assert!(view.get("lintResult").is_none(), "{role:?}");
     }

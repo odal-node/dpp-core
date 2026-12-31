@@ -15,9 +15,10 @@
     "2.9.0",
     "2.10.0",
     "2.11.0",
-    "2.12.0"
+    "2.12.0",
+    "3.0.0"
   ],
-  "currentSchemaVersion": "2.12.0",
+  "currentSchemaVersion": "3.0.0",
   "productCategories": [
     "portable",
     "industrial",
@@ -26,26 +27,23 @@
     "starting-lighting-ignition"
   ],
   "disclosure": {
-    "disassemblyInstructionsUrl": "restricted",
-    "dismantlingInformationDocument": "restricted",
-    "cathodeMaterial": "restricted",
-    "anodeMaterial": "restricted",
-    "electrolyteMaterial": "restricted",
-    "sohMethodology": "restricted",
+    "cathodeMaterial": "composition",
+    "anodeMaterial": "composition",
+    "electrolyteMaterial": "composition",
+    "detailedComposition": "composition",
+    "componentPartNumbers": "parts",
+    "sparePartsContacts": "parts",
+    "sparePartsDocument": "parts",
+    "dismantlingInformationDocument": "dismantling",
+    "safetyMeasuresDocument": "safety",
+    "sohMethodology": "individual",
     "stateOfHealth": "individual",
-    "stateOfHealthPct": "individual",
     "expectedLifetime": "individual",
     "dynamicPerformance": "individual",
     "batteryStatus": "individual",
     "usageHistory": "individual",
-    "componentPartNumbers": "restricted",
-    "sparePartsContacts": "restricted",
-    "sparePartsDocument": "restricted",
-    "safetyMeasures": "restricted",
-    "safetyMeasuresDocument": "restricted",
-    "testReportResults": "conformity",
-    "testReportDocument": "conformity",
-    "detailedComposition": "restricted"
+    "dueDiligenceOperatorScope": "conformity",
+    "testReportDocument": "conformity"
   },
   "plugin": "product-group-battery"
 }

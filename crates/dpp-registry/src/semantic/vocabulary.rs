@@ -87,27 +87,19 @@ pub(super) fn category(category: &BatteryType) -> Result<String, ProjectionError
 
 /// The chemistry's concept in the battery-chemistry code list.
 ///
-/// Solid-state and unrecognised chemistries have no concept there, so they are
-/// refused rather than matched to the nearest one.
+/// A chemistry that is not on the list has no concept there, so it is refused rather than
+/// matched to the nearest one.
 ///
 /// # Errors
 ///
 /// [`ProjectionError::UnmappedChemistry`] for a chemistry with no concept.
 pub(super) fn chemistry(chemistry: &BatteryChemistry) -> Result<String, ProjectionError> {
-    let notation = match chemistry {
-        BatteryChemistry::Lfp => "lithiumIonLFP",
-        BatteryChemistry::Nmc => "lithiumIonNMC",
-        BatteryChemistry::Nca => "lithiumIonNCA",
-        BatteryChemistry::Lco => "lithiumIonLCO",
-        BatteryChemistry::NiMh => "nickelMetalHydride",
-        BatteryChemistry::NiCd => "nickelCadmium",
-        BatteryChemistry::LeadAcid => "leadAcid",
-        other => {
-            return Err(ProjectionError::UnmappedChemistry {
-                code: other.wire_str().to_owned(),
-            });
-        }
-    };
+    if let BatteryChemistry::Other(declared) = chemistry {
+        return Err(ProjectionError::UnmappedChemistry {
+            code: declared.clone(),
+        });
+    }
+    let notation = chemistry.code();
     Ok(format!("{BATTERY_VOCABS}battery-chemistry#{notation}"))
 }
 

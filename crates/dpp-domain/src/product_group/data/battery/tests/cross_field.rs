@@ -1,6 +1,6 @@
 //! Recycled content declared for a metal the chemistry does not hold.
 
-use super::super::{BatteryChemistry, BatteryData};
+use super::super::{BatteryChemistries, BatteryChemistry, BatteryData};
 use crate::product_group::ProductGroupData;
 
 /// A share of one metal, set on a battery.
@@ -29,7 +29,8 @@ fn each_metal_the_chemistry_does_not_hold_is_refused_at_its_own_field() {
     ] {
         for (field, declare) in METALS {
             let mut battery = BatteryData {
-                battery_chemistry: chemistry.clone(),
+                battery_chemistry: BatteryChemistries::new(vec![chemistry.clone()])
+                    .expect("one chemistry"),
                 ..crate::test_support::sample_battery_data()
             };
             declare(&mut battery, 5.0);

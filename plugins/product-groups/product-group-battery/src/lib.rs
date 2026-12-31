@@ -21,7 +21,7 @@ use dpp_plugin_sdk::rules::batteries::degradation::{
 };
 use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
 use dpp_plugin_sdk::rules::batteries::passport_content::{
-    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives, mandatory_fields,
     undetermined_fields,
 };
 use dpp_plugin_sdk::rules::batteries::passport_scope::shown_to_owe_no_passport;
@@ -57,7 +57,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
             min_version: "2.7.0".into(),
-            max_version: "2.12.0".into(),
+            max_version: "3.0.0".into(),
         }
     }
 
@@ -66,7 +66,14 @@ impl DppProductGroupPlugin for BatteryPlugin {
         input: &PluginInput,
         context: &PluginContext,
     ) -> Result<(), PluginError> {
-        Validator::new(input)
+        let mut validator = Validator::new(input);
+        // One text up to v2.12.0, and a list from v3.0.0 on.
+        if input.get("batteryChemistry").is_some_and(Value::is_array) {
+            validator.require_non_empty_array("batteryChemistry");
+        } else {
+            validator.require_str("batteryChemistry");
+        }
+        validator
             .require_product_identifier("productIdentifier")
             // 🚨 The category is not one field among several: it selects which
             // obligations apply at all. Art. 8(2) does not reach LMT batteries,
@@ -76,7 +83,6 @@ impl DppProductGroupPlugin for BatteryPlugin {
             // which let the plugin declare itself satisfied with input its own
             // calculation then reads as `unwrap_or("")`.
             .require_enum("batteryType", &BATTERY_TYPES)
-            .require_str("batteryChemistry")
             .require_positive("nominalVoltageV")
             .require_positive("nominalCapacityAh")
             // Optional from schema v2.8.0, where the guidance defers the carbon
@@ -120,10 +126,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
         // then the four inputs are gone.
         let declared = recycled_content::declared_shares(input);
 
-        let chemistry = input
-            .get("batteryChemistry")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let chemistries: Vec<&str> = match input.get("batteryChemistry") {
+            Some(Value::Array(entries)) => entries.iter().filter_map(Value::as_str).collect(),
+            Some(Value::String(text)) => vec![text],
+            _ => Vec::new(),
+        };
         let battery_type = input
             .get("batteryType")
             .and_then(Value::as_str)
@@ -137,7 +144,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
             input,
             placed_on_market(input, context),
             battery_type,
-            chemistry,
+            &chemistries,
             declared,
         );
         warnings.extend(recycled.warnings);
@@ -300,6 +307,20 @@ fn annex_xiii_content_findings(
                  been adopted, so a value filed today cannot be the one it will ask for."
             ),
         ));
+    }
+
+    for field in NEVER_FALSE {
+        if input.get(*field) == Some(&Value::Bool(false)) {
+            out.push(PluginFinding::new(
+                format!("battery.annex_xiii.{field}_false"),
+                format!("/{field}"),
+                format!(
+                    "'{field}' is false, which says that a requirement of Regulation (EU) \
+                     2023/1542 is not met. No battery is exempt from it, so publishing will be \
+                     refused."
+                ),
+            ));
+        }
     }
 
     let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();

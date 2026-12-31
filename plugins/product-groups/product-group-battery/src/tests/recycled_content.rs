@@ -381,3 +381,22 @@ fn cobalt_declared_on_lfp_emits_chemistry_conflict_advisory() {
         result.warnings
     );
 }
+
+/// From v3.0.0 on the chemistry is a list of codes. The code and the earlier word are assessed
+/// alike, and a pack that mixes two chemistries holds the metals of both.
+#[test]
+fn a_list_of_chemistries_is_assessed_like_the_earlier_words() {
+    let cobalt_conflict = |chemistry: serde_json::Value| {
+        let mut data = crate::test_support::valid_battery();
+        data["batteryChemistry"] = chemistry;
+        data["recycledContentCobaltPct"] = json!(5.0);
+        crate::test_support::assess(&data)
+            .warnings
+            .iter()
+            .any(|w| w.code == "battery.recycled_content.cobalt_not_in_chemistry")
+    };
+    assert!(cobalt_conflict(json!("LFP")));
+    assert!(cobalt_conflict(json!(["lithiumIonLFP"])));
+    assert!(!cobalt_conflict(json!(["lithiumIonLFP", "lithiumIonNMC"])));
+    assert!(!cobalt_conflict(json!(["lithiumIonLFP", "solid-state"])));
+}

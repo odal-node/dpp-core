@@ -1,7 +1,9 @@
 //! The rules between a battery's fields that its JSON schema cannot state.
 
 use super::super::common::cross_field::{link_error, link_or_text_error};
-use super::BatteryData;
+use dpp_rules::batteries::chemistry::listed_chemistry;
+
+use super::{BatteryChemistry, BatteryData};
 use crate::field_error::FieldError;
 
 /// Validate a battery's operating temperature range (`min < max` when both are
@@ -13,18 +15,19 @@ pub fn validate_battery_operating_temp(
     dpp_rules::batteries::chemistry::validate_operating_temp_range(min_c, max_c)
 }
 
-/// Metals declared with recycled content `> 0` that the battery chemistry does
+/// Metals declared with recycled content `> 0` that the battery's chemistries do
 /// not contain (a data-integrity contradiction, e.g. cobalt on LFP). Delegates
-/// to [`dpp_rules`]. `chemistry` is the serde code (`"LFP"`, `"NMC"`, …).
+/// to [`dpp_rules`]. `chemistries` are as written: codes such as `"lithiumIonLFP"`,
+/// or the earlier words such as `"LFP"`.
 pub fn battery_recycled_chemistry_conflicts(
-    chemistry: &str,
+    chemistries: &[&str],
     cobalt_pct: Option<f64>,
     lithium_pct: Option<f64>,
     nickel_pct: Option<f64>,
     lead_pct: Option<f64>,
 ) -> Vec<&'static str> {
     dpp_rules::batteries::recycled_content::recycled_content_chemistry_conflicts(
-        chemistry,
+        chemistries,
         cobalt_pct,
         lithium_pct,
         nickel_pct,
@@ -32,15 +35,47 @@ pub fn battery_recycled_chemistry_conflicts(
     )
 }
 
-pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
-    let mut errors = Vec::new();
-    // The schema asks for one character, and a space is one.
-    if battery.battery_chemistry.wire_str().trim().is_empty() {
-        errors.push(FieldError {
-            field: "/batteryChemistry".to_owned(),
-            message: "the chemistry must be named".to_owned(),
-        });
+/// What is wrong with the chemistries as they are written.
+///
+/// The text of a passport from before v3.0.0 has to name one: the schema asked for one character,
+/// and a space is one. In a list, a chemistry on the Commission's list is stated by its code and
+/// by nothing else, so that everyone who looks for the code finds it.
+///
+/// This is asked of an author and not on a read. A code the Commission adds later could name an
+/// entry of a passport that is already signed, and that passport has to stay readable.
+fn chemistry_errors(battery: &BatteryData) -> Vec<FieldError> {
+    let stated = &battery.battery_chemistry;
+    if let Some(text) = stated.earlier_text() {
+        if text.trim().is_empty() {
+            return vec![FieldError {
+                field: "/batteryChemistry".to_owned(),
+                message: "the chemistry must be named".to_owned(),
+            }];
+        }
+        return Vec::new();
     }
+    stated
+        .as_slice()
+        .iter()
+        .enumerate()
+        .filter_map(|(at, chemistry)| {
+            let BatteryChemistry::Other(text) = chemistry else {
+                return None;
+            };
+            let code = listed_chemistry(text)?.code;
+            Some(FieldError {
+                field: format!("/batteryChemistry/{at}"),
+                message: format!(
+                    "'{text}' is on the Commission's battery-chemistry list, so it is stated by \
+                     its code: write '{code}'"
+                ),
+            })
+        })
+        .collect()
+}
+
+pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
+    let mut errors = chemistry_errors(battery);
     // Operating temperature range must be physically coherent (min < max).
     if let Err(message) =
         validate_battery_operating_temp(battery.operating_temp_min_c, battery.operating_temp_max_c)
@@ -52,9 +87,9 @@ pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
     }
     // Recycled content declared for a metal the chemistry does not contain
     // is a data-integrity contradiction (e.g. cobalt on LFP).
-    let chemistry = battery.battery_chemistry.wire_str();
+    let chemistries = battery.battery_chemistry.as_written();
     for metal in battery_recycled_chemistry_conflicts(
-        chemistry,
+        &chemistries,
         battery.recycled_content_cobalt_pct,
         battery.recycled_content_lithium_pct,
         battery.recycled_content_nickel_pct,
@@ -70,8 +105,9 @@ pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
         errors.push(FieldError {
             field: field.to_owned(),
             message: format!(
-                "{metal} recycled content declared for a {chemistry} battery, \
-                 which contains no {metal}"
+                "{metal} recycled content declared for a {} battery, \
+                 which contains no {metal}",
+                chemistries.join(" and ")
             ),
         });
     }

@@ -31,9 +31,9 @@ fn downcast_is_refused() {
 #[test]
 fn missing_hop_is_a_typed_refusal_not_silent_identity() {
     let lenses = LensRegistry::new();
-    // No battery v2 → v3 lens is registered.
+    // No lens reaches a version this build has no schema for.
     let err = lenses
-        .upcast("battery", &battery_v1(), &v("1.0.0"), &v("3.0.0"))
+        .upcast("battery", &battery_v1(), &v("1.0.0"), &v("99.0.0"))
         .unwrap_err();
     assert!(matches!(err, UpcastError::NoPath { .. }));
 }

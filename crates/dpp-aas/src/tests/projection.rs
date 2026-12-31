@@ -125,6 +125,8 @@ fn the_point_1_conditions_and_safety_data_project() {
     data.manufacturing_place = Some("PL:Wroclaw".into());
 
     let mut passport = minimal_passport(ProductGroup::Battery);
+    // The last version that has the superseded keys beside the ones that replaced them.
+    passport.schema_version = "2.12.0".into();
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
     let (_, submodels) =
         build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
@@ -168,6 +170,8 @@ fn the_texts_keyed_by_language_project_as_multi_language_properties() {
     data.not_in_use_temperature_range_test = Some(text("IEC 62660-1 storage"));
     data.detailed_composition = Some(text("LiFePO4"));
     let mut passport = minimal_passport(ProductGroup::Battery);
+    // The last version that has the superseded keys beside the ones that replaced them.
+    passport.schema_version = "2.12.0".into();
     passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
     let (_, submodels) =
         build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
@@ -258,8 +262,7 @@ fn the_measured_figures_project_and_the_use_history_does_not() {
 }
 
 /// The model-level values project beside their neighbours, the self-discharge rate as a
-/// collection of its figure and its unit. The rate is restricted, so a public reader does
-/// not receive it. The list of assurances is document-shaped, and stays where the mapper
+/// collection of its figure and its unit. The list of assurances is document-shaped, and stays where the mapper
 /// states it to be: not projected, and neither is the carbon footprint declaration.
 #[test]
 fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
@@ -305,11 +308,9 @@ fn the_model_level_values_project_and_the_list_of_assurances_does_not() {
     ] {
         assert!(public.contains(id), "{id} is public and must project");
     }
-    assert!(!public.contains("initialSelfDischargeRate"));
+    assert!(public.contains("initialSelfDischargeRate"));
+    assert!(public.contains("percentPerMonth"));
 
-    let interested = projected(POINTS_2_AND_4);
-    assert!(interested.contains("initialSelfDischargeRate"));
-    assert!(interested.contains("percentPerMonth"));
     for classes in [DisclosureSet::PUBLIC, POINTS_2_AND_4] {
         let json = projected(classes);
         assert!(!json.contains("dueDiligenceAssurances"));

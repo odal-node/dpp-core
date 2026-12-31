@@ -13,7 +13,7 @@ use crate::instrument::{CustomerPersonalData, InstrumentCatalog};
 use crate::passport::Passport;
 use crate::personal_data::{LawfulBasis, PersonalDataStatement};
 
-use super::functions::{default_catalog, default_registry, product_group_data_instance};
+use super::functions::{default_registry, product_group_data_instance, schema_version_for};
 
 /// The schema keyword that marks a property as able to hold personal data.
 pub const PERSONAL_DATA_MARK: &str = "x-personal-data";
@@ -110,10 +110,10 @@ fn collect_marks(
 ///
 /// # Which schema, and which acts
 ///
-/// Marks are read from the schema at the product group's **current** version,
-/// which is the version [`super::validate_product_group_data`] checks the data
-/// against. This is a write-time check, and a write is made at the current
-/// version.
+/// Marks are read from two schemas together: the product group's **current** version, and the
+/// version the passport **declares**, which is the one [`super::validate_passport`] holds the
+/// data to. A field that only an earlier version has still needs its statement in a passport of
+/// that version, and a field that was marked later needs one in every passport that is written.
 ///
 /// The governing acts are the passport's
 /// [`applicable_instruments`](Passport::applicable_instruments). When it records
@@ -145,10 +145,11 @@ pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
         }];
     }
     let key = passport.product_group.catalog_key();
-    let marks = default_catalog()
-        .current_schema_version(key)
-        .and_then(|version| personal_data_marks(key, version))
-        .unwrap_or_default();
+    let marks: BTreeSet<String> = [None, Some(passport.schema_version.as_str())]
+        .into_iter()
+        .filter_map(|declared| personal_data_marks(key, schema_version_for(key, declared)?))
+        .flatten()
+        .collect();
 
     let mut errors = Vec::new();
 

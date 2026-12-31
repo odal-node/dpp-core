@@ -10,9 +10,8 @@ use serde_json::{Value, json};
 use super::typed_values::{battery_with, schema_accepts};
 use crate::product_group::BatteryData;
 
-/// The four keys that hold a range: the shared one and one for each voltage.
-const RANGE_KEYS: [&str; 4] = [
-    "voltageTemperatureRange",
+/// The three keys that hold a range, one for each voltage.
+const RANGE_KEYS: [&str; 3] = [
     "minimalVoltageTemperatureRange",
     "nominalVoltageTemperatureRange",
     "maximumVoltageTemperatureRange",
@@ -26,8 +25,8 @@ fn judged(key: &str, member: &Value) -> (bool, bool) {
     )
 }
 
-/// A range is two bounds in degrees Celsius, both stated, and the four keys take exactly the
-/// same values: the per-voltage ones are the shared one's shape, so a reader holds one type.
+/// A range is two bounds in degrees Celsius, both stated, and the three keys take exactly the
+/// same values, so a reader holds one type.
 #[test]
 fn the_schema_and_the_type_agree_on_what_a_range_holds_at_every_key() {
     for key in RANGE_KEYS {
@@ -83,7 +82,6 @@ fn a_document_without_the_new_keys_reads_and_is_written_without_them() {
     let before = serde_json::to_value(crate::test_support::sample_battery_data()).expect("writes");
     for key in RANGE_KEYS
         .iter()
-        .skip(1)
         .chain(&["separateCollectionSymbolApplied"])
     {
         assert!(before.get(*key).is_none(), "{key}");

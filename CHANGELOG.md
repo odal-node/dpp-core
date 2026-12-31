@@ -15,6 +15,47 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Breaking
 
+- **Battery schema v3.0.0 follows release 2.0.0 of the Commission's battery passport model.** It is the
+  current version for new battery passports.
+
+  | | v2.12.0 | v3.0.0 |
+  |---|---|---|
+  | `batteryChemistry` | one text, `"LFP"` | a list, `["lithiumIonLFP"]`, with the Commission's code for a chemistry on its list and text for any other |
+  | `euDeclarationOfConformityDocument` | one document | `euDeclarationsOfConformity`, a list |
+  | `integrity` of the documents on conformity, dismantling, spare parts, safety and tests | optional | required, `sha256` |
+  | `remainingCapacityPct`, `selfDischargeRatePctPerMonth` in `stateOfHealth` | required | optional, a new battery has none yet |
+  | `sohMethodology` | `restricted` | `individual`, so its purchaser reads it and an authority does not |
+  | `initialSelfDischargeRate` | `restricted` | `public` |
+  | The rest of Annex XIII point 2 | `restricted` | `composition`, `parts`, `dismantling` or `safety`, for the same readers |
+
+  These superseded keys are gone: `batteryPassportNumber`, `disassemblyInstructionsUrl`,
+  `euDeclarationOfConformity`, `expectedLifetimeReferenceTest`, `hazardSymbol`, `internalResistanceMohm`,
+  `markingInformation`, `notInUseTemperatureReferenceTest`, `roundTripEfficiencyPct`, `safetyMeasures`,
+  `stateOfHealthPct`, `testReportResults`, `usableExtinguishingAgent`, `voltageTemperatureRange`,
+  `wasteBatteryInformation` and `usageHistory.negativeEvents`. A first publish also refuses
+  `separateCollectionSymbolApplied: false`, because Article 13(4) exempts no battery from the symbol.
+
+  A passport stored under an earlier version reads as before and is written back letter for letter, so its
+  signatures still fit. A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
+  is a `BatteryChemistries`, and `BatteryChemistry` has `Lmo`, `LithiumMetal` and `SodiumIon`, has no
+  `SolidState`, and has `code()` in place of `wire_str()`. `state_of_health_pct` is an `Option<Option<f64>>`,
+  because the `null` that was always written is signed too. The two values of `StateOfHealth` are options.
+  The functions of `dpp_rules::batteries::recycled_content` that take a chemistry take a list of them.
+  **Migration:** write new battery passports as v3.0.0. A draft of an earlier version is not converted.
+  A battery that owes a passport cannot be published with one, because it has no
+  `euDeclarationsOfConformity`, so it has to be written again. (#854, #996)
+
+- **`validate_passport` holds a passport to the schema version it declares, not to the current one.** A
+  battery passport published under v2.12.0 can so still change its status or its text. One so old that the
+  read converts its data, from a `gtin` to a `productIdentifier` for example, is held to the form it was
+  converted to, within the same major version. An unknown version is held to the current one as before.
+  `check_personal_data` asks for a statement on every field that either of the two versions marks. (#854, #996)
+
+- **`Passport::from_stored` converts an old document only as far as it has to.** It stops at the first
+  version the types can read, where it went on to the newest one. The conversion to battery v3.0.0 drops the
+  superseded keys, and a stored read must not. `LensRegistry::upcasts_str_toward` gives each version in
+  turn. (#854, #996)
+
 - **Who reads what in a battery passport follows Article 77(2) of the Battery Regulation.** Every
   credential that was not an authority's opened points 2 and 4 of Annex XIII together, a distributor's
   and a `Custom` role's included, and customs read points 2 and 3. Now repairers, remanufacturers,

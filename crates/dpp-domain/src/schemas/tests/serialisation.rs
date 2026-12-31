@@ -28,11 +28,11 @@ use super::super::*;
 #[test]
 fn a_fully_populated_battery_serialises_into_the_current_schema() {
     use crate::product_group::{
-        BatteryChemistry, BatteryData, BatteryStatus, BatteryType, CarbonFootprintClass,
-        ChemicalSymbols, CriticalRawMaterial, DueDiligenceOperatorScope, DynamicPerformance,
-        EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance,
-        MaterialComposition, SelfDischargeRate, SelfDischargeUnit, StateOfChargeReading,
-        StateOfHealth, TemperatureRange, UsageHistory,
+        BatteryChemistries, BatteryChemistry, BatteryData, BatteryStatus, BatteryType,
+        CarbonFootprintClass, ChemicalSymbols, CriticalRawMaterial, DueDiligenceOperatorScope,
+        DynamicPerformance, EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol,
+        HazardousSubstance, MaterialComposition, SelfDischargeRate, SelfDischargeUnit,
+        StateOfChargeReading, StateOfHealth, TemperatureRange, UsageHistory,
     };
     use chrono::{NaiveDate, TimeZone as _, Utc};
 
@@ -47,7 +47,8 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         product_identifier: crate::identifier::ProductIdentifier::gs1(
             crate::Gtin::parse("09506000134352").expect("valid GTIN literal"),
         ),
-        battery_chemistry: BatteryChemistry::Lfp,
+        battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+            .expect("one chemistry"),
         nominal_voltage_v: 3.2,
         nominal_capacity_ah: 100.0,
         expected_lifetime_cycles: Some(3_000),
@@ -55,7 +56,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         recycled_content_cobalt_pct: Some(16.0),
         recycled_content_lithium_pct: Some(6.0),
         recycled_content_nickel_pct: Some(6.0),
-        state_of_health_pct: Some(97.0),
+        state_of_health_pct: None,
         rated_capacity_kwh: Some(64.0),
         carbon_footprint_class: Some(CarbonFootprintClass::new("B").expect("valid label")),
         carbon_footprint_class_ruleset_id: Some("eu-battery-cfb".into()),
@@ -82,7 +83,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             weight_grams: Some(8_500.0),
             country_of_origin: Some("MZ".into()),
         }]),
-        disassembly_instructions_url: Some("https://example.invalid/disassembly".into()),
+        disassembly_instructions_url: None,
         soh_methodology: Some("IEC 62660-1:2018".into()),
         operating_temp_min_c: Some(-20.0),
         operating_temp_max_c: Some(60.0),
@@ -92,15 +93,15 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
         battery_type: BatteryType::Ev,
         initial_round_trip_efficiency_pct: Some(96.0),
         round_trip_efficiency_at_half_cycle_life_pct: Some(91.0),
-        round_trip_efficiency_pct: Some(96.0),
-        internal_resistance_mohm: Some(1.4),
+        round_trip_efficiency_pct: None,
+        internal_resistance_mohm: None,
         internal_cell_resistance_mohm: Some(1.4),
         internal_pack_resistance_mohm: Some(38.0),
         placed_on_market_date: Some(day),
         manufacturing_date: Some(moment),
         manufacturing_place: Some("PL:Wrocław".into()),
         battery_model_id: Some("LFP-64-A".into()),
-        battery_passport_number: Some("URN:UUID:6F1C9D2E-0000-4000-8000-000000000000".into()),
+        battery_passport_number: None,
         expected_lifetime: Some(Box::new(ExpectedLifetime {
             put_into_service_date: Some(day),
             energy_throughput_kwh: 128_000.0,
@@ -124,29 +125,29 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             cas_number: Some("7786-81-4".into()),
             concentration_pct: Some(0.4),
         }]),
-        usable_extinguishing_agent: Some("Class D dry powder".into()),
+        usable_extinguishing_agent: None,
         renewable_content_pct: Some(12.5),
         minimal_voltage_v: Some(2.5),
         maximum_voltage_v: Some(4.2),
-        voltage_temperature_range: Some(range),
+        voltage_temperature_range: None,
         original_power_capability_w: Some(150_000.0),
         power_limit_min_w: Some(1_000.0),
         power_limit_max_w: Some(180_000.0),
         power_temperature_range: Some(range),
-        expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
+        expected_lifetime_reference_test: None,
         capacity_threshold_for_exhaustion_pct: Some(80.0),
         not_in_use_temperature_range: Some(range),
-        not_in_use_temperature_reference_test: Some("IEC 62660-1:2018 clause 7".into()),
+        not_in_use_temperature_reference_test: None,
         commercial_warranty_period_months: Some(96),
         cycle_life_test_c_rate: Some(1.0),
-        marking_information: Some("Separate collection symbol applied".into()),
-        hazard_symbol: Some(HazardSymbol::Cadmium),
-        eu_declaration_of_conformity: Some("DoC-2027-0001".into()),
-        waste_battery_information: Some("https://example.invalid/waste".into()),
+        marking_information: None,
+        hazard_symbol: None,
+        eu_declaration_of_conformity: None,
+        waste_battery_information: None,
         component_part_numbers: Some(vec!["MOD-A1".into(), "BMS-C7".into()]),
         spare_parts_contacts: Some("spares@example.invalid".into()),
-        safety_measures: Some("Isolate at the service disconnect before handling.".into()),
-        test_report_results: Some("https://example.invalid/test-report".into()),
+        safety_measures: None,
+        test_report_results: None,
         dynamic_performance: Some(Box::new(DynamicPerformance {
             rated_capacity_ah: Some(98.0),
             capacity_fade_pct: Some(2.0),
@@ -165,7 +166,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             charge_discharge_cycles: Some(412),
             charging_cycles: Some(420),
             discharging_cycles: Some(409),
-            negative_events: Some(vec!["over-temperature 2026-02-11".into()]),
+            negative_events: None,
             negative_events_description: Some(crate::test_support::sample_text(
                 "Over-temperature on 2026-02-11",
             )),
@@ -182,9 +183,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             state_of_charge_histogram: Some(crate::test_support::sample_state_of_charge_histogram()),
         })),
         due_diligence_operator_scope: Some(DueDiligenceOperatorScope::Subject),
-        eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
-            "declaration-of-conformity",
-        )),
+        eu_declaration_of_conformity_document: None,
         dismantling_information_document: Some(crate::test_support::sample_documents(
             "dismantling",
         )),
@@ -230,6 +229,9 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             max_c: 45.0,
         }),
         separate_collection_symbol_applied: Some(true),
+        eu_declarations_of_conformity: Some(crate::test_support::sample_documents(
+            "declaration-of-conformity",
+        )),
     };
 
     let registry = VersionedSchemaRegistry::new();

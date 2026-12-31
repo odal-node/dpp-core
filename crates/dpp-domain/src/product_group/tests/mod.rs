@@ -2,6 +2,7 @@
 
 mod annex_vii;
 mod answers;
+mod battery_before_v3;
 mod common;
 mod conformance;
 mod data;

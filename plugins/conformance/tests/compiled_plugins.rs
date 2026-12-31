@@ -162,7 +162,7 @@ fn the_date_a_host_gives_decides_which_law_a_battery_is_assessed_under() {
         .expect("a document in the newest version the plugin declares");
     let mut battery: serde_json::Value = serde_json::from_str(&data).expect("JSON text");
     battery["batteryType"] = "ev".into();
-    battery["batteryChemistry"] = "NMC".into();
+    battery["batteryChemistry"] = serde_json::json!(["lithiumIonNMC"]);
     battery["recycledContentCobaltPct"] = 1.into();
     battery["placedOnMarketDate"] = serde_json::Value::Null;
     let assessed = |law_in_force_on| assess_on(&plugin, &battery, law_in_force_on);

@@ -94,6 +94,7 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
             let field = what
                 .strip_suffix("_not_applicable")
                 .or_else(|| what.strip_suffix("_missing"))
+                .or_else(|| what.strip_suffix("_false"))
                 .unwrap_or_else(|| panic!("a finding this test does not know: {what}"));
             fields.insert(field.to_owned());
         }
@@ -101,8 +102,9 @@ fn announced(plugin: &Plugin, passport: &Passport, placed: Option<&str>) -> BTre
     fields
 }
 
-/// `battery` as it is, and once more for each field without it, or with nothing in it. Those
-/// a passport cannot hold are left out: they are refused before either side is asked.
+/// `battery` as it is, once more for each field without it, or with nothing in it, and once with
+/// each yes answered with no. Those a passport cannot hold are left out: they are refused before
+/// either side is asked.
 fn variants(battery: &Value) -> Vec<(String, Value)> {
     let mut variants = vec![("as it is".to_owned(), battery.clone())];
     for (name, value) in battery.as_object().expect("an object") {
@@ -113,6 +115,11 @@ fn variants(battery: &Value) -> Vec<(String, Value)> {
             let mut empty = battery.clone();
             empty[name] = nothing.clone();
             variants.push((format!("{name} = {nothing}"), empty));
+        }
+        if value == true {
+            let mut denied = battery.clone();
+            denied[name] = false.into();
+            variants.push((format!("{name} = false"), denied));
         }
         for item in value.as_object().into_iter().flat_map(|items| items.keys()) {
             let mut without = battery.clone();
@@ -240,7 +247,13 @@ fn the_plugin_and_publishing_agree_on_batteries_put_together_by_chance() {
         ] {
             battery[always] = full[always].clone();
         }
-        battery["batteryChemistry"] = pick(&["LFP".into(), "NMC".into(), "lead-acid".into()]);
+        battery["batteryChemistry"] = pick(&[
+            json!(["lithiumIonLFP"]),
+            json!(["lithiumIonNMC", "lithiumIonLFP"]),
+            json!(["leadAcid"]),
+            // As a passport from before v3.0.0 has it.
+            json!("NMC"),
+        ]);
         battery["batteryType"] = pick(&[
             "ev".into(),
             "lmt".into(),

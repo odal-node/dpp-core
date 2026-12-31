@@ -9,7 +9,9 @@
 use chrono::Utc;
 use dpp_crypto::keystore::KeyStore;
 use dpp_domain::identifier::{Gtin, ProductIdentifier};
-use dpp_domain::product_group::{BatteryChemistry, BatteryData, BatteryType, ProductGroupData};
+use dpp_domain::product_group::{
+    BatteryChemistries, BatteryChemistry, BatteryData, BatteryType, ProductGroupData,
+};
 use dpp_domain::{CarbonFootprint, ManufacturerInfo, MaterialEntry, Passport, ProductGroup};
 use dpp_tests::fixtures::base_passport;
 use tempfile::TempDir;
@@ -66,7 +68,8 @@ pub fn battery_passport() -> Passport {
             ProductGroup::Battery,
             ProductGroupData::Battery(Box::new(BatteryData {
                 product_identifier: ProductIdentifier::gs1(Gtin::parse(GTIN).unwrap()),
-                battery_chemistry: BatteryChemistry::Lfp,
+                battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+                    .expect("one chemistry"),
                 nominal_voltage_v: 3.2,
                 nominal_capacity_ah: 100.0,
                 expected_lifetime_cycles: Some(6000),
@@ -74,7 +77,7 @@ pub fn battery_passport() -> Passport {
                 recycled_content_cobalt_pct: Some(12.0),
                 recycled_content_lithium_pct: Some(6.0),
                 recycled_content_nickel_pct: Some(9.0),
-                state_of_health_pct: Some(100.0),
+                state_of_health_pct: None,
                 state_of_health: None,
                 hazardous_substances: None,
                 usable_extinguishing_agent: None,
@@ -105,6 +108,7 @@ pub fn battery_passport() -> Passport {
                 usage_history: None,
                 due_diligence_operator_scope: None,
                 eu_declaration_of_conformity_document: None,
+                eu_declarations_of_conformity: None,
                 dismantling_information_document: None,
                 spare_parts_document: None,
                 safety_measures_document: None,

@@ -1,0 +1,2422 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://w3id.org/odal-node/schema/battery/3.0.0",
+  "title": "Odal Node — Battery Product Group Data (v3.0.0)",
+  "description": "Battery-specific fields per EU Battery Regulation 2023/1542, Annex XIII. v3.0.0 follows release 2.0.0 of the European Commission's battery passport model (17 December 2026) and version 5 of its guidance. batteryChemistry is a list, so a pack that mixes two chemistries can state both, and a chemistry on the Commission's list is stated by the Commission's code. euDeclarationsOfConformity is a list of documents, in place of euDeclarationOfConformityDocument, which held one. Each document of Annex XIII points 1(r), 2(b) to 2(d) and 3 states a SHA-256 digest: the Commission's model asks for one, and SHA-256 is the one algorithm that both it and the Subresource Integrity syntax have. stateOfHealth no longer requires the remaining capacity and the self-discharge rate, because a new battery has none yet. Each letter of Annex XIII point 2 has a class of its own: composition for 2(a), parts for 2(b), dismantling for 2(c) and safety for 2(d). Whoever reads restricted reads all four. sohMethodology is labelled individual, as the state of health it explains is, and initialSelfDischargeRate public, because no point of Annex XIII withholds a value of the model when new. The keys that an earlier version superseded are gone: batteryPassportNumber, disassemblyInstructionsUrl, euDeclarationOfConformity, euDeclarationOfConformityDocument, expectedLifetimeReferenceTest, hazardSymbol, internalResistanceMohm, markingInformation, notInUseTemperatureReferenceTest, roundTripEfficiencyPct, safetyMeasures, stateOfHealthPct, testReportResults, usableExtinguishingAgent, voltageTemperatureRange, wasteBatteryInformation and usageHistory.negativeEvents. A passport written under an earlier version keeps what it was written with, and stays valid against that version. An optional value that is absent states nothing. None is derived from another. The history of the earlier versions is in their own descriptions.",
+  "type": "object",
+  "x-public-envelope-fields": [
+    "batchId",
+    "serialNumber"
+  ],
+  "required": [
+    "productIdentifier",
+    "batteryChemistry",
+    "nominalVoltageV",
+    "nominalCapacityAh",
+    "batteryType"
+  ],
+  "properties": {
+    "anodeMaterial": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/materialComposition"
+      },
+      "description": "Anode active material composition. Optional detail beside detailedComposition.",
+      "x-disclosure": "composition"
+    },
+    "batteryChemistry": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "description": "The chemistry of the battery (Annex VI Part A point 7 of Regulation (EU) 2023/1542, public via Annex XIII point 1(a)): one entry, or several for a pack that mixes cells, each stated once. A chemistry on the European Commission's battery-chemistry list is stated by its code, which in release 2.0.0 is one of leadAcid, nickelCadmium, nickelMetalHydride, lithiumIonNMC, lithiumIonLFP, lithiumIonLMO, lithiumIonLCO, lithiumIonNCA, lithiumMetal and sodiumIon. Any other chemistry is stated as text. The list can grow, so this schema does not enforce it.",
+      "x-disclosure": "public"
+    },
+    "batteryModelId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Information identifying the battery — the second half of Annex VI Part A point 2 (\"the battery category and information identifying the battery in accordance with Article 38(6)\"), public via Annex XIII point 1(a). The category half is batteryType. Article 38(6) asks for a model identification and a batch or serial number, or a product number or another element: this field carries the model identification, and a batch or serial number is carried by the passport's own batchId and serialNumber, which this version declares public in x-public-envelope-fields for the same reason.",
+      "x-disclosure": "public"
+    },
+    "batteryProductNumber": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "The product number of the battery: one of the elements Article 38(6) of Regulation (EU) 2023/1542 allows in place of a model identification with a batch or serial number (Annex VI Part A point 2, public via Annex XIII point 1(a)). Holds no language.",
+      "x-disclosure": "public"
+    },
+    "batteryOtherIdentificationElement": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Another element that allows the battery to be identified, as Article 38(6) of Regulation (EU) 2023/1542 allows (Annex VI Part A point 2, public via Annex XIII point 1(a)). Holds no language.",
+      "x-disclosure": "public"
+    },
+    "batteryStatus": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "original",
+        "repurposed",
+        "re-used",
+        "remanufactured",
+        "waste",
+        null
+      ],
+      "description": "Status of this individual battery (Annex XIII point 4(c)). The annex enumerates the set inline, so it is closed. Accessible only to persons with a legitimate interest.",
+      "x-disclosure": "individual"
+    },
+    "batteryType": {
+      "type": "string",
+      "enum": [
+        "portable",
+        "industrial",
+        "ev",
+        "lmt",
+        "starting-lighting-ignition"
+      ],
+      "description": "Battery category per Art. 1(3) — closed enumeration, mandatory public passport content (Annex VI Part A point 2 via Annex XIII point 1(a)).",
+      "x-disclosure": "public"
+    },
+    "batteryWeightKg": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Battery weight in kilograms.",
+      "x-disclosure": "public"
+    },
+    "capacityThresholdForExhaustionPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Capacity threshold for exhaustion (Annex XIII point 1(k)). EV batteries only.",
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "carbonFootprintClass": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 8,
+      "pattern": "\\S",
+      "description": "Carbon footprint performance class label per Art. 7(2), verbatim from the delegated act that established the scale, and never blank. Not enumerated here: Art. 7(2) defines no labels and requires the Commission to review the number of classes and their thresholds every three years. Meaningless without carbonFootprintClassRulesetId and carbonFootprintClassRulesetVersion.",
+      "x-disclosure": "public"
+    },
+    "carbonFootprintClassRulesetId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128,
+      "description": "Identifier of the ruleset whose class boundaries produced carbonFootprintClass.",
+      "x-disclosure": "public"
+    },
+    "carbonFootprintClassRulesetVersion": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 32,
+      "description": "Version of the ruleset identified by carbonFootprintClassRulesetId.",
+      "x-disclosure": "public"
+    },
+    "carbonFootprintDeclaration": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The carbon footprint declaration of Article 7 of Regulation (EU) 2023/1542 for one battery model made at one plant (Annex XIII point 1(c)): the footprint per kWh of the total energy provided over the expected service life, the footprint per life cycle stage, the number of the EU declaration of conformity, a link to the public version of the supporting study, the review of the study, its background database, the plant, and the carbon footprint performance class with the ruleset that produced it. Every member is optional and none is computed from another. The Commission's guidance has the declaration not filled or displayed as of February 2027, until an implementing act sets its format, so the requirement table marks it not applicable and a published passport that states it is refused; a draft may. Beside co2ePerUnitKg, which is per battery unit, and carbonFootprintClass with its ruleset, which stay readable as the legacy form of performanceClass.",
+      "properties": {
+        "carbonFootprintKgCo2ePerKwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "x-disclosure": "public",
+          "description": "The carbon footprint of the battery in kg CO2e per kWh of the total energy provided over its expected service life (Article 7(1), point (d)). Never a figure per battery."
+        },
+        "lifeCycleStagesKgCo2ePerKwh": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The footprint per life cycle stage (Article 7(1), point (e)), the four stages of Annex II point 4 of Regulation (EU) 2023/1542, each in kg CO2e per kWh. One member for each stage, so a stage cannot be stated twice; the use phase is outside the system boundary and has none.",
+          "properties": {
+            "rawMaterialAcquisitionAndPreProcessing": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Raw material acquisition and pre-processing: mining and other relevant sourcing, pre-processing and transport of active materials, up to the manufacturing of battery cells and components, and of electric or electronic components."
+            },
+            "mainProductProduction": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Main product production: assembly of battery cells and of batteries with the cells and the electric or electronic components."
+            },
+            "distribution": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "Distribution: transport to the point of sale."
+            },
+            "endOfLifeAndRecycling": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "x-disclosure": "public",
+              "description": "End of life and recycling: collection, dismantling and recycling."
+            }
+          },
+          "additionalProperties": false,
+          "x-disclosure": "public"
+        },
+        "euDeclarationOfConformityNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "The identification number of the EU declaration of conformity of the battery (Article 7(1), point (f)). A number, not the declaration, which is euDeclarationsOfConformity. Holds no language."
+        },
+        "publicStudyDocument": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "url",
+            "mediaType"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+              "x-disclosure": "public",
+              "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+            },
+            "mediaType": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+              "x-disclosure": "public",
+              "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S",
+              "x-disclosure": "public",
+              "description": "Title of the document."
+            },
+            "integrity": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
+              "x-disclosure": "public",
+              "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+              "x-disclosure": "public",
+              "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+            }
+          },
+          "additionalProperties": false,
+          "description": "The public version of the study supporting the carbon footprint values (Article 7(1), point (g)), as a reference to the document.",
+          "x-disclosure": "public"
+        },
+        "review": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The review of the study behind the declaration: its kind, its date, who carried it out and its report. Every member is optional.",
+          "properties": {
+            "reviewType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "accreditedThirdPartyReview",
+                "dependentInternalReview",
+                "independentExternalReview",
+                "independentInternalReview",
+                "independentReviewPanel",
+                "notReviewed",
+                null
+              ],
+              "x-disclosure": "public",
+              "description": "The kind of review, from the closed list of the ILCD data format's type of review."
+            },
+            "reviewDate": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "format": "date",
+              "x-disclosure": "public",
+              "description": "The day the review was completed."
+            },
+            "verifierName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S",
+              "x-disclosure": "public",
+              "description": "The name of the body or person that carried out the review, as free text. Holds no language."
+            },
+            "reportDocument": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "url",
+                "mediaType"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+                  "x-disclosure": "public",
+                  "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+                },
+                "mediaType": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+                  "x-disclosure": "public",
+                  "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "x-disclosure": "public",
+                  "description": "Title of the document."
+                },
+                "integrity": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
+                  "x-disclosure": "public",
+                  "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+                },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+                  "x-disclosure": "public",
+                  "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+                }
+              },
+              "additionalProperties": false,
+              "description": "The complete review report, as a reference to the document.",
+              "x-disclosure": "public"
+            }
+          },
+          "additionalProperties": false,
+          "x-disclosure": "public"
+        },
+        "backgroundDatabase": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "The background database the study draws its secondary data from, as free text. Holds no language."
+        },
+        "manufacturingPlantIdentifier": {
+          "type": "object",
+          "description": "The manufacturing plant the declaration is for (Article 7(1), point (c), and Article 7(2): per battery model per manufacturing plant), by the identifier a facility has on the passport's own facility, in an EN 18219 clause 6 scheme: scheme 6, an identifier registered under ISO/IEC 6523 and told apart by its ICD, or scheme 7, a GLN with the Application Identifier that says what it names. Held by value: it is not compared with the passport's facility.",
+          "oneOf": [
+            {
+              "title": "Scheme 6 - identifier registered under ISO/IEC 6523",
+              "type": "object",
+              "required": [
+                "scheme",
+                "icd",
+                "value"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "icd",
+                  "x-disclosure": "public"
+                },
+                "icd": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}$",
+                  "x-disclosure": "public",
+                  "description": "The ISO/IEC 6523 International Code Designator: four digits."
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "x-disclosure": "public",
+                  "description": "The identifier, in the scheme's own syntax."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "Scheme 7 - GS1 Global Location Number",
+              "type": "object",
+              "required": [
+                "scheme",
+                "ai",
+                "gln"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "gs1",
+                  "x-disclosure": "public"
+                },
+                "ai": {
+                  "type": "string",
+                  "enum": [
+                    "414",
+                    "417"
+                  ],
+                  "x-disclosure": "public",
+                  "description": "The GS1 Application Identifier: 414 for a physical location, 417 for a party."
+                },
+                "gln": {
+                  "type": "string",
+                  "pattern": "^[0-9]{13}$",
+                  "x-disclosure": "public",
+                  "description": "The 13-digit Global Location Number. The check digit is not verified here."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "x-disclosure": "public"
+        },
+        "performanceClass": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 8,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001F\\u007F-\\u009F]+$",
+          "x-disclosure": "public",
+          "description": "The carbon footprint performance class of the battery model at the plant (Article 7(2)), verbatim from the delegated act that established the scale: no control character, not blank. Meaningless without performanceClassRulesetId and performanceClassRulesetVersion."
+        },
+        "performanceClassRulesetId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "Identifier of the ruleset whose class boundaries produced performanceClass.",
+          "maxLength": 128
+        },
+        "performanceClassRulesetVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "\\S",
+          "x-disclosure": "public",
+          "description": "Version of the ruleset identified by performanceClassRulesetId.",
+          "maxLength": 32
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "cathodeMaterial": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/materialComposition"
+      },
+      "description": "Cathode active material composition. Optional detail beside detailedComposition.",
+      "x-disclosure": "composition"
+    },
+    "chemicalSymbols": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "enum": [
+          "cadmium",
+          "lead"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Every Article 13(5) chemical symbol the battery is marked with (Annex XIII point 1(q)): Cd above 0,002 % cadmium, Pb above 0,004 % lead. A battery over both thresholds carries both. Each symbol is stated once. Closed: the article names exactly two.",
+      "x-disclosure": "public"
+    },
+    "co2ePerUnitKg": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Carbon footprint in kg CO2e per battery unit. Optional from v2.8.0. It is not the carbon footprint declaration of Annex XIII point 1(c), which Article 7(1)(d) of Regulation (EU) 2023/1542 expresses per kWh of the total energy the battery provides over its expected service life, and which the Commission's battery passport guidance (v2.0, 15 August 2026) marks not to be filled or displayed as of February 2027 until an implementing act specifies its format.",
+      "x-disclosure": "public"
+    },
+    "commercialWarrantyPeriodMonths": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Commercial warranty period for calendar life, in months (Annex XIII point 1(m)). A duration, not a date range.",
+      "x-disclosure": "public",
+      "maximum": 4294967295
+    },
+    "componentPartNumbers": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Part numbers for components (Annex XIII point 2(b)). Optional detail: the point is carried by sparePartsDocument.",
+      "x-disclosure": "parts"
+    },
+    "criticalRawMaterials": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/criticalRawMaterial"
+      },
+      "description": "Critical raw materials present in the battery. Public: Annex XIII point 1(b) lists \"critical raw materials present in the battery\" alongside chemistry and hazardous substances as part of the publicly accessible material composition, and Annex VI Part A point 10 reaches the same result via point 1(a). The EU CRM Act 2024/1252 lists the critical raw materials (Annex II). Its Art. 28 puts permanent-magnet information into the product passport only for a closed list of products that does not include batteries, so this field's disclosure rests on the Batteries Regulation alone.",
+      "x-disclosure": "public"
+    },
+    "cycleLifeTestCRate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "C-rate of the relevant cycle-life test (Annex XIII point 1(p)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "cycleLifeDischargeCRate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "The discharge C-rate of the relevant cycle-life test (Annex XIII point 1(p)). Beside cycleLifeTestCRate, which is the charge rate. Optional for every category.",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "detailedComposition": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "x-disclosure": "composition",
+      "x-multilingual": true,
+      "description": "The detailed composition of the battery as free text (Annex XIII point 2(a)). The Commission's guidance gives it as free text, and this is the key that carries the point. cathodeMaterial, anodeMaterial and electrolyteMaterial state the active materials by weight beside it, as optional detail. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+    },
+    "dismantlingInformationDocument": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The dismantling information (Annex XIII point 2(c)), one reference to each document. Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType",
+          "integrity"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "dismantling",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "dismantling",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "dismantling",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+            "x-disclosure": "dismantling",
+            "description": "SHA-256 digest the document at the link is expected to have, in the Subresource Integrity syntax: sha256, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "dismantling",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "dismantling"
+    },
+    "dueDiligenceOperatorScope": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "subject",
+        "belowTurnoverThreshold",
+        null
+      ],
+      "description": "The operator's declaration against Article 47, first paragraph, of Regulation (EU) 2023/1542: 'subject' if the economic operator placing the battery is subject to the due diligence chapter, 'belowTurnoverThreshold' if that paragraph takes it out (net turnover under the threshold in the financial year preceding the last, and not part of a group above it on a consolidated basis). Needed only for a battery placed on the market from 18 August 2028 that is not second-life, because only there does dueDiligenceUrl turn on it; such a battery is not published without it. Absent is not an exemption. Conformity tier: the operator's statement of its own position, for authorities to verify.",
+      "x-disclosure": "conformity"
+    },
+    "dueDiligenceUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "description": "URL to the battery due diligence policy report. Public: Annex XIII point 1(d) is \"information on responsible sourcing as indicated in the report on battery due diligence policy referred to in Article 52(3)\", which sits in the publicly accessible tier. Data point 19 of version 4 of the Commission's guidance (19 November 2026) has the passport carry it from 18 August 2028, so it is owed for a battery placed on the market from that date, unless Article 47 takes it out: an operator declaring dueDiligenceOperatorScope 'belowTurnoverThreshold', or a battery whose batteryStatus is repurposed, re-used or remanufactured. Not to be filled for a battery placed earlier, although the due diligence obligations of Article 48(1) apply from 18 August 2027.",
+      "x-disclosure": "public"
+    },
+    "dueDiligenceAssurances": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The third-party assurances of the recognised due diligence schemes the operator takes part in (Article 53 of Regulation (EU) 2023/1542; CIRPASS-2 long-list attribute 37), one reference to each assurance document. Voluntary, and beside dueDiligenceUrl, the address of the report of Article 52(3). Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "public",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "public",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "public",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$",
+            "x-disclosure": "public",
+            "description": "Digest the document at the link is expected to have, in the Subresource Integrity syntax: one hash, sha256, sha384 or sha512, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "public",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "public"
+    },
+    "dynamicPerformance": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Measured performance and durability of this individual battery (Annex XIII point 4(a)). Distinct from the declared model-level figures in points 1-3: the Commission's data-point guidance records ratedCapacityAh here as 'same as data point number 11 (capacity), but now dynamic'. Accessible only to persons with a legitimate interest.",
+      "properties": {
+        "ratedCapacityAh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Measured rated capacity, in Ah.",
+          "minimum": 0
+        },
+        "capacityFadePct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Capacity fade, as a percentage of original.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "powerW": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Power, in watts.",
+          "minimum": 0
+        },
+        "powerFadePct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Power fade, as a percentage of original.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "internalResistanceMohm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Internal resistance, in milliohms.",
+          "minimum": 0
+        },
+        "internalResistanceIncreasePct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Internal resistance increase, as a percentage of original.",
+          "minimum": 0
+        },
+        "roundTripEfficiencyPct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Energy round trip efficiency. 'Where applicable' for every category.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "roundTripEfficiencyFadePct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Energy round trip efficiency fade. 'Where applicable'.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "expectedLifetimeCycles": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "Measured expected lifetime in cycles, except for non-cycle applications.",
+          "maximum": 4294967295
+        },
+        "expectedLifetimeYears": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Measured expected lifetime in calendar years — a separate data point from the cycle figure, not a unit conversion.",
+          "minimum": 0
+        },
+        "remainingUsableEnergyKwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "The usable energy the battery holds now, in kilowatt-hours, as measured (CIRPASS-2 long-list attribute 63). Voluntary: Annex VII Part A names no such figure and no existing key carries it. Never computed from a percentage."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "individual"
+    },
+    "electrolyteMaterial": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/materialComposition"
+      },
+      "description": "Electrolyte composition. Optional detail beside detailedComposition.",
+      "x-disclosure": "composition"
+    },
+    "euDeclarationsOfConformity": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The EU declarations of conformity under Article 18 of Regulation (EU) 2023/1542 (Annex XIII point 1(r)), one reference to each document, for example one for each language it is drawn up in. Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType",
+          "integrity"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "public",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "public",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "public",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+            "x-disclosure": "public",
+            "description": "SHA-256 digest the document at the link is expected to have, in the Subresource Integrity syntax: sha256, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "public",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "public"
+    },
+    "expectedLifetime": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Measured expected-lifetime parameters per Annex VII Part B. Stationary storage and LMT only. Accessible only to persons with a legitimate interest (Annex XIII point 4(d)).",
+      "required": [
+        "energyThroughputKwh",
+        "capacityThroughputAh",
+        "harmfulEvents",
+        "fullEquivalentCycles"
+      ],
+      "properties": {
+        "putIntoServiceDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date",
+          "description": "Annex VII Part B item 1, second half — 'where appropriate'. The date of manufacture is manufacturingDate."
+        },
+        "energyThroughputKwh": {
+          "type": "number",
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "Annex VII Part B item 2."
+        },
+        "capacityThroughputAh": {
+          "type": "number",
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "Annex VII Part B item 3."
+        },
+        "harmfulEvents": {
+          "type": "object",
+          "x-disclosure": "individual",
+          "description": "Annex VII Part B item 4. The annex lists these 'such as', so the set is illustrative and every member is optional.",
+          "properties": {
+            "deepDischargeEvents": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "hoursInExtremeTemperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0
+            },
+            "hoursChargingInExtremeTemperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0
+            },
+            "hoursAboveTemperatureRange": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Cumulative hours spent above the upper bound of the battery's temperature range (CIRPASS-2 long-list attribute 94). Voluntary: hoursInExtremeTemperature carries the time in extreme temperatures that Annex VII Part B item 4 of Regulation (EU) 2023/1542 names, and is not read as the sum of this and hoursBelowTemperatureRange."
+            },
+            "hoursBelowTemperatureRange": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Cumulative hours spent below the lower bound of that range (attribute 95). Voluntary, as hoursAboveTemperatureRange is."
+            },
+            "hoursChargingAboveTemperatureRange": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Cumulative hours spent charging above the upper bound of that range (attribute 96). Voluntary: hoursChargingInExtremeTemperature carries the time charging in extreme temperatures that Annex VII Part B item 4 names."
+            },
+            "hoursChargingBelowTemperatureRange": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Cumulative hours spent charging below the lower bound of that range (attribute 97). Voluntary, as hoursChargingAboveTemperatureRange is."
+            },
+            "overchargeEvents": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "Number of overcharge events: the occasions the voltage rose above the upper operating limit the passport states (attribute 99). Voluntary: Annex VII Part B item 4 lists harmful events such as, so naming this one is conforming, and no existing key carries it."
+            }
+          },
+          "additionalProperties": false
+        },
+        "fullEquivalentCycles": {
+          "type": "number",
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "Annex VII Part B item 5."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "individual"
+    },
+    "expectedLifetimeCycles": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "Declared expected lifetime in cycles for the model (Annex XIII point 1(j)). Not required: the duty reaches industrial batteries only where lifetime can be expressed in cycles.",
+      "x-disclosure": "public",
+      "maximum": 4294967295
+    },
+    "cycleLifeReferenceTest": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "x-disclosure": "public",
+      "x-multilingual": true,
+      "description": "Reference test the declared cycle lifetime was measured under (Annex XIII point 1(j)). Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+    },
+    "productIdentifier": {
+      "type": "object",
+      "description": "The unique product identifier, in whichever EN 18219:2026 clause 5 ID scheme issued it. Clause 5.1 requires compliance with one of the schemes; they are alternatives, not a hierarchy. Scheme 1 (GS1 branch) additionally needs a GS1 Company Identification Number; schemes 2 and 3 are self-issuing and need only the registered web domain every scheme requires. EN 18219 is one of the six harmonised DPP standards carrying the presumption of conformity of Regulation (EU) 2024/1781 Art. 41(2).",
+      "required": [
+        "scheme"
+      ],
+      "oneOf": [
+        {
+          "title": "Scheme 1 - GS1 Digital Link, keyed on a GTIN",
+          "type": "object",
+          "required": [
+            "scheme",
+            "gtin"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "gs1",
+              "x-disclosure": "public"
+            },
+            "gtin": {
+              "type": "string",
+              "pattern": "^[0-9]{14}$",
+              "description": "14-digit Global Trade Item Number.",
+              "x-disclosure": "public"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "Scheme 2 - Identification Link, EN IEC 61406-1/-2",
+          "type": "object",
+          "required": [
+            "scheme",
+            "url"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "identificationLink",
+              "x-disclosure": "public"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https?://.+",
+              "description": "The identification link URL. Checked only to be an absolute http(s) URL: EN IEC 61406 format rules are not applied here, so passing this check is not a conformance claim.",
+              "x-disclosure": "public"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "Scheme 3 - Decentralized Identifier, W3C DID v1.0:2022",
+          "type": "object",
+          "required": [
+            "scheme",
+            "did"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "did",
+              "x-disclosure": "public"
+            },
+            "did": {
+              "type": "string",
+              "pattern": "^did:(web|ethr|ebsi):.+",
+              "description": "A DID using one of the three methods clause 5 names. A method no reader can resolve identifies nothing, so the set is closed.",
+              "x-disclosure": "public"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "x-disclosure": "public"
+    },
+    "hazardousSubstances": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Hazardous substances other than mercury, cadmium or lead (Annex VI Part A point 8).",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-disclosure": "public"
+          },
+          "casNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-disclosure": "public"
+          },
+          "concentrationPct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "x-disclosure": "public",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "x-disclosure": "public"
+    },
+    "initialRoundTripEfficiencyPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Round trip energy efficiency when new (Annex XIII point 1(n), first figure).",
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "initialSelfDischargeRate": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The self-discharge rate of the battery model when new, with the unit it is stated in. Voluntary: no point of Annex XIII asks for it. Not the current rate or the series of stateOfHealth, which belong to one battery.",
+      "required": [
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "x-disclosure": "public",
+          "description": "The rate, never negative, in unit."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "percentPerMonth",
+            "percentPerYear"
+          ],
+          "x-disclosure": "public",
+          "description": "The unit value is stated in. The two units are never converted into each other when stored."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "internalCellResistanceMohm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Internal cell resistance in milliohms (Annex XIII point 1(o)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "internalPackResistanceMohm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Internal pack resistance in milliohms (Annex XIII point 1(o)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "manufacturingDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Date of manufacture — Annex VI Part A point 4, public via Annex XIII point 1(a). The regulation requires month and year only; this field carries a full timestamp because the Rust type does, so any precision beyond month/year is not required and should not be relied on.",
+      "x-disclosure": "public"
+    },
+    "manufacturingPlace": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Place of manufacture — Annex VI Part A point 3, \"the geographical location of a battery manufacturing plant\", public via Annex XIII point 1(a).",
+      "x-disclosure": "public"
+    },
+    "separateCollectionSymbolApplied": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the marking requirement of Article 13(4) of Regulation (EU) 2023/1542, the symbol for separate collection, is met (Annex XIII point 1(q)): on the battery or, where the article allows it, on its packaging and the documents that come with it. No battery is exempt from the symbol, so false says that the requirement is not met. Absent states nothing.",
+      "x-disclosure": "public"
+    },
+    "maximumVoltageV": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Maximum voltage in volts (Annex XIII point 1(h)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "minimalVoltageV": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Minimal voltage in volts (Annex XIII point 1(h)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "nominalCapacityAh": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Nominal capacity in ampere-hours.",
+      "x-disclosure": "public"
+    },
+    "nominalVoltageV": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Nominal voltage in volts.",
+      "x-disclosure": "public"
+    },
+    "notInUseTemperatureRange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Temperature range the battery withstands when not in use (Annex XIII point 1(l)). Not the operating range.",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "properties": {
+        "minC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Lower bound in degrees Celsius."
+        },
+        "maxC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Upper bound in degrees Celsius."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "notInUseTemperatureRangeTest": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "x-disclosure": "public",
+      "x-multilingual": true,
+      "description": "Reference test for the not-in-use temperature range (Annex XIII point 1(l)). Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+    },
+    "operatingTempMaxC": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Maximum operating temperature in degrees Celsius.",
+      "x-disclosure": "public"
+    },
+    "operatingTempMinC": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Minimum operating temperature in degrees Celsius.",
+      "x-disclosure": "public"
+    },
+    "originalPowerCapabilityW": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Original power capability in watts (Annex XIII point 1(i)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "placedOnMarketDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date",
+      "description": "Date the battery was placed on the EU market or put into service (ISO 8601, YYYY-MM-DD). Staged obligations attach by this date, not by the date of assessment: Art. 8(2) recycled-content minimums bind batteries placed on the market from 2031-08-18 and Art. 8(3) from 2036-08-18. Without it no phase determination is possible. The Art. 8(4) and Art. 10(4) carve-outs are not a grandfather clause: they reach only batteries prepared for re-use, prepared for repurposing, repurposed or remanufactured, which batteryStatus records. A battery merely placed early is not exempted by them, only not yet caught by a paragraph binding from a later date. Article 48(1) binds from 2027-08-18 by the same date, which decides whether dueDiligenceUrl is owed, so an electric-vehicle, LMT or industrial battery passport that is not second-life is not published without it.",
+      "x-disclosure": "public"
+    },
+    "powerLimitMaxW": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Upper power limit in watts (Annex XIII point 1(i)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "powerLimitMinW": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Lower power limit in watts (Annex XIII point 1(i)).",
+      "minimum": 0,
+      "x-disclosure": "public"
+    },
+    "powerTemperatureRange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Temperature range point 1(i) attaches to the power limits 'when relevant'.",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "properties": {
+        "minC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Lower bound in degrees Celsius."
+        },
+        "maxC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Upper bound in degrees Celsius."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "powerToEnergyRatioWPerWh": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "The ratio between the nominal battery power and the battery energy, in watts per watt-hour, as declared (Annex IV Part B point 2; CIRPASS-2 long-list attribute 73). Voluntary: no point of Annex XIII names it. Never computed from originalPowerCapabilityW and ratedEnergyWh.",
+      "x-disclosure": "public"
+    },
+    "ratedCapacityKwh": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Rated energy in kilowatt-hours.",
+      "x-disclosure": "public"
+    },
+    "certifiedUsableEnergyKwh": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "The certified usable energy of the battery model, in kilowatt-hours, as declared (CIRPASS-2 long-list attribute 62). Voluntary: no point of Annex XIII names it. A model-level figure, beside ratedCapacityKwh and ratedEnergyWh; the energy one battery holds now is dynamicPerformance.remainingUsableEnergyKwh. Never computed from another value.",
+      "x-disclosure": "public"
+    },
+    "ratedEnergyWh": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Rated energy in watt-hours (Wh).",
+      "x-disclosure": "public"
+    },
+    "recycledContentCobaltPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "recycledContentLeadPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Recycled lead content percentage (lead-acid batteries). Note: Art. 8(2)/(3) measure lead as the share present in the battery, whereas cobalt, lithium and nickel are measured in active materials.",
+      "x-disclosure": "public"
+    },
+    "recycledContentLithiumPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "recycledContentNickelPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "recycledContentReportingYear": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 2000,
+      "maximum": 2100,
+      "description": "Calendar year the recycled-content shares pertain to, per Art. 8(1) ('for each battery model per year and per manufacturing plant'). Pair with manufacturingPlace.",
+      "x-disclosure": "public"
+    },
+    "renewableContentPct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Share of renewable content (Annex XIII point 1(f)). Distinct from recycled content.",
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "roundTripEfficiencyAtHalfCycleLifePct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Round trip energy efficiency at 50 % of cycle-life (Annex XIII point 1(n), second figure). The 50 % is of cycle-life, not of state of charge.",
+      "minimum": 0,
+      "maximum": 100,
+      "x-disclosure": "public"
+    },
+    "safetyMeasuresDocument": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The documents setting out the safety measures (Annex XIII point 2(d)), one reference to each. Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType",
+          "integrity"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "safety",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "safety",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "safety",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+            "x-disclosure": "safety",
+            "description": "SHA-256 digest the document at the link is expected to have, in the Subresource Integrity syntax: sha256, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "safety",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "safety"
+    },
+    "sohMethodology": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "How the state of health was determined: the identifier of the method.",
+      "x-disclosure": "individual"
+    },
+    "sparePartsContacts": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Contact details of sources for replacement spares (Annex XIII point 2(b)). Optional detail: the point is carried by sparePartsDocument.",
+      "x-disclosure": "parts"
+    },
+    "sparePartsDocument": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The documents giving the part numbers for components and the contact details of sources for replacement spares (Annex XIII point 2(b)), one reference to each. The Commission's guidance has the two as one data point, and this is the key that carries it. Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType",
+          "integrity"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "parts",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "parts",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "parts",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+            "x-disclosure": "parts",
+            "description": "SHA-256 digest the document at the link is expected to have, in the Subresource Integrity syntax: sha256, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "parts",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "parts"
+    },
+    "stateOfHealth": {
+      "description": "State-of-health parameters per Annex VII Part A, in the parameter set the battery's category requires. Required in the battery management system since 18 Aug 2024 (Art. 14(1)). Accessible only to persons with a legitimate interest (Annex XIII point 4(b)).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "parameterSet",
+            "socePct"
+          ],
+          "properties": {
+            "parameterSet": {
+              "x-disclosure": "individual",
+              "const": "electricVehicle"
+            },
+            "socePct": {
+              "type": "number",
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "State of certified energy (SOCE) — the only Annex VII Part A parameter for EV batteries."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "parameterSet"
+          ],
+          "properties": {
+            "parameterSet": {
+              "x-disclosure": "individual",
+              "const": "stationaryOrLmt"
+            },
+            "remainingCapacityPct": {
+              "type": "number",
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Annex VII Part A item 1. A new battery has none yet."
+            },
+            "remainingCapacityAh": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "The remaining capacity as measured, in ampere-hours (CIRPASS-2 long-list attribute 60), beside remainingCapacityPct, which carries Annex VII Part A item 1. Stored, never computed from the percentage."
+            },
+            "remainingPowerCapabilityPct": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Annex VII Part A item 2 — 'where possible'."
+            },
+            "remainingPowerCapabilityW": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "The remaining power capability as measured, in watts (CIRPASS-2 long-list attribute 70), beside remainingPowerCapabilityPct, which carries Annex VII Part A item 2. Stored, never computed from the percentage."
+            },
+            "remainingRoundTripEfficiencyPct": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Annex VII Part A item 3 — 'where possible'."
+            },
+            "selfDischargeRatePctPerMonth": {
+              "type": "number",
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Annex VII Part A item 4, the current rate. A new battery has none yet."
+            },
+            "selfDischargeRateSeries": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "description": "The evolution of self-discharging rates (Annex VII Part A item 4, CIRPASS-2 long-list attribute 80) as a series: each rate with the moment it was measured and the unit it was measured in. It stands beside selfDischargeRatePctPerMonth, which stays the current rate and carries the item. No entry is derived from another.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "recordedAt",
+                  "value",
+                  "unit"
+                ],
+                "properties": {
+                  "recordedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "x-disclosure": "individual",
+                    "description": "ISO 8601 timestamp of the measurement."
+                  },
+                  "value": {
+                    "type": "number",
+                    "minimum": 0,
+                    "x-disclosure": "individual",
+                    "description": "The rate, in the unit stated beside it."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "percentPerMonth",
+                      "percentPerYear"
+                    ],
+                    "x-disclosure": "individual",
+                    "description": "The unit the rate was measured in: percent of the charge lost per month, or per year."
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "ohmicResistanceMohm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-disclosure": "individual",
+              "minimum": 0,
+              "description": "Annex VII Part A item 5 — 'where possible'."
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "x-disclosure": "individual"
+    },
+    "testReportDocument": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The test reports proving compliance with Regulation (EU) 2023/1542 and the acts adopted under it (Annex XIII point 3), one reference to each document. Only authorities see them. Each reference is stated once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "mediaType",
+          "integrity"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(?=[!-~]+$)[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#]*@)?(?:\\[[^/?#@]*\\]|[^/?#@:\\[]+)(?::[^/?#@]*)?(?:[/?#]|$)",
+            "x-disclosure": "conformity",
+            "description": "Absolute http or https link to the document, with a host, in printable ASCII."
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "x-disclosure": "conformity",
+            "description": "Media type of the document as declared, a bare type/subtype such as application/pdf. Stored, never fetched or guessed from the link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "x-disclosure": "conformity",
+            "description": "Title of the document."
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+            "x-disclosure": "conformity",
+            "description": "SHA-256 digest the document at the link is expected to have, in the Subresource Integrity syntax: sha256, a hyphen, and the standard padded base64 of the digest. Stored as declared, never computed and never checked against the document."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$",
+            "x-disclosure": "conformity",
+            "description": "Language the document is written in: a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen, such as en-IE. Letter case is not significant, and the value is stored in canonical case, the language in lower case and the country in upper case. Stored as declared and never detected from the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-disclosure": "conformity"
+    },
+    "extinguishingAgent": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "x-disclosure": "public",
+      "x-multilingual": true,
+      "description": "Extinguishing agent usable on this battery (Annex VI Part A point 9). Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+    },
+    "usageHistory": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Recorded use history of this individual battery (Annex XIII point 4(d)). Every item is 'if applicable' for all three battery categories. Accessible only to persons with a legitimate interest.",
+      "properties": {
+        "chargeDischargeCycles": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "description": "Number of full charging and discharging cycles.",
+          "maximum": 4294967295
+        },
+        "chargingCycles": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Number of charging cycles, counted on their own. Voluntary: chargeDischargeCycles carries the point of Annex XIII point 4(d) of Regulation (EU) 2023/1542 to state the number of cycles, and this is not read as part of it."
+        },
+        "dischargingCycles": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Number of discharging cycles, counted on their own. Voluntary, as chargingCycles is."
+        },
+        "negativeEventsDescription": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "individual",
+          "x-multilingual": true,
+          "x-personal-data": true,
+          "description": "Negative events, such as accidents (Annex XIII point 4(d)), as one text keyed by language and not a list: adding an event is an amendment of the text. Describe the event and what it did to the battery, not the people involved: a value is accepted only with the passport's personalData statement for this field, and personal data about an event is held outside the passport, where it can be erased. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "operatingConditions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Periodically recorded operating environmental conditions.",
+          "items": {
+            "type": "object",
+            "required": [
+              "recordedAt"
+            ],
+            "properties": {
+              "recordedAt": {
+                "type": "string",
+                "format": "date-time",
+                "x-disclosure": "individual",
+                "description": "ISO 8601 timestamp of the observation."
+              },
+              "temperatureC": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "x-disclosure": "individual",
+                "description": "Temperature in degrees Celsius."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-disclosure": "individual",
+                "x-personal-data": true,
+                "description": "Any further condition the annex leaves unenumerated. Record the condition, not where the battery's user was or what they did: a value is accepted only with the passport's personalData statement for this field."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "stateOfCharge": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "x-disclosure": "individual",
+          "description": "Periodically recorded state of charge.",
+          "items": {
+            "type": "object",
+            "required": [
+              "recordedAt",
+              "stateOfChargePct"
+            ],
+            "properties": {
+              "recordedAt": {
+                "type": "string",
+                "format": "date-time",
+                "x-disclosure": "individual",
+                "description": "ISO 8601 timestamp of the observation."
+              },
+              "stateOfChargePct": {
+                "type": "number",
+                "x-disclosure": "individual",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "State of charge as a percentage of usable capacity."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "temperatureHistogram": {
+          "$ref": "#/definitions/temperatureHistogram",
+          "x-disclosure": "individual",
+          "description": "The operating temperature of the battery as a histogram, in the bins its recorder chose, stood beside operatingConditions. Voluntary: operatingConditions carries the point of Annex XIII point 4(d) of Regulation (EU) 2023/1542 to state the operating environmental conditions, and this is neither read from nor turned into those readings."
+        },
+        "stateOfChargeHistogram": {
+          "$ref": "#/definitions/stateOfChargeHistogram",
+          "x-disclosure": "individual",
+          "description": "The state of charge of the battery as a histogram, in the bins its recorder chose, stood beside stateOfCharge. Voluntary: stateOfCharge carries the point of Annex XIII point 4(d) of Regulation (EU) 2023/1542, and this is neither read from nor turned into those readings."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "individual"
+    },
+    "minimalVoltageTemperatureRange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The temperature range minimalVoltageV is stated at (Annex XIII point 1(h), 'when relevant').",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "properties": {
+        "minC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Lower bound in degrees Celsius."
+        },
+        "maxC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Upper bound in degrees Celsius."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "nominalVoltageTemperatureRange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The temperature range nominalVoltageV is stated at (Annex XIII point 1(h), 'when relevant').",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "properties": {
+        "minC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Lower bound in degrees Celsius."
+        },
+        "maxC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Upper bound in degrees Celsius."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "maximumVoltageTemperatureRange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The temperature range maximumVoltageV is stated at (Annex XIII point 1(h), 'when relevant').",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "properties": {
+        "minC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Lower bound in degrees Celsius."
+        },
+        "maxC": {
+          "type": "number",
+          "x-disclosure": "public",
+          "description": "Upper bound in degrees Celsius."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    },
+    "wasteBatteryManagement": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The waste-battery prevention and management information of Article 74(1), points (a) to (f), of Regulation (EU) 2023/1542 (Annex XIII point 1(s)), one text per item, keyed by language. Every category owes all ten, which the Annex XIII requirement table enforces at publication; each member is optional here so that a draft can be written one item at a time.",
+      "properties": {
+        "endUserRoleInWastePrevention": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The role of end-users in contributing to waste prevention. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "endUserRoleInSeparateCollection": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The role of end-users in contributing to the separate collection of waste batteries. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "separateCollectionPoints": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The separate collection points available to end-users. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "takeBackCollectionPoints": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The take-back and collection points available to end-users. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "preparationForReuseFacilities": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The facilities for preparation for re-use. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "preparationForRepurposingFacilities": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The facilities for preparation for repurposing. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "wasteBatteryTreatmentFacilities": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The facilities that treat waste batteries. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "wasteBatterySafetyInstructions": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The safety instructions for handling waste batteries. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "batteryLabelSymbolMeaning": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The meaning of the labels and symbols on the battery. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        },
+        "batterySubstancesImpact": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2}-[A-Za-z]{2}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "x-disclosure": "public",
+          "x-multilingual": true,
+          "description": "The impact of the substances in the battery on the environment, on human health and on safety. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "public"
+    }
+  },
+  "definitions": {
+    "materialComposition": {
+      "type": "object",
+      "required": [
+        "name",
+        "weightPct"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-disclosure": "composition",
+          "minLength": 1,
+          "description": "Chemical name or formula."
+        },
+        "weightPct": {
+          "type": "number",
+          "x-disclosure": "composition",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Weight percentage in the component."
+        },
+        "casNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-disclosure": "composition",
+          "description": "CAS Registry Number."
+        }
+      },
+      "additionalProperties": false
+    },
+    "criticalRawMaterial": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-disclosure": "public",
+          "minLength": 1,
+          "description": "Material name, e.g. cobalt, lithium."
+        },
+        "casNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-disclosure": "public",
+          "description": "CAS or EC number."
+        },
+        "weightGrams": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-disclosure": "restricted",
+          "minimum": 0,
+          "description": "Weight in grams present in the battery. Restricted: this is the quantity record of Article 49(2), point (d), of Regulation (EU) 2023/1542, supply-chain due diligence documentation rather than passport content."
+        },
+        "countryOfOrigin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-disclosure": "restricted",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 country of primary extraction. Restricted: this is the origin record of Article 49(2), point (c), of Regulation (EU) 2023/1542, supply-chain due diligence documentation rather than passport content."
+        }
+      },
+      "additionalProperties": false
+    },
+    "histogramBin": {
+      "type": "object",
+      "required": [
+        "lowerBound",
+        "upperBound",
+        "value"
+      ],
+      "properties": {
+        "lowerBound": {
+          "type": "number",
+          "x-disclosure": "individual",
+          "description": "The lower bound of the bin's range, in the range unit."
+        },
+        "upperBound": {
+          "type": "number",
+          "x-disclosure": "individual",
+          "description": "The upper bound of the bin's range, in the range unit."
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "x-disclosure": "individual",
+          "description": "What was accumulated in the bin's range, in the value unit."
+        }
+      },
+      "additionalProperties": false
+    },
+    "temperatureHistogram": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "rangeUnit",
+        "valueUnit",
+        "bins"
+      ],
+      "properties": {
+        "rangeUnit": {
+          "type": "string",
+          "const": "celsius",
+          "x-disclosure": "individual",
+          "description": "The unit the bounds of the bins are stated in. Always celsius: the key says the histogram is of the temperature, and a temperature in any other unit is refused."
+        },
+        "valueUnit": {
+          "type": "string",
+          "enum": [
+            "hours",
+            "percent"
+          ],
+          "x-disclosure": "individual",
+          "description": "The unit the value of each bin is stated in: the hours the battery spent in the bin's range, or the percentage of the recorded time."
+        },
+        "bins": {
+          "type": "array",
+          "minItems": 1,
+          "x-disclosure": "individual",
+          "description": "The bins, as the recorder chose them. At least one. The schema does not compare a bin's bounds with each other or with another bin's, so an order or an overlap is not checked.",
+          "items": {
+            "$ref": "#/definitions/histogramBin"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "individual"
+    },
+    "stateOfChargeHistogram": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "rangeUnit",
+        "valueUnit",
+        "bins"
+      ],
+      "properties": {
+        "rangeUnit": {
+          "type": "string",
+          "const": "percent",
+          "x-disclosure": "individual",
+          "description": "The unit the bounds of the bins are stated in. Always percent: the key says the histogram is of the state of charge, and a state of charge in any other unit is refused."
+        },
+        "valueUnit": {
+          "type": "string",
+          "enum": [
+            "hours",
+            "percent"
+          ],
+          "x-disclosure": "individual",
+          "description": "The unit the value of each bin is stated in: the hours the battery spent in the bin's range, or the percentage of the recorded time."
+        },
+        "bins": {
+          "type": "array",
+          "minItems": 1,
+          "x-disclosure": "individual",
+          "description": "The bins, as the recorder chose them. At least one. The schema does not compare a bin's bounds with each other or with another bin's, so an order or an overlap is not checked.",
+          "items": {
+            "$ref": "#/definitions/histogramBin"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "x-disclosure": "individual"
+    }
+  },
+  "additionalProperties": false
+}

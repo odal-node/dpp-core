@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::schema_parity::samples::fully_populated_samples;
+use super::schema_parity::samples::{battery_of_v2_12, fully_populated_samples};
 use crate::product_group::{ProductGroup, ProductGroupData};
 
 /// `ZZ` is two capital letters, which is all a schema can ask for, and it is no country.
@@ -42,6 +42,11 @@ const LINK_OR_TEXT: [&str; 2] = [
 fn every_link_a_group_states_is_a_web_address() {
     let mut asked = Vec::new();
     for sample in fully_populated_samples() {
+        // v2.12.0 is the last version with both of a battery's link fields.
+        let sample = match sample {
+            ProductGroupData::Battery(_) => ProductGroupData::Battery(Box::new(battery_of_v2_12())),
+            other => other,
+        };
         let group = sample.product_group();
         let wire = serde_json::to_value(&sample).expect("a sample serialises");
         let members = wire.as_object().expect("an object");

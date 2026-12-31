@@ -68,7 +68,7 @@ fn main() -> anyhow::Result<()> {
     let data = json!({
         "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
         "batteryType": "industrial",
-        "batteryChemistry": "LFP",
+        "batteryChemistry": ["lithiumIonLFP"],
         "nominalVoltageV": 48.0,
         "nominalCapacityAh": 100.0,
         "ratedCapacityKwh": 4.8,
@@ -105,7 +105,7 @@ cargo run
 ```
 
 ```text
-valid against battery schema v2.12.0
+valid against battery schema v3.0.0
 signature verifies: true
 ```
 

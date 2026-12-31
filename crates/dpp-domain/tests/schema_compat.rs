@@ -281,6 +281,49 @@ fn every_frozen_document_survives_a_read_and_a_write() {
     assert_eq!(compared, declared_versions().len());
 }
 
+/// **A frozen document that reads can also be written again.**
+///
+/// A passport is validated on every write, and a change of its status is one. A read converts an
+/// old identifier to the form the types have, and the passport keeps the version it declares, so
+/// the converted data has to be accepted under that version.
+#[test]
+fn every_frozen_document_that_reads_can_change_its_status() {
+    let lenses = LensRegistry::new();
+    let catalog = ProductGroupCatalog::new();
+    let mut refused: Vec<String> = Vec::new();
+    let mut written = 0;
+
+    for (product_group, version) in declared_versions() {
+        let Some(fixture) = load_fixture(&product_group, &version) else {
+            continue; // reported by the fixture-presence test
+        };
+        let doc = stored_passport(&product_group, &version, fixture);
+        let passport = Passport::from_stored(doc, &lenses, &catalog)
+            .unwrap_or_else(|error| panic!("{product_group} v{version}: {error}"));
+        if let Some(dpp_domain::product_group::ProductGroupData::Unread { .. }) =
+            passport.product_group_data.as_ref()
+        {
+            continue; // it has no typed data to write
+        }
+        let errors = match dpp_domain::validate_passport(&passport) {
+            Err(dpp_domain::DppError::Validation(invalid)) => invalid.errors,
+            other => other
+                .map(|()| Vec::new())
+                .expect("a passport that can be judged"),
+        };
+        // The textile fixtures state fibres that do not add up. No schema asks, and every build
+        // has refused them.
+        let errors = errors.iter().filter(|e| e.field != "/fibreComposition");
+        refused.extend(
+            errors.map(|e| format!("{product_group} v{version}: {} {}", e.field, e.message)),
+        );
+        written += 1;
+    }
+
+    assert!(refused.is_empty(), "{refused:#?}");
+    assert!(written > 0);
+}
+
 // ── Freezing ─────────────────────────────────────────────────────────────────
 
 /// Write a fixture for any declared version that lacks one.

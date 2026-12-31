@@ -25,6 +25,8 @@ const KEY_ID: &str = "issuer";
 /// own; a public one is given a plain `application/pdf`.
 const MEDIA_TYPE_PATTERN: &str =
     "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+/// The pattern of a digest that a document of a battery states. Its marker is a digest of its own.
+const SHA256_PATTERN: &str = "^sha256-[A-Za-z0-9+/]{43}=$";
 const ISSUED_AT: i64 = 1_789_000_000;
 const PUBLIC_ONLY_GROUPS: &[(&str, &str)] = &[
     (
@@ -634,6 +636,9 @@ fn schema_instance(
             // pattern, unique by its counter, and so a leak of that leaf alone is caught.
             Some("string") if pattern == Some(MEDIA_TYPE_PATTERN) => {
                 Some(Value::String(format!("application/x-canary-{}", *next)))
+            }
+            Some("string") if pattern == Some(SHA256_PATTERN) => {
+                Some(Value::String(format!("sha256-{:0>42}A=", *next)))
             }
             Some("string") if format.is_none() && pattern.is_none() => Some(Value::String(
                 format!("CANARY-{}-{}", path.join("."), *next),
