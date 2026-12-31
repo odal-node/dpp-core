@@ -34,6 +34,7 @@ use dpp_plugin_sdk::traits::{
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 mod recycled_content;
 
@@ -70,8 +71,9 @@ impl DppProductGroupPlugin for BatteryPlugin {
     ) -> Result<(), PluginError> {
         let mut validator = Validator::new(input);
         // One text up to v2.12.0, and a list from v3.0.0 on.
-        if input.get("batteryChemistry").is_some_and(Value::is_array) {
+        if let Some(stated) = input.get("batteryChemistry").and_then(Value::as_array) {
             validator.require_non_empty_array("batteryChemistry");
+            refuse_unreadable_chemistries(stated, &mut validator);
         } else {
             validator.require_str("batteryChemistry");
         }
@@ -207,6 +209,21 @@ impl DppProductGroupPlugin for BatteryPlugin {
         Ok(warnings
             .into_iter()
             .fold(result, PluginResult::with_warning))
+    }
+}
+
+/// Refuse an entry of the list of chemistries that is no text, one that is blank and one that is
+/// stated twice. The schema refuses them too.
+fn refuse_unreadable_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
+    let mut seen = BTreeSet::new();
+    for (at, entry) in stated.iter().enumerate() {
+        let (code, message) = match entry.as_str() {
+            None => ("type", "a chemistry must be a text"),
+            Some(text) if text.trim().is_empty() => ("empty", "a chemistry must be named"),
+            Some(text) if !seen.insert(text) => ("duplicate", "a chemistry is stated once"),
+            Some(_) => continue,
+        };
+        validator.refuse(format!("/batteryChemistry/{at}"), code, message);
     }
 }
 

@@ -14,7 +14,8 @@ pub trait EarlierWords: Copy + Eq + 'static {
 /// Schema v3.0.0 states these by the European Commission's codes, `reused` for example, where the
 /// versions before it had `re-used`. Both are read. A signature covers the word itself, so a
 /// passport that has the earlier one is written back with it. A new passport takes the code:
-/// `BatteryStatus::ReUsed.into()`.
+/// `BatteryStatus::ReUsed.into()`. A change to a passport that declares an earlier version takes the
+/// word of that version: [`AsWritten::earlier`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AsWritten<C> {
     value: C,
@@ -26,6 +27,22 @@ impl<C: Copy> AsWritten<C> {
     #[must_use]
     pub const fn value(&self) -> C {
         self.value
+    }
+}
+
+impl<C: EarlierWords> AsWritten<C> {
+    /// `value` as the schema versions before v3.0.0 wrote it: in the earlier word, or by the code
+    /// where they had the same one.
+    ///
+    /// A passport is held to the version it declares, so a status that changes on a v2.12.0
+    /// passport is stated this way: `AsWritten::earlier(BatteryStatus::ReUsed)`.
+    #[must_use]
+    pub fn earlier(value: C) -> Self {
+        let earlier = C::EARLIER_WORDS.iter().find(|(code, _)| *code == value);
+        Self {
+            value,
+            earlier_word: earlier.map(|(_, word)| *word),
+        }
     }
 }
 

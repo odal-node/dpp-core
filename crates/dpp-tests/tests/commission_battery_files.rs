@@ -8,7 +8,8 @@
 //! # What this cannot prove
 //!
 //! The schemas check structure. The rules about values are in the SHACL shapes, which need an RDF
-//! processor and are judged in `.github/oracle/battery-commission`.
+//! processor. `.github/oracle/battery-commission` has one and runs the shapes of release 1.0.0. Nothing
+//! judges those of release 2.0.0 yet.
 
 use std::collections::BTreeMap;
 use std::fs;

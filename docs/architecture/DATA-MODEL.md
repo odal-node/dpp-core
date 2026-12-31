@@ -381,7 +381,9 @@ is also what `x-disclosure` records:
 `restricted` is the whole of point 2, and the four classes under it are its parts. A reader of
 `restricted` reads all four, and no reader has only some of them today. An act under Art. 77(9)
 can give one reader the composition and withhold the part numbers, and then only the table of
-readers changes. A field that a schema puts in two parts is for whoever reads the whole.
+readers changes. That holds for a passport whose schema version names the four classes. An earlier
+version has one class for the whole point, so a reader of only some letters would see nothing of it
+there. A field that a schema puts in two parts is for whoever reads the whole.
 
 Point 4 is per **item** rather than per model, so those fields nest into
 `DynamicPerformance`, `StateOfHealth`, `UsageHistory` and `ExpectedLifetime` instead of

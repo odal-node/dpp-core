@@ -1,6 +1,6 @@
 //! Behaviour of the compiled-in lenses: what each one derives, and what it refuses.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::super::*;
 use super::common::{battery_v1, v};
@@ -381,4 +381,19 @@ fn unsold_goods_v2_0_passes_through_to_v2_1_unchanged() {
     schemas
         .validate("unsold-goods", &v("2.1.0"), &derived.data)
         .expect("derived view must validate against v2.1.0");
+}
+
+/// The step to v1.2.0 refuses a mattress and passes any other record through whole. Nothing is
+/// lost, so the view does not say that something may have been.
+#[test]
+fn furniture_that_is_no_mattress_loses_nothing() {
+    let upcast =
+        |data: &Value| LensRegistry::new().upcast("furniture", data, &v("1.1.0"), &v("1.2.0"));
+    let chair = json!({ "gtin": "09506000134352", "productType": "seating" });
+    let view = upcast(&chair).expect("a chair stays furniture");
+    assert_eq!(view.data, chair);
+    assert!(!view.lossy);
+
+    let mattress = json!({ "gtin": "09506000134352", "productType": "mattress" });
+    assert!(upcast(&mattress).is_err());
 }

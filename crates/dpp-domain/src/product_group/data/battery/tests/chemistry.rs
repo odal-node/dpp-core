@@ -92,6 +92,24 @@ fn a_list_is_refused_when_it_is_empty_or_holds_a_blank_or_a_repeat() {
     assert!(serde_json::from_value::<BatteryChemistries>(json!(1)).is_err());
 }
 
+/// `Other` can hold any text, a code too. The list reads such an entry as the chemistry it names,
+/// so what it accepts can be written and read back.
+#[test]
+fn a_code_given_as_another_chemistry_is_the_chemistry_it_names() {
+    let other = |text: &str| BatteryChemistry::Other(text.to_owned());
+    let list = BatteryChemistries::new(vec![other("lithiumIonLFP"), other("solid-state")])
+        .expect("two chemistries");
+    assert_eq!(
+        list.as_slice(),
+        [BatteryChemistry::Lfp, other("solid-state")]
+    );
+    assert_eq!(read(serde_json::to_value(&list).unwrap()), list);
+    assert!(matches!(
+        BatteryChemistries::new(vec![BatteryChemistry::Lfp, other("lithiumIonLFP")]),
+        Err(BatteryChemistriesError::Repeated { at: 1 })
+    ));
+}
+
 /// The refusals of a battery that states `chemistry`, at their fields.
 fn refused(chemistry: Value) -> Vec<(String, String)> {
     let battery = BatteryData {

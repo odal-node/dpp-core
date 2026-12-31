@@ -8,6 +8,7 @@
 
 use chrono::Utc;
 use dpp_crypto::keystore::KeyStore;
+use dpp_domain::document::{DocumentList, DocumentReference};
 use dpp_domain::identifier::{Gtin, ProductIdentifier};
 use dpp_domain::product_group::{
     BatteryChemistries, BatteryChemistry, BatteryData, BatteryType, ProductGroupData,
@@ -31,6 +32,17 @@ pub fn keystore(key_id: &str) -> (KeyStore, TempDir) {
         KeyStore::create(dir.path().join("keystore.json"), &passphrase).expect("open store");
     store.generate_key(key_id).expect("generate key");
     (store, dir)
+}
+
+/// One document that a repairer and an authority read and the public does not.
+fn dismantling_documents() -> DocumentList {
+    let document = DocumentReference::new(
+        "https://bench.example.com/dis",
+        "application/pdf",
+        None,
+        Some("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=".into()),
+    );
+    DocumentList::new(vec![document.expect("a valid reference")]).expect("one document")
 }
 
 /// A battery passport with the Annex XIII fields the benches care about filled
@@ -109,7 +121,7 @@ pub fn battery_passport() -> Passport {
                 due_diligence_operator_scope: None,
                 eu_declaration_of_conformity_document: None,
                 eu_declarations_of_conformity: None,
-                dismantling_information_document: None,
+                dismantling_information_document: Some(dismantling_documents()),
                 spare_parts_document: None,
                 safety_measures_document: None,
                 test_report_document: None,
@@ -142,7 +154,7 @@ pub fn battery_passport() -> Passport {
                 anode_material: None,
                 electrolyte_material: None,
                 critical_raw_materials: None,
-                disassembly_instructions_url: Some("https://bench.example.com/dis".into()),
+                disassembly_instructions_url: None,
                 soh_methodology: Some("IEC 62660-1:2018".into()),
                 operating_temp_min_c: Some(-20.0),
                 operating_temp_max_c: Some(60.0),
