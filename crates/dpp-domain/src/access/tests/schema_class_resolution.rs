@@ -322,12 +322,8 @@ fn declared_paths(
         for (name, prop) in properties {
             let mut child = path.to_vec();
             child.push(name.clone());
-            if let Some(class) = prop
-                .get("x-disclosure")
-                .and_then(Value::as_str)
-                .and_then(parse_class)
-            {
-                visit(&child, class, floor);
+            if let Some(written) = prop.get("x-disclosure") {
+                visit(&child, parse_class(written), floor);
             }
             declared_paths(prop, &child, root, active_refs, floor, visit);
         }
@@ -355,13 +351,18 @@ fn declared_paths(
     }
 }
 
-fn parse_class(token: &str) -> Option<Disclosure> {
-    match token {
-        "public" => Some(Disclosure::Public),
-        "restricted" => Some(Disclosure::Restricted),
-        "conformity" => Some(Disclosure::Conformity),
-        "individual" => Some(Disclosure::Individual),
-        _ => None,
+/// A word no class has fails the test: a field that is skipped is a field nobody checks.
+fn parse_class(written: &Value) -> Disclosure {
+    match written.as_str() {
+        Some("public") => Disclosure::Public,
+        Some("restricted") => Disclosure::Restricted,
+        Some("composition") => Disclosure::Composition,
+        Some("parts") => Disclosure::Parts,
+        Some("dismantling") => Disclosure::Dismantling,
+        Some("safety") => Disclosure::Safety,
+        Some("conformity") => Disclosure::Conformity,
+        Some("individual") => Disclosure::Individual,
+        _ => panic!("{written} is no disclosure class"),
     }
 }
 
