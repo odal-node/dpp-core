@@ -27,20 +27,55 @@ const AUTHORITY: DisclosureSet =
 type Names = &'static [&'static str];
 /// What the readers of a battery see, and what a business reads of another product. The names are
 /// written out, so a mistake in `DisclosureSet` is not repeated in the check.
-const SETS: [(DisclosureSet, Names); 5] = [
+/// The last set is one no reader has yet: point 2 without the part numbers.
+const SETS: [(DisclosureSet, Names); 6] = [
     (DisclosureSet::PUBLIC, &["public"]),
     (
         DisclosureSet::of(&[Disclosure::Restricted, Disclosure::Individual]),
-        &["public", "restricted", "individual"],
+        &[
+            "public",
+            "restricted",
+            "composition",
+            "parts",
+            "dismantling",
+            "safety",
+            "individual",
+        ],
     ),
-    (AUTHORITY, &["public", "restricted", "conformity"]),
+    (
+        AUTHORITY,
+        &[
+            "public",
+            "restricted",
+            "composition",
+            "parts",
+            "dismantling",
+            "safety",
+            "conformity",
+        ],
+    ),
     (
         DisclosureSet::of(&[Disclosure::Restricted]),
-        &["public", "restricted"],
+        &[
+            "public",
+            "restricted",
+            "composition",
+            "parts",
+            "dismantling",
+            "safety",
+        ],
     ),
     (
         DisclosureSet::of(&[Disclosure::Individual]),
         &["public", "individual"],
+    ),
+    (
+        DisclosureSet::of(&[
+            Disclosure::Composition,
+            Disclosure::Dismantling,
+            Disclosure::Safety,
+        ]),
+        &["public", "composition", "dismantling", "safety"],
     ),
 ];
 const UNKNOWN_VERSION: &str = "99.0.0";

@@ -14,9 +14,21 @@ use serde::{Deserialize, Serialize};
 pub enum Disclosure {
     /// Publicly accessible. Annex XIII point 1.
     Public,
-    /// Detailed composition, dismantling information, safety measures.
-    /// Annex XIII point 2 — for whoever works on the product, and for authorities.
+    /// What only whoever works on the product and authorities may see. The **whole** of Annex XIII
+    /// point 2: whoever sees this class sees its four parts as well, [`Self::Composition`],
+    /// [`Self::Parts`], [`Self::Dismantling`] and [`Self::Safety`]. A field has it where nothing
+    /// says which part it belongs to.
     Restricted,
+    /// The detailed composition of the product. Annex XIII point 2(a), a part of
+    /// [`Self::Restricted`].
+    Composition,
+    /// Part numbers, and who supplies replacements. Annex XIII point 2(b), a part of
+    /// [`Self::Restricted`].
+    Parts,
+    /// How the product is taken apart. Annex XIII point 2(c), a part of [`Self::Restricted`].
+    Dismantling,
+    /// Safety measures. Annex XIII point 2(d), a part of [`Self::Restricted`].
+    Safety,
     /// Conformity evidence: results of test reports. Annex XIII point 3 — for
     /// authorities.
     Conformity,
@@ -123,13 +135,22 @@ impl Disclosure {
     /// when two normalized-equal keys both match.
     ///
     /// Between `Public`, `Restricted` and `Conformity` it is the class fewer readers see: whoever
-    /// sees a later one of the three sees the ones before it. `Individual` stands beside
+    /// sees a later one of the three sees the ones before it. A part of `Restricted` stands between
+    /// `Public` and `Restricted`. Two different parts can have different readers, so for them it is
+    /// `Restricted`, which only a reader of both sees. `Individual` stands beside
     /// `Restricted` and `Conformity`, and has readers that see neither, so there **no class means
     /// "withheld from both"**. Returning `Individual` is a choice there and no derivation. Only a
     /// policy that puts one field name in both classes gets there, and a schema that does is
     /// refused.
     #[must_use]
     pub const fn most_restrictive(self, other: Self) -> Self {
+        if self.is_part_of_restricted() && other.is_part_of_restricted() {
+            return if self as u8 == other as u8 {
+                self
+            } else {
+                Self::Restricted
+            };
+        }
         if other.rank() > self.rank() {
             other
         } else {
@@ -141,10 +162,19 @@ impl Disclosure {
     const fn rank(self) -> u8 {
         match self {
             Self::Public => 0,
-            Self::Restricted => 1,
-            Self::Conformity => 2,
-            Self::Individual => 3,
+            Self::Composition | Self::Parts | Self::Dismantling | Self::Safety => 1,
+            Self::Restricted => 2,
+            Self::Conformity => 3,
+            Self::Individual => 4,
         }
+    }
+
+    /// Whether this is one of the four parts of [`Self::Restricted`].
+    pub(super) const fn is_part_of_restricted(self) -> bool {
+        matches!(
+            self,
+            Self::Composition | Self::Parts | Self::Dismantling | Self::Safety
+        )
     }
 
     /// The stable wire token for this class, used to build a disclosure-set key.
@@ -157,6 +187,10 @@ impl Disclosure {
         match self {
             Self::Public => "public",
             Self::Restricted => "restricted",
+            Self::Composition => "composition",
+            Self::Parts => "parts",
+            Self::Dismantling => "dismantling",
+            Self::Safety => "safety",
             Self::Conformity => "conformity",
             Self::Individual => "individual",
         }
@@ -165,11 +199,15 @@ impl Disclosure {
 
 /// Every disclosure class, in the fixed order a [`DisclosureSet`](super::DisclosureSet) names them in.
 ///
-/// Ordering is by Annex XIII point number, and it is part of the key format:
+/// Ordering is by Annex XIII point number and letter, and it is part of the key format:
 /// two nodes must produce byte-identical keys for the same set.
 pub(super) const DISCLOSURE_ORDER: &[Disclosure] = &[
     Disclosure::Public,
     Disclosure::Restricted,
+    Disclosure::Composition,
+    Disclosure::Parts,
+    Disclosure::Dismantling,
+    Disclosure::Safety,
     Disclosure::Conformity,
     Disclosure::Individual,
 ];

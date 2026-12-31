@@ -239,11 +239,15 @@ fn common_conformity() -> HashMap<String, Disclosure> {
         .collect()
 }
 
-/// Parse one `x-disclosure` token. `None` for anything outside the four classes.
+/// Parse one `x-disclosure` token. `None` for anything that is no class.
 fn parse_disclosure(token: &str) -> Option<Disclosure> {
     match token {
         "public" => Some(Disclosure::Public),
         "restricted" => Some(Disclosure::Restricted),
+        "composition" => Some(Disclosure::Composition),
+        "parts" => Some(Disclosure::Parts),
+        "dismantling" => Some(Disclosure::Dismantling),
+        "safety" => Some(Disclosure::Safety),
         "conformity" => Some(Disclosure::Conformity),
         "individual" => Some(Disclosure::Individual),
         _ => None,
@@ -281,24 +285,28 @@ fn record_disclosure(out: &mut Collected, key: String, class: Disclosure) {
     }
 }
 
-/// Whether each of the two classes has readers that the other has not. `Individual` stands so
-/// beside `Restricted` and `Conformity`: a battery's purchaser reads neither of those, and a
-/// repairer or an authority does not read `Individual`.
+/// Whether each of the two classes has readers that the other has not, and no class is seen by
+/// the readers of both alone. `Individual` stands so beside `Restricted`, its parts and
+/// `Conformity`: a battery's purchaser reads none of those, and a repairer or an authority does
+/// not read `Individual`. Two parts of `Restricted` do not conflict, because `Restricted` is
+/// right for both.
 fn conflicting(a: Disclosure, b: Disclosure) -> bool {
-    use Disclosure::{Conformity, Individual, Restricted};
-    matches!(
-        (a, b),
-        (Conformity | Restricted, Individual) | (Individual, Conformity | Restricted)
-    )
+    (a == Disclosure::Individual && is_about_the_model(b))
+        || (b == Disclosure::Individual && is_about_the_model(a))
+}
+
+/// Whether `class` is neither for everybody nor about the individual item.
+fn is_about_the_model(class: Disclosure) -> bool {
+    !matches!(class, Disclosure::Public | Disclosure::Individual)
 }
 
 /// Whether two rules that are one to the lookup, because it reads their names as the same, have
 /// conflicting classes.
 fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
-    let named = |wanted: &[Disclosure]| -> BTreeSet<String> {
+    let named = |wanted: fn(Disclosure) -> bool| -> BTreeSet<String> {
         classes
             .iter()
-            .filter(|(_, class)| wanted.contains(class))
+            .filter(|(_, class)| wanted(**class))
             .map(|(rule, _)| {
                 rule.chars()
                     .filter(|c| c.is_ascii_alphanumeric() || *c == '.')
@@ -307,8 +315,7 @@ fn conflicting_spellings(classes: &HashMap<String, Disclosure>) -> bool {
             })
             .collect()
     };
-    !named(&[Disclosure::Conformity, Disclosure::Restricted])
-        .is_disjoint(&named(&[Disclosure::Individual]))
+    !named(is_about_the_model).is_disjoint(&named(|class| class == Disclosure::Individual))
 }
 
 /// Subschema keywords [`collect_disclosures`] does not descend into, under both

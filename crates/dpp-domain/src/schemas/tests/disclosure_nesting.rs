@@ -15,12 +15,16 @@ use crate::{Disclosure, DisclosureSet, ProductGroup};
 
 use super::super::embedded::EMBEDDED;
 
-/// A schema's `x-disclosure` token as a class. Panics on a token outside the
-/// four, which the policy loader would also reject.
+/// A schema's `x-disclosure` token as a class. Panics on a token that is no class,
+/// which the policy loader would also reject.
 fn class(token: &str) -> Disclosure {
     match token {
         "public" => Disclosure::Public,
         "restricted" => Disclosure::Restricted,
+        "composition" => Disclosure::Composition,
+        "parts" => Disclosure::Parts,
+        "dismantling" => Disclosure::Dismantling,
+        "safety" => Disclosure::Safety,
         "conformity" => Disclosure::Conformity,
         "individual" => Disclosure::Individual,
         other => panic!("unknown x-disclosure token {other:?}"),
@@ -233,4 +237,35 @@ fn the_nesting_check_catches_what_it_is_for() {
         faults("steel", &through_ref),
         ["list[].name is public inside list, which is restricted"]
     );
+}
+
+/// A class that no role of the group reads would hide its fields from everybody.
+#[test]
+fn every_class_in_a_schema_has_a_reader() {
+    fn classes(node: &Value, out: &mut Vec<Disclosure>) {
+        match node {
+            Value::Object(map) => {
+                out.extend(map.get("x-disclosure").and_then(Value::as_str).map(class));
+                map.values().for_each(|child| classes(child, out));
+            }
+            Value::Array(items) => items.iter().for_each(|child| classes(child, out)),
+            _ => {}
+        }
+    }
+    for schema in EMBEDDED {
+        let root: Value = serde_json::from_str(schema.json).expect("an embedded schema parses");
+        let readers = reader_sets(&ProductGroup::from_wire_tag(schema.product_group));
+        let mut stated = Vec::new();
+        classes(&root, &mut stated);
+        assert!(!stated.is_empty(), "{}", schema.product_group);
+        for class in stated {
+            assert!(
+                readers.iter().any(|set| set.contains(class)),
+                "{} v{}: nobody reads {}",
+                schema.product_group,
+                schema.version,
+                class.token()
+            );
+        }
+    }
 }

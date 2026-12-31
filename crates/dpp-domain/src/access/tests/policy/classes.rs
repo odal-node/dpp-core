@@ -147,6 +147,8 @@ fn two_spellings_of_one_name_with_opposite_classes_refuse_the_schema() {
     }});
     let model_and_item = model_and_item.to_string();
     assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &model_and_item).is_none());
+    let part_and_item = model_and_item.replace("restricted", "composition");
+    assert!(ProductGroupAccessPolicy::from_schema("x", "1.0.0", &part_and_item).is_none());
     assert!(read("secrets", "individual").is_some());
     let policy = read("s-e-c-r-e-t", "public").expect("the strictest class holds");
     assert_eq!(
@@ -194,6 +196,7 @@ fn a_product_field_named_like_an_envelope_field_with_other_readers_has_no_policy
         ("serialNumber", "individual"),
         ("serial_number", "individual"),
         ("batchId", "individual"),
+        ("lifeStatus", "parts"),
         ("retentionLocked", "individual"),
         ("lifeStatus", "restricted"),
         ("lifeStatus", "conformity"),
