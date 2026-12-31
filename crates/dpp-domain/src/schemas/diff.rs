@@ -35,6 +35,7 @@
 //! worse than a gap this comment names.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ptr;
 
 use serde_json::Value;
 
@@ -86,7 +87,13 @@ impl SchemaDiff {
 #[must_use]
 pub fn diff_schemas(prev: &Value, next: &Value) -> SchemaDiff {
     let mut diff = SchemaDiff::default();
-    walk(&Side::root(prev), &Side::root(next), "", &mut diff);
+    walk(
+        Side::root(prev),
+        Side::root(next),
+        "",
+        &mut vec![(prev, next)],
+        &mut diff,
+    );
 
     diff.properties.sort_by(|a, b| a.path.cmp(&b.path));
     diff.required_added.sort();
@@ -95,12 +102,10 @@ pub fn diff_schemas(prev: &Value, next: &Value) -> SchemaDiff {
 }
 
 /// A subschema of one version, with the document its `$ref`s point into.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct Side<'a> {
     root: &'a Value,
     schema: &'a Value,
-    /// The definitions this one is inside. One that contains itself is not opened again.
-    open: Vec<&'a str>,
 }
 
 impl<'a> Side<'a> {
@@ -108,32 +113,26 @@ impl<'a> Side<'a> {
         Self {
             root: document,
             schema: document,
-            open: Vec::new(),
         }
     }
 
     /// `schema`, which stands inside this one, or the definition its `$ref` names.
-    fn at(&self, schema: &'a Value) -> Self {
-        let mut side = Self {
-            schema,
-            ..self.clone()
-        };
+    fn at(self, schema: &'a Value) -> Self {
         let target = schema.get("$ref").and_then(Value::as_str);
-        if let Some(name) = target.and_then(|target| target.strip_prefix('#'))
-            && !side.open.contains(&name)
-            && let Some(definition) = self.root.pointer(name)
-        {
-            side.schema = definition;
-            side.open.push(name);
+        let definition = target
+            .and_then(|target| target.strip_prefix('#'))
+            .and_then(|name| self.root.pointer(name));
+        Self {
+            schema: definition.unwrap_or(schema),
+            ..self
         }
-        side
     }
 
-    fn items(&self) -> Option<Self> {
+    fn items(self) -> Option<Self> {
         self.schema.get("items").map(|items| self.at(items))
     }
 
-    fn properties(&self) -> BTreeMap<&'a str, Self> {
+    fn properties(self) -> BTreeMap<&'a str, Self> {
         self.schema
             .get("properties")
             .and_then(Value::as_object)
@@ -143,6 +142,9 @@ impl<'a> Side<'a> {
             .collect()
     }
 }
+
+/// The pairs of subschemas that the comparison is inside of.
+type Open<'a> = Vec<(&'a Value, &'a Value)>;
 
 /// Compare the `required` lists of two subschemas at one level, recording each
 /// difference under its full path.
@@ -175,7 +177,13 @@ fn required_set(schema: &Value) -> BTreeSet<String> {
 
 /// Compare the `properties` maps of two subschemas, recursing into each shared
 /// property.
-fn walk(prev: &Side, next: &Side, prefix: &str, diff: &mut SchemaDiff) {
+fn walk<'a>(
+    prev: Side<'a>,
+    next: Side<'a>,
+    prefix: &str,
+    open: &mut Open<'a>,
+    diff: &mut SchemaDiff,
+) {
     compare_required(prev.schema, next.schema, prefix, diff);
 
     let prev_props = prev.properties();
@@ -190,17 +198,7 @@ fn walk(prev: &Side, next: &Side, prefix: &str, diff: &mut SchemaDiff) {
                 before: String::new(),
                 after: type_of(next_prop.schema),
             }),
-            Some(prev_prop) => {
-                compare_property(prev_prop.schema, next_prop.schema, &path, diff);
-                // Recurse into an object's own properties, and through an
-                // array's `items`, so a nested addition is not invisible.
-                walk(prev_prop, next_prop, &path, diff);
-                if let (Some(p), Some(n)) = (prev_prop.items(), next_prop.items()) {
-                    let path = join(&path, "[]");
-                    compare_property(p.schema, n.schema, &path, diff);
-                    walk(&p, &n, &path, diff);
-                }
-            }
+            Some(prev_prop) => compare(*prev_prop, *next_prop, &path, open, diff),
         }
     }
 
@@ -214,6 +212,33 @@ fn walk(prev: &Side, next: &Side, prefix: &str, diff: &mut SchemaDiff) {
             });
         }
     }
+}
+
+/// Compare a property or an entry of an array that both versions have, and what is inside it: an
+/// object's properties and an array's `items`, so that a nested addition is not invisible.
+///
+/// A definition can contain itself. The same two subschemas met again inside themselves say nothing
+/// new, so the comparison ends there. It looks at the pair, because one version can write a
+/// definition out where the other points to it.
+fn compare<'a>(
+    prev: Side<'a>,
+    next: Side<'a>,
+    path: &str,
+    open: &mut Open<'a>,
+    diff: &mut SchemaDiff,
+) {
+    let is_this_pair =
+        |(p, n): &(&Value, &Value)| ptr::eq(*p, prev.schema) && ptr::eq(*n, next.schema);
+    if open.iter().any(is_this_pair) {
+        return;
+    }
+    open.push((prev.schema, next.schema));
+    compare_property(prev.schema, next.schema, path, diff);
+    walk(prev, next, path, open, diff);
+    if let (Some(p), Some(n)) = (prev.items(), next.items()) {
+        compare(p, n, &join(path, "[]"), open, diff);
+    }
+    open.pop();
 }
 
 /// Type and constraint comparison for one property present in both versions.

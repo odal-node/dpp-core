@@ -268,3 +268,31 @@ fn a_definition_that_contains_itself_ends() {
     let diff = diff_schemas(&tree("name"), &tree("title"));
     assert_eq!(diff.properties.len(), 2);
 }
+
+/// One version can write out what the other points to. That is another way to state the same
+/// schema, also where the definition contains itself.
+#[test]
+fn a_definition_written_out_in_place_is_no_change() {
+    let pointer = || json!({ "$ref": "#/definitions/part" });
+    let part = |inside: serde_json::Value| json!({ "type": "object", "properties": { "name": { "type": "string" }, "part": inside } });
+    let schema = |used: serde_json::Value, definition: serde_json::Value| {
+        json!({
+            "properties": { "part": used },
+            "definitions": { "part": definition }
+        })
+    };
+    let short = schema(pointer(), part(pointer()));
+    let long = schema(part(part(pointer())), part(part(pointer())));
+
+    assert!(diff_schemas(&short, &long).is_empty());
+    assert!(diff_schemas(&long, &short).is_empty());
+
+    // A change inside the definition is still found, and once.
+    let renamed = schema(
+        pointer(),
+        json!({ "type": "object", "properties": { "title": { "type": "string" }, "part": pointer() } }),
+    );
+    let diff = diff_schemas(&short, &renamed);
+    let paths: Vec<&str> = diff.properties.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(paths, ["part/name", "part/title"]);
+}
