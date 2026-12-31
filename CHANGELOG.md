@@ -1182,6 +1182,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
 
 ### Fixed
 
+- **The furniture lens from v1.1.0 to v1.2.0 is not marked `lossy` any more.** It refuses a mattress and passes
+  every other record through whole, so nothing is lost. (#995)
+
 - **The audience filter is not held up by one long name.** A document of 64 KB with a name made of dashes kept
   `filter_by_audience` busy for minutes in a test build, because every rule skipped the dashes again for every
   field below. They are skipped once now. A long name above many hidden fields also made `redacted_fields`
