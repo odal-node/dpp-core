@@ -226,3 +226,45 @@ fn a_property_of_several_types_is_reported_with_all_of_them() {
     assert_eq!(diff.properties[0].before, "string");
     assert_eq!(diff.properties[0].after, "string|null");
 }
+
+/// The values of a list are held to a constraint of their own, and it can change while the list
+/// does not.
+#[test]
+fn a_changed_code_of_an_array_is_reported_under_its_items() {
+    let symbols = |code: &str| json!({ "properties": { "symbols": { "type": "array", "items": { "type": "string", "enum": [code] } } } });
+
+    let diff = diff_schemas(&symbols("lead"), &symbols("leadSymbol"));
+    assert_eq!(diff.properties.len(), 1);
+    assert_eq!(diff.properties[0].path, "symbols/[]");
+    assert_eq!(diff.properties[0].before, r#"enum=["lead"]"#);
+    assert!(!diff.is_purely_additive());
+}
+
+/// A definition is compared wherever a property points to it.
+#[test]
+fn a_change_inside_a_definition_is_reported_where_it_is_used() {
+    let histogram = |unit: &str| {
+        json!({
+            "properties": { "temperature": { "$ref": "#/definitions/histogram" } },
+            "definitions": { "histogram": { "type": "object", "properties": { "unit": { "const": unit } } } }
+        })
+    };
+
+    let diff = diff_schemas(&histogram("celsius"), &histogram("degreeCelsius"));
+    assert_eq!(diff.properties.len(), 1);
+    assert_eq!(diff.properties[0].path, "temperature/unit");
+}
+
+/// A definition that contains itself is compared once and not for ever.
+#[test]
+fn a_definition_that_contains_itself_ends() {
+    let tree = |extra: &str| {
+        json!({
+            "properties": { "part": { "$ref": "#/definitions/part" } },
+            "definitions": { "part": { "properties": { "part": { "$ref": "#/definitions/part" }, extra: { "type": "string" } } } }
+        })
+    };
+
+    let diff = diff_schemas(&tree("name"), &tree("title"));
+    assert_eq!(diff.properties.len(), 2);
+}

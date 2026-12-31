@@ -22,8 +22,9 @@
 //! to disagree.
 //!
 //! It is also not a general JSON-Schema differ. It walks `properties` and
-//! `required` at every level, which is where a schema states its obligations, and
-//! ignores the rest of the vocabulary.
+//! `required` at every level, through an array's `items` and through a `$ref` into the same
+//! document, which is where a schema states its obligations, and ignores the rest of the
+//! vocabulary. A changed `x-disclosure` is not listed either.
 //!
 //! **The known blind spot is the combinators.** A property declared with
 //! `oneOf`, `anyOf` or `allOf` is reported as added, removed or retyped, but the
@@ -79,18 +80,68 @@ impl SchemaDiff {
 /// Diff two schema documents of the same family.
 ///
 /// `prev` and `next` are whole JSON Schema documents. Walks `properties`
-/// recursively — through nested objects and through an array's `items` — so a
-/// field added inside a sub-object is reported at its full path rather than as a
-/// change to the object containing it.
+/// recursively — through nested objects, an array's `items` and a `$ref` into the same
+/// document — so a field added inside a sub-object is reported at its full path rather than
+/// as a change to the object containing it.
 #[must_use]
 pub fn diff_schemas(prev: &Value, next: &Value) -> SchemaDiff {
     let mut diff = SchemaDiff::default();
-    walk(prev, next, "", &mut diff);
+    walk(&Side::root(prev), &Side::root(next), "", &mut diff);
 
     diff.properties.sort_by(|a, b| a.path.cmp(&b.path));
     diff.required_added.sort();
     diff.required_removed.sort();
     diff
+}
+
+/// A subschema of one version, with the document its `$ref`s point into.
+#[derive(Clone)]
+struct Side<'a> {
+    root: &'a Value,
+    schema: &'a Value,
+    /// The definitions this one is inside. One that contains itself is not opened again.
+    open: Vec<&'a str>,
+}
+
+impl<'a> Side<'a> {
+    const fn root(document: &'a Value) -> Self {
+        Self {
+            root: document,
+            schema: document,
+            open: Vec::new(),
+        }
+    }
+
+    /// `schema`, which stands inside this one, or the definition its `$ref` names.
+    fn at(&self, schema: &'a Value) -> Self {
+        let mut side = Self {
+            schema,
+            ..self.clone()
+        };
+        let target = schema.get("$ref").and_then(Value::as_str);
+        if let Some(name) = target.and_then(|target| target.strip_prefix('#'))
+            && !side.open.contains(&name)
+            && let Some(definition) = self.root.pointer(name)
+        {
+            side.schema = definition;
+            side.open.push(name);
+        }
+        side
+    }
+
+    fn items(&self) -> Option<Self> {
+        self.schema.get("items").map(|items| self.at(items))
+    }
+
+    fn properties(&self) -> BTreeMap<&'a str, Self> {
+        self.schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(name, schema)| (name.as_str(), self.at(schema)))
+            .collect()
+    }
 }
 
 /// Compare the `required` lists of two subschemas at one level, recording each
@@ -124,11 +175,11 @@ fn required_set(schema: &Value) -> BTreeSet<String> {
 
 /// Compare the `properties` maps of two subschemas, recursing into each shared
 /// property.
-fn walk(prev: &Value, next: &Value, prefix: &str, diff: &mut SchemaDiff) {
-    compare_required(prev, next, prefix, diff);
+fn walk(prev: &Side, next: &Side, prefix: &str, diff: &mut SchemaDiff) {
+    compare_required(prev.schema, next.schema, prefix, diff);
 
-    let prev_props = properties_of(prev);
-    let next_props = properties_of(next);
+    let prev_props = prev.properties();
+    let next_props = next.properties();
 
     for (name, next_prop) in &next_props {
         let path = join(prefix, name);
@@ -137,26 +188,28 @@ fn walk(prev: &Value, next: &Value, prefix: &str, diff: &mut SchemaDiff) {
                 path,
                 kind: ChangeKind::Added,
                 before: String::new(),
-                after: type_of(next_prop),
+                after: type_of(next_prop.schema),
             }),
             Some(prev_prop) => {
-                compare_property(prev_prop, next_prop, &path, diff);
+                compare_property(prev_prop.schema, next_prop.schema, &path, diff);
                 // Recurse into an object's own properties, and through an
                 // array's `items`, so a nested addition is not invisible.
                 walk(prev_prop, next_prop, &path, diff);
-                if let (Some(p), Some(n)) = (prev_prop.get("items"), next_prop.get("items")) {
-                    walk(p, n, &join(&path, "[]"), diff);
+                if let (Some(p), Some(n)) = (prev_prop.items(), next_prop.items()) {
+                    let path = join(&path, "[]");
+                    compare_property(p.schema, n.schema, &path, diff);
+                    walk(&p, &n, &path, diff);
                 }
             }
         }
     }
 
-    for name in prev_props.keys() {
+    for (name, prev_prop) in &prev_props {
         if !next_props.contains_key(name) {
             diff.properties.push(PropertyChange {
                 path: join(prefix, name),
                 kind: ChangeKind::Removed,
-                before: type_of(&prev_props[name]),
+                before: type_of(prev_prop.schema),
                 after: String::new(),
             });
         }
@@ -189,14 +242,6 @@ fn compare_property(prev: &Value, next: &Value, path: &str, diff: &mut SchemaDif
     }
 }
 
-fn properties_of(schema: &Value) -> BTreeMap<String, Value> {
-    schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-        .unwrap_or_default()
-}
-
 fn join(prefix: &str, name: &str) -> String {
     if prefix.is_empty() {
         name.to_owned()
@@ -206,7 +251,7 @@ fn join(prefix: &str, name: &str) -> String {
 }
 
 /// A property's declared type, rendered. Empty where the subschema declares
-/// none, which a `$ref` or a bare `enum` legitimately does.
+/// none, which a bare `enum` legitimately does.
 fn type_of(prop: &Value) -> String {
     match prop.get("type") {
         Some(Value::String(s)) => s.clone(),

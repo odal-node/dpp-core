@@ -12,6 +12,7 @@
 /// which is the kind of change a reader needs to see. Sorted so the rendered
 /// report is stable regardless of the order they appear in the schema.
 pub(super) const CONSTRAINT_KEYWORDS: &[&str] = &[
+    "const",
     "enum",
     "exclusiveMaximum",
     "exclusiveMinimum",
@@ -52,7 +53,7 @@ pub enum ChangeKind {
     Removed,
     /// The property's `type` changed.
     TypeChanged,
-    /// A constraint keyword — `pattern`, `enum`, `minimum`, `format` and the
+    /// A constraint keyword — `pattern`, `enum`, `const`, `minimum`, `format` and the
     /// rest of the value-constraining set — was added, removed or altered.
     ConstraintChanged,
 }

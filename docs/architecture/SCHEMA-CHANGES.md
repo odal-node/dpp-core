@@ -10,6 +10,10 @@ not a product group's), one table per version bump: what each version
 changed relative to the one before it. A requirement counts at any depth:
 `lines/[]/reason` is the `reason` of each row of `lines`.
 
+Two things are not here, and the changelog has them: what changed inside a
+`oneOf`, as in a battery's `stateOfHealth`, and which readers may see a
+property.
+
 `additive` means the bump only adds properties: no removal, no type
 change, no altered constraint, no newly required property. It is a
 statement about *shape* and not a compatibility verdict; whether stored
@@ -222,8 +226,8 @@ No property or requirement changed.
 | `usageHistory/chargingCycles` | added | absent | `integer\|null` |
 | `usageHistory/dischargingCycles` | added | absent | `integer\|null` |
 | `usageHistory/negativeEventsDescription` | added | absent | `object\|null` |
-| `usageHistory/stateOfChargeHistogram` | added | absent | none |
-| `usageHistory/temperatureHistogram` | added | absent | none |
+| `usageHistory/stateOfChargeHistogram` | added | absent | `object\|null` |
+| `usageHistory/temperatureHistogram` | added | absent | `object\|null` |
 | `wasteBatteryManagement` | added | absent | `object\|null` |
 
 ### v2.12.0 → v3.0.0
@@ -236,6 +240,7 @@ No property or requirement changed.
 | `batteryChemistry` | constraint changed | none | `uniqueItems=true` |
 | `batteryPassportNumber` | removed | `string\|null` | absent |
 | `batteryStatus` | constraint changed | `enum=["original","repurposed","re-used","remanufactured","waste",null]` | `enum=["original","repurposed","reused","remanufactured","waste",null]` |
+| `chemicalSymbols/[]` | constraint changed | `enum=["cadmium","lead"]` | `enum=["cadmiumSymbol","leadSymbol"]` |
 | `disassemblyInstructionsUrl` | removed | `string\|null` | absent |
 | `dismantlingInformationDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
 | `euDeclarationOfConformity` | removed | `string\|null` | absent |
@@ -255,6 +260,9 @@ No property or requirement changed.
 | `testReportResults` | removed | `string\|null` | absent |
 | `usableExtinguishingAgent` | removed | `string\|null` | absent |
 | `usageHistory/negativeEvents` | removed | `array\|null` | absent |
+| `usageHistory/stateOfChargeHistogram/valueUnit` | constraint changed | `enum=["hours","percent"]` | `enum=["hour","percent"]` |
+| `usageHistory/temperatureHistogram/rangeUnit` | constraint changed | `const="celsius"` | `const="degreeCelsius"` |
+| `usageHistory/temperatureHistogram/valueUnit` | constraint changed | `enum=["hours","percent"]` | `enum=["hour","percent"]` |
 | `voltageTemperatureRange` | removed | `object\|null` | absent |
 | `wasteBatteryInformation` | removed | `string\|null` | absent |
 

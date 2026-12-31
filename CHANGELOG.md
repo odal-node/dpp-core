@@ -190,6 +190,13 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   still exports it. The JSON-LD context defines every member. No conformance to EN 18223 is claimed:
   the clauses that define its JSON have not been read. (#871)
 
+### Fixed
+
+- **The list of schema changes shows a changed code and a change inside a definition.** `diff_schemas`
+  compares the values of a list, a fixed value and what a `$ref` points to, so
+  `docs/architecture/SCHEMA-CHANGES.md` no longer leaves out that `cadmium` became `cadmiumSymbol` or
+  `celsius` `degreeCelsius`. What changed inside a `oneOf` is still not listed, and the page says so. (#999)
+
 ## [0.26.0] - 2026-12-29
 
 ### Breaking

@@ -104,6 +104,9 @@ fn render() -> String {
          not a product group's), one table per version bump: what each version\n\
          changed relative to the one before it. A requirement counts at any depth:\n\
          `lines/[]/reason` is the `reason` of each row of `lines`.\n\n\
+         Two things are not here, and the changelog has them: what changed inside a\n\
+         `oneOf`, as in a battery's `stateOfHealth`, and which readers may see a\n\
+         property.\n\n\
          `additive` means the bump only adds properties: no removal, no type\n\
          change, no altered constraint, no newly required property. It is a\n\
          statement about *shape* and not a compatibility verdict; whether stored\n\
