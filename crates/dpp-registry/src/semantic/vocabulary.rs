@@ -119,8 +119,8 @@ pub(super) fn chemical_symbol(symbol: HazardSymbol) -> Result<String, Projection
     ))
 }
 
-/// The battery-status concept. Core's `re-used` is the model's `reused`.
-pub(super) fn battery_status(status: &BatteryStatus) -> Result<String, ProjectionError> {
+/// The battery-status concept.
+pub(super) fn battery_status(status: BatteryStatus) -> Result<String, ProjectionError> {
     let notation = match status {
         BatteryStatus::Original => "original",
         BatteryStatus::ReUsed => "reused",
@@ -136,60 +136,17 @@ pub(super) fn battery_status(status: &BatteryStatus) -> Result<String, Projectio
     Ok(format!("{BATTERY_VOCABS}battery-status#{notation}"))
 }
 
-/// The critical raw material concept for a material name.
-///
-/// Core holds the name as free text, so the match is by the concept's English label,
-/// case and surrounding blanks aside, with the plain variants of it (a hyphen for the
-/// label's dash, `barite` for `baryte`, `battery-grade nickel`). A name is never matched
-/// to a concept that means something else: plain `nickel` is not the model's
-/// battery-grade nickel, and `rare earth elements` is neither its heavy nor its light
-/// concept, so such a name is refused. `natural graphite` is the model's `graphite`: the
-/// model has one graphite concept, and the material it lists is the natural one.
+/// The critical raw material concept for a material, by its code or its name. A name that means
+/// something else, such as plain `nickel`, is refused.
 pub(super) fn critical_raw_material(name: &str) -> Result<String, ProjectionError> {
-    let notation = match name.trim().to_ascii_lowercase().as_str() {
-        "antimony" => "antimony",
-        "arsenic" => "arsenic",
-        "baryte" | "barite" => "baryte",
-        "bauxite/alumina/aluminium" => "bauxiteAluminaAluminium",
-        "beryllium" => "beryllium",
-        "bismuth" => "bismuth",
-        "boron" => "boron",
-        "cobalt" => "cobalt",
-        "coking coal" => "cokingCoal",
-        "copper" => "copper",
-        "feldspar" => "feldspar",
-        "fluorspar" => "fluorspar",
-        "gallium" => "gallium",
-        "germanium" => "germanium",
-        "graphite" | "natural graphite" => "graphite",
-        "hafnium" => "hafnium",
-        "heavy rare earth elements" => "heavyRareEarthElements",
-        "helium" => "helium",
-        "light rare earth elements" => "lightRareEarthElements",
-        "lithium" => "lithium",
-        "magnesium" => "magnesium",
-        "manganese" => "manganese",
-        "nickel – battery grade" | "nickel - battery grade" | "battery-grade nickel" => {
-            "nickelBatteryGrade"
-        }
-        "niobium" => "niobium",
-        "phosphate rock" => "phosphateRock",
-        "phosphorus" => "phosphorus",
-        "platinum group metals" | "platinum-group metals" => "platinumGroupMetals",
-        "scandium" => "scandium",
-        "silicon metal" => "siliconMetal",
-        "strontium" => "strontium",
-        "tantalum" => "tantalum",
-        "titanium metal" => "titaniumMetal",
-        "tungsten" => "tungsten",
-        "vanadium" => "vanadium",
-        _ => {
-            return Err(ProjectionError::UnmappedMaterial {
-                name: name.to_owned(),
-            });
-        }
-    };
-    Ok(format!("{CORE_VOCABS}critical-raw-material#{notation}"))
+    let listed = dpp_rules::batteries::critical_raw_material::critical_raw_material(name)
+        .ok_or_else(|| ProjectionError::UnmappedMaterial {
+            name: name.to_owned(),
+        })?;
+    Ok(format!(
+        "{CORE_VOCABS}critical-raw-material#{}",
+        listed.code
+    ))
 }
 
 /// The granularity concept's notation. A level this build does not name is refused.

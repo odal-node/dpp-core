@@ -10,7 +10,7 @@ const MARCH_2027: NaiveDate = NaiveDate::from_ymd_opt(2027, 3, 1).unwrap();
 
 fn battery(status: Option<BatteryStatus>, placed: Option<NaiveDate>) -> BatteryData {
     BatteryData {
-        battery_status: status,
+        battery_status: status.map(AsWritten::from),
         placed_on_market_date: placed,
         ..crate::test_support::sample_battery_data()
     }

@@ -48,7 +48,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
         // scheme 1. Schemes 2 and 3 have no GTIN at all.
         Validator::new(input)
             .require_product_identifier("productIdentifier")
-            .require_str("batteryChemistry")
+            .require_non_empty_array("batteryChemistry")
             .require_positive("nominalVoltageV")
             .finish()
     }

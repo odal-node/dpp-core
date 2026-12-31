@@ -65,7 +65,14 @@ fn the_battery_type_holds_all_of_v2_12() {
 #[test]
 fn a_stored_passport_is_written_back_as_it_was() {
     let stored = serde_json::to_value(passport_of_v2_12()).expect("serialises");
-    assert_eq!(stored["productGroupData"]["batteryChemistry"], "NMC");
+    let data = &stored["productGroupData"];
+    assert_eq!(data["batteryChemistry"], "NMC");
+    assert_eq!(data["batteryStatus"], "re-used");
+    assert_eq!(data["hazardSymbol"], "lead");
+    assert_eq!(data["chemicalSymbols"], json!(["cadmium", "lead"]));
+    let histogram = &data["usageHistory"]["temperatureHistogram"];
+    assert_eq!(histogram["rangeUnit"], "celsius");
+    assert_eq!(histogram["valueUnit"], "hours");
     let read = read(stored.clone());
     assert_eq!(read.schema_version, "2.12.0");
     read.check_nothing_left_out()
@@ -183,6 +190,7 @@ fn a_read_through_the_lenses_goes_no_further_than_it_has_to() {
 fn shown_as_v3_the_data_is_a_v3_battery() {
     let mut data = payload(battery_of_v2_12());
     data["batteryChemistry"] = "lead-acid".into();
+    data["criticalRawMaterials"] = json!([{ "name": "Coking coal" }, { "name": "nickel" }]);
     data["safetyMeasuresDocument"][0]
         .as_object_mut()
         .expect("a reference")
@@ -198,6 +206,19 @@ fn shown_as_v3_the_data_is_a_v3_battery() {
         .expect("the view is a v3.0.0 battery");
 
     assert_eq!(shown["batteryChemistry"], json!(["leadAcid"]));
+    assert_eq!(shown["batteryStatus"], "reused");
+    assert_eq!(
+        shown["chemicalSymbols"],
+        json!(["cadmiumSymbol", "leadSymbol"])
+    );
+    let histogram = &shown["usageHistory"]["temperatureHistogram"];
+    assert_eq!(histogram["rangeUnit"], "degreeCelsius");
+    assert_eq!(histogram["valueUnit"], "hour");
+    // Plain nickel is not the battery-grade nickel of the list, so it stays the text it is.
+    assert_eq!(
+        shown["criticalRawMaterials"],
+        json!([{ "name": "cokingCoal" }, { "name": "nickel" }])
+    );
     assert_eq!(
         shown["euDeclarationsOfConformity"],
         json!([data["euDeclarationOfConformityDocument"]])

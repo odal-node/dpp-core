@@ -101,7 +101,7 @@ fn a_carbon_footprint_class_projects_with_its_ruleset() {
 fn the_point_1_conditions_and_safety_data_project() {
     let mut data = battery_data_with_due_diligence();
     data.usable_extinguishing_agent = Some("Class D dry powder".into());
-    data.hazard_symbol = Some(HazardSymbol::Cadmium);
+    data.hazard_symbol = Some(HazardSymbol::Cadmium.into());
     data.chemical_symbols = Some(
         ChemicalSymbols::new(vec![HazardSymbol::Cadmium, HazardSymbol::Lead])
             .expect("two different symbols"),

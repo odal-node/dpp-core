@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::as_written::EarlierWords;
+
 /// Where a battery is in its life, per Annex XIII point 4(c).
 ///
 /// The annex spells the set out inline — *"the status of the battery, defined
@@ -14,13 +16,18 @@ use serde::{Deserialize, Serialize};
 /// this carries the `individual` disclosure class and is withheld even from
 /// authorities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum BatteryStatus {
     Original,
     Repurposed,
-    #[serde(rename = "re-used")]
+    /// The annex's `re-used`, in the Commission's spelling of the code.
+    #[serde(rename = "reused")]
     ReUsed,
     Remanufactured,
     Waste,
+}
+
+impl EarlierWords for BatteryStatus {
+    const EARLIER_WORDS: &'static [(Self, &'static str)] = &[(Self::ReUsed, "re-used")];
 }

@@ -266,6 +266,8 @@ fn the_plugin_and_publishing_agree_on_batteries_put_together_by_chance() {
             Value::Null,
             "original".into(),
             "repurposed".into(),
+            "reused".into(),
+            // As a passport from before v3.0.0 has it.
             "re-used".into(),
             "remanufactured".into(),
             "waste".into(),

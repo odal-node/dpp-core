@@ -161,7 +161,7 @@ fn a_fully_populated_battery_serialises_into_the_current_schema() {
             expected_lifetime_years: Some(11.5),
             remaining_usable_energy_kwh: Some(59.25),
         })),
-        battery_status: Some(BatteryStatus::Original),
+        battery_status: Some(BatteryStatus::Original.into()),
         usage_history: Some(Box::new(UsageHistory {
             charge_discharge_cycles: Some(412),
             charging_cycles: Some(420),

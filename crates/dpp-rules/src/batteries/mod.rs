@@ -3,6 +3,7 @@
 pub mod battery_facts;
 pub mod category;
 pub mod chemistry;
+pub mod critical_raw_material;
 pub mod degradation;
 pub mod due_diligence;
 pub mod passport_content;

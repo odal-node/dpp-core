@@ -2,6 +2,7 @@
 
 use super::super::common::cross_field::{link_error, link_or_text_error};
 use dpp_rules::batteries::chemistry::listed_chemistry;
+use dpp_rules::batteries::critical_raw_material::critical_raw_material;
 
 use super::{BatteryChemistry, BatteryData};
 use crate::field_error::FieldError;
@@ -74,8 +75,45 @@ fn chemistry_errors(battery: &BatteryData) -> Vec<FieldError> {
         .collect()
 }
 
+/// The critical raw materials that are not stated by their code.
+///
+/// The list is a closed one in law, so there is no other text to take: a name that is not on it is
+/// refused. Data from before v3.0.0, which the form of the chemistry tells, had the names as free
+/// text and is not asked.
+///
+/// Like the chemistries, this is asked of an author and not on a read.
+fn critical_raw_material_errors(battery: &BatteryData) -> Vec<FieldError> {
+    if battery.battery_chemistry.earlier_text().is_some() {
+        return Vec::new();
+    }
+    let materials = battery.critical_raw_materials.iter().flatten();
+    materials
+        .enumerate()
+        .filter_map(|(at, material)| {
+            let name = &material.name;
+            let message = match critical_raw_material(name) {
+                Some(listed) if listed.code == name => return None,
+                Some(listed) => format!(
+                    "'{name}' is stated by its code on the Commission's critical-raw-material \
+                     list: write '{}'",
+                    listed.code
+                ),
+                None => format!(
+                    "'{name}' is not on the Commission's critical-raw-material list, which holds \
+                     the materials of Annex II to Regulation (EU) 2024/1252"
+                ),
+            };
+            Some(FieldError {
+                field: format!("/criticalRawMaterials/{at}/name"),
+                message,
+            })
+        })
+        .collect()
+}
+
 pub(super) fn cross_field_errors(battery: &BatteryData) -> Vec<FieldError> {
     let mut errors = chemistry_errors(battery);
+    errors.extend(critical_raw_material_errors(battery));
     // Operating temperature range must be physically coherent (min < max).
     if let Err(message) =
         validate_battery_operating_temp(battery.operating_temp_min_c, battery.operating_temp_max_c)

@@ -127,12 +127,13 @@ fn granularity_is_the_acts_item_level_when_the_passport_agrees_or_states_none() 
     );
 }
 
-/// The model writes each status as core does, but for the hyphen in `re-used`.
+/// The status is the model's code. A passport from before v3.0.0 has a hyphen in `re-used`.
 #[test]
 fn every_battery_status_maps_to_the_models_concept() {
     for (core, model) in [
         ("original", "original"),
         ("re-used", "reused"),
+        ("reused", "reused"),
         ("repurposed", "repurposed"),
         ("remanufactured", "remanufactured"),
         ("waste", "waste"),

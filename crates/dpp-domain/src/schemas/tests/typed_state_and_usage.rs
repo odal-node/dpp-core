@@ -33,30 +33,30 @@ fn usage_agrees(key: &str, member: &Value) {
 
 #[test]
 fn the_schema_and_the_type_agree_on_what_a_histogram_holds() {
-    let good = histogram("celsius", "hours", json!([bin(json!(2.5))]));
+    let good = histogram("degreeCelsius", "hour", json!([bin(json!(2.5))]));
     for member in [
         json!(null),
         good.clone(),
         histogram("percent", "percent", json!([bin(json!(0))])),
-        histogram("celsius", "hours", json!([])),
-        histogram("celsius", "hours", json!([bin(json!(-0.1))])),
-        histogram("celsius", "hours", json!([bin(json!("1"))])),
-        histogram("kelvin", "hours", json!([bin(json!(1))])),
-        histogram("celsius", "days", json!([bin(json!(1))])),
-        histogram("Celsius", "hours", json!([bin(json!(1))])),
+        histogram("degreeCelsius", "hour", json!([])),
+        histogram("degreeCelsius", "hour", json!([bin(json!(-0.1))])),
+        histogram("degreeCelsius", "hour", json!([bin(json!("1"))])),
+        histogram("kelvin", "hour", json!([bin(json!(1))])),
+        histogram("degreeCelsius", "days", json!([bin(json!(1))])),
+        histogram("DegreeCelsius", "hour", json!([bin(json!(1))])),
         // The bounds are not compared with each other, by either.
         histogram(
-            "celsius",
-            "hours",
+            "degreeCelsius",
+            "hour",
             json!([{ "lowerBound": 5.0, "upperBound": -5.0, "value": 1.0 }]),
         ),
-        json!({ "rangeUnit": "celsius", "valueUnit": "hours" }),
-        json!({ "rangeUnit": "celsius", "bins": [bin(json!(1))] }),
-        json!({ "valueUnit": "hours", "bins": [bin(json!(1))] }),
-        json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [{ "lowerBound": 0.0, "upperBound": 1.0 }] }),
-        json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [{ "upperBound": 1.0, "value": 1.0 }] }),
+        json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour" }),
+        json!({ "rangeUnit": "degreeCelsius", "bins": [bin(json!(1))] }),
+        json!({ "valueUnit": "hour", "bins": [bin(json!(1))] }),
+        json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour", "bins": [{ "lowerBound": 0.0, "upperBound": 1.0 }] }),
+        json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour", "bins": [{ "upperBound": 1.0, "value": 1.0 }] }),
         json!([]),
-        json!("celsius"),
+        json!("degreeCelsius"),
     ] {
         for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
             usage_agrees(key, &member);
@@ -64,7 +64,7 @@ fn the_schema_and_the_type_agree_on_what_a_histogram_holds() {
     }
     // A key the type does not know is ignored by it, as in every other object, and refused
     // by the schema: the type is the lenient side.
-    let unknown = json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": [bin(json!(1))], "extra": 1 });
+    let unknown = json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour", "bins": [bin(json!(1))], "extra": 1 });
     let usage = json!({ "temperatureHistogram": unknown });
     assert!(!schema_accepts(&battery_with("usageHistory", usage)));
 }
@@ -269,10 +269,10 @@ fn the_electric_vehicle_set_takes_none_of_the_stationary_members() {
 fn the_schema_and_the_type_pin_each_histograms_range_unit_to_its_key() {
     let bins = json!([{ "lowerBound": 0.0, "upperBound": 10.0, "value": 1.0 }]);
     for (key, right, wrong) in [
-        ("temperatureHistogram", "celsius", "percent"),
-        ("stateOfChargeHistogram", "percent", "celsius"),
+        ("temperatureHistogram", "degreeCelsius", "percent"),
+        ("stateOfChargeHistogram", "percent", "degreeCelsius"),
     ] {
-        for value_unit in ["hours", "percent"] {
+        for value_unit in ["hour", "percent"] {
             for (range_unit, accepted) in [(right, true), (wrong, false), ("kelvin", false)] {
                 let member = histogram(range_unit, value_unit, bins.clone());
                 let usage = json!({ key: member });

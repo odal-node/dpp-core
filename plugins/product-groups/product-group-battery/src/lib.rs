@@ -396,7 +396,7 @@ fn one_placing_date(input: &PluginInput, context: &PluginContext) -> Result<(), 
 fn content_facts(input: &PluginInput, context: &PluginContext) -> BatteryFacts {
     let text = |key: &str| input.get(key).and_then(Value::as_str);
     let second_life = match text("batteryStatus") {
-        Some("repurposed" | "re-used" | "remanufactured") => {
+        Some("repurposed" | "reused" | "re-used" | "remanufactured") => {
             DueDiligenceSecondLife::PlacedBeforeOperations
         }
         _ => DueDiligenceSecondLife::None,

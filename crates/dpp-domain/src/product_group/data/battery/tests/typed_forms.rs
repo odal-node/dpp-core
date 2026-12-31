@@ -39,7 +39,10 @@ fn a_record_with_only_the_legacy_keys_reads_and_writes_back_unchanged() {
         battery.waste_battery_information.as_deref(),
         Some("Return to a collection point.")
     );
-    assert_eq!(battery.hazard_symbol, Some(HazardSymbol::Cadmium));
+    assert_eq!(
+        battery.hazard_symbol.map(|symbol| symbol.value()),
+        Some(HazardSymbol::Cadmium)
+    );
     assert!(battery.eu_declaration_of_conformity_document.is_none());
     assert!(battery.dismantling_information_document.is_none());
     // The single text is not one of the ten items.
@@ -67,14 +70,18 @@ fn the_new_keys_round_trip_beside_the_legacy_ones() {
         "detailedComposition": { "en-IE": "Cathode LiFePO4" }
     }));
     let battery = read(stored.clone());
-    assert_eq!(
-        battery
-            .chemical_symbols
-            .as_ref()
-            .map(ChemicalSymbols::as_slice),
-        Some([HazardSymbol::Cadmium, HazardSymbol::Lead].as_slice())
+    let symbols = battery.chemical_symbols.as_ref().expect("stated");
+    assert!(
+        symbols
+            .as_slice()
+            .iter()
+            .map(AsWritten::value)
+            .eq([HazardSymbol::Cadmium, HazardSymbol::Lead])
     );
-    assert_eq!(battery.hazard_symbol, Some(HazardSymbol::Lead));
+    assert_eq!(
+        battery.hazard_symbol.map(|symbol| symbol.value()),
+        Some(HazardSymbol::Lead)
+    );
     let document = battery
         .eu_declaration_of_conformity_document
         .as_ref()

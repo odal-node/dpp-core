@@ -132,7 +132,8 @@ could match a text in a passport that is already signed. A battery's chemistry i
 `batteryChemistry` a list of codes, `["lithiumIonLFP"]`, where it was one text, `"LFP"`. That is not
 additive, so it came with a new major version. Reading the old form was not enough. A view is
 built from the typed passport, and its signature covers the letters `LFP`, so the type also
-remembers the form it was read in and writes that one back. The same version stopped writing
+remembers the form it was read in and writes that one back. The codes that took the place of other
+words, `reused` for `re-used`, do the same through `AsWritten`. The same version stopped writing
 `stateOfHealthPct`, which a battery without the figure had always written as `null`. The signature
 covers the `null` too, so the type tells it from an absent key.
 

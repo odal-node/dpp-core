@@ -1,5 +1,6 @@
 //! Battery (EU Battery Regulation 2023/1542).
 
+mod as_written;
 mod bin_units;
 mod carbon_footprint_declaration;
 mod carbon_footprint_review;
@@ -34,6 +35,7 @@ mod tests;
 mod usage_history;
 mod waste_battery_management;
 
+pub use as_written::{AsWritten, EarlierWords};
 pub use bin_units::{HistogramRangeUnit, HistogramValueUnit};
 pub use carbon_footprint_declaration::CarbonFootprintDeclaration;
 pub use carbon_footprint_review::{CarbonFootprintReview, CarbonFootprintReviewType};

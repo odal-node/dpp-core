@@ -324,9 +324,11 @@ fn the_units_of_a_histogram_map_to_the_models_concepts_and_the_bins_are_as_recor
     // The range unit is the key's own, and the value unit is the recorder's.
     for (key, range, range_notation) in [
         ("temperatureHistogram", "celsius", "degreeCelsius"),
+        ("temperatureHistogram", "degreeCelsius", "degreeCelsius"),
         ("stateOfChargeHistogram", "percent", "percent"),
     ] {
-        for (value, value_notation) in [("hours", "hour"), ("percent", "percent")] {
+        for (value, value_notation) in [("hours", "hour"), ("hour", "hour"), ("percent", "percent")]
+        {
             let histogram = json!({
                 "rangeUnit": range,
                 "valueUnit": value,

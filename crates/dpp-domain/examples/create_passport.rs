@@ -72,8 +72,8 @@ fn main() {
             { "name": "Lithium hexafluorophosphate", "casNumber": "21324-40-3", "concentrationPct": 0.8 }
         ],
         "criticalRawMaterials": [
-            { "name": "Lithium", "casNumber": "7439-93-2", "weightGrams": 2200.0, "countryOfOrigin": "CL" },
-            { "name": "Natural graphite", "casNumber": "7782-42-5", "weightGrams": 4000.0, "countryOfOrigin": "CN" }
+            { "name": "lithium", "casNumber": "7439-93-2", "weightGrams": 2200.0, "countryOfOrigin": "CL" },
+            { "name": "graphite", "casNumber": "7782-42-5", "weightGrams": 4000.0, "countryOfOrigin": "CN" }
         ],
         "cathodeMaterial": [
             { "name": "LiFePO4", "weightPct": 95.0, "casNumber": "15365-14-7" },

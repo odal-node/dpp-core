@@ -93,7 +93,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             ..DynamicPerformance::default()
         })),
         state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
-        battery_status: Some(BatteryStatus::Original),
+        battery_status: Some(BatteryStatus::Original.into()),
         // Guidance data points 7, 8 and 9 — mandatory for every covered category.
         battery_model_id: Some("LFP-64-A".into()),
         manufacturing_place: Some("PL:Wrocław".into()),

@@ -21,6 +21,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   | | v2.12.0 | v3.0.0 |
   |---|---|---|
   | `batteryChemistry` | one text, `"LFP"` | a list, `["lithiumIonLFP"]`, with the Commission's code for a chemistry on its list and text for any other |
+  | `batteryStatus` | `"re-used"` | `"reused"`, the other four are the same |
+  | `chemicalSymbols` | `"cadmium"`, `"lead"` | `"cadmiumSymbol"`, `"leadSymbol"` |
+  | The units of a histogram | `"celsius"`, `"hours"` | `"degreeCelsius"`, `"hour"` |
+  | `name` of a critical raw material | any text | the Commission's code, `"cokingCoal"`. Another text is refused when the passport is written |
   | `euDeclarationOfConformityDocument` | one document | `euDeclarationsOfConformity`, a list |
   | `integrity` of the documents on conformity, dismantling, spare parts, safety and tests | optional | required, `sha256` |
   | `remainingCapacityPct`, `selfDischargeRatePctPerMonth` in `stateOfHealth` | required | optional, a new battery has none yet |
@@ -39,11 +43,14 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   signatures still fit. A build before this one refuses a v3.0.0 passport. In Rust, `battery_chemistry`
   is a `BatteryChemistries`, and `BatteryChemistry` has `Lmo`, `LithiumMetal` and `SodiumIon`, has no
   `SolidState`, and has `code()` in place of `wire_str()`. `state_of_health_pct` is an `Option<Option<f64>>`,
-  because the `null` that was always written is signed too. The two values of `StateOfHealth` are options.
+  because the `null` that was always written is signed too. `battery_status`, `hazard_symbol` and the
+  entries of `ChemicalSymbols` are an `AsWritten`, which reads the code and the earlier word and writes back
+  the one it read: `BatteryStatus::ReUsed.into()` makes one, and `value()` gives the status. The materials
+  are in `dpp_rules::batteries::critical_raw_material`. The two values of `StateOfHealth` are options.
   The functions of `dpp_rules::batteries::recycled_content` that take a chemistry take a list of them.
   **Migration:** write new battery passports as v3.0.0. A draft of an earlier version is not converted.
   A battery that owes a passport cannot be published with one, because it has no
-  `euDeclarationsOfConformity`, so it has to be written again. (#854, #996)
+  `euDeclarationsOfConformity`, so it has to be written again. (#854, #996, #997)
 
 - **`validate_passport` holds a passport to the schema version it declares, not to the current one.** A
   battery passport published under v2.12.0 can so still change its status or its text. One so old that the

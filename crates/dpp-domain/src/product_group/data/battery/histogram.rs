@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::as_written::AsWritten;
 use super::bin_units::{HistogramRangeUnit, HistogramValueUnit};
 use super::error::HistogramError;
 
@@ -56,8 +57,8 @@ impl HistogramBin {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "HistogramWire")]
 pub struct Histogram {
-    range_unit: HistogramRangeUnit,
-    value_unit: HistogramValueUnit,
+    range_unit: AsWritten<HistogramRangeUnit>,
+    value_unit: AsWritten<HistogramValueUnit>,
     bins: Vec<HistogramBin>,
 }
 
@@ -72,6 +73,14 @@ impl Histogram {
     pub fn new(
         range_unit: HistogramRangeUnit,
         value_unit: HistogramValueUnit,
+        bins: Vec<HistogramBin>,
+    ) -> Result<Self, HistogramError> {
+        Self::judged(range_unit.into(), value_unit.into(), bins)
+    }
+
+    fn judged(
+        range_unit: AsWritten<HistogramRangeUnit>,
+        value_unit: AsWritten<HistogramValueUnit>,
         bins: Vec<HistogramBin>,
     ) -> Result<Self, HistogramError> {
         if bins.is_empty() {
@@ -98,13 +107,13 @@ impl Histogram {
     /// The unit the bins' bounds are stated in.
     #[must_use]
     pub const fn range_unit(&self) -> HistogramRangeUnit {
-        self.range_unit
+        self.range_unit.value()
     }
 
     /// The unit each bin's value is stated in.
     #[must_use]
     pub const fn value_unit(&self) -> HistogramValueUnit {
-        self.value_unit
+        self.value_unit.value()
     }
 
     /// The bins, in the order they were recorded.
@@ -118,8 +127,8 @@ impl Histogram {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HistogramWire {
-    range_unit: HistogramRangeUnit,
-    value_unit: HistogramValueUnit,
+    range_unit: AsWritten<HistogramRangeUnit>,
+    value_unit: AsWritten<HistogramValueUnit>,
     bins: Vec<HistogramBin>,
 }
 
@@ -127,6 +136,6 @@ impl TryFrom<HistogramWire> for Histogram {
     type Error = HistogramError;
 
     fn try_from(wire: HistogramWire) -> Result<Self, Self::Error> {
-        Self::new(wire.range_unit, wire.value_unit, wire.bins)
+        Self::judged(wire.range_unit, wire.value_unit, wire.bins)
     }
 }

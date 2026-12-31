@@ -151,8 +151,8 @@ fn make_battery_passport() -> Passport {
                             { "recordedAt": "2026-06-01T00:00:00Z", "stateOfChargePct": 80.0 }
                         ],
                         "temperatureHistogram": {
-                            "rangeUnit": "celsius",
-                            "valueUnit": "hours",
+                            "rangeUnit": "degreeCelsius",
+                            "valueUnit": "hour",
                             "bins": [
                                 { "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 },
                                 { "lowerBound": 0.0, "upperBound": 60.0, "value": 4410.25 }
@@ -379,7 +379,7 @@ fn battery_passport_serialisation_round_trip() {
         assert_eq!(bd.battery_type, BatteryType::Ev);
         assert_eq!(
             bd.chemical_symbols.as_ref().map(ChemicalSymbols::as_slice),
-            Some([HazardSymbol::Cadmium, HazardSymbol::Lead].as_slice())
+            Some([HazardSymbol::Cadmium.into(), HazardSymbol::Lead.into()].as_slice())
         );
         assert_eq!(
             bd.test_report_document

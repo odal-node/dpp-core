@@ -66,8 +66,8 @@
   ],
   "certifiedUsableEnergyKwh": 0.31,
   "chemicalSymbols": [
-    "cadmium",
-    "lead"
+    "cadmiumSymbol",
+    "leadSymbol"
   ],
   "co2ePerUnitKg": 85.4,
   "commercialWarrantyPeriodMonths": 96,
@@ -318,8 +318,8 @@
           "value": 310.25
         }
       ],
-      "rangeUnit": "celsius",
-      "valueUnit": "hours"
+      "rangeUnit": "degreeCelsius",
+      "valueUnit": "hour"
     }
   },
   "wasteBatteryManagement": {

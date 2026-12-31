@@ -7,7 +7,8 @@ use serde_json::Value;
 /// Read Art. 8(4)'s second-life test off the payload's `batteryStatus`.
 ///
 /// `batteryStatus` is Annex XIII point 4(c), whose closed set is
-/// `original | repurposed | re-used | remanufactured | waste`. Three of those
+/// `original | repurposed | re-used | remanufactured | waste`, the third written `reused` from
+/// schema v3.0.0 on. Three of those
 /// name an Art. 8(4) operation. `waste` does not: end-of-life is not preparation
 /// for re-use, and a waste battery is not being placed on the market.
 ///
@@ -22,7 +23,9 @@ use serde_json::Value;
 /// error the operator can see and correct now.
 pub(super) fn art8_second_life(input: &PluginInput) -> Art8SecondLife {
     match input.get("batteryStatus").and_then(Value::as_str) {
-        Some("repurposed" | "re-used" | "remanufactured") => Art8SecondLife::PlacedBeforeOperations,
+        Some("repurposed" | "reused" | "re-used" | "remanufactured") => {
+            Art8SecondLife::PlacedBeforeOperations
+        }
         _ => Art8SecondLife::None,
     }
 }
