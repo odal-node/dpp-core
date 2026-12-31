@@ -48,9 +48,18 @@ fn every_property_declares_a_valid_disclosure_class() {
     );
 }
 
-/// The four tokens `ProductGroupAccessPolicy::from_schema` recognises. Anything else
+/// The tokens `ProductGroupAccessPolicy::from_schema` recognises. Anything else
 /// makes that constructor refuse the schema.
-const VALID_DISCLOSURE_TOKENS: [&str; 4] = ["public", "restricted", "conformity", "individual"];
+const VALID_DISCLOSURE_TOKENS: [&str; 8] = [
+    "public",
+    "restricted",
+    "composition",
+    "parts",
+    "dismantling",
+    "safety",
+    "conformity",
+    "individual",
+];
 
 /// Every property in `schema`, at any depth, that declares no usable class.
 ///

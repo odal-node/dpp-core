@@ -63,6 +63,10 @@ pub(crate) fn reader_sets(group: &ProductGroup) -> Vec<DisclosureSet> {
 pub(crate) fn every_set() -> Vec<DisclosureSet> {
     let beside_public = [
         Disclosure::Restricted,
+        Disclosure::Composition,
+        Disclosure::Parts,
+        Disclosure::Dismantling,
+        Disclosure::Safety,
         Disclosure::Conformity,
         Disclosure::Individual,
     ];

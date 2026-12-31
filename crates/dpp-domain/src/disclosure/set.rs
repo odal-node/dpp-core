@@ -18,6 +18,9 @@ impl DisclosureSet {
     pub const PUBLIC: Self = Self::of(&[]);
 
     /// The public class and `classes`.
+    ///
+    /// [`Disclosure::Restricted`] has its four parts in it, so a set with it and a part of it is
+    /// the set without that part: one view has one name.
     #[must_use]
     pub const fn of(classes: &[Disclosure]) -> Self {
         let mut bits = Self::bit(Disclosure::Public);
@@ -26,21 +29,30 @@ impl DisclosureSet {
             bits |= Self::bit(classes[at]);
             at += 1;
         }
+        if bits & Self::bit(Disclosure::Restricted) != 0 {
+            bits &= !Self::PARTS_OF_RESTRICTED;
+        }
         Self(bits)
     }
 
     /// Whether a view for this set shows a field of class `disclosure`.
     #[must_use]
     pub const fn contains(self, disclosure: Disclosure) -> bool {
-        self.0 & Self::bit(disclosure) != 0
+        let through_the_whole = if disclosure.is_part_of_restricted() {
+            Self::bit(Disclosure::Restricted)
+        } else {
+            0
+        };
+        self.0 & (Self::bit(disclosure) | through_the_whole) != 0
     }
 
-    /// The classes, in the order of the points of Annex XIII.
+    /// The classes, in the order of the points of Annex XIII. [`Disclosure::Restricted`] stands
+    /// for its four parts, which are not listed beside it.
     pub fn classes(self) -> impl Iterator<Item = Disclosure> {
         DISCLOSURE_ORDER
             .iter()
             .copied()
-            .filter(move |class| self.contains(*class))
+            .filter(move |class| self.0 & Self::bit(*class) != 0)
     }
 
     /// The name of this set: the classes' tokens in Annex XIII order, joined with `+`, such as
@@ -58,6 +70,11 @@ impl DisclosureSet {
             .collect::<Vec<_>>()
             .join("+")
     }
+
+    const PARTS_OF_RESTRICTED: u16 = Self::bit(Disclosure::Composition)
+        | Self::bit(Disclosure::Parts)
+        | Self::bit(Disclosure::Dismantling)
+        | Self::bit(Disclosure::Safety);
 
     const fn bit(class: Disclosure) -> u16 {
         1 << class as u16

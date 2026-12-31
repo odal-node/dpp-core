@@ -67,8 +67,9 @@ fn an_annotation_under_a_draft_07_keyword_the_walk_does_not_read_refuses_the_sch
 }
 
 /// Two classes for one path, of which each has readers the other has not, have no class that is
-/// safe for both, so the schema is refused. A battery's purchaser reads `individual` and neither
-/// of the other two. Of `restricted` and `conformity` the stricter one is safe.
+/// safe for both, so the schema is refused. A battery's purchaser reads `individual` and none of
+/// the others. Of `restricted` and `conformity` the stricter one is safe, and of two parts of
+/// `restricted` the whole.
 #[test]
 fn two_classes_with_other_readers_for_one_path_refuse_the_schema() {
     let read = |one: &str, other: &str| {
@@ -78,12 +79,26 @@ fn two_classes_with_other_readers_for_one_path_refuse_the_schema() {
         });
         ProductGroupAccessPolicy::from_schema("battery", "9.9.9", &schema.to_string())
     };
-    for class in ["conformity", "restricted"] {
+    for class in [
+        "conformity",
+        "restricted",
+        "composition",
+        "parts",
+        "dismantling",
+        "safety",
+    ] {
         assert!(read(class, "individual").is_none(), "{class}");
         assert!(read("individual", class).is_none(), "{class}");
     }
-    let policy = read("restricted", "conformity").expect("a policy");
-    assert_eq!(policy.disclosure_for_field("x"), Disclosure::Conformity);
+    for (one, other, kept) in [
+        ("restricted", "conformity", Disclosure::Conformity),
+        ("composition", "parts", Disclosure::Restricted),
+        ("safety", "restricted", Disclosure::Restricted),
+        ("dismantling", "public", Disclosure::Dismantling),
+    ] {
+        let policy = read(one, other).expect("a policy");
+        assert_eq!(policy.disclosure_for_field("x"), kept, "{one} {other}");
+    }
 }
 
 /// A reference graph that expands to millions of visits is refused by the walk's

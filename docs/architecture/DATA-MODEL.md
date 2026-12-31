@@ -350,8 +350,16 @@ is also what `x-disclosure` records:
 |---|---|---|---|
 | `public` | point 1, including Annex VI Part A via 1(a) | anyone | chemistry, voltages, recycled content, place and date of manufacture |
 | `restricted` | point 2 | authorities, and repairers, remanufacturers, second-life operators and recyclers | cathode, anode and electrolyte composition, dismantling, safety measures |
+| `composition`, `parts`, `dismantling`, `safety` | point 2, letters (a) to (d) | whoever reads `restricted` | none yet |
 | `conformity` | point 3 | authorities only | test report results |
 | `individual` | point 4 | the battery's purchaser, and whoever acts for them | measured performance, state of health, status, use history |
+
+`restricted` is the whole of point 2, and the four classes under it are its parts. A reader of
+`restricted` reads all four, and no reader has only some of them today. An act under Art. 77(9)
+can give one reader the composition and withhold the part numbers, and then only the table of
+readers changes. That holds for a passport whose schema version names the four classes. An earlier
+version has one class for the whole point, so a reader of only some letters would see nothing of it
+there. A field that a schema puts in two parts is for whoever reads the whole.
 
 Point 4 is per **item** rather than per model, so those fields nest into
 `DynamicPerformance`, `StateOfHealth`, `UsageHistory` and `ExpectedLifetime` instead of

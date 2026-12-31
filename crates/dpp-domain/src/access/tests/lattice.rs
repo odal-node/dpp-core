@@ -206,3 +206,49 @@ fn an_envelope_field_does_not_inherit_a_product_group_class_by_name() {
             .contains(&"productGroupData.recordedAt".to_owned())
     );
 }
+
+/// A reader who is given three parts of point 2 sees those three, and nothing that is only said
+/// to be restricted. Whoever reads the whole of point 2 sees each part, under the name the view
+/// always had.
+#[test]
+fn a_reader_of_some_parts_of_point_2_sees_those_parts() {
+    let schema = json!({ "properties": {
+        "productName": { "x-disclosure": "public" },
+        "cathode": { "x-disclosure": "composition" },
+        "spares": { "x-disclosure": "parts" },
+        "disassembly": { "x-disclosure": "dismantling" },
+        "precautions": { "x-disclosure": "safety" },
+        "unsorted": { "x-disclosure": "restricted" },
+        "cycles": { "x-disclosure": "individual" },
+    }});
+    let policy =
+        ProductGroupAccessPolicy::from_schema("x", "1.0.0", &schema.to_string()).expect("a policy");
+    let names = schema["properties"].as_object().expect("properties").keys();
+    let data = names.map(|name| (name.clone(), json!("text"))).collect();
+    let shown = |classes: &[Disclosure]| -> Vec<String> {
+        let view = filter_payload(&data, &policy, DisclosureSet::of(classes)).filtered_data;
+        view.as_object().expect("a view").keys().cloned().collect()
+    };
+
+    let recycler = [
+        Disclosure::Composition,
+        Disclosure::Dismantling,
+        Disclosure::Safety,
+    ];
+    assert_eq!(
+        shown(&recycler),
+        ["cathode", "disassembly", "precautions", "productName"]
+    );
+    assert_eq!(
+        shown(&[Disclosure::Restricted]),
+        [
+            "cathode",
+            "disassembly",
+            "precautions",
+            "productName",
+            "spares",
+            "unsorted"
+        ]
+    );
+    assert_eq!(shown(&[Disclosure::Individual]), ["cycles", "productName"]);
+}

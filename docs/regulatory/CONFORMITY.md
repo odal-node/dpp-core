@@ -75,7 +75,8 @@ table per product group that turns a role into its set, `ProductGroup::classes_f
 This is a reading of the article and not legal advice. Art. 77(9) has the Commission specify in
 implementing acts who counts as a person with a legitimate interest, and which information in
 points 2 and 4 each of them reads. None is adopted yet. When one is, the table for batteries
-follows it.
+follows it. Point 2 has a class for each of its letters for that reason, `composition`, `parts`,
+`dismantling` and `safety`. Today whoever reads point 2 reads all four.
 
 ESPR itself does not fix a set of access levels. Read against the Official Journal text of
 Regulation (EU) 2024/1781, three provisions carry this:
