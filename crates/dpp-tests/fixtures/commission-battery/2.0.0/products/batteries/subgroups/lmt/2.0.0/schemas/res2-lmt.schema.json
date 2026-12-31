@@ -1,0 +1,10 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/lmt/2.0.0/schemas/res2-lmt.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Light Means of Transport Batteries (LMT) Product subgroup - Restricted: Only to notified bodies, MS authorities and COM (RES2)",
+  "description": "JSON Schema for the restricted (RES2) properties of the Light Means of Transport Batteries (LMT) Subgroup representation.",
+   "type": "object",
+  "allOf": [
+    { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/res2-batteries.schema.json" }
+  ]
+}

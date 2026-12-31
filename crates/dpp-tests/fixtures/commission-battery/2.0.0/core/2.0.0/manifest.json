@@ -1,0 +1,47 @@
+{
+  "manifestSchemaVersion": "2.0.0",
+  "id": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0",
+  "layer": "CORE",
+  "releaseVersion": "2.0.0",
+  "validFrom": "2026-11-26T00:00:00Z",
+  "validUntil": null,
+  "supportedMediaTypes": [
+    "application/json"
+  ],
+  "artifacts": {
+    "contexts": [
+      "contexts/core-context.jsonld"
+    ],
+    "schemas": [
+      {
+        "path": "schemas/common.schema.json"
+      },
+      {
+        "path": "schemas/core.schema.json"
+      }
+    ],
+    "shapes": [
+      {
+        "path": "shapes/common-shapes.ttl"
+      },
+      {
+        "path": "shapes/core-shapes.ttl"
+      }
+    ],
+    "vocabularies": [
+      "vocabs/common-vocabulary.ttl",
+      "vocabs/core-vocabulary.ttl",
+      "vocabs/critical-raw-material.ttl",
+      "vocabs/granularity-level.ttl",
+      "vocabs/information-type.ttl",
+      "vocabs/instance-status.ttl",
+      "vocabs/measurement-unit.ttl",
+      "vocabs/observed-characteristic.ttl",
+      "vocabs/voluntary-data-vocabulary.ttl"
+    ],
+    "errorCatalogs": [
+      "vocabs/common-error-code.ttl",
+      "vocabs/core-error-code.ttl"
+    ]
+  }
+}

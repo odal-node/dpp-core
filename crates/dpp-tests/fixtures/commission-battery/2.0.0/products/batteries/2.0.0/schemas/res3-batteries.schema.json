@@ -1,0 +1,117 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/res3-batteries.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Battery Product - Restricted: Only to persons with legitimate interest (individual battery) (RES3)",
+  "description": "JSON Schema for the Restricted (RES3) properties of the Battery Product representation.",
+  "type": "object",
+  "properties": {
+    "contentSpecificationIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/subgroups/(evb|lmt|ind)/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        }
+      ],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-092",
+        "uniqueItems": "SEM-BAT-MSG-092",
+        "contains": "SEM-BAT-MSG-092",
+        "items": "SEM-BAT-MSG-092",
+        "allOf": "SEM-BAT-MSG-092"
+      }
+    },
+    "roundTripEnergyEfficiency": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-070"
+      }
+    },
+    "roundTripEnergyEfficiencyFade": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-071"
+      }
+    },
+    "batteryStatus": {
+      "type": "string",
+      "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-status#.",
+      "minLength": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-082", "minLength": "SEM-BAT-MSG-082"
+      }
+    },
+    "numberOfChargingAndDischargingCycles": {
+      "type": "integer",
+      "minimum": 0,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-083", "minimum": "SEM-BAT-MSG-083"
+      }
+    },
+    "negativeEvents": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/multiLanguage" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-085"
+      }
+    },
+    "environmentalConditionHistogramSet": {
+      "type": "object",
+      "properties": {
+        "environmentalConditionHistogram": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {"$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/histogram"},
+              {
+                "properties": {
+                  "observedCharacteristic": {
+                    "type": "string",
+                    "minLength": 1,
+                    "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/observed-characteristic#."
+                  }
+                },
+                "required": ["observedCharacteristic"]
+              }
+            ]
+          },
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-087", "minItems": "SEM-BAT-MSG-087", "additionalProperties": "SEM-BAT-MSG-087"
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["environmentalConditionHistogram"],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-086", "required": "SEM-BAT-MSG-086"
+      }
+    },
+    "stateOfChargeHistogram": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/histogram" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-088"
+      }
+    }
+  },
+  "required": [
+    "batteryStatus"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "manifestSchemaVersion": "2.0.0",
+  "id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/lmt/2.0.0",
+  "layer": "SUB_PRODUCT_GROUP",
+  "productGroup": "BATTERIES",
+  "subProductGroup": "lmt",
+  "releaseVersion": "2.0.0",
+  "validFrom": "2026-11-26T00:00:00Z",
+  "validUntil": null,
+  "supportedMediaTypes": [
+    "application/json"
+  ],
+  "compatibility": {
+    "productGroupReleaseVersions": ">=2.0.0 <3.0.0"
+  },
+  "artifacts": {
+    "contexts": [
+      "contexts/lmt-context.jsonld"
+    ],
+    "schemas": [
+      {
+        "path": "schemas/pub-lmt.schema.json",
+        "view": "pub",
+        "visibility": "PUBLIC"
+      },
+      {
+        "path": "schemas/res1-lmt.schema.json",
+        "view": "res1",
+        "visibility": "RESTRICTED"
+      },
+      {
+        "path": "schemas/res2-lmt.schema.json",
+        "view": "res2",
+        "visibility": "RESTRICTED"
+      },
+      {
+        "path": "schemas/res3-lmt.schema.json",
+        "view": "res3",
+        "visibility": "RESTRICTED"
+      }
+    ],
+    "shapes": [
+      {
+        "path": "shapes/pub-lmt-shapes.ttl",
+        "view": "pub"
+      },
+      {
+        "path": "shapes/res1-lmt-shapes.ttl",
+        "view": "res1"
+      },
+      {
+        "path": "shapes/res2-lmt-shapes.ttl",
+        "view": "res2"
+      },
+      {
+        "path": "shapes/res3-lmt-shapes.ttl",
+        "view": "res3"
+      }
+    ]
+  }
+}

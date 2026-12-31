@@ -1,0 +1,126 @@
+{
+    "digitalProductPassportId": "https://www.example.org/dpp/1234545",
+    "uniqueProductIdentifier": "https://www.example.org/1234545",
+    "granularity": "item",
+    "dppStatus": "validStatus",
+    "lastUpdated": "2025-08-22T03:12:00Z",
+    "contentSpecificationIds": [
+        "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/ind/2.0.0"
+    ],
+    "roundTripEnergyEfficiency": {
+        "unit": "percent",
+        "value": 95
+    },
+    "roundTripEnergyEfficiencyFade": {
+        "unit": "percent",
+        "value": 1.1
+    },
+    "batteryStatus": "original",
+    "numberOfChargingAndDischargingCycles": 42,
+    "negativeEvents": {
+        "en-IE": "None recorded"
+    },
+    "environmentalConditionHistogramSet":{
+        "environmentalConditionHistogram":[
+            {
+                "observedCharacteristic": "temperature",
+                "binRangeUnit": "degreeCelsius",
+                "binValueUnit": "hour",
+                "bin": [
+                    {
+                        "lowerBound": -10,
+                        "upperBound": 0,
+                        "binValue": 5
+                    },
+                    {
+                        "lowerBound": 0,
+                        "upperBound": 25,
+                        "binValue": 400
+                    },
+                    {
+                        "lowerBound": 25,
+                        "upperBound": 45,
+                        "binValue": 120
+                    }
+                ]
+            }
+        ]
+    },
+    "stateOfChargeHistogram":{
+        "binRangeUnit": "percent",
+        "binValueUnit": "hour",
+        "bin": [
+            {
+                "lowerBound": -10,
+                "upperBound": 0,
+                "binValue": 5
+            },
+            {
+                "lowerBound": 0,
+                "upperBound": 25,
+                "binValue": 400
+            },
+            {
+                "lowerBound": 25,
+                "upperBound": 45,
+                "binValue": 120
+            }
+        ]
+    },
+    "ratedCapacity": {
+        "unit": "ampereHour",
+        "value": 45
+    },
+    "capacityFade": {
+        "unit": "percent",
+        "value": 45
+    },
+    "powerCapability": {
+        "unit": "watt",
+        "value": 45
+    },
+    "powerFade": {
+        "unit": "percent",
+        "value": 45
+    },
+    "internalResistance": {
+        "unit": "ohm",
+        "value": 45
+    },
+    "internalResistanceIncrease": {
+        "unit": "percent",
+        "value": 45
+    },
+    "expectedLifetimeCyclesRest": 4,
+    "expectedLifetimeYears": { "value": 7.6, "unit": "year" },
+    "remainingCapacity": {
+        "unit": "ampereHour",
+        "value": 45
+    },
+    "remainingPowerCapability": {
+        "unit": "watt",
+        "value": 45
+    },
+    "remainingRoundTripEfficiency": {
+        "unit": "percent",
+        "value": 45
+    },
+    "selfDischargingRate": [
+        {
+            "value": 45,
+            "unit": "percentPerYear",
+            "recordedTime": "2026-03-01T00:00:00Z"
+        },
+        {
+            "value": 42,
+            "unit": "percentPerYear",
+            "recordedTime": "2027-03-01T00:00:00Z"
+        }
+    ],
+    "ohmicResistance": {
+        "unit": "ohm",
+        "value": 45
+    }
+}

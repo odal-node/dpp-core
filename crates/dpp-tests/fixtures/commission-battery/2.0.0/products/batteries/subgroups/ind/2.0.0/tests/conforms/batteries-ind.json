@@ -1,0 +1,333 @@
+{
+    "digitalProductPassportId": "https://www.example.org/dpp/1234545",
+    "uniqueProductIdentifier": "https://www.example.org/1234545",
+    "granularity": "item",
+    "dppStatus": "validStatus",
+    "lastUpdated": "2025-08-22T03:12:00Z",
+    "contentSpecificationIds": [
+        "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/ind/2.0.0"
+    ],
+    "registrantIdentity": "Industrial Passport Services S.L.",
+    "manufacturerIdentification": {
+        "manufacturerName": "Iberia Battery Systems S.L.",
+        "manufacturerTradeName": "IberiaCell",
+        "manufacturerTrademark": "IberiaCell(R)"
+    },
+    "manufacturerPostalAddress": "Calle de Alcalá 100, 28009 Madrid, Spain",
+    "manufacturerContactDetails": {
+        "manufacturerWebsite": "https://www.example.com",
+        "manufacturerEmail": "info@example.com"
+    },
+    "batteryCategory": "industrialBattery",
+    "batteryIdentification": {
+        "modelIdentifier": "IC-75-LFP",
+        "batchNumber": "BATCH-2026-03-A"
+    },
+    "manufacturingPlace": {
+        "manufacturingLocality": "Zaragoza",
+        "manufacturingRegion": "Aragón",
+        "manufacturingCountry": "ES"
+    },
+    "manufacturingDate": "2026-03",
+    "batteryWeight": {
+        "unit": "kilogram",
+        "value": 385.5
+    },
+    "batteryCapacity": {
+        "unit": "ampereHour",
+        "value": 75
+    },
+    "batteryChemistry": [
+        {
+            "value": "lithiumIonLCO"
+        },
+        {
+            "value": "otherChemistry",
+            "otherValue": "Lithium Iron Phosphate"
+        }
+    ],
+    "hazardousSubstances": ["Lithium"],
+    "extinguishingAgent": {
+        "en-IE": "Large quantities of water; dry chemical powder (Class D) for small fires",
+        "es-ES": "Grandes cantidades de agua; polvo químico seco (clase D) para incendios pequeños"
+    },
+    "criticalRawMaterials": [
+        "lithium"
+    ],
+    "renewableContentShare": {
+        "unit": "percent",
+        "value": 12.5
+    },
+    "minimalVoltage": {
+        "unit": "volt",
+        "value": 10,
+        "valueRange": {
+            "observedCharacteristic": "temperature",
+            "lowerBound": 10,
+            "upperBound": 10,
+            "unit": "degreeCelsius"
+        }
+    },
+    "nominalVoltage": {
+        "unit": "volt",
+        "value": 10,
+        "valueRange": {
+            "observedCharacteristic": "temperature",
+            "lowerBound": 10,
+            "upperBound": 10,
+            "unit": "degreeCelsius"
+        }
+    },
+    "maximumVoltage": {
+        "unit": "volt",
+        "value": 10,
+        "valueRange": {
+            "observedCharacteristic": "temperature",
+            "lowerBound": 10,
+            "upperBound": 10,
+            "unit": "degreeCelsius"
+        }
+    },
+    "originalPowerCapability": {
+        "unit": "watt",
+        "value": 150
+    },
+    "powerLimit": [
+        {
+            "unit": "watt",
+            "value": 150,
+            "valueRange": {
+                "observedCharacteristic": "temperature",
+                "lowerBound": 10,
+                "upperBound": 10,
+                "unit": "degreeCelsius"
+            }
+        }
+    ],
+    "notInUseTemperatureRange": {
+        "notInUseTemperatureRangeTest": {
+            "en-IE": "IEC 62660-1, storage between -20 C and 45 C",
+            "es-ES": "IEC 62660-1, almacenamiento entre -20 C y 45 C"
+        },
+        "valueRange": {
+            "observedCharacteristic": "temperature",
+            "lowerBound": 10,
+            "upperBound": 10,
+            "unit": "degreeCelsius"
+        }
+    },
+    "commercialWarrantyPeriod": { "value": 24, "unit": "month" },
+    "internalCellResistance": {
+        "unit": "ohm",
+        "value": 0.9
+    },
+    "internalPackResistance": {
+        "unit": "ohm",
+        "value": 45
+    },
+    "separateCollectionSymbol": true,
+    "chemicalSymbol": ["cadmiumSymbol"],
+    "euDeclarationOfConformity": [
+        {
+            "resourceTitle": "EU declaration of conformity file",
+            "contentType": "application/pdf",
+            "url": "https://example.com/docs/eu-doc-0001.pdf",
+            "language": "en-GB",
+            "checksum": {
+                "algorithm": "spdx:checksumAlgorithm_sha256",
+                "checksumValue": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            }
+        },
+        {
+            "resourceTitle": "Declaración de conformidad",
+            "contentType": "application/pdf",
+            "url": "https://example.com/docs/eu-doc-0001-es.pdf",
+            "language": "es-ES",
+            "checksum": {
+                "algorithm": "spdx:checksumAlgorithm_sha256",
+                "checksumValue": "oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxm3S0Y4Y7M8J7Sw4f4K9nJ0h6z5v7v"
+            }
+        }],
+    "wasteBatteryPreventionManagementInfo": {
+        "en-IE": "End users should avoid mechanical damage and follow the usage instructions.",
+        "es-ES": "Los usuarios finales deben evitar daños mecánicos y seguir las instrucciones de uso."
+    },
+    "expectedLifetimeCycles": 3,
+    "cycleLifeReferenceTest": {
+        "en-IE": "Test sample",
+        "es-ES": "Muestra de prueba"
+    },
+    "initialRoundTripEnergyEfficiency": {
+        "unit": "percent",
+        "value": 45
+    },
+    "roundTripEfficiencyAtHalfCycleLife": {
+        "unit": "percent",
+        "value": 45
+    },
+    "cycleLifeChargeCRate": {
+        "unit": "reciprocalHour",
+        "value": 45
+    },
+    "detailedComposition": {
+        "en-IE": "Cathode: LiFePO4; Anode: graphite; Electrolyte: LiPF6 in organic carbonates; Housing: aluminium",
+        "es-ES": "Cátodo: LiFePO4; ánodo: grafito; electrolito: LiPF6 en carbonatos orgánicos; carcasa: aluminio"
+    },
+    "sparePartReplacementDetails": [{
+        "resourceTitle": "Spare part replacements",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/spare-parts-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_sha256",
+            "checksumValue": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        }
+    }],
+    "dismantlingInformation": [{
+        "resourceTitle": "Dismantling document",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/dismantling-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_sha256",
+            "checksumValue": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        }
+    }],
+    "safetyMeasures": [{
+        "resourceTitle": "Safety measures document",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/safety-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_blake2b256",
+            "checksumValue": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+        }
+    }],
+    "complianceTestReportResults": [{
+        "resourceTitle": "Compliance test report result",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/test-report-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_blake3",
+            "checksumValue": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        }
+    }],
+    "roundTripEnergyEfficiency": {
+        "unit": "percent",
+        "value": 95
+    },
+    "roundTripEnergyEfficiencyFade": {
+        "unit": "percent",
+        "value": 1.1
+    },
+    "batteryStatus": "original",
+    "numberOfChargingAndDischargingCycles": 42,
+    "negativeEvents": {
+        "en-IE": "None recorded",
+        "es-ES": "Ninguno registro"
+    },
+    "environmentalConditionHistogramSet":{
+        "environmentalConditionHistogram":[
+            {
+                "observedCharacteristic": "temperature",
+                "binRangeUnit": "degreeCelsius",
+                "binValueUnit": "hour",
+                "bin": [
+                    {
+                        "lowerBound": -10,
+                        "upperBound": 0,
+                        "binValue": 5
+                    },
+                    {
+                        "lowerBound": 0,
+                        "upperBound": 25,
+                        "binValue": 400
+                    },
+                    {
+                        "lowerBound": 25,
+                        "upperBound": 45,
+                        "binValue": 120
+                    }
+                ]
+            }
+        ]
+    },
+    "stateOfChargeHistogram":{
+        "binRangeUnit": "percent",
+        "binValueUnit": "hour",
+        "bin": [
+            {
+                "lowerBound": -10,
+                "upperBound": 0,
+                "binValue": 5
+            },
+            {
+                "lowerBound": 0,
+                "upperBound": 25,
+                "binValue": 400
+            },
+            {
+                "lowerBound": 25,
+                "upperBound": 45,
+                "binValue": 120
+            }
+        ]
+    },
+    "ratedCapacity": {
+        "unit": "ampereHour",
+        "value": 45
+    },
+    "capacityFade": {
+        "unit": "percent",
+        "value": 45
+    },
+    "powerCapability": {
+        "unit": "watt",
+        "value": 45
+    },
+    "powerFade": {
+        "unit": "percent",
+        "value": 45
+    },
+    "internalResistance": {
+        "unit": "ohm",
+        "value": 45
+    },
+    "internalResistanceIncrease": {
+        "unit": "percent",
+        "value": 45
+    },
+    "expectedLifetimeCyclesRest": 4,
+    "expectedLifetimeYears": { "value": 3, "unit": "year" },
+    "remainingCapacity": {
+        "unit": "ampereHour",
+        "value": 45
+    },
+    "remainingPowerCapability": {
+        "unit": "watt",
+        "value": 45
+    },
+    "remainingRoundTripEfficiency": {
+        "unit": "percent",
+        "value": 45
+    },
+    "selfDischargingRate": [
+        {
+            "value": 45,
+            "unit": "percentPerYear",
+            "recordedTime": "2026-03-01T00:00:00Z"
+        },
+        {
+            "value": 42,
+            "unit": "percentPerYear",
+            "recordedTime": "2027-03-01T00:00:00Z"
+        }
+    ],
+    "ohmicResistance": {
+        "unit": "ohm",
+        "value": 45
+    }
+}

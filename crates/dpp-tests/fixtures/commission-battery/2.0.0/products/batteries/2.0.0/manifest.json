@@ -1,0 +1,78 @@
+{
+  "manifestSchemaVersion": "2.0.0",
+  "id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0",
+  "layer": "PRODUCT_GROUP",
+  "productGroup": "BATTERIES",
+  "releaseVersion": "2.0.0",
+  "validFrom": "2026-11-26T00:00:00Z",
+  "validUntil": null,
+  "supportedMediaTypes": [
+    "application/json"
+  ],
+  "compatibility": {
+    "coreReleaseVersions": ">=2.0.0 <3.0.0",
+    "subProductGroupRequired": true,
+    "allowedSubProductGroups": [
+      "evb",
+      "ind",
+      "lmt"
+    ]
+  },
+  "artifacts": {
+    "contexts": [
+      "contexts/batteries-context.jsonld"
+    ],
+    "schemas": [
+      {
+        "path": "schemas/pub-batteries.schema.json",
+        "view": "pub",
+        "visibility": "PUBLIC"
+      },
+      {
+        "path": "schemas/res1-batteries.schema.json",
+        "view": "res1",
+        "visibility": "RESTRICTED"
+      },
+      {
+        "path": "schemas/res2-batteries.schema.json",
+        "view": "res2",
+        "visibility": "RESTRICTED"
+      },
+      {
+        "path": "schemas/res3-batteries.schema.json",
+        "view": "res3",
+        "visibility": "RESTRICTED"
+      }
+    ],
+    "shapes": [
+      {
+        "path": "shapes/pub-batteries-shapes.ttl",
+        "view": "pub"
+      },
+      {
+        "path": "shapes/res1-batteries-shapes.ttl",
+        "view": "res1"
+      },
+      {
+        "path": "shapes/res2-batteries-shapes.ttl",
+        "view": "res2"
+      },
+      {
+        "path": "shapes/res3-batteries-shapes.ttl",
+        "view": "res3"
+      }
+    ],
+    "vocabularies": [
+      "vocabs/battery-category.ttl",
+      "vocabs/battery-chemical-symbol.ttl",
+      "vocabs/battery-chemistry.ttl",
+      "vocabs/battery-information-type.ttl",
+      "vocabs/battery-status.ttl",
+      "vocabs/battery-vocabulary.ttl"
+    ],
+    "errorCatalogs": [
+      "vocabs/battery-error-code.ttl"
+    ],
+    "hashExclusions": "hash-exclusions.json"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "@context": {
+    "@protected": true,
+    "@vocab": "https://repository.product-passport.ec.europa.eu/unknown#",
+    "unk": "https://repository.product-passport.ec.europa.eu/unknown#",
+    "dpp": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/core-vocabulary#",
+    "dppcom": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/common-vocabulary#",
+    "dppgra": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/granularity-level#",
+    "dppins": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/instance-status#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "digitalProductPassportId": {
+      "@id": "dpp:digitalProductPassportId",
+      "@type": "xsd:string"
+    },
+    "uniqueProductIdentifier": {
+      "@id": "dpp:uniqueProductIdentifier",
+      "@type": "xsd:anyURI"
+    },
+    "granularity": {
+      "@id": "dpp:granularity",
+      "@type": "xsd:string"
+    },
+    "dppStatus": {
+      "@id": "dpp:dppStatus",
+      "@type": "xsd:string"
+    },
+    "lastUpdated": {
+      "@id": "dpp:lastUpdated",
+      "@type": "xsd:dateTime"
+    },
+    "contentSpecificationIds": {
+      "@container": "@set",
+      "@id": "dpp:contentSpecificationIds",
+      "@type": "xsd:string"
+    }
+  },
+  "@type": "dpp:DigitalProductPassport"
+}

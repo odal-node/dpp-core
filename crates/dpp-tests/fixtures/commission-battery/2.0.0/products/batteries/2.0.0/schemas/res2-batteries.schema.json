@@ -1,0 +1,49 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/res2-batteries.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Battery Product - Restricted: Only to notified bodies, MS authorities and COM (RES2)",
+  "description": "JSON Schema for the Restricted (RES2) properties of the Battery Product representation.",
+  "type": "object",
+  "properties": {
+    "contentSpecificationIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/subgroups/(evb|lmt|ind)/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        }
+      ],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-092",
+        "uniqueItems": "SEM-BAT-MSG-092",
+        "contains": "SEM-BAT-MSG-092",
+        "items": "SEM-BAT-MSG-092",
+        "allOf": "SEM-BAT-MSG-092"
+      }
+    },
+    "complianceTestReportResults": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/relatedResource" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-063"
+      }
+    }
+  },
+  "required": [
+    "complianceTestReportResults"
+  ]
+}
