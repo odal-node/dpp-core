@@ -1,0 +1,45 @@
+{
+    "digitalProductPassportId": "https://www.example.org/dpp/1234545",
+    "uniqueProductIdentifier": "https://www.example.org/1234545",
+    "granularity": "item",
+    "dppStatus": "validStatus",
+    "lastUpdated": "2025-08-22T03:12:00Z",
+    "contentSpecificationIds": [
+        "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0",
+        "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/evb/2.0.0"
+    ],
+    "detailedComposition": {
+        "en-IE": "Cathode: LiFePO4; Anode: graphite; Electrolyte: LiPF6 in organic carbonates; Housing: aluminium"
+    },
+    "sparePartReplacementDetails": [{
+        "resourceTitle": "Spare part replacements",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/spare-parts-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_sha256",
+            "checksumValue": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        }
+    }],
+    "dismantlingInformation": [{
+        "resourceTitle": "Dismantling document",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/dismantling-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_sha256",
+            "checksumValue": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        }
+    }],
+    "safetyMeasures": [{
+        "resourceTitle": "Safety measures document",
+        "contentType": "application/pdf",
+        "url": "https://example.com/docs/safety-0001",
+        "language": "en-GB",
+        "checksum": {
+            "algorithm": "spdx:checksumAlgorithm_blake2b256",
+            "checksumValue": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+        }
+    }]
+}

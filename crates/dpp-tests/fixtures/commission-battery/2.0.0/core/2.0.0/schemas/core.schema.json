@@ -1,0 +1,58 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/core.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Digital Product Passport",
+  "description": "JSON Schema for the core properties of the compact Digital Product Passport representation.",
+  "type": "object",
+  "properties": {
+    "digitalProductPassportId": {
+      "type": "string",
+      "errorMessage": { "type": "SEM-MSG-001" }
+    },
+    "uniqueProductIdentifier": {
+      "type": "string",
+      "format": "uri",
+      "minLength": 8,
+      "errorMessage": { "type": "SEM-MSG-002", "format": "SEM-MSG-002", "minLength": "SEM-MSG-002"  }
+    },
+    "granularity": {
+      "type": "string",
+      "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/granularity-level#.",
+      "errorMessage": { "type": "SEM-MSG-003" }
+    },
+    "dppStatus": {
+      "type": "string",
+      "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/instance-status#.",
+      "errorMessage": { "type": "SEM-MSG-005" }
+    },
+    "lastUpdated": {
+      "type": "string",
+      "format": "date-time",
+      "errorMessage": { "type": "SEM-MSG-006", "format": "SEM-MSG-006" }
+    },
+    "contentSpecificationIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/core/\\d+\\.\\d+\\.\\d+$"
+          }
+        }
+      ],
+      "uniqueItems": true,
+      "errorMessage": { "type": "SEM-MSG-009", "pattern": "SEM-MSG-009",  "allOf": "SEM-MSG-009", "uniqueItems": "SEM-MSG-009" }
+    }
+  },
+  "required": [
+    "digitalProductPassportId",
+    "uniqueProductIdentifier",
+    "granularity",
+    "dppStatus",
+    "lastUpdated",
+    "contentSpecificationIds"
+  ]
+}

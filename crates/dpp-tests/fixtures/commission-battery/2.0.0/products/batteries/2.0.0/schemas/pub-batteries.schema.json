@@ -1,0 +1,441 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/pub-batteries.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Battery Product - Public view",
+  "description": "JSON Schema for the public properties of the Battery Product representation.",
+  "type": "object",
+  "allOf": [
+    { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/core.schema.json" }
+  ],
+  "properties": {
+    "contentSpecificationIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "type": "string",
+            "pattern": "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/subgroups/(evb|lmt|ind)/\\d+\\.\\d+\\.\\d+$"
+          },
+          "maxContains": 1
+        }
+      ],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-092",
+        "uniqueItems": "SEM-BAT-MSG-092",
+        "contains": "SEM-BAT-MSG-092",
+        "items": "SEM-BAT-MSG-092",
+        "allOf": "SEM-BAT-MSG-092"
+      }
+    },
+    "registrantIdentity": {
+      "type": "string",
+      "minLength": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-089", "minLength": "SEM-BAT-MSG-089"
+      }
+    },
+    "manufacturerIdentification": {
+      "type": "object",
+      "properties": {
+        "manufacturerName": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-002", "minLength": "SEM-BAT-MSG-002"
+          }
+        },
+        "manufacturerTradeName": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-003", "minLength": "SEM-BAT-MSG-003"
+          }
+        },
+        "manufacturerTrademark": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-004", "minLength": "SEM-BAT-MSG-004"
+          }
+        }
+      },
+      "anyOf": [
+        { "required": [ "manufacturerName" ] },
+        { "required": [ "manufacturerTradeName" ] },
+        { "required": [ "manufacturerTrademark" ] }
+      ],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-001", "additionalProperties": "SEM-BAT-MSG-001", "required": "SEM-BAT-MSG-001", "anyOf": "SEM-BAT-MSG-001"
+      },
+      "additionalProperties": false
+    },
+    "manufacturerPostalAddress": {
+      "type": "string",
+      "minLength": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-005", "minLength": "SEM-BAT-MSG-005"
+      }
+    },
+    "manufacturerContactDetails": {
+      "type": "object",
+      "properties": {
+        "manufacturerWebsite": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-007", "format": "SEM-BAT-MSG-007", "minLength": "SEM-BAT-MSG-007"
+          }
+        },
+        "manufacturerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-008", "format": "SEM-BAT-MSG-008", "minLength": "SEM-BAT-MSG-008"
+          }
+        }
+      },
+      "anyOf": [
+        { "required": [ "manufacturerWebsite" ] },
+        { "required": [ "manufacturerEmail" ] }
+      ],
+      "additionalProperties": false,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-006", "required": "SEM-BAT-MSG-006", "additionalProperties": "SEM-BAT-MSG-006", "anyOf": "SEM-BAT-MSG-006"
+      }
+    },
+    "batteryIdentification": {
+      "type": "object",
+      "properties": {
+        "modelIdentifier": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-011", "minLength": "SEM-BAT-MSG-011"
+          }
+        },
+        "batchNumber": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-012", "minLength": "SEM-BAT-MSG-012"
+          }
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-013", "minLength": "SEM-BAT-MSG-013"
+          }
+        },
+        "productNumber": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-014", "minLength": "SEM-BAT-MSG-014"
+          }
+        },
+        "otherIdentificationElement": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-015", "minLength": "SEM-BAT-MSG-015"
+          }
+        }
+      },
+      "anyOf": [
+        { "required": [ "modelIdentifier", "batchNumber" ] },
+        { "required": [ "serialNumber" ] },
+        { "required": [ "productNumber" ] },
+        { "required": [ "otherIdentificationElement" ]  }
+      ],
+      "dependentRequired": {
+        "modelIdentifier": [ "batchNumber" ],
+        "batchNumber": [ "modelIdentifier" ]
+      },
+      "additionalProperties": false,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-010", "additionalProperties": "SEM-BAT-MSG-010", "required": "SEM-BAT-MSG-010", "dependentRequired": "SEM-BAT-MSG-010", "anyOf": "SEM-BAT-MSG-010"
+      }
+    },
+    "manufacturingPlace": {
+      "type": "object",
+      "properties": {
+        "manufacturingLocality": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-017", "minLength": "SEM-BAT-MSG-017"
+          }
+        },
+        "manufacturingRegion": {
+          "type": "string",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-018", "minLength": "SEM-BAT-MSG-018"
+          }
+        },
+        "manufacturingCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "minLength": 1,
+          "errorMessage": {
+            "type": "SEM-BAT-MSG-019", "pattern": "SEM-BAT-MSG-019", "minLength": "SEM-BAT-MSG-019"
+          }
+        }
+      },
+      "required": [ "manufacturingCountry" ],
+      "anyOf": [
+        { "required": [ "manufacturingLocality" ] },
+        { "required": [ "manufacturingRegion" ] }
+      ],
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-016", "required": "SEM-BAT-MSG-016", "additionalProperties": "SEM-BAT-MSG-016", "anyOf": "SEM-BAT-MSG-016"
+      },
+      "additionalProperties": false
+    },
+    "manufacturingDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$",
+      "minLength": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-020", "pattern": "SEM-BAT-MSG-020", "minLength": "SEM-BAT-MSG-020"
+      }
+    },
+    "batteryWeight": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-021"
+      }
+    },
+    "batteryCapacity": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-022"
+      }
+    },
+    "batteryChemistry": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/otherVocabularyValue",
+        "if": {
+          "properties": {
+            "value": { "const": "otherChemistry" }
+          },
+          "required": ["value"]
+        },
+        "then": {
+          "required": ["otherValue"]
+        },
+        "else": {
+          "not": {
+            "required": ["otherValue"]
+          }
+        }
+      },
+      "uniqueItems": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-023", "uniqueItems": "SEM-BAT-MSG-023", "required": "SEM-BAT-MSG-023", "not": "SEM-BAT-MSG-023", "minItems": "SEM-BAT-MSG-023"
+      }
+    },
+    "hazardousSubstances": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-024", "uniqueItems": "SEM-BAT-MSG-024"
+      }
+    },
+    "extinguishingAgent": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/multiLanguage" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-025"
+      }
+    },
+    "criticalRawMaterials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/critical-raw-material#."
+      },
+      "uniqueItems": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-026", "uniqueItems": "SEM-BAT-MSG-026", "minItems": "SEM-BAT-MSG-026"
+      }
+    },
+    "renewableContentShare": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-090"
+      }
+    },
+    "minimalVoltage": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValueWithRange" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-091"
+      }
+    },
+    "nominalVoltage": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValueWithRange" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-027"
+      }
+    },
+    "maximumVoltage": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValueWithRange" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-028"
+      }
+    },
+    "originalPowerCapability": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-029"
+      }
+    },
+    "powerLimit": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValueWithRange"
+      },
+      "uniqueItems": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-030", "uniqueItems": "SEM-BAT-MSG-030", "minItems": "SEM-BAT-MSG-030"
+      }
+    },
+    "notInUseTemperatureRange": {
+      "type": "object",
+      "properties": {
+        "notInUseTemperatureRangeTest": {
+          "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/multiLanguage" },
+          "else": false,
+          "errorMessage": {
+            "false": "SEM-BAT-MSG-035"
+          }
+        },
+        "valueRange": {
+          "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/valueRange"
+        }
+      },
+      "required": [
+        "notInUseTemperatureRangeTest",
+        "valueRange"
+      ],
+      "additionalProperties": false,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-034", "required": "SEM-BAT-MSG-034", "additionalProperties": "SEM-BAT-MSG-034"
+      }
+    },
+    "commercialWarrantyPeriod": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-036"
+      }
+    },
+    "internalCellResistance": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-039"
+      }
+    },
+    "internalPackResistance": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-040"
+      }
+    },
+    "cycleLifeDischargeCRate": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-042"
+      }
+    },
+    "separateCollectionSymbol": {
+      "type": "boolean",
+      "const": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-043", "const": "SEM-BAT-MSG-043"
+      }
+    },
+    "chemicalSymbol": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-chemical-symbol#."
+      },
+      "uniqueItems": true,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-044", "uniqueItems": "SEM-BAT-MSG-044"
+      }
+    },
+    "euDeclarationOfConformity": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/relatedResource" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-045"
+      }
+    },
+    "wasteBatteryPreventionManagementInfo": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/multiLanguage" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-046"
+      }
+    },
+    "voluntaryData": {}
+  },
+  "required": [
+    "registrantIdentity",
+    "manufacturerIdentification",
+    "manufacturerPostalAddress",
+    "batteryIdentification",
+    "manufacturingPlace",
+    "manufacturingDate",
+    "batteryWeight",
+    "batteryCapacity",
+    "batteryChemistry",
+    "extinguishingAgent",
+    "criticalRawMaterials",
+    "renewableContentShare",
+    "minimalVoltage",
+    "nominalVoltage",
+    "maximumVoltage",
+    "originalPowerCapability",
+    "powerLimit",
+    "notInUseTemperatureRange",
+    "internalCellResistance",
+    "internalPackResistance",
+    "separateCollectionSymbol",
+    "euDeclarationOfConformity",
+    "wasteBatteryPreventionManagementInfo"
+  ]
+}

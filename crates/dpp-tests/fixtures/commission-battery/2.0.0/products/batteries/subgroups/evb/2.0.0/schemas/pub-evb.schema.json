@@ -1,0 +1,71 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/evb/2.0.0/schemas/pub-evb.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Electric Vehicles Batteries (EVB) Product subgroup - Public view",
+  "description": "JSON Schema for the public properties of the Electric Vehicles Batteries (EVB) Subgroup representation.",
+  "type": "object",
+  "allOf": [
+    { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/pub-batteries.schema.json" }
+  ],
+  "properties": {
+    "batteryCategory": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "electricVehicleBattery",
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-009", "minLength": "SEM-BAT-MSG-009", "pattern": "SEM-BAT-MSG-009"
+      }
+    },
+    "expectedLifetimeCycles": {
+      "type": "integer",
+      "minimum": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-031", "minimum": "SEM-BAT-MSG-031"
+      }
+    },
+    "cycleLifeReferenceTest": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/multiLanguage" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-032"
+      }
+    },
+    "capacityExhaustionThreshold": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-033"
+      }
+    },
+    "initialRoundTripEnergyEfficiency": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-037"
+      }
+    },
+    "roundTripEfficiencyAtHalfCycleLife": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-038"
+      }
+    },
+    "cycleLifeChargeCRate": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-041"
+      }
+    }
+  },
+  "required": [
+    "batteryCategory",
+    "expectedLifetimeCycles",
+    "cycleLifeReferenceTest",
+    "capacityExhaustionThreshold",
+    "initialRoundTripEnergyEfficiency",
+    "roundTripEfficiencyAtHalfCycleLife",
+    "cycleLifeChargeCRate"
+  ]
+}

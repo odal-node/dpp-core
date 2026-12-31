@@ -1,0 +1,153 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dpp: <https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/core-vocabulary#> .
+@prefix bat: <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-vocabulary#> .
+@prefix dpp-shapes: <https://repository.product-passport.ec.europa.eu/semantics/core/shapes/> .
+@prefix bat-shapes: <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/shapes/> .
+
+<https://repository.product-passport.ec.europa.eu/semantics/products/batteries/shapes/res3-batteries-shapes>
+  a owl:Ontology ;
+  owl:versionIRI <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/shapes/res3-batteries-shapes> ;
+  owl:versionInfo "2.0.0" ;
+  dct:title "Battery Product - Restricted: Only to persons with legitimate interest (individual battery) (RES3) - SHACL shapes"@en ;
+  dct:created "2026-10-30"^^xsd:date ;
+  dct:modified "2026-12-17"^^xsd:date ;
+  dct:creator "European Commission" .
+bat-shapes:battery-restricted3-shape
+    a sh:NodeShape ;
+    sh:targetClass dpp:DigitalProductPassport ;
+
+    sh:property [
+        sh:path dpp:contentSpecificationIds ;
+        sh:qualifiedValueShape [
+            sh:pattern "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/\\d+\\.\\d+\\.\\d+$" ;
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:qualifiedMaxCount 1 ;
+        sh:message "SEM-BAT-MSG-092" ;
+    ] ;
+
+    sh:property [
+        sh:path dpp:contentSpecificationIds ;
+        sh:qualifiedValueShape [
+            sh:pattern "^https://repository\\.product-passport\\.ec\\.europa\\.eu/semantics/products/batteries/subgroups/(evb|lmt|ind)/\\d+\\.\\d+\\.\\d+$" ;
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:qualifiedMaxCount 1 ;
+        sh:message "SEM-BAT-MSG-092" ;
+    ] ;
+
+    sh:property [
+       sh:path bat:roundTripEnergyEfficiency ;
+       sh:maxCount 1 ;
+       sh:node dpp-shapes:measurement-percentage-shape ;
+       sh:message "SEM-BAT-MSG-070"
+    ] ;
+
+    sh:property [
+       sh:path bat:roundTripEnergyEfficiencyFade ;
+       sh:maxCount 1 ;
+       sh:node dpp-shapes:measurement-percentage-shape ;
+       sh:message "SEM-BAT-MSG-071"
+    ] ;
+
+    sh:property [
+        sh:path bat:batteryStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string;
+        sh:message "SEM-BAT-MSG-082" ;
+        sh:sparql [
+            a sh:SPARQLConstraint ;
+            sh:select """
+                PREFIX bat: <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-vocabulary#>
+                PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+                SELECT $this ?value
+                WHERE {
+                    $this bat:batteryStatus ?value .
+                    FILTER NOT EXISTS {
+                        ?concept skos:inScheme <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-status> .
+                        ?concept a skos:Concept ;
+                                skos:notation ?notation
+                        FILTER (LCASE(STR(?notation)) = LCASE(STR(?value)))
+                    }
+                }
+            """ ;
+        ]
+    ] ;
+
+    sh:property [
+        sh:path bat:numberOfChargingAndDischargingCycles ;
+        sh:minCount 0 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:nonNegativeInteger;
+        sh:message "SEM-BAT-MSG-083"
+    ] ;
+
+    sh:property [
+        sh:path bat:negativeEvents ;
+        sh:minCount 0 ;
+        sh:datatype rdf:langString;
+        sh:message "SEM-BAT-MSG-085"
+    ] ;
+
+   sh:property [
+           sh:path bat:negativeEvents ;
+           sh:message "SEM-COM-MSG-012";
+
+           sh:sparql [
+               a sh:SPARQLConstraint ;
+               sh:select """
+                   PREFIX bat: <https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-vocabulary#>
+                   PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+                   SELECT $this (?value AS ?path)
+                   WHERE {
+                       $this bat:negativeEvents ?value .
+                       BIND(lang(?value) AS ?langTag)
+                       FILTER(!regex(?langTag, "^[A-Za-z]{2}-[A-Za-z]{2}$"))
+                   }
+               """ ;
+           ] ;
+   ] ;
+
+    sh:property [
+        sh:path bat:environmentalConditionHistogramSet ;
+        sh:minCount 0 ;
+        sh:maxCount 1 ;
+        sh:node bat-shapes:environmental-conditions-set-shape ;
+        sh:message "SEM-BAT-MSG-086" ;
+    ] ;
+
+    sh:property [
+        sh:path bat:stateOfChargeHistogram ;
+        sh:minCount 0 ;
+        sh:maxCount 1 ;
+        sh:node dpp-shapes:histogram-shape ;
+        sh:message "SEM-BAT-MSG-088" ;
+    ] .
+   
+bat-shapes:environmental-conditions-set-shape
+    a sh:NodeShape ;
+
+    sh:property [
+        sh:path bat:environmentalConditionHistogram ;
+        sh:minCount 1 ;
+        sh:node bat-shapes:environmental-condition-histogram-shape ;
+        sh:message "SEM-BAT-MSG-087" ;
+    ] .
+
+bat-shapes:environmental-condition-histogram-shape
+    a sh:NodeShape ;
+    sh:and (
+        dpp-shapes:histogram-shape
+        dpp-shapes:observed-characteristic-shape
+    ) .
+
+bat-shapes:state-of-charge-histogram-shape
+    a sh:NodeShape ;
+    sh:node dpp-shapes:histogram-shape .

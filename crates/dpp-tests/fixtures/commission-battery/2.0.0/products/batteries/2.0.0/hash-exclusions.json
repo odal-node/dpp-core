@@ -1,0 +1,15 @@
+{
+  "excludedFields": [
+    "environmentalConditionHistogramSet",
+    "negativeEvents",
+    "numberOfChargingAndDischargingCycles",
+    "ohmicResistance",
+    "remainingCapacity",
+    "remainingPowerCapability",
+    "remainingRoundTripEfficiency",
+    "selfDischargingRate",
+    "stateOfCertifiedEnergy",
+    "stateOfChargeHistogram",
+    "voluntaryData"
+  ]
+}

@@ -1,0 +1,324 @@
+{
+  "manifestSchemaVersion": "1.1.0",
+  "profileId": "batteries",
+  "releaseVersion": "2.0.0",
+  "productGroup": "BATTERIES",
+  "validFrom": "2026-11-26T00:00:00Z",
+  "validUntil": null,
+  "supportedMediaTypes": [
+    "application/json"
+  ],
+  "compatibility": {
+    "compatibleCoreReleaseVersions": [
+      "2.0.0"
+    ],
+    "subProductGroupRequired": true,
+    "allowedSubProductGroups": [
+      {
+        "id": "evb",
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/evb/2.0.0"
+      },
+      {
+        "id": "ind",
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/ind/2.0.0"
+      },
+      {
+        "id": "lmt",
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/lmt/2.0.0"
+      }
+    ]
+  },
+  "layers": {
+    "core": {
+      "releaseVersion": "2.0.0",
+      "path": "../../../core/2.0.0",
+      "files": [
+        {
+          "role": "JSON_LD_CONTEXT",
+          "path": "contexts/core-context.jsonld"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "path": "schemas/common.schema.json"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "path": "schemas/core.schema.json"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/common-shapes.ttl"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/core-shapes.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/common-vocabulary.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/core-vocabulary.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/critical-raw-material.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/granularity-level.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/information-type.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/instance-status.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/measurement-unit.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/observed-characteristic.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/voluntary-data-vocabulary.ttl"
+        },
+        {
+          "role": "ERROR_CATALOG",
+          "path": "vocabs/common-error-code.ttl"
+        },
+        {
+          "role": "ERROR_CATALOG",
+          "path": "vocabs/core-error-code.ttl"
+        }
+      ]
+    },
+    "productGroup": {
+      "releaseVersion": "2.0.0",
+      "path": ".",
+      "files": [
+        {
+          "role": "JSON_LD_CONTEXT",
+          "path": "contexts/batteries-context.jsonld"
+        },
+        {
+          "role": "HASH_EXCLUSIONS",
+          "path": "hash-exclusions.json"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "view": "PUBLIC",
+          "path": "schemas/pub-batteries.schema.json"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "view": "RESTRICTED",
+          "path": "schemas/res1-batteries.schema.json"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "view": "RESTRICTED",
+          "path": "schemas/res2-batteries.schema.json"
+        },
+        {
+          "role": "JSON_SCHEMA",
+          "view": "RESTRICTED",
+          "path": "schemas/res3-batteries.schema.json"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/pub-batteries-shapes.ttl"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/res1-batteries-shapes.ttl"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/res2-batteries-shapes.ttl"
+        },
+        {
+          "role": "SHACL_SHAPES",
+          "path": "shapes/res3-batteries-shapes.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-category.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-chemical-symbol.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-chemistry.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-information-type.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-status.ttl"
+        },
+        {
+          "role": "VOCABULARY",
+          "path": "vocabs/battery-vocabulary.ttl"
+        },
+        {
+          "role": "ERROR_CATALOG",
+          "path": "vocabs/battery-error-code.ttl"
+        }
+      ]
+    },
+    "subProductGroups": {
+      "evb": {
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/evb/2.0.0",
+        "files": [
+          {
+            "role": "JSON_LD_CONTEXT",
+            "path": "contexts/evb-context.jsonld"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "PUBLIC",
+            "path": "schemas/pub-evb.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res1-evb.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res2-evb.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res3-evb.schema.json"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/pub-evb-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res1-evb-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res2-evb-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res3-evb-shapes.ttl"
+          }
+        ]
+      },
+      "ind": {
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/ind/2.0.0",
+        "files": [
+          {
+            "role": "JSON_LD_CONTEXT",
+            "path": "contexts/ind-context.jsonld"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "PUBLIC",
+            "path": "schemas/pub-ind.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res1-ind.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res2-ind.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res3-ind.schema.json"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/pub-ind-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res1-ind-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res2-ind-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res3-ind-shapes.ttl"
+          }
+        ]
+      },
+      "lmt": {
+        "releaseVersion": "2.0.0",
+        "path": "../subgroups/lmt/2.0.0",
+        "files": [
+          {
+            "role": "JSON_LD_CONTEXT",
+            "path": "contexts/lmt-context.jsonld"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "PUBLIC",
+            "path": "schemas/pub-lmt.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res1-lmt.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res2-lmt.schema.json"
+          },
+          {
+            "role": "JSON_SCHEMA",
+            "view": "RESTRICTED",
+            "path": "schemas/res3-lmt.schema.json"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/pub-lmt-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res1-lmt-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res2-lmt-shapes.ttl"
+          },
+          {
+            "role": "SHACL_SHAPES",
+            "path": "shapes/res3-lmt-shapes.ttl"
+          }
+        ]
+      }
+    }
+  }
+}

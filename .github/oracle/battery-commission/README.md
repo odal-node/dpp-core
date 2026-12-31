@@ -248,8 +248,8 @@ the run works offline. `results.json` in `--out` holds every outcome with the de
 ## What is pinned, and why
 
 - **The Commission's release 1.0.0**: `commission-1.0.0.sha256` holds the sha256 of every entry of the ZIP the
-  Commission served until 18 December 2026 (sha256 `46b753cd...`, recorded in
-  `crates/dpp-vocab/vocabularies/ec-registry-semantic-artifacts.json`). That day the Commission replaced the ZIP
+  Commission served until 18 December 2026 (sha256 `46b753cd...`, observed
+  2026-12-08). That day the Commission replaced the ZIP
   behind the same link with release 2.0.0, and the host its artefacts name has no DNS record, so release 1.0.0 is
   read from the copy in `commission-pins.txt` at a full commit. Only the listed files are copied, and a file whose
   bytes differ fails the fetch, so the copy is trusted for nothing. Release 2.0.0 is not judged here yet.

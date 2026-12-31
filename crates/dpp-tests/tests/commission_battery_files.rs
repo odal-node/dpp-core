@@ -1,0 +1,167 @@
+//! The European Commission's battery passport model, release 2.0.0: that the vendored copy is the
+//! one the Commission published, and that its JSON Schemas judge a passport here, offline.
+//!
+//! The judge is tried on the Commission's own fifteen example passports before anything of ours is
+//! put to it. Each must pass, and each must fail once a member it owes is gone, so a pass of ours
+//! later means something. See `fixtures/commission-battery/NOTICE.md`.
+//!
+//! # What this cannot prove
+//!
+//! The schemas check structure. The rules about values are in the SHACL shapes, which need an RDF
+//! processor. `.github/oracle/battery-commission` has one and runs the shapes of release 1.0.0. Nothing
+//! judges those of release 2.0.0 yet.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use jsonschema::{Retrieve, Uri, Validator};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+/// The battery kinds the model has a subgroup for: electric vehicles, industry, light transport.
+const SUBGROUPS: [&str; 3] = ["evb", "ind", "lmt"];
+
+/// The views of a passport, each with a schema of its own: the public one and three restricted.
+const LEVELS: [&str; 4] = ["pub", "res1", "res2", "res3"];
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/commission-battery")
+}
+
+/// Every file of the release, by its path in it.
+fn release() -> BTreeMap<String, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in fs::read_dir(dir).expect("a directory of the release") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                walk(&path, root, out);
+            } else {
+                let name = path.strip_prefix(root).expect("under the root");
+                let name = name.to_string_lossy().replace('\\', "/");
+                out.insert(name, fs::read(&path).expect("a file of the release"));
+            }
+        }
+    }
+    let root = fixtures().join("2.0.0");
+    let mut out = BTreeMap::new();
+    walk(&root, &root, &mut out);
+    out
+}
+
+/// Serves the release's schemas under the `$id` each has. Nothing is fetched.
+struct Vendored(BTreeMap<String, Value>);
+
+impl Retrieve for Vendored {
+    fn retrieve(
+        &self,
+        uri: &Uri<String>,
+    ) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
+        let schema = self.0.get(uri.as_str()).cloned();
+        schema.ok_or_else(|| format!("{uri} is not in the release").into())
+    }
+}
+
+fn json(files: &BTreeMap<String, Vec<u8>>, name: &str) -> Value {
+    let bytes = files.get(name).unwrap_or_else(|| panic!("no {name}"));
+    serde_json::from_slice(bytes).unwrap_or_else(|e| panic!("{name}: {e}"))
+}
+
+/// The Commission's schema for one view of one kind of battery. It checks `format` as well, which
+/// a validator of this draft does only when it is told to.
+fn judge(files: &BTreeMap<String, Vec<u8>>, subgroup: &str, level: &str) -> Validator {
+    let schemas = files
+        .keys()
+        .filter(|name| name.ends_with(".schema.json"))
+        .map(|name| json(files, name))
+        .map(|schema| (schema["$id"].as_str().expect("an $id").to_owned(), schema))
+        .collect();
+    let entry = format!(
+        "products/batteries/subgroups/{subgroup}/2.0.0/schemas/{level}-{subgroup}.schema.json"
+    );
+    jsonschema::draft202012::options()
+        .with_retriever(Vendored(schemas))
+        .should_validate_formats(true)
+        .build(&json(files, &entry))
+        .unwrap_or_else(|e| panic!("{entry}: {e}"))
+}
+
+fn example(files: &BTreeMap<String, Vec<u8>>, subgroup: &str, name: &str) -> Value {
+    json(
+        files,
+        &format!("products/batteries/subgroups/{subgroup}/2.0.0/tests/conforms/{name}.json"),
+    )
+}
+
+/// A file that is changed, added or lost makes the copy something the Commission did not publish.
+#[test]
+fn the_vendored_files_are_the_bytes_recorded_here() {
+    let list = fs::read_to_string(fixtures().join("2.0.0.sha256")).expect("the list of hashes");
+    let recorded: BTreeMap<String, String> = list
+        .lines()
+        .map(|line| line.split_once("  ").expect("a hash, two spaces, a path"))
+        .map(|(hash, name)| (name.to_owned(), hash.to_owned()))
+        .collect();
+    let found: BTreeMap<String, String> = release()
+        .into_iter()
+        .map(|(name, bytes)| (name, hex::encode(Sha256::digest(&bytes))))
+        .collect();
+    assert_eq!(recorded.len(), 85);
+    assert_eq!(found, recorded);
+}
+
+/// A passport with everything in it is judged by all four schemas, and a view by its own.
+#[test]
+fn the_commissions_examples_pass_its_schemas() {
+    let files = release();
+    for subgroup in SUBGROUPS {
+        let whole = example(&files, subgroup, &format!("batteries-{subgroup}"));
+        for level in LEVELS {
+            let judge = judge(&files, subgroup, level);
+            let view = example(&files, subgroup, &format!("{level}-batteries-{subgroup}"));
+            for (what, passport) in [("the whole passport", &whole), ("its view", &view)] {
+                let wrong: Vec<_> = judge.iter_errors(passport).map(|e| e.to_string()).collect();
+                assert!(wrong.is_empty(), "{subgroup} {level}, {what}: {wrong:#?}");
+            }
+        }
+    }
+}
+
+/// The schemas refuse as well as accept: an example without a member it owes fails its own view.
+#[test]
+fn an_example_without_what_it_owes_fails() {
+    let files = release();
+    for subgroup in SUBGROUPS {
+        for (level, owed) in [
+            ("pub", "batteryChemistry"),
+            ("res1", "sparePartReplacementDetails"),
+            ("res2", "complianceTestReportResults"),
+            ("res3", "batteryStatus"),
+        ] {
+            let judge = judge(&files, subgroup, level);
+            let view = example(&files, subgroup, &format!("{level}-batteries-{subgroup}"));
+            let mut without = view;
+            let removed = without.as_object_mut().expect("an object").remove(owed);
+            assert!(removed.is_some(), "{subgroup} {level} has {owed}");
+            assert!(
+                !judge.is_valid(&without),
+                "{subgroup} {level} without {owed}"
+            );
+        }
+    }
+}
+
+/// `format` is checked too, so a bare GTIN is no identifier of a product. Only the public schema
+/// asks: a restricted one takes it, so a view that passes its own schema can still be wrong there.
+#[test]
+fn a_bare_gtin_is_no_product_identifier_in_the_public_view() {
+    let files = release();
+    for subgroup in SUBGROUPS {
+        for level in LEVELS {
+            let mut view = example(&files, subgroup, &format!("{level}-batteries-{subgroup}"));
+            view["uniqueProductIdentifier"] = "09506000134352".into();
+            let passes = judge(&files, subgroup, level).is_valid(&view);
+            assert_eq!(passes, level != "pub", "{subgroup} {level}");
+        }
+    }
+}

@@ -1,0 +1,142 @@
+{
+  "$id": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/lmt/2.0.0/schemas/res3-lmt.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Light Means of Transport Batteries (LMT) Product subgroup - Restricted: Only to persons with legitimate interest (individual battery) (RES3)",
+  "description": "JSON Schema for the restricted (RES3) properties of the Light Means of Transport Batteries (LMT) Subgroup representation.",
+   "type": "object",
+  "allOf": [
+    { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0/schemas/res3-batteries.schema.json" }
+  ],
+  "properties": {
+    "ratedCapacity": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-064"
+      }
+    },
+    "capacityFade": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-065"
+      }
+    },
+    "powerCapability": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-066"
+      }
+    },
+    "powerFade": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-067"
+      }
+    },
+    "internalResistance": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-068"
+      }
+    },
+    "internalResistanceIncrease": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-069"
+      }
+    },
+    "expectedLifetimeCyclesRest": {
+      "type": "integer",
+      "minimum": 1,
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-072", "minimum": "SEM-BAT-MSG-072"
+      }
+    },
+    "expectedLifetimeYears": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-073"
+      }
+    },
+    "remainingCapacity": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-075"
+      }
+    },
+    "remainingPowerCapability": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-076"
+      }
+    },
+    "remainingRoundTripEfficiency": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-077"
+      }
+    },
+    "selfDischargingRate": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "errorMessage": { "type": "SEM-COM-MSG-009" }
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "$comment": "Controlled vocabulary: https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/measurement-unit#.",
+            "errorMessage": { "type": "SEM-COM-MSG-010" }
+          },
+          "recordedTime": {
+            "type": "string",
+            "format": "date-time",
+            "errorMessage": { "type": "SEM-COM-MSG-011", "format": "SEM-COM-MSG-011" }
+          }
+        },
+        "required": ["value", "unit", "recordedTime"],
+        "additionalProperties": false,
+        "errorMessage": { "type": "SEM-BAT-MSG-080", "required": "SEM-BAT-MSG-080" }
+      },
+      "errorMessage": {
+        "type": "SEM-BAT-MSG-080", "minItems": "SEM-BAT-MSG-080"
+      }
+    },
+    "ohmicResistance": {
+      "if": { "$ref": "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/schemas/common.schema.json#/$defs/unitValue" },
+      "else": false,
+      "errorMessage": {
+        "false": "SEM-BAT-MSG-081"
+      }
+    },
+    "stateOfCertifiedEnergy": {
+      "not": {},
+      "errorMessage": {
+        "not": "SEM-BAT-MSG-074"
+      }
+    }
+  },
+  "required": [
+    "ratedCapacity",
+    "capacityFade",
+    "powerCapability",
+    "powerFade",
+    "internalResistance",
+    "internalResistanceIncrease",
+    "expectedLifetimeCyclesRest",
+    "expectedLifetimeYears"
+  ]
+}

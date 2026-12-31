@@ -1,0 +1,711 @@
+{
+  "@context": [
+    "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0/contexts/core-context.jsonld",
+    {
+        "bat": "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/vocabs/battery-vocabulary#",
+        "dppvd": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/voluntary-data-vocabulary#",
+        "spdx": "http://spdx.org/rdf/terms/2.3#",
+        "dct": "http://purl.org/dc/terms/",
+        "registrantIdentity":{
+            "@id": "bat:registrantIdentity",
+            "@type": "xsd:string"
+        },
+        "manufacturerIdentification": {
+          "@id": "bat:manufacturerIdentification",
+          "@context": {
+            "manufacturerName": {
+              "@id": "bat:manufacturerName",
+              "@type": "xsd:string"
+            },
+            "manufacturerTradeName": {
+              "@id": "bat:manufacturerTradeName",
+              "@type": "xsd:string"
+            },
+            "manufacturerTrademark": {
+              "@id": "bat:manufacturerTrademark",
+              "@type": "xsd:string"
+            }
+          }
+        },
+        "manufacturerPostalAddress": {
+          "@id": "bat:manufacturerPostalAddress",
+          "@type": "xsd:string"
+        },
+        "manufacturerContactDetails": {
+          "@id": "bat:manufacturerContactDetails",
+          "@context": {
+            "manufacturerWebsite": {
+              "@id": "bat:manufacturerWebsite",
+              "@type": "xsd:anyURI"
+            },
+            "manufacturerEmail": {
+              "@id": "bat:manufacturerEmail",
+              "@type": "xsd:string"
+            }
+          }
+        },
+        "batteryCategory": {
+          "@id": "bat:batteryCategory",
+          "@type": "xsd:string"
+        },
+        "batteryIdentification": {
+          "@id": "bat:batteryIdentification",
+          "@context": {
+            "modelIdentifier": {
+              "@id": "bat:modelIdentifier",
+              "@type": "xsd:string"
+            },
+            "batchNumber": {
+              "@id": "bat:batchNumber",
+              "@type": "xsd:string"
+            },
+            "serialNumber": {
+              "@id": "bat:serialNumber",
+              "@type": "xsd:string"
+            },
+            "productNumber": {
+              "@id": "bat:productNumber",
+              "@type": "xsd:string"
+            },
+            "otherIdentificationElement": {
+              "@id": "bat:otherIdentificationElement",
+              "@type": "xsd:string"
+            }
+          }
+        },
+        "manufacturingPlace": {
+          "@id": "bat:manufacturingPlace",
+          "@context": {
+            "manufacturingLocality": {
+              "@id": "bat:manufacturingLocality",
+              "@type": "xsd:string"
+            },
+            "manufacturingRegion": {
+              "@id": "bat:manufacturingRegion",
+              "@type": "xsd:string"
+            },
+            "manufacturingCountry": {
+              "@id": "bat:manufacturingCountry",
+              "@type": "xsd:string"
+            }
+          }
+        },
+        "manufacturingDate": {
+          "@id": "bat:manufacturingDate",
+          "@type": "xsd:gYearMonth"
+        },
+        "batteryWeight": {
+          "@id": "bat:batteryWeight",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "batteryCapacity": {
+          "@id": "bat:batteryCapacity",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "batteryChemistry": {
+          "@container": "@set",
+          "@id": "bat:batteryChemistry",
+          "@context": {
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:string"
+            },
+            "otherValue": {
+              "@id": "dppcom:otherValue",
+              "@type": "xsd:string"
+            }
+          }
+        },
+        "hazardousSubstances": {
+          "@container": "@set",
+          "@id": "bat:hazardousSubstances",
+          "@type": "xsd:string"
+        },
+        "extinguishingAgent": {
+          "@id": "bat:extinguishingAgent",
+          "@container": "@language"
+        },
+        "criticalRawMaterials": {
+          "@container": "@set",
+          "@id": "bat:criticalRawMaterials",
+          "@type": "xsd:string"
+        },
+        "renewableContentShare": {
+          "@id": "bat:renewableContentShare",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "minimalVoltage": {
+          "@id": "bat:minimalVoltage",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            },
+            "valueRange": {
+              "@id": "dppcom:valueRange",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "unit": {
+                  "@id": "dppcom:unit",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "nominalVoltage": {
+          "@id": "bat:nominalVoltage",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            },
+            "valueRange": {
+              "@id": "dppcom:valueRange",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "unit": {
+                  "@id": "dppcom:unit",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "maximumVoltage": {
+          "@id": "bat:maximumVoltage",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            },
+            "valueRange": {
+              "@id": "dppcom:valueRange",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "unit": {
+                  "@id": "dppcom:unit",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "originalPowerCapability": {
+          "@id": "bat:originalPowerCapability",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "powerLimit": {
+          "@container": "@set",
+          "@id": "bat:powerLimit",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            },
+            "valueRange": {
+              "@id": "dppcom:valueRange",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "unit": {
+                  "@id": "dppcom:unit",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "notInUseTemperatureRange": {
+          "@id": "bat:notInUseTemperatureRange",
+          "@context": {
+            "notInUseTemperatureRangeTest": {
+              "@id": "bat:notInUseTemperatureRangeTest",
+              "@container": "@language"
+            },
+            "valueRange": {
+              "@id": "dppcom:valueRange",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "unit": {
+                  "@id": "dppcom:unit",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "commercialWarrantyPeriod": {
+          "@id": "bat:commercialWarrantyPeriod",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "internalCellResistance": {
+          "@id": "bat:internalCellResistance",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "internalPackResistance": {
+          "@id": "bat:internalPackResistance",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "cycleLifeDischargeCRate": {
+          "@id": "bat:cycleLifeDischargeCRate",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "separateCollectionSymbol": {
+          "@id": "bat:separateCollectionSymbol",
+          "@type": "xsd:boolean"
+        },
+        "chemicalSymbol": {
+          "@container": "@set",
+          "@id": "bat:chemicalSymbol",
+          "@type": "xsd:string"
+        },
+        "euDeclarationOfConformity": {
+          "@container": "@set",
+          "@id": "bat:euDeclarationOfConformity",
+          "@context": {
+            "resourceTitle": {
+              "@id": "dpp:resourceTitle",
+              "@type": "xsd:string"
+            },
+            "contentType": {
+              "@id": "dpp:contentType",
+              "@type": "xsd:string"
+            },
+            "url": {
+              "@id": "dpp:url",
+              "@type": "xsd:anyURI"
+            },
+            "language": {
+              "@id": "dpp:language",
+              "@type": "xsd:string"
+            },
+            "checksum": {
+              "@id": "spdx:checksum",
+              "@context": {
+                "algorithm": {
+                  "@id": "spdx:algorithm",
+                  "@type": "xsd:string"
+                },
+                "checksumValue": {
+                  "@id": "spdx:checksumValue",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "wasteBatteryPreventionManagementInfo": {
+          "@id": "bat:wasteBatteryPreventionManagementInfo",
+          "@container": "@language"
+        },
+        "detailedComposition": {
+          "@id": "bat:detailedComposition",
+          "@container": "@language"
+        },
+        "sparePartReplacementDetails": {
+          "@container": "@set",
+          "@id": "bat:sparePartReplacementDetails",
+          "@context": {
+            "resourceTitle": {
+              "@id": "dpp:resourceTitle",
+              "@type": "xsd:string"
+            },
+            "contentType": {
+              "@id": "dpp:contentType",
+              "@type": "xsd:string"
+            },
+            "url": {
+              "@id": "dpp:url",
+              "@type": "xsd:anyURI"
+            },
+            "language": {
+              "@id": "dpp:language",
+              "@type": "xsd:string"
+            },
+            "checksum": {
+              "@id": "spdx:checksum",
+              "@context": {
+                "algorithm": {
+                  "@id": "spdx:algorithm",
+                  "@type": "xsd:string"
+                },
+                "checksumValue": {
+                  "@id": "spdx:checksumValue",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "dismantlingInformation": {
+          "@container": "@set",
+          "@id": "bat:dismantlingInformation",
+          "@context": {
+            "resourceTitle": {
+              "@id": "dpp:resourceTitle",
+              "@type": "xsd:string"
+            },
+            "contentType": {
+              "@id": "dpp:contentType",
+              "@type": "xsd:string"
+            },
+            "url": {
+              "@id": "dpp:url",
+              "@type": "xsd:anyURI"
+            },
+            "language": {
+              "@id": "dpp:language",
+              "@type": "xsd:string"
+            },
+            "checksum": {
+              "@id": "spdx:checksum",
+              "@context": {
+                "algorithm": {
+                  "@id": "spdx:algorithm",
+                  "@type": "xsd:string"
+                },
+                "checksumValue": {
+                  "@id": "spdx:checksumValue",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "safetyMeasures": {
+          "@container": "@set",
+          "@id": "bat:safetyMeasures",
+          "@context": {
+            "resourceTitle": {
+              "@id": "dpp:resourceTitle",
+              "@type": "xsd:string"
+            },
+            "contentType": {
+              "@id": "dpp:contentType",
+              "@type": "xsd:string"
+            },
+            "url": {
+              "@id": "dpp:url",
+              "@type": "xsd:anyURI"
+            },
+            "language": {
+              "@id": "dpp:language",
+              "@type": "xsd:string"
+            },
+            "checksum": {
+              "@id": "spdx:checksum",
+              "@context": {
+                "algorithm": {
+                  "@id": "spdx:algorithm",
+                  "@type": "xsd:string"
+                },
+                "checksumValue": {
+                  "@id": "spdx:checksumValue",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "complianceTestReportResults": {
+          "@container": "@set",
+          "@id": "bat:complianceTestReportResults",
+          "@context": {
+            "resourceTitle": {
+              "@id": "dpp:resourceTitle",
+              "@type": "xsd:string"
+            },
+            "contentType": {
+              "@id": "dpp:contentType",
+              "@type": "xsd:string"
+            },
+            "url": {
+              "@id": "dpp:url",
+              "@type": "xsd:anyURI"
+            },
+            "language": {
+              "@id": "dpp:language",
+              "@type": "xsd:string"
+            },
+            "checksum": {
+              "@id": "spdx:checksum",
+              "@context": {
+                "algorithm": {
+                  "@id": "spdx:algorithm",
+                  "@type": "xsd:string"
+                },
+                "checksumValue": {
+                  "@id": "spdx:checksumValue",
+                  "@type": "xsd:string"
+                }
+              }
+            }
+          }
+        },
+        "roundTripEnergyEfficiency": {
+          "@id": "bat:roundTripEnergyEfficiency",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "roundTripEnergyEfficiencyFade": {
+          "@id": "bat:roundTripEnergyEfficiencyFade",
+          "@context": {
+            "unit": {
+              "@id": "dppcom:unit",
+              "@type": "xsd:string"
+            },
+            "value": {
+              "@id": "dppcom:value",
+              "@type": "xsd:double"
+            }
+          }
+        },
+        "batteryStatus": {
+          "@id": "bat:batteryStatus",
+          "@type": "xsd:string"
+        },
+        "numberOfChargingAndDischargingCycles": {
+          "@id": "bat:numberOfChargingAndDischargingCycles",
+          "@type": "xsd:nonNegativeInteger"
+        },
+        "negativeEvents": {
+          "@id": "bat:negativeEvents",
+          "@container": "@language"
+        },
+        "environmentalConditionHistogramSet": {
+          "@id": "bat:environmentalConditionHistogramSet",
+          "@context": {
+            "environmentalConditionHistogram": {
+              "@container": "@set",
+              "@id": "bat:environmentalConditionHistogram",
+              "@context": {
+                "observedCharacteristic": {
+                  "@id": "dppcom:observedCharacteristic",
+                  "@type": "xsd:string"
+                },
+                "binRangeUnit": {
+                  "@id": "dppcom:binRangeUnit",
+                  "@type": "xsd:string"
+                },
+                "binValueUnit": {
+                  "@id": "dppcom:binValueUnit",
+                  "@type": "xsd:string"
+                },
+                "bin": {
+                  "@container": "@set",
+                  "@id": "dppcom:bin",
+                  "@context": {
+                    "lowerBound": {
+                      "@id": "dppcom:lowerBound",
+                      "@type": "xsd:double"
+                    },
+                    "upperBound": {
+                      "@id": "dppcom:upperBound",
+                      "@type": "xsd:double"
+                    },
+                    "binValue": {
+                      "@id": "dppcom:binValue",
+                      "@type": "xsd:double"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "stateOfChargeHistogram": {
+          "@id": "bat:stateOfChargeHistogram",
+          "@context": {
+            "observedCharacteristic": {
+              "@id": "dppcom:observedCharacteristic",
+              "@type": "xsd:string"
+            },
+            "binRangeUnit": {
+              "@id": "dppcom:binRangeUnit",
+                  "@type": "xsd:string"
+            },
+            "binValueUnit": {
+              "@id": "dppcom:binValueUnit",
+                  "@type": "xsd:string"
+            },
+            "bin": {
+              "@container": "@set",
+              "@id": "dppcom:bin",
+              "@context": {
+                "lowerBound": {
+                  "@id": "dppcom:lowerBound",
+                  "@type": "xsd:double"
+                },
+                "upperBound": {
+                  "@id": "dppcom:upperBound",
+                  "@type": "xsd:double"
+                },
+                "binValue": {
+                  "@id": "dppcom:binValue",
+                  "@type": "xsd:double"
+                }
+              }
+            }
+          }
+        },
+        "voluntaryData": {
+          "@id": "dppvd:voluntaryData",
+          "@context": {
+            "@vocab": "https://repository.product-passport.ec.europa.eu/semantics/core/vocabs/voluntary-data-vocabulary#"
+          }
+        }
+    }
+  ],
+  "@type": "dpp:DigitalProductPassport"
+}
