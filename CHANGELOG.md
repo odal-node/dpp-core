@@ -142,7 +142,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `Dismantling` and `Safety`, written `composition`, `parts`, `dismantling` and `safety` in `x-disclosure`.
   `Restricted` is the whole of point 2: whoever reads it reads all four, and the name of such a view stays
   `public+restricted`. So the readers of today read what they did, and an act that gives a reader some of
-  the letters changes one table. A field that a schema puts in two of the four is `Restricted`. (#854, #995)
+  the letters changes one table. That holds for a passport whose schema version names the four classes: an
+  earlier version has one class for the whole point, and such a reader sees nothing of it there. A field
+  that a schema puts in two of the four is `Restricted`. (#854, #995)
 
 - **A battery's purchaser has a role.** `CredentialRole::Purchaser` and
   `CredentialRole::PurchaserRepresentative`, written `purchaser` and `purchaser_representative`, read the
@@ -1220,6 +1222,9 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   policy is now kept once it has been read. What a view shows is unchanged. (#919)
 
 ### Fixed
+
+- **The furniture lens from v1.1.0 to v1.2.0 is not marked `lossy` any more.** It refuses a mattress and passes
+  every other record through whole, so nothing is lost. (#995)
 
 - **The audience filter is not held up by one long name.** A document of 64 KB with a name made of dashes kept
   `filter_by_audience` busy for minutes in a test build, because every rule skipped the dashes again for every

@@ -13,9 +13,9 @@ use crate::disclosure::{CredentialRole, Disclosure, DisclosureSet};
 /// - **(b)** the **individual battery**, which is point 4, for its purchaser and whoever acts
 ///   on the purchaser's behalf.
 ///
-/// Each of them reads the whole of point 2. [`Disclosure::Restricted`] stands for it and has its
-/// four letters in it, which are classes of their own, because the implementing act of Article
-/// 77(9) can tell the readers apart by them.
+/// The readers of (a) and the authorities read the whole of point 2. [`Disclosure::Restricted`]
+/// stands for it and has its four letters in it, which are classes of their own, because the
+/// implementing act of Article 77(9) can tell the readers apart by them.
 ///
 /// So no role reads points 2 and 4 together. A purchaser who is a repairer too has a credential
 /// for each. The article names no distributor and no customs authority, and a role this library
