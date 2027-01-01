@@ -1,7 +1,7 @@
 //! The rules between a battery's fields that its JSON schema cannot state.
 
 use super::super::common::cross_field::{link_error, link_or_text_error};
-use dpp_rules::batteries::chemistry::listed_chemistry;
+use dpp_rules::batteries::chemistry::{is_chemistry_code, listed_chemistry};
 
 use super::{BatteryChemistries, BatteryChemistry, BatteryData};
 use crate::field_error::FieldError;
@@ -40,10 +40,7 @@ pub fn battery_recycled_chemistry_conflicts(
 /// Those versions had words and no codes, so to them it was free text, whose metals nobody knows.
 /// It stays that: a passport they accepted is published, and has to stay valid to change its status.
 fn is_a_code_in_an_earlier_text(stated: &BatteryChemistries) -> bool {
-    let Some(text) = stated.earlier_text().map(str::trim) else {
-        return false;
-    };
-    listed_chemistry(text).is_some_and(|listed| listed.code.eq_ignore_ascii_case(text))
+    stated.earlier_text().is_some_and(is_chemistry_code)
 }
 
 /// What is wrong with the chemistries as they are written.

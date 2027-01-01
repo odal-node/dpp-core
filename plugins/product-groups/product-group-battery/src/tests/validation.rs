@@ -200,3 +200,51 @@ fn a_chemistry_is_a_text_or_a_list_and_says_something() {
         assert_eq!(result.is_ok(), valid, "{chemistry}");
     }
 }
+
+/// The version says which of the two forms the chemistry has. A host that does not know the version
+/// gives none, and then either form is read, as the test above shows.
+#[test]
+fn a_chemistry_has_the_form_of_its_schema_version() {
+    for (version, chemistry, valid) in [
+        ("2.7.0", json!("LFP"), true),
+        ("2.12.0", json!("LFP"), true),
+        ("2.12.0", json!(["lithiumIonLFP"]), false),
+        ("3.0.0", json!(["lithiumIonLFP"]), true),
+        ("3.0.0", json!("LFP"), false),
+    ] {
+        let mut data = valid_battery();
+        data["batteryChemistry"] = chemistry.clone();
+        let context = PluginContext {
+            schema_version: Some(version.into()),
+            ..PluginContext::default()
+        };
+        match BatteryPlugin.validate_input(&data, &context) {
+            Ok(()) => assert!(valid, "{version} has no {chemistry}"),
+            Err(PluginError::ValidationErrors(errors)) => {
+                assert!(!valid, "{version} has {chemistry}: {errors:?}");
+                assert_eq!(errors.len(), 1, "{errors:?}");
+                assert_eq!(errors[0].field, "/batteryChemistry");
+                assert_eq!(errors[0].code, "type");
+            }
+            Err(other) => panic!("expected ValidationErrors, got {other:?}"),
+        }
+    }
+}
+
+/// A list states a chemistry on the Commission's list by its code. The word of an earlier version
+/// and another letter case are refused, and the answer names the code.
+#[test]
+fn a_listed_chemistry_is_stated_by_its_code() {
+    for name in ["LFP", "lithiumionlfp", " lithiumIonLFP"] {
+        let mut data = valid_battery();
+        data["batteryChemistry"] = json!(["solid-state", name]);
+        match BatteryPlugin.validate_input(&data, &PluginContext::default()) {
+            Err(PluginError::ValidationErrors(errors)) => {
+                assert_eq!(errors.len(), 1, "{errors:?}");
+                assert_eq!(errors[0].field, "/batteryChemistry/1");
+                assert!(errors[0].message.contains("'lithiumIonLFP'"), "{errors:?}");
+            }
+            other => panic!("{name}: expected ValidationErrors, got {other:?}"),
+        }
+    }
+}

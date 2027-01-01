@@ -16,6 +16,7 @@
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::rules::batteries::battery_facts::BatteryFacts;
 use dpp_plugin_sdk::rules::batteries::category::BATTERY_TYPES;
+use dpp_plugin_sdk::rules::batteries::chemistry::{is_chemistry_code, listed_chemistry};
 use dpp_plugin_sdk::rules::batteries::degradation::{
     Annex7ParameterSet, annex_vii_parameter_set_for,
 };
@@ -68,10 +69,10 @@ impl DppProductGroupPlugin for BatteryPlugin {
         context: &PluginContext,
     ) -> Result<(), PluginError> {
         let mut validator = Validator::new(input);
-        // One text up to v2.12.0, and a list from v3.0.0 on.
-        if let Some(stated) = input.get("batteryChemistry").and_then(Value::as_array) {
+        let list = input.get("batteryChemistry").and_then(Value::as_array);
+        if states_a_list_of_chemistries(context).unwrap_or(list.is_some()) {
             validator.require_non_empty_array("batteryChemistry");
-            refuse_unreadable_chemistries(stated, &mut validator);
+            refuse_wrong_chemistries(list.map_or(&[], Vec::as_slice), &mut validator);
         } else {
             validator.require_str("batteryChemistry");
         }
@@ -130,7 +131,8 @@ impl DppProductGroupPlugin for BatteryPlugin {
 
         let chemistries: Vec<&str> = match input.get("batteryChemistry") {
             Some(Value::Array(entries)) => entries.iter().filter_map(Value::as_str).collect(),
-            Some(Value::String(text)) => vec![text],
+            // A code in an earlier version's text is free text, so its metals are not known.
+            Some(Value::String(text)) if !is_chemistry_code(text) => vec![text],
             _ => Vec::new(),
         };
         let battery_type = input
@@ -206,16 +208,38 @@ impl DppProductGroupPlugin for BatteryPlugin {
     }
 }
 
-/// Refuse an entry of the list of chemistries that is no text, one that is blank and one that is
-/// stated twice. The schema refuses them too.
-fn refuse_unreadable_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
+/// Whether the data is in a schema version that states its chemistries as a list, which v3.0.0 is
+/// the first to do. `None` when the host does not say which version it is.
+fn states_a_list_of_chemistries(context: &PluginContext) -> Option<bool> {
+    let (major, _) = context.schema_version.as_deref()?.split_once('.')?;
+    Some(major.parse::<u64>().ok()? >= 3)
+}
+
+/// Refuse an entry of the list of chemistries that is no text, one that is blank, one that is
+/// stated twice and one that names a listed chemistry by anything but its code. The schema refuses
+/// the first three too, and the domain the last.
+fn refuse_wrong_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
     let mut seen = BTreeSet::new();
     for (at, entry) in stated.iter().enumerate() {
         let (code, message) = match entry.as_str() {
-            None => ("type", "a chemistry must be a text"),
-            Some(text) if text.trim().is_empty() => ("empty", "a chemistry must be named"),
-            Some(text) if !seen.insert(text) => ("duplicate", "a chemistry is stated once"),
-            Some(_) => continue,
+            None => ("type", "a chemistry must be a text".to_owned()),
+            Some(text) if text.trim().is_empty() => {
+                ("empty", "a chemistry must be named".to_owned())
+            }
+            Some(text) if !seen.insert(text) => {
+                ("duplicate", "a chemistry is stated once".to_owned())
+            }
+            Some(text) => match listed_chemistry(text) {
+                Some(listed) if listed.code != text => (
+                    "out_of_range",
+                    format!(
+                        "'{text}' is on the Commission's battery-chemistry list, so it is stated \
+                         by its code: write '{}'",
+                        listed.code
+                    ),
+                ),
+                _ => continue,
+            },
         };
         validator.refuse(format!("/batteryChemistry/{at}"), code, message);
     }

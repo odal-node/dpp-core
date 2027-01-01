@@ -47,9 +47,10 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   `euDeclarationsOfConformity`, so it has to be written again. (#854, #996)
 
 - **`validate_passport` holds a passport to the schema version it declares, not to the current one.** A
-  battery passport published under v2.12.0 can so still change its status or its text. One so old that the
-  read converts its data, from a `gtin` to a `productIdentifier` for example, is held to the form it was
-  converted to, within the same major version. An unknown version is held to the current one as before.
+  v2.12.0 draft can so still be edited, and a published v2.12.0 passport can change its status. Its content
+  stays frozen, and a correction needs a new passport. One so old that the read converts its data, from a
+  `gtin` to a `productIdentifier` for example, is held to the form it was converted to, within the same
+  major version. An unknown version is held to the current one as before.
   `check_personal_data` asks for a statement on every field that a version from the declared one to the
   current one marks. (#854, #996)
 

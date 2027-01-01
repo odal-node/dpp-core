@@ -153,10 +153,11 @@ lens is marked lossy. It is for showing a passport as a newer version beside the
 a stored read never uses it. A document that only such a lens would make readable is kept whole, as
 described below.
 
-A passport is held to the schema version it **declares** when it is written, so one published under
-an earlier version can still change its status or its text. `validate_passport` does this. A
-document so old that the read converts it, from a bare `gtin` to a `productIdentifier` for example,
-keeps the version it declares and is held to the form it has now, within the same major version.
+`validate_passport` holds a passport to the schema version it **declares** when it is written. So a
+draft of an earlier version can still be edited, and a published passport of one can still change its
+status. Its content is frozen, and a correction needs a new passport. A document so old that the
+read converts it, from a bare `gtin` to a `productIdentifier` for example, keeps the version it
+declares and is held to the form it has now, within the same major version.
 `validate_product_group_data` has only the data, so it holds it to the current version.
 
 If the direct read and lens-upcast read both fail, `from_stored` has one narrower fallback:
