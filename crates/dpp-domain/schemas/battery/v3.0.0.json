@@ -664,7 +664,7 @@
         "null"
       ],
       "format": "uri",
-      "description": "URL to the battery due diligence policy report. Public: Annex XIII point 1(d) is \"information on responsible sourcing as indicated in the report on battery due diligence policy referred to in Article 52(3)\", which sits in the publicly accessible tier. Data point 19 of version 4 of the Commission's guidance (19 November 2026) has the passport carry it from 18 August 2028, so it is owed for a battery placed on the market from that date, unless Article 47 takes it out: an operator declaring dueDiligenceOperatorScope 'belowTurnoverThreshold', or a battery whose batteryStatus is repurposed, re-used or remanufactured. Not to be filled for a battery placed earlier, although the due diligence obligations of Article 48(1) apply from 18 August 2027.",
+      "description": "URL to the battery due diligence policy report. Public: Annex XIII point 1(d) is \"information on responsible sourcing as indicated in the report on battery due diligence policy referred to in Article 52(3)\", which sits in the publicly accessible tier. Data point 19 of version 5 of the Commission's guidance (23 December 2026) has the passport carry it from 18 August 2028, so it is owed for a battery placed on the market from that date, unless Article 47 takes it out: an operator declaring dueDiligenceOperatorScope 'belowTurnoverThreshold', or a battery whose batteryStatus is repurposed, reused or remanufactured. Not to be filled for a battery placed earlier, although the due diligence obligations of Article 48(1) apply from 18 August 2027.",
       "x-disclosure": "public"
     },
     "dueDiligenceAssurances": {
@@ -1668,7 +1668,7 @@
               ],
               "x-disclosure": "individual",
               "minimum": 0,
-              "description": "The remaining capacity as measured, in ampere-hours (CIRPASS-2 long-list attribute 60), beside remainingCapacityPct, which carries Annex VII Part A item 1. Stored, never computed from the percentage."
+              "description": "The remaining capacity as measured, in ampere-hours (CIRPASS-2 long-list attribute 60), beside remainingCapacityPct. Either of the two states Annex VII Part A item 1. Stored, never computed from the percentage."
             },
             "remainingPowerCapabilityPct": {
               "type": [
@@ -1687,7 +1687,7 @@
               ],
               "x-disclosure": "individual",
               "minimum": 0,
-              "description": "The remaining power capability as measured, in watts (CIRPASS-2 long-list attribute 70), beside remainingPowerCapabilityPct, which carries Annex VII Part A item 2. Stored, never computed from the percentage."
+              "description": "The remaining power capability as measured, in watts (CIRPASS-2 long-list attribute 70), beside remainingPowerCapabilityPct. Either of the two states Annex VII Part A item 2. Stored, never computed from the percentage."
             },
             "remainingRoundTripEfficiencyPct": {
               "type": [
@@ -1711,7 +1711,7 @@
                 "null"
               ],
               "x-disclosure": "individual",
-              "description": "The evolution of self-discharging rates (Annex VII Part A item 4, CIRPASS-2 long-list attribute 80) as a series: each rate with the moment it was measured and the unit it was measured in. It stands beside selfDischargeRatePctPerMonth, which stays the current rate and carries the item. No entry is derived from another.",
+              "description": "The evolution of self-discharging rates (Annex VII Part A item 4, CIRPASS-2 long-list attribute 80) as a series: each rate with the moment it was measured and the unit it was measured in. It stands beside selfDischargeRatePctPerMonth, which stays the current rate. Either of the two states the item. No entry is derived from another.",
               "items": {
                 "type": "object",
                 "required": [
@@ -1836,7 +1836,7 @@
         "object",
         "null"
       ],
-      "description": "Recorded use history of this individual battery (Annex XIII point 4(d)). Every item is 'if applicable' for all three battery categories. Accessible only to persons with a legitimate interest.",
+      "description": "Recorded use history of this individual battery (Annex XIII point 4(d)). A new battery has none yet. Once it is used, the number of cycles, the negative events, the operating conditions and the state of charge are owed. Accessible only to persons with a legitimate interest.",
       "properties": {
         "chargeDischargeCycles": {
           "type": [
@@ -1845,7 +1845,7 @@
           ],
           "x-disclosure": "individual",
           "minimum": 0,
-          "description": "Number of full charging and discharging cycles.",
+          "description": "Number of charging and discharging cycles, counted as full cycles (Annex XIII point 4(d)).",
           "maximum": 4294967295
         },
         "chargingCycles": {
@@ -1885,7 +1885,7 @@
           "x-disclosure": "individual",
           "x-multilingual": true,
           "x-personal-data": true,
-          "description": "Negative events, such as accidents (Annex XIII point 4(d)), as one text keyed by language and not a list: adding an event is an amendment of the text. Describe the event and what it did to the battery, not the people involved: a value is accepted only with the passport's personalData statement for this field, and personal data about an event is held outside the passport, where it can be erased. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
+          "description": "Negative events, such as accidents (Annex XIII point 4(d)), as one text keyed by language and not a list: adding an event is an amendment of the text. A used battery with no such event says so in the text. Describe the event and what it did to the battery, not the people involved: a value is accepted only with the passport's personalData statement for this field, and personal data about an event is held outside the passport, where it can be erased. Stated by language: an object from a language tag, a two-letter ISO 639-1 language and a two-letter ISO 3166-1 country joined by a hyphen such as en-IE, to the text in that language, with at least one entry and no blank text."
         },
         "operatingConditions": {
           "type": [
@@ -1893,7 +1893,7 @@
             "null"
           ],
           "x-disclosure": "individual",
-          "description": "Periodically recorded operating environmental conditions.",
+          "description": "Periodically recorded operating environmental conditions (Annex XIII point 4(d)), as dated readings. This or temperatureHistogram states the point.",
           "items": {
             "type": "object",
             "required": [
@@ -1933,7 +1933,7 @@
             "null"
           ],
           "x-disclosure": "individual",
-          "description": "Periodically recorded state of charge.",
+          "description": "Periodically recorded state of charge (Annex XIII point 4(d)), as dated readings. This or stateOfChargeHistogram states the point.",
           "items": {
             "type": "object",
             "required": [
@@ -1961,12 +1961,12 @@
         "temperatureHistogram": {
           "$ref": "#/definitions/temperatureHistogram",
           "x-disclosure": "individual",
-          "description": "The operating temperature of the battery as a histogram, in the bins its recorder chose, stood beside operatingConditions. Voluntary: operatingConditions carries the point of Annex XIII point 4(d) of Regulation (EU) 2023/1542 to state the operating environmental conditions, and this is neither read from nor turned into those readings."
+          "description": "The operating temperature of the battery as a histogram, in the bins its recorder chose, beside operatingConditions. This or operatingConditions states the point of Annex XIII point 4(d), and this is neither read from nor turned into those readings."
         },
         "stateOfChargeHistogram": {
           "$ref": "#/definitions/stateOfChargeHistogram",
           "x-disclosure": "individual",
-          "description": "The state of charge of the battery as a histogram, in the bins its recorder chose, stood beside stateOfCharge. Voluntary: stateOfCharge carries the point of Annex XIII point 4(d) of Regulation (EU) 2023/1542, and this is neither read from nor turned into those readings."
+          "description": "The state of charge of the battery as a histogram, in the bins its recorder chose, beside stateOfCharge. This or stateOfCharge states the point of Annex XIII point 4(d), and this is neither read from nor turned into those readings."
         }
       },
       "additionalProperties": false,

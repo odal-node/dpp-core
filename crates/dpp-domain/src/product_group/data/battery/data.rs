@@ -166,7 +166,7 @@ pub struct BatteryData {
     /// diligence process for raw material sourcing.
     ///
     /// Not to be filled for a battery placed on the market before 18 August 2028:
-    /// data point 19 of version 4 of the Commission's guidance has the passport carry
+    /// data point 19 of the Commission's guidance has the passport carry
     /// the information of the report of Art. 52(3) from that date, and the content
     /// gate refuses it earlier. The due diligence obligations themselves apply from
     /// 18 August 2027 (Art. 48(1)).
@@ -560,7 +560,7 @@ pub struct BatteryData {
     /// market surveillance authorities **and** holders of a legitimate interest. The
     /// other half of 2(b) is [`BatteryData::spare_parts_contacts`].
     ///
-    /// Optional detail, with no row in the content table: version 4 of the guidance
+    /// Optional detail, with no row in the content table: the Commission's guidance
     /// gives the part numbers and the contacts as one data point, a link to documents,
     /// which [`spare_parts_document`](Self::spare_parts_document) carries. Stays
     /// readable.
@@ -646,7 +646,7 @@ pub struct BatteryData {
     /// the documents, one to each. `dismantling`, and `restricted` before schema v3.0.0. Supersedes
     /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
     ///
-    /// A list, as version 4 of the Commission's guidance asks for "web link(s)" to
+    /// A list, as the Commission's guidance asks for "web link(s)" to
     /// "document(s)": never empty and never repeating, in the schema and in the type. The
     /// key keeps its name. See [`DocumentList`].
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -658,8 +658,8 @@ pub struct BatteryData {
     /// **Beside**, and not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
     /// [`spare_parts_contacts`](Self::spare_parts_contacts): those two state the
-    /// part numbers and the contacts themselves, and both stay current. Version 4 of
-    /// the Commission's guidance gives the two as **one** data point, data point 47,
+    /// part numbers and the contacts themselves, and both stay current. The
+    /// Commission's guidance gives the two as **one** data point, data point 47,
     /// as "web link(s) to the document(s) and corresponding integrities", so this is
     /// the key that carries the point in the content table: any one reference
     /// satisfies it, and the other two are optional.
@@ -712,8 +712,8 @@ pub struct BatteryData {
     /// [`cathode_material`](Self::cathode_material),
     /// [`anode_material`](Self::anode_material) and
     /// [`electrolyte_material`](Self::electrolyte_material), which carry the
-    /// active materials by weight and stay readable as optional detail. Version 4 of
-    /// the Commission's guidance gives the detailed composition (data point 46) as
+    /// active materials by weight and stay readable as optional detail. The
+    /// Commission's guidance gives the detailed composition (data point 46) as
     /// "free text", so this is the key that carries the point in the content table.
     /// The Commission's semantic model keys it by language, and so does this field. See
     /// [`LocalizedText`].

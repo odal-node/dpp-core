@@ -123,7 +123,7 @@ fn a_repeating_data_point_has_no_row_and_bars_nothing() {
 // ── dueDiligenceUrl: refused while the table says so, on the date of the check ──
 //
 // The passport carries the address of the report of Art. 52(3) from 18 August 2028
-// (data point 19 of version 4 of the Commission's guidance), and the due diligence
+// (data point 19 of the Commission's guidance), and the due diligence
 // obligations of Art. 48(1) apply from 18 August 2027. A battery placed in between is
 // under the chapter and states no address yet.
 

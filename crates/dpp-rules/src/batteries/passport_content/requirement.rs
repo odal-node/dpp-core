@@ -1,6 +1,7 @@
 //! What a battery passport must contain, by battery type and fact.
 
 use super::super::battery_facts::BatteryFacts;
+use super::super::battery_use::BatteryUse;
 use super::super::due_diligence::{DueDiligenceScope, due_diligence_scope};
 
 /// What a category owes for one data point.
@@ -27,6 +28,11 @@ pub enum Requirement {
     /// the category and this battery is excused from it, so a value supplied
     /// anyway is not wrong.
     Exempt,
+    /// The battery is new, and the guidance lets a new battery leave the field without a value.
+    ///
+    /// Not an exemption: the value does not exist yet, and it is owed as soon as the battery is
+    /// used. A caller says that it is not yet available, and never that the point is met.
+    NotYetAvailable,
     /// The answer turns on a fact about this battery that the caller did not
     /// supply, and the variant names it.
     ///
@@ -53,6 +59,9 @@ pub enum MissingFact {
     /// The operator's declaration against Art. 47, first paragraph
     /// ([`OperatorScope`](super::super::due_diligence::OperatorScope)).
     OperatorScope,
+    /// The status of the battery, which says whether it can be a new one
+    /// ([`BatteryUse`]).
+    Status,
 }
 
 impl MissingFact {
@@ -62,6 +71,7 @@ impl MissingFact {
         match self {
             Self::PlacingDate => "placedOnMarketDate",
             Self::OperatorScope => "dueDiligenceOperatorScope",
+            Self::Status => "batteryStatus",
         }
     }
 }
@@ -94,9 +104,9 @@ use Requirement::{Conditional as C, Mandatory as M, NotApplicable as X};
 
 /// One row per data point: the wire field name, then EV, LMT, industrial.
 ///
-/// Numbered and ordered as version 4 of the Commission's guidance (19 November 2026)
-/// numbers its data points, so the two can be read side by side. Fields the guidance marks mandatory for all three are included
-/// rather than defaulted, because "we checked and it is uniform" and "we did not
+/// Numbered and ordered as version 5 of the Commission's guidance (23 December 2026)
+/// numbers its data points, so the two can be read side by side. Fields the guidance marks
+/// mandatory for all three are included rather than defaulted, because "we checked and it is uniform" and "we did not
 /// check" must not look the same in this table.
 const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // ── Art. 77(3) — the identifier the passport is reached by ─────────────
@@ -138,11 +148,15 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("batteryWeightKg", M, M, M),
     ("nominalCapacityAh", M, M, M),
     ("batteryChemistry", M, M, M),
+    // Data point 13. The guidance lets it be left empty when no hazardous substance is present,
+    // which a passport says with an empty list: see `EMPTY_SAYS_NONE`.
     ("hazardousSubstances", M, M, M),
     // Annex VI Part A point 9 is owed through `extinguishingAgent`, the text keyed by
     // language. The legacy `usableExtinguishingAgent` beside it keeps no row, which makes it
     // optional and never barred: it stays readable and may be stated.
     ("extinguishingAgent", M, M, M),
+    // Data point 15, the materials of Regulation (EU) 2024/1252 above 0,1 % by weight. An empty
+    // list says that the battery has none.
     ("criticalRawMaterials", M, M, M),
     // ── Annex XIII point 1 ─────────────────────────────────────────────────
     // Guidance data points 17 to 23 are *"not to be filled/displayed as of 18
@@ -152,14 +166,13 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     //   specified in the upcoming implementing act.
     // - Point 19, the due diligence report: *"as envisaged by Article 52(3),
     //   required from 18 August 2028"*. Version 2.0 said *"as provided in Article
-    //   48(1), required from August 2027"*. **The law did not move:** Art. 48(1), as
-    //   replaced by Reg. (EU) 2025/1561, applies the due diligence obligations from 18
-    //   August 2027. The data point is the information "as indicated in the report
-    //   referred to in Article 52(3)" (Annex XIII point 1(d)), and version 4 has the
-    //   passport carry it from 2028, so the passport's date is that one
-    //   (`DUE_DILIGENCE_PASSPORT_FROM`) and the date of the duty is left where it
-    //   is (`DUE_DILIGENCE_REQUIRED_FROM`). This table records the obligation as of
-    //   February 2027, so the row stays `NotApplicable`, and `scheduled` answers for
+    //   48(1), required from August 2027"*. Art. 48(1), as replaced by Reg. (EU)
+    //   2025/1561, applies the due diligence obligations from 18 August 2027
+    //   (`DUE_DILIGENCE_REQUIRED_FROM`). The data point is the information "as indicated
+    //   in the report referred to in Article 52(3)" (Annex XIII point 1(d)), and that
+    //   article, as replaced by Reg. (EU) 2026/2835, has the report public by 18 August
+    //   2028, so the passport's date is that one (`DUE_DILIGENCE_PASSPORT_FROM`). This table records the obligation as of
+    //   February 2027, so the row stays `NotApplicable`, and `due_diligence_url` answers for
     //   it instead: not to be filled before 18 August 2028, then owed unless Art. 47
     //   exempts the battery. It is not a plain `Mandatory` from that date, because
     //   Art. 47 takes two cases out of the chapter that the guidance does not
@@ -246,13 +259,9 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // is refused. `markingInformation`, the markings
     // as text, keeps no row and is never read as that statement.
     //
-    // **Do not "correct" these two against the OJ text of 1(q).** It reads
-    // "the marking requirements laid down in Article 13(3) and (4)", while the
-    // guidance splits 1(q) into data points 41 and 42 citing 13(4) and 13(5). The two
-    // instruments disagree, and this table follows the guidance because that is
-    // the source it mirrors and the one that assigns per-category obligations.
-    // Art. 13(3) is the non-rechargeable-portable duration label, which is
-    // outside the three categories the guidance covers at all.
+    // Point 1(q) reads "the marking requirements laid down in Article 13(4) and (5)" since
+    // corrigendum C4 (consolidated text of 31 July 2025, p. 126), and data points 41 and 42 are
+    // its two halves. The text as first published had "Article 13(3) and (4)".
     ("separateCollectionSymbolApplied", M, M, M),
     // 1(q), data point 42, Art. 13(5), "[code list]": "cadmium or lead symbol if
     // applicable", the same words for all three categories. `chemicalSymbols`
@@ -265,7 +274,9 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("euDeclarationsOfConformity", M, M, M),
     // Data point 45, the instructions for use of 1(t), is *"not to be filled/displayed
     // as of 18 February 2027"* while its application provisions are on hold pending the
-    // Omnibus adoption, and has no field at all.
+    // Omnibus adoption, and has no field at all. Regulation (EU) 2026/2810, Annex V (OJ L,
+    // 2026/2810, 29.12.2026), adds point 1(t), for stationary battery energy storage systems
+    // only, and applies it from 13 July 2029.
     //
     // 1(s), data point 44: the ten Art. 74(1) items, each mandatory for every category. A row
     // names its member by a dotted path from the top of the data. The single
@@ -312,8 +323,8 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("wasteBatteryManagement.batteryLabelSymbolMeaning", M, M, M),
     ("wasteBatteryManagement.batterySubstancesImpact", M, M, M),
     // ── Annex XIII points 2 and 3 ──────────────────────────────────────────
-    // Each point is owed once, through the key that states the format version 4 of the
-    // guidance gives it. A key that stands beside it for the same point loses its row, which
+    // Each point is owed once, through the key that states the format the guidance
+    // gives it. A key that stands beside it for the same point loses its row, which
     // makes it optional and never barred: it stays readable and may be stated.
     //
     // 2(a), data point 46, "[free text]": the detailed composition, including the
@@ -335,8 +346,8 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("testReportDocument", M, M, M),
     // ── Annex XIII point 4 — the individual-battery tier ───────────────────
     // 4(a), data points 51 to 60, the ten figures of `DynamicPerformance`: mandatory for EV
-    // and LMT. For industrial batteries version 2.0 said "if applicable", and version 4
-    // says "only for rechargeable batteries" (data points 52 to 56 and 60), "same as data
+    // and LMT. For industrial batteries version 2.0 said "if applicable", and since version 4
+    // it says "only for rechargeable batteries" (data points 52 to 56 and 60), "same as data
     // point 11 (capacity); only for rechargeable batteries" (51), "only for rechargeable
     // batteries, if applicable" (57 and 58) and "only for rechargeable batteries and
     // except for non-cycle applications" (59). Each is a fact about the individual
@@ -357,13 +368,33 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     ("dynamicPerformance.roundTripEfficiencyFadePct", C, C, C),
     ("dynamicPerformance.expectedLifetimeCycles", M, M, C),
     ("dynamicPerformance.expectedLifetimeYears", M, M, C),
-    // 4(b), data points 61 to 66: the two disjoint state-of-health lists. Which parameter
-    // set applies is `degradation::annex_vii_parameter_set_for`; that the block is owed
-    // at all is here. For industrial batteries version 2.0 said "if applicable" and
-    // version 4 says, for data points 62 to 66, "only for stationary battery energy
-    // storage systems and if they have a battery management system": the level stays
-    // `Conditional`.
-    ("stateOfHealth", M, M, C),
+    // 4(b), data points 61 to 66: the two disjoint state-of-health lists of Annex VII Part A. One
+    // row each, as for the measured figures: a row for the block was met by a block with nothing
+    // in it. Which list applies is `degradation::annex_vii_parameter_set_for`, and the guidance
+    // marks the other one *"not to be filled/displayed"*.
+    //
+    // **Data points 62 to 66 are owed for every LMT battery.** Version 5 says *"mandatory if the
+    // battery has a management system"*, and Art. 14(1) has these parameters in the battery
+    // management system of every LMT battery. For industrial batteries they are *"mandatory only
+    // for stationary battery energy storage systems and if they have a battery management
+    // system"*, which this table does not see, so the level is `Conditional`.
+    //
+    // Data points 63, 64 and 66 are *"where possible"* in Annex VII too, so they are
+    // `Conditional`. Version 5 says the same of 65, the evolution of the self-discharge, and the
+    // annex does not, so that one is owed.
+    //
+    // A new battery leaves all of them without a value: see `awaits_use`.
+    ("stateOfHealth.socePct", M, X, X),
+    // 62, by either of the two keys: the share of the rated capacity, or the capacity in Ah.
+    ("stateOfHealth.remainingCapacityPct", X, M, C),
+    ("stateOfHealth.remainingCapacityAh", X, M, C),
+    ("stateOfHealth.remainingPowerCapabilityPct", X, C, C),
+    ("stateOfHealth.remainingPowerCapabilityW", X, C, C),
+    ("stateOfHealth.remainingRoundTripEfficiencyPct", X, C, C),
+    // 65, by either of the two keys: the current rate, or the dated ones.
+    ("stateOfHealth.selfDischargeRatePctPerMonth", X, M, C),
+    ("stateOfHealth.selfDischargeRateSeries", X, M, C),
+    ("stateOfHealth.ohmicResistanceMohm", X, C, C),
     // **`expectedLifetime` has no row, and that is deliberate.** Annex XIII point 4(b)
     // asks only for "information on the state of health of the battery pursuant to
     // Article 14", and the guidance's state-of-health data points cover the parameters
@@ -377,15 +408,26 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
     // passport may state it. The CIRPASS-2 data set, whose basis predates the guidance,
     // asks for the Part B items for LMT batteries, which is a difference between the two
     // sources and not a gap in this table. Do not add a row on the strength of it.
-    // Source: guidance version 4, data points 61 to 66 under Annex XIII point 4(b).
+    // Source: guidance version 5, data points 61 to 66 under Annex XIII point 4(b).
     //
     // 4(c), data point 67: the status of the battery, mandatory for all three.
     ("batteryStatus", M, M, M),
-    // 4(d), data points 68 to 71: version 2.0 said "if applicable" and version 4 says
-    // "applicable as soon as the battery starts to be used", for every category. The level
-    // stays `Conditional`: that the battery has started to be used is a fact this table
-    // does not see.
-    ("usageHistory", C, C, C),
+    // 4(d), data points 68 to 71: "mandatory as soon as the battery starts to be used", for every
+    // category. Whether it has is `BatteryUse`, and a new battery leaves them without a value: see
+    // `awaits_use`.
+    //
+    // 68, "the number of charging and discharging cycles", one number as the Commission's model has
+    // it. The two separate counts keep no row.
+    ("usageHistory.chargeDischargeCycles", M, M, M),
+    // 69, as one text by language. The legacy list `negativeEvents` keeps no row. A battery with no
+    // such event says so in the text.
+    ("usageHistory.negativeEventsDescription", M, M, M),
+    // 70 and 71, "periodically recorded information", each by the histogram the guidance names or
+    // by the dated readings, which the annex's words fit as well.
+    ("usageHistory.temperatureHistogram", M, M, M),
+    ("usageHistory.operatingConditions", M, M, M),
+    ("usageHistory.stateOfChargeHistogram", M, M, M),
+    ("usageHistory.stateOfCharge", M, M, M),
 ];
 
 /// Groups of fields of which **any one** meets the point they share.
@@ -393,29 +435,73 @@ const REQUIREMENTS: &[(&str, Requirement, Requirement, Requirement)] = &[
 /// Every member has a row of its own, so the answer by name is still its category's. What
 /// changes is the question *"which fields must a passport carry"*: a member is not owed by
 /// itself, and the group is owed once, met by a member that is present and not blank. A
-/// group is owed for a category when each of its members is mandatory there, which is the
-/// same answer for all three today.
-const ANY_ONE_OF: &[&[&str]] = &[&[
-    "batteryModelId",
-    "batteryProductNumber",
-    "batteryOtherIdentificationElement",
-]];
+/// group is owed for a category when each of its members is mandatory there.
+const ANY_ONE_OF: &[&[&str]] = &[
+    &[
+        "batteryModelId",
+        "batteryProductNumber",
+        "batteryOtherIdentificationElement",
+    ],
+    &[
+        "stateOfHealth.remainingCapacityPct",
+        "stateOfHealth.remainingCapacityAh",
+    ],
+    &[
+        "stateOfHealth.selfDischargeRatePctPerMonth",
+        "stateOfHealth.selfDischargeRateSeries",
+    ],
+    &[
+        "usageHistory.temperatureHistogram",
+        "usageHistory.operatingConditions",
+    ],
+    &[
+        "usageHistory.stateOfChargeHistogram",
+        "usageHistory.stateOfCharge",
+    ],
+];
 
-/// The answer for a row the table cannot give alone, or `None` for a row it can.
+/// The lists that say *"none"* when they are empty: a battery without a hazardous substance or
+/// without a critical raw material. Any other empty list states nothing, and is absent.
+pub const EMPTY_SAYS_NONE: &[&str] = &["hazardousSubstances", "criticalRawMaterials"];
+
+/// Whether the guidance lets a new battery leave `field` without a value: data points 61 to 66 and
+/// 68 to 71, by the footnotes 6 to 15 of version 5.
 ///
-/// One row today: guidance data point 19, `dueDiligenceUrl`, for all three categories.
+/// Where such a field is mandatory, it is owed once the battery is used. The figures of data points
+/// 51 to 60 have no such footnote, so a new battery owes them.
+#[must_use]
+pub fn awaits_use(field: &str) -> bool {
+    field.starts_with("stateOfHealth.") || field.starts_with("usageHistory.")
+}
+
+/// The answer for `field` with the facts of this battery, where the table says `row`.
+///
+/// Two kinds of row need them: those a new battery can leave without a value ([`awaits_use`]), and
+/// guidance data point 19, `dueDiligenceUrl`.
+fn with_facts(field: &str, row: Requirement, facts: BatteryFacts) -> Requirement {
+    if field == "dueDiligenceUrl" {
+        return due_diligence_url(facts);
+    }
+    if row != Requirement::Mandatory || !awaits_use(field) {
+        return row;
+    }
+    match facts.battery_use {
+        BatteryUse::New => Requirement::NotYetAvailable,
+        BatteryUse::Used => row,
+        BatteryUse::NotStated => Requirement::Undetermined(MissingFact::Status),
+    }
+}
+
+/// Guidance data point 19, for all three categories.
 /// The answer is the same for each because Art. 48(1) names "batteries" without
 /// distinguishing them, and the guidance gives one date for all three.
-fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
-    if field != "dueDiligenceUrl" {
-        return None;
-    }
+fn due_diligence_url(facts: BatteryFacts) -> Requirement {
     let scope = due_diligence_scope(
         facts.placed_on_market,
         facts.second_life,
         facts.operator_scope,
     );
-    Some(match scope {
+    match scope {
         DueDiligenceScope::Required => Requirement::Mandatory,
         DueDiligenceScope::NotYetBinding => Requirement::NotApplicable,
         DueDiligenceScope::ExemptSecondLife | DueDiligenceScope::ExemptBelowTurnoverThreshold => {
@@ -427,7 +513,7 @@ fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
         DueDiligenceScope::OperatorScopeUndeclared => {
             Requirement::Undetermined(MissingFact::OperatorScope)
         }
-    })
+    }
 }
 
 /// What a battery of `battery_type` owes for the passport field `field`.
@@ -439,7 +525,7 @@ fn scheduled(field: &str, facts: BatteryFacts) -> Option<Requirement> {
 /// is consumed both by the domain types and by the Wasm product group plugins, which
 /// see JSON and never the Rust struct.
 ///
-/// `facts` is read only by a row whose answer is scheduled (see the module
+/// `facts` is read only by a row whose answer turns on one (see the module
 /// documentation); every other row ignores it, so a caller with no facts to give
 /// passes [`BatteryFacts::default()`] and loses nothing but those rows' answers.
 ///
@@ -455,14 +541,12 @@ pub fn annex_xiii_requirement(field: &str, battery_type: &str, facts: BatteryFac
     while i < REQUIREMENTS.len() {
         let (name, ev, lmt, ind) = REQUIREMENTS[i];
         if name.as_bytes() == field.as_bytes() {
-            if let Some(r) = scheduled(name, facts) {
-                return r;
-            }
-            return match category {
+            let row = match category {
                 Category::Ev => ev,
                 Category::Lmt => lmt,
                 Category::Industrial => ind,
             };
+            return with_facts(name, row, facts);
         }
         i += 1;
     }
@@ -482,7 +566,7 @@ fn requirements(
             Category::Lmt => *lmt,
             Category::Industrial => *ind,
         };
-        Some((*name, scheduled(name, facts).unwrap_or(table)))
+        Some((*name, with_facts(name, table, facts)))
     })
 }
 
@@ -499,10 +583,30 @@ pub fn mandatory_fields(
     battery_type: &str,
     facts: BatteryFacts,
 ) -> impl Iterator<Item = &'static str> {
-    requirements(battery_type, facts).filter_map(|(name, r)| {
+    fields_at(Requirement::Mandatory, battery_type, facts)
+}
+
+fn fields_at(
+    answer: Requirement,
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static str> {
+    requirements(battery_type, facts).filter_map(move |(name, r)| {
         let alternative = ANY_ONE_OF.iter().any(|group| group.contains(&name));
-        (r == Requirement::Mandatory && !alternative).then_some(name)
+        (r == answer && !alternative).then_some(name)
     })
+}
+
+/// Every field a new battery leaves without a value for now, in table order.
+///
+/// A caller that reports on a passport names the absent ones as not yet available. The publish gate
+/// does not refuse for them. [`not_yet_available_alternatives`] has the points that several fields
+/// can meet.
+pub fn not_yet_available_fields(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static str> {
+    fields_at(Requirement::NotYetAvailable, battery_type, facts)
 }
 
 /// Every group of fields this category owes **one of**, in table order. The point a group
@@ -515,11 +619,26 @@ pub fn mandatory_alternatives(
     battery_type: &str,
     facts: BatteryFacts,
 ) -> impl Iterator<Item = &'static [&'static str]> {
+    alternatives_at(Requirement::Mandatory, battery_type, facts)
+}
+
+fn alternatives_at(
+    answer: Requirement,
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static [&'static str]> {
     ANY_ONE_OF.iter().copied().filter(move |group| {
-        group.iter().all(|field| {
-            annex_xiii_requirement(field, battery_type, facts) == Requirement::Mandatory
-        })
+        let mut members = group.iter();
+        members.all(|field| annex_xiii_requirement(field, battery_type, facts) == answer)
     })
+}
+
+/// The groups of [`mandatory_alternatives`] that a new battery leaves without a value for now.
+pub fn not_yet_available_alternatives(
+    battery_type: &str,
+    facts: BatteryFacts,
+) -> impl Iterator<Item = &'static [&'static str]> {
+    alternatives_at(Requirement::NotYetAvailable, battery_type, facts)
 }
 
 /// The yes-or-no statements that a publishable passport cannot answer with no, because no battery is

@@ -54,6 +54,28 @@ This file was started retroactively on 2026-07-03 at v0.4.0; entries for
   A battery that owes a passport cannot be published with one, because it has no
   `euDeclarationsOfConformity`, so it has to be written again. (#854, #996, #997)
 
+- **A new battery may leave its state of health and its use without a value, and a used one owes them.** This
+  is version 5 of the Commission's guidance (23 December 2026). A battery is new when its `batteryStatus` is
+  `original` and nothing in its data shows a use: a cycle, an event, a reading, a throughput, or a date of
+  putting into service that is not the placing date.
+
+  | At the first publish | Before | Now |
+  |---|---|---|
+  | New EV or LMT battery without a state of health | refused | accepted, and the battery plugin says what is not yet available |
+  | Used battery without its number of cycles, negative events, temperatures or state of charge | accepted | refused |
+  | A state of health with the list of another category | accepted | refused |
+
+  In `dpp_rules::batteries::passport_content` the two blocks have a row for each value. `BatteryFacts` has a
+  `battery_use`, `MissingFact` a `Status`, and `Requirement` a `NotYetAvailable`. An empty list of readings
+  states nothing. **Migration:** match the two new variants, and take `battery_use` from
+  `BatteryData::content_facts`. The findings of the plugin have a new code,
+  `battery.annex_xiii.not_yet_available`, which announces no refusal. (#854, #998)
+
+  The limit below which an operator owes no due diligence is EUR 200 million of turnover, where it was 40
+  (Regulation (EU) 2026/2835, in force from 18 January 2027). The texts and the citation on the obligation
+  calendar say so. No rule changes: the operator declares the side it is on, and the passport carries the
+  report's address from 18 August 2028, which is now the date of Article 52(3) itself.
+
 - **`validate_passport` holds a passport to the schema version it declares, not to the current one.** A
   v2.12.0 draft can so still be edited, and a published v2.12.0 passport can change its status. Its content
   stays frozen, and a correction needs a new passport. One so old that the read converts its data, from a

@@ -9,8 +9,9 @@ use crate::localized_text::LocalizedText;
 
 /// Recorded use history of one physical battery — Annex XIII point 4(d).
 ///
-/// Every item in 4(d) is *"if applicable"* for all three battery categories,
-/// so nothing here is ever required by the schema.
+/// The Commission's guidance makes the four points of 4(d) mandatory *"as soon as the battery starts
+/// to be used"*, for every category. The schema cannot ask whether it has been, so nothing here is
+/// required by the schema, and a first publish asks for it.
 ///
 /// **`negativeEvents` deliberately does not duplicate [`HarmfulEvents`](crate::product_group::HarmfulEvents).**
 /// Annex VII Part B item 4 already requires harmful-event tracking as part of
@@ -56,6 +57,7 @@ pub struct UsageHistory {
     /// not a list: adding an event is an amendment of the text. Named for the
     /// Commission's element `negativeEvents`, which the legacy key already uses at this
     /// position. Describe the event and what it did to the battery, not the people involved.
+    /// A used battery with no such event says so in the text.
     ///
     /// Marked as able to hold personal data, as the legacy key is, and **a statement about
     /// the legacy key does not cover it**: it needs its own entry in the passport's
@@ -71,16 +73,14 @@ pub struct UsageHistory {
     pub state_of_charge: Option<Vec<StateOfChargeReading>>,
     /// The operating temperature of the battery as a histogram, in the bins its
     /// recorder chose. It stands beside [`operating_conditions`](Self::operating_conditions),
-    /// which carries the duty of Annex XIII point 4(d) to state the operating
-    /// environmental conditions; this one is voluntary and never read from or turned into
-    /// those readings. One histogram, since another would say which of the two it replaces.
+    /// and either of the two states the operating environmental conditions of Annex XIII
+    /// point 4(d). This one is never read from or turned into those readings. One histogram, since another would say which of the two it replaces.
     /// Its bounds are in degrees Celsius, and in no other unit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub temperature_histogram: Option<TemperatureHistogram>,
     /// The state of charge of the battery as a histogram, in the bins its recorder chose.
-    /// It stands beside [`state_of_charge`](Self::state_of_charge), which carries the duty
-    /// of Annex XIII point 4(d); this one is voluntary and is neither read from nor turned
-    /// into those readings. Its bounds are in percent, and in no other unit.
+    /// It stands beside [`state_of_charge`](Self::state_of_charge), and either of the two
+    /// meets Annex XIII point 4(d). This one is neither read from nor turned into those readings. Its bounds are in percent, and in no other unit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_of_charge_histogram: Option<StateOfChargeHistogram>,
 }

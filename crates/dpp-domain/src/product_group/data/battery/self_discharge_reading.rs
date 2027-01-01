@@ -25,7 +25,7 @@ pub enum SelfDischargeUnit {
 /// storage systems and LMT batteries report *the evolution* of the self-discharging
 /// rates, which is a series and not one figure. The series is held beside, and not in
 /// place of, `self_discharge_rate_pct_per_month` of the same parameter set, which stays
-/// the current rate and carries the item's unconditional duty.
+/// the current rate. Either of the two states the item.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]

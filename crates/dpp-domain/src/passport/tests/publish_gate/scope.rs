@@ -128,7 +128,7 @@ fn a_record_stating_no_placing_date_is_still_gated() {
 // ── Facts an obligation turns on: the placing date and Art. 47 ──────────────
 //
 // Whether `dueDiligenceUrl` is owed turns on the placing date (from 18 August 2028, the
-// date version 4 of the Commission's guidance gives for the information of the report of
+// date the Commission's guidance gives for the information of the report of
 // Art. 52(3); the obligations of Art. 48(1) apply from 18 August 2027) and on Art. 47's
 // two exemptions. A missing fact is refused by
 // one rule, once per fact, naming what waits on it.
@@ -219,7 +219,10 @@ fn a_second_life_battery_needs_no_date_and_no_declaration() {
         BatteryStatus::Remanufactured,
     ] {
         let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-        battery_field(&mut p, |b| b.battery_status = Some(status.into()));
+        battery_field(&mut p, |b| {
+            b.battery_status = Some(status.into());
+            b.usage_history = Some(Box::new(super::battery_use::use_history()));
+        });
         p.placed_on_market_date = None;
         assert_eq!(refusal_paths(&p), Vec::<String>::new(), "{status:?}");
     }
@@ -227,7 +230,8 @@ fn a_second_life_battery_needs_no_date_and_no_declaration() {
     // `waste` is not a second-life operation, so it gets no exemption.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
     battery_field(&mut p, |b| {
-        b.battery_status = Some(BatteryStatus::Waste.into())
+        b.battery_status = Some(BatteryStatus::Waste.into());
+        b.usage_history = Some(Box::new(super::battery_use::use_history()));
     });
     p.placed_on_market_date = None;
     assert_eq!(refusal_paths(&p), ["/placedOnMarketDate"]);
@@ -331,7 +335,9 @@ fn fact_path(fact: dpp_rules::batteries::passport_content::MissingFact) -> Strin
     use dpp_rules::batteries::passport_content::MissingFact;
     match fact {
         MissingFact::PlacingDate => "/placedOnMarketDate".to_owned(),
-        MissingFact::OperatorScope => format!("/productGroupData/{}", fact.field()),
+        MissingFact::OperatorScope | MissingFact::Status => {
+            format!("/productGroupData/{}", fact.field())
+        }
     }
 }
 
@@ -360,15 +366,23 @@ fn the_gate_asks_for_exactly_the_facts_the_public_mapping_leaves_undetermined() 
                 .expect("the envelope and the battery never both state different dates here");
             let expected: Vec<String> = undetermined_fields(battery.battery_type.wire_str(), facts)
                 .map(|(_, fact)| fact_path(fact))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
                 .collect();
 
-            // An unstated status is also missing mandatory content, and that refusal
-            // is not a fact's, so only the fact refusals are compared.
-            let fact_paths = [MissingFact::PlacingDate, MissingFact::OperatorScope].map(fact_path);
-            let gate_facts: Vec<String> = refusal_paths(&p)
+            // A used battery owes its use history as well, and that refusal is not a fact's, so
+            // only the fact refusals are compared.
+            let fact_paths = [
+                MissingFact::PlacingDate,
+                MissingFact::OperatorScope,
+                MissingFact::Status,
+            ]
+            .map(fact_path);
+            let mut gate_facts: Vec<String> = refusal_paths(&p)
                 .into_iter()
                 .filter(|path| fact_paths.contains(path))
                 .collect();
+            gate_facts.sort();
 
             assert_eq!(
                 gate_facts, expected,

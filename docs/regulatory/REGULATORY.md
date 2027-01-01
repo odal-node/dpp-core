@@ -361,7 +361,7 @@ surfactant is one.
 | Module | What it answers | Source |
 |---|---|---|
 | `batteries/passport_scope.rs` | Whether a battery owes a passport: LMT, electric-vehicle, and industrial above 2 kWh, from 18 February 2027 | Regulation (EU) 2023/1542 Art. 77(1) |
-| `batteries/passport_content/` | Which data points a battery of a given category must, may or must not state | Annex XIII, by the Commission's guidance on data points by category, version 4 (19 November 2026) |
+| `batteries/passport_content/` | Which data points a battery of a given category must, may or must not state | Annex XIII, by the Commission's guidance on data points by category, version 5 (23 December 2026) |
 | `batteries/due_diligence/` | Whether the passport owes the address of the due diligence report | Art. 47 and 48(1); the passport date by the same guidance |
 | `chemicals/svhc/` | Whether a declared substance of very high concern is stated in full, and whether it is on the Candidate List | REACH Art. 33; the embedded list carries its own date |
 | `chemicals/cas/` | Whether a CAS number is well formed and its check digit right | The CAS number format |

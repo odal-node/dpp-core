@@ -6,7 +6,7 @@ use crate::common::date::CalendarDate;
 const DAY_BEFORE: CalendarDate = CalendarDate::new(2028, 8, 17);
 
 /// The law's date and the passport's differ: the obligations apply from 18 August 2027 and
-/// the passport carries the address of the report from 18 August 2028, which is version 4 of
+/// the passport carries the address of the report from 18 August 2028, which is version 5 of
 /// the Commission's guidance, data point 19. The law's date has not moved.
 #[test]
 fn the_passport_date_is_a_year_after_the_date_of_the_duty() {

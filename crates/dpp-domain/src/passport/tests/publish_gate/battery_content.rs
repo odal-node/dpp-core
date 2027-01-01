@@ -92,7 +92,11 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
             expected_lifetime_years: Some(12.0),
             ..DynamicPerformance::default()
         })),
-        state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
+        state_of_health: Some(Box::new(if owes_exhaustion_threshold {
+            StateOfHealth::ElectricVehicle { soce_pct: 99.0 }
+        } else {
+            health_of_a_stationary_or_lmt_battery()
+        })),
         battery_status: Some(BatteryStatus::Original.into()),
         // Guidance data points 7, 8 and 9 — mandatory for every covered category.
         battery_model_id: Some("LFP-64-A".into()),
@@ -112,6 +116,19 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         // Declared, because first publish holds the data to the version it declares.
         schema_version: crate::test_support::current_schema_version("battery"),
         ..crate::test_support::sample_passport()
+    }
+}
+
+fn health_of_a_stationary_or_lmt_battery() -> crate::product_group::StateOfHealth {
+    crate::product_group::StateOfHealth::StationaryOrLmt {
+        remaining_capacity_pct: Some(99.0),
+        remaining_capacity_ah: None,
+        remaining_power_capability_pct: None,
+        remaining_power_capability_w: None,
+        remaining_round_trip_efficiency_pct: None,
+        self_discharge_rate_pct_per_month: Some(1.5),
+        self_discharge_rate_series: None,
+        ohmic_resistance_mohm: None,
     }
 }
 

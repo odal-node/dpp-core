@@ -316,8 +316,8 @@ figures or the exhaustion threshold of a non-EV battery. A key holding `null`, o
 only whitespace, states nothing and is neither. The battery identification (Art. 38(6)) is any
 one of `batteryModelId`, `batteryProductNumber` and `batteryOtherIdentificationElement`.
 
-**The table follows version 4 of the Commission's guidance (19 November 2026), and each data
-point is owed through the key that states the format version 4 gives it.** The marking of
+**The table follows version 5 of the Commission's guidance (23 December 2026), and each data
+point is owed through the key that states the format the guidance gives it.** The marking of
 Art. 13(4) (data point 41) is `separateCollectionSymbolApplied`. It is owed, and a `false` is
 refused: no battery is exempt from the symbol, so it would say that the requirement is not met.
 The EU declarations of conformity (43) are `euDeclarationsOfConformity`. The detailed composition (46, free text) is
@@ -326,14 +326,35 @@ web link(s)) are one data point, carried by `sparePartsDocument`, any one refere
 satisfies it. The structured `cathodeMaterial`, `anodeMaterial` and `electrolyteMaterial`,
 `componentPartNumbers` and `sparePartsContacts` are optional: losing a row never bars a key. The rated capacity of point 1(g) (25) repeats the
 capacity of data point 11 and has no row, as the composition of point 1(b) (16) has none; the
-optional data points 5 and 40 have none either, as the table has no optional level.
+optional data points 5, 40 and 72 have none either, as the table has no optional level.
 
-**One row also depends on facts about the battery.** `dueDiligenceUrl` (Annex XIII point
+**A new battery leaves its state of health and its use without a value.** They do not exist yet, and
+an invented figure would be signed. The guidance allows it for data points 61 to 66 and 68 to 71, and
+makes them mandatory once the battery is used. No field says that a battery is new. It is when its
+`batteryStatus` is `original` and its data shows no use. A use is shown by a cycle, an event or a
+reading in `usageHistory`, by a throughput, a cycle or a harmful event in `expectedLifetime`, or by a
+date of putting into service that is not the placing date. A count of zero shows none.
+
+| | EV | LMT | Industrial |
+|---|---|---|---|
+| New | nothing | nothing | nothing |
+| Used, health | `socePct` | the remaining capacity (as a share or in Ah) and the self-discharge (the rate or the series) | nothing |
+| Used, use | the number of cycles, the negative events, the temperature and the state of charge (each as a histogram or as readings) | the same | the same |
+
+The gate does not ask for the values that Annex VII has "where possible", because whether that is so
+cannot be seen in the data. For an industrial battery the whole health list depends on whether it is
+stationary storage with a management system, which the table does not see either. The list of the other
+category is not to be filled, and naming it without a value is refused too. The battery plugin tells the author of a
+new battery what is not yet available, and never that the point is met. Without a status the gate asks
+for it, and names what waits on it.
+
+**One more row depends on facts about the battery.** `dueDiligenceUrl` (Annex XIII point
 1(d)) is not filled for a battery placed on the market before 18 August 2028, and is owed
-from that date unless Art. 47 takes the battery out of scope. The date is the one data point 19
-of version 4 of the guidance gives for the information of the report of Art. 52(3); the due
-diligence obligations themselves apply from 18 August 2027 (Art. 48(1)), so a battery placed
-in between is under the chapter and does not yet carry the address.
+from that date unless Art. 47 takes the battery out of scope. The date is the one by which
+Art. 52(3) has the report published, since Regulation (EU) 2026/2835, and data point 19 of
+the guidance has the same. The due diligence obligations themselves apply from 18 August
+2027 (Art. 48(1)), so a battery placed in between is under the chapter and does not yet carry
+the address.
 `dueDiligenceOperatorScope` declares whether the operator is under the turnover
 threshold, and a repurposed, re-used or remanufactured `batteryStatus` is the
 second-life exemption. So the placing date (`placedOnMarketDate`, on the envelope or
@@ -386,8 +407,8 @@ It is the first version that takes keys away and writes a value in another form:
   annex, `re-used` among them, because it has no version to change with.
 - **Each document of points 1(r), 2(b) to 2(d) and 3 states a SHA-256 digest**, and there can be
   several declarations of conformity.
-- **A new battery states no figure that nobody has measured.** The remaining capacity and the
-  self-discharge rate of `stateOfHealth` are optional.
+- **The remaining capacity and the self-discharge rate of `stateOfHealth` are optional**, because a
+  new battery has none yet. The content table asks for them once the battery is used.
 - **`sohMethodology` is `individual`**, as the state of health it explains is, and
   `initialSelfDischargeRate` is `public`.
 
@@ -432,7 +453,7 @@ says nothing about which item it answers. Two more fields are added beside field
 stay current: `sparePartsDocument` (beside `componentPartNumbers` and `sparePartsContacts`)
 and `detailedComposition`, free text keyed by language beside the structured material arrays. Each
 Annex XIII point is owed once in the content table, through the key that states the format
-version 4 of the guidance gives it: `sparePartsDocument` owes point 2(b) and
+the guidance gives it: `sparePartsDocument` owes point 2(b) and
 `detailedComposition` owes point 2(a), and the keys beside them are optional and have no row.
 
 **Fifteen values are keyed by language.** The European Commission's semantic model for
@@ -493,7 +514,8 @@ for each document.
 **The individual-battery tier gains optional members in v2.12.0, and none is derived.**
 Every one is optional and carries `individual`. Each sits beside the member that carries
 the point in Annex XIII point 4 or Annex VII, which stays as it is, or is a voluntary point
-no member carries:
+no member carries. Since v3.0.0 a histogram, a series and a capacity in Ah meet the point as the
+member beside them does:
 
 | New key | Beside | Holds |
 |---|---|---|

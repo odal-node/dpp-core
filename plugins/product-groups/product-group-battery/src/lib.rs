@@ -15,6 +15,7 @@
 
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::rules::batteries::battery_facts::BatteryFacts;
+use dpp_plugin_sdk::rules::batteries::battery_use::{BatteryUse, SIGNS_OF_USE};
 use dpp_plugin_sdk::rules::batteries::category::BATTERY_TYPES;
 use dpp_plugin_sdk::rules::batteries::chemistry::{is_chemistry_code, listed_chemistry};
 use dpp_plugin_sdk::rules::batteries::degradation::{
@@ -22,7 +23,8 @@ use dpp_plugin_sdk::rules::batteries::degradation::{
 };
 use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
 use dpp_plugin_sdk::rules::batteries::passport_content::{
-    MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    EMPTY_SAYS_NONE, MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives,
+    mandatory_fields, not_yet_available_alternatives, not_yet_available_fields,
     undetermined_fields,
 };
 use dpp_plugin_sdk::rules::batteries::passport_scope::shown_to_owe_no_passport;
@@ -143,7 +145,11 @@ impl DppProductGroupPlugin for BatteryPlugin {
         let mut warnings: Vec<PluginFinding> = Vec::new();
 
         warnings.extend(annex_xiii_content_findings(input, context, battery_type));
-        warnings.extend(annex_vii_state_of_health_finding(input, battery_type));
+        warnings.extend(annex_vii_state_of_health_finding(
+            input,
+            context,
+            battery_type,
+        ));
         let recycled = recycled_content::recycled_content_findings(
             input,
             placed_on_market(input, context),
@@ -255,7 +261,7 @@ fn refuse_wrong_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
 /// guidance says must not be filled is never mentioned there at all.
 ///
 /// Missing content is reported as **one** finding rather than one per field.
-/// An EV battery owes 38 mandatory fields and a fresh draft carries almost
+/// An EV battery owes more than 50 mandatory fields and a fresh draft carries almost
 /// none, so per-field advisories would put dozens of findings into a document
 /// that is stored, signed and served. The publish refusal names them
 /// individually, which is where per-field precision is worth its size.
@@ -263,9 +269,12 @@ fn refuse_wrong_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
 /// A battery that owes no passport produces nothing here, and [`shown_to_owe_no_passport`] says
 /// which those are. The host publishes it without asking for this content.
 ///
-/// A field whose obligation turns on a fact the payload does not state (today,
-/// `dueDiligenceUrl`, on the placing date and the Art. 47 declaration) gets one
-/// finding per missing fact, because the host refuses the publish for the same
+/// A new battery leaves its state of health and its use without a value, and one finding names
+/// what is not yet available. It announces no refusal.
+///
+/// A field whose obligation turns on a fact the payload does not state (`dueDiligenceUrl`, on
+/// the placing date and the Art. 47 declaration, and the state of health and the use, on the
+/// status) gets one finding per missing fact, because the host refuses the publish for the same
 /// reason. The placing date may stand on the passport instead, and the host then
 /// gives it in the context. A host that gives none may not have a passport yet, so
 /// the finding says the publish is refused only if the passport does not state the
@@ -288,25 +297,41 @@ fn annex_xiii_content_findings(
     // A dotted name is a member of an object, absent when the object or the
     // member is. Text that is only whitespace states nothing, so it is absent too,
     // and so is a text keyed by language (`{"en-IE": "..."}`) with no entry or
-    // with only blank texts: an object states nothing when every member is blank.
+    // with only blank texts: an object states nothing when every member is blank. So
+    // is an empty list, but for the two that say "none" with one.
     let blank = |v: &Value| v.as_str().is_some_and(|t| t.trim().is_empty());
+    let states_nothing = |path: &str, v: &Value| {
+        v.is_null()
+            || blank(v)
+            || (v.as_array().is_some_and(Vec::is_empty) && !EMPTY_SAYS_NONE.contains(&path))
+    };
     let absent = |path: &str| {
         path.split('.')
             .try_fold(input, |at, key| at.get(key))
             .is_none_or(|v| {
-                v.is_null() || blank(v) || v.as_object().is_some_and(|map| map.values().all(blank))
+                states_nothing(path, v) || v.as_object().is_some_and(|map| map.values().all(blank))
             })
     };
+    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
+    for (field, fact) in undetermined_fields(battery_type, facts) {
+        match waiting.iter_mut().find(|(f, _)| *f == fact) {
+            Some((_, fields)) => fields.push(field),
+            None => waiting.push((fact, vec![field])),
+        }
+    }
+    // A fact that is asked for below, with what waits on it, is not listed here as well.
+    let asked_for = |field: &str| waiting.iter().any(|(fact, _)| fact.field() == field);
     let mut missing: Vec<String> = mandatory_fields(battery_type, facts)
-        .filter(|f| absent(f))
+        .filter(|f| absent(f) && !asked_for(f))
         .map(str::to_owned)
         .collect();
-    // A point several fields can meet is met by any one of them (Art. 38(6)): it
-    // is missing only when none is stated, and is then reported as the group.
+    // A point several fields can meet is met by any one of them: it is missing only when
+    // none is stated, and is then reported as the group.
+    let one_of = |group: &[&str]| format!("one of {}", group.join(" / "));
     missing.extend(
         mandatory_alternatives(battery_type, facts)
             .filter(|group| group.iter().all(|f| absent(f)))
-            .map(|group| format!("one of {}", group.join(" / "))),
+            .map(one_of),
     );
     if !missing.is_empty() {
         out.push(PluginFinding::new(
@@ -322,25 +347,52 @@ fn annex_xiii_content_findings(
         ));
     }
 
+    let awaited: Vec<String> = not_yet_available_fields(battery_type, facts)
+        .filter(|f| absent(f))
+        .map(str::to_owned)
+        .chain(
+            not_yet_available_alternatives(battery_type, facts)
+                .filter(|group| group.iter().all(|f| absent(f)))
+                .map(one_of),
+        )
+        .collect();
+    if !awaited.is_empty() {
+        out.push(PluginFinding::new(
+            "battery.annex_xiii.not_yet_available",
+            "/",
+            format!(
+                "not yet available, because the battery is new: {}. The Commission's data-point \
+                 guidance lets a new battery leave them without a value, and they are owed once it \
+                 is used",
+                awaited.join(", ")
+            ),
+        ));
+    }
+
     // The other half of the table, which nothing checked before: a field the
     // guidance marks "not to be filled/displayed" is not merely surplus. A
     // mandatory-fields check can never notice one, because it is looking for
     // absence.
-    let present: Vec<&str> = input
+    //
+    // It is a top-level key or a member of one, and a key with no value states nothing, as at
+    // publish.
+    let keys: Vec<String> = input
         .as_object()
-        .map(|o| {
-            // A key holding `null` or a blank text states nothing, as at publish, so it is
-            // not carried.
-            o.iter()
-                .filter(|(_, v)| !v.is_null() && !blank(v))
-                .map(|(k, _)| k.as_str())
-                .collect()
+        .into_iter()
+        .flatten()
+        .flat_map(|(key, value)| {
+            let members = value.as_object().into_iter().flatten();
+            let members = members.map(move |(name, value)| (format!("{key}.{name}"), value));
+            std::iter::once((key.clone(), value)).chain(members)
         })
-        .unwrap_or_default();
+        .filter(|(key, value)| !states_nothing(key, value))
+        .map(|(key, _)| key)
+        .collect();
+    let present: Vec<&str> = keys.iter().map(String::as_str).collect();
     for field in fields_not_applicable(&present, battery_type, facts) {
         out.push(PluginFinding::new(
             format!("battery.annex_xiii.{field}_not_applicable"),
-            format!("/{field}"),
+            format!("/{}", field.replace('.', "/")),
             format!(
                 "'{field}' is declared, but the Commission's data-point guidance marks it \
                  'not to be filled/displayed' for a '{battery_type}' battery — for several \
@@ -364,13 +416,6 @@ fn annex_xiii_content_findings(
         }
     }
 
-    let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();
-    for (field, fact) in undetermined_fields(battery_type, facts) {
-        match waiting.iter_mut().find(|(f, _)| *f == fact) {
-            Some((_, fields)) => fields.push(field),
-            None => waiting.push((fact, vec![field])),
-        }
-    }
     for (fact, fields) in waiting {
         let source = fact.field();
         let consequence = match fact {
@@ -378,7 +423,9 @@ fn annex_xiii_content_findings(
                 "publishing will be refused unless the passport itself states the date, and this \
                  check was given none"
             }
-            MissingFact::OperatorScope => "publishing will be refused until it is stated",
+            MissingFact::OperatorScope | MissingFact::Status => {
+                "publishing will be refused until it is stated"
+            }
         };
         out.push(PluginFinding::new(
             format!("battery.annex_xiii.{source}_missing"),
@@ -442,11 +489,44 @@ fn content_facts(input: &PluginInput, context: &PluginContext) -> BatteryFacts {
         }
         _ => DueDiligenceSecondLife::None,
     };
+    let placed_on_market = placed_on_market(input, context);
+    let status = text("batteryStatus");
+    let used = status.is_some_and(|status| status != "original")
+        || SIGNS_OF_USE.iter().any(|path| {
+            let path: Vec<&str> = path.split('.').collect();
+            states_something(input, &path)
+        })
+        || put_into_service_on_another_day(input, placed_on_market);
     BatteryFacts {
-        placed_on_market: placed_on_market(input, context),
+        placed_on_market,
         second_life,
         operator_scope: text("dueDiligenceOperatorScope").and_then(OperatorScope::from_wire),
+        battery_use: BatteryUse::shown(status.is_some(), used),
     }
+}
+
+/// Whether `path` leads to a count above zero, or to a text. A list on the way is searched whole.
+fn states_something(at: &Value, path: &[&str]) -> bool {
+    match (at, path) {
+        (Value::Array(items), _) => items.iter().any(|item| states_something(item, path)),
+        (_, [key, rest @ ..]) => at
+            .get(key)
+            .is_some_and(|member| states_something(member, rest)),
+        (Value::Object(members), []) => members.values().any(|value| states_something(value, &[])),
+        (Value::Number(count), []) => count.as_f64().is_some_and(|count| count > 0.0),
+        (Value::String(text), []) => !text.trim().is_empty(),
+        _ => false,
+    }
+}
+
+/// Whether the battery was put into service on a day that is not its placing date.
+fn put_into_service_on_another_day(input: &PluginInput, placed: Option<CalendarDate>) -> bool {
+    let service = input
+        .get("expectedLifetime")
+        .and_then(|lifetime| lifetime.get("putIntoServiceDate"))
+        .and_then(Value::as_str)
+        .and_then(CalendarDate::parse_iso);
+    service.is_some_and(|service| placed.is_some_and(|placed| placed != service))
 }
 
 /// Whether the declared state-of-health block is the one Annex VII Part A asks
@@ -456,9 +536,11 @@ fn content_facts(input: &PluginInput, context: &PluginContext) -> BatteryFacts {
 /// electric-vehicle battery reports state of certified energy and nothing else,
 /// while stationary storage and LMT batteries report a five-parameter list.
 /// Declaring the wrong one is not a missing field — it is the wrong parameter
-/// set, which a completeness check cannot see.
+/// set, which a completeness check cannot see. A first publish refuses it, where the battery owes a
+/// passport.
 fn annex_vii_state_of_health_finding(
     input: &PluginInput,
+    context: &PluginContext,
     battery_type: &str,
 ) -> Option<PluginFinding> {
     let declared = input.get("stateOfHealth")?.get("parameterSet")?.as_str()?;
@@ -469,12 +551,22 @@ fn annex_vii_state_of_health_finding(
     if declared == expected {
         return None;
     }
+    let owes_no_passport = shown_to_owe_no_passport(
+        battery_type,
+        num(input, "ratedCapacityKwh"),
+        placed_on_market(input, context),
+    );
+    let consequence = if owes_no_passport {
+        ""
+    } else {
+        " Publishing will be refused until that list is stated or, for a new battery, none."
+    };
     Some(PluginFinding::new(
         "battery.annex_vii.wrong_state_of_health_parameter_set",
         "/stateOfHealth/parameterSet",
         format!(
             "state of health is declared as '{declared}', but Annex VII Part A asks a \
-             '{battery_type}' battery for '{expected}'."
+             '{battery_type}' battery for '{expected}'.{consequence}"
         ),
     ))
 }
