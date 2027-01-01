@@ -111,6 +111,16 @@ pub fn listed_chemistry(name: &str) -> Option<&'static ListedChemistry> {
     })
 }
 
+/// Whether `name` is the code of a listed chemistry, whatever the letter case, and not the earlier
+/// word for it.
+///
+/// The schema versions before v3.0.0 had words and no codes. A code in the text of such a passport
+/// is free text like any other, and which metals that battery contains is not known.
+#[must_use]
+pub fn is_chemistry_code(name: &str) -> bool {
+    listed_chemistry(name).is_some_and(|listed| listed.code.eq_ignore_ascii_case(name.trim()))
+}
+
 /// The listed chemistry that `name` may be another way to write, for a question to its author.
 ///
 /// Letter case, spaces and hyphens do not count, so `lithium ion (LFP)` is not found and

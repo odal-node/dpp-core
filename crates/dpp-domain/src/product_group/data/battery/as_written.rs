@@ -34,8 +34,8 @@ impl<C: EarlierWords> AsWritten<C> {
     /// `value` as the schema versions before v3.0.0 wrote it: in the earlier word, or by the code
     /// where they had the same one.
     ///
-    /// A passport is held to the version it declares, so a status that changes on a v2.12.0
-    /// passport is stated this way: `AsWritten::earlier(BatteryStatus::ReUsed)`.
+    /// A passport is held to the version it declares, so a status that is set on a v2.12.0
+    /// draft is stated this way: `AsWritten::earlier(BatteryStatus::ReUsed)`.
     #[must_use]
     pub fn earlier(value: C) -> Self {
         let earlier = C::EARLIER_WORDS.iter().find(|(code, _)| *code == value);
