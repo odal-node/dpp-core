@@ -226,3 +226,73 @@ fn a_property_of_several_types_is_reported_with_all_of_them() {
     assert_eq!(diff.properties[0].before, "string");
     assert_eq!(diff.properties[0].after, "string|null");
 }
+
+/// The values of a list are held to a constraint of their own, and it can change while the list
+/// does not.
+#[test]
+fn a_changed_code_of_an_array_is_reported_under_its_items() {
+    let symbols = |code: &str| json!({ "properties": { "symbols": { "type": "array", "items": { "type": "string", "enum": [code] } } } });
+
+    let diff = diff_schemas(&symbols("lead"), &symbols("leadSymbol"));
+    assert_eq!(diff.properties.len(), 1);
+    assert_eq!(diff.properties[0].path, "symbols/[]");
+    assert_eq!(diff.properties[0].before, r#"enum=["lead"]"#);
+    assert!(!diff.is_purely_additive());
+}
+
+/// A definition is compared wherever a property points to it.
+#[test]
+fn a_change_inside_a_definition_is_reported_where_it_is_used() {
+    let histogram = |unit: &str| {
+        json!({
+            "properties": { "temperature": { "$ref": "#/definitions/histogram" } },
+            "definitions": { "histogram": { "type": "object", "properties": { "unit": { "const": unit } } } }
+        })
+    };
+
+    let diff = diff_schemas(&histogram("celsius"), &histogram("degreeCelsius"));
+    assert_eq!(diff.properties.len(), 1);
+    assert_eq!(diff.properties[0].path, "temperature/unit");
+}
+
+/// A definition that contains itself is compared once and not for ever.
+#[test]
+fn a_definition_that_contains_itself_ends() {
+    let tree = |extra: &str| {
+        json!({
+            "properties": { "part": { "$ref": "#/definitions/part" } },
+            "definitions": { "part": { "properties": { "part": { "$ref": "#/definitions/part" }, extra: { "type": "string" } } } }
+        })
+    };
+
+    let diff = diff_schemas(&tree("name"), &tree("title"));
+    assert_eq!(diff.properties.len(), 2);
+}
+
+/// One version can write out what the other points to. That is another way to state the same
+/// schema, also where the definition contains itself.
+#[test]
+fn a_definition_written_out_in_place_is_no_change() {
+    let pointer = || json!({ "$ref": "#/definitions/part" });
+    let part = |inside: serde_json::Value| json!({ "type": "object", "properties": { "name": { "type": "string" }, "part": inside } });
+    let schema = |used: serde_json::Value, definition: serde_json::Value| {
+        json!({
+            "properties": { "part": used },
+            "definitions": { "part": definition }
+        })
+    };
+    let short = schema(pointer(), part(pointer()));
+    let long = schema(part(part(pointer())), part(part(pointer())));
+
+    assert!(diff_schemas(&short, &long).is_empty());
+    assert!(diff_schemas(&long, &short).is_empty());
+
+    // A change inside the definition is still found, and once.
+    let renamed = schema(
+        pointer(),
+        json!({ "type": "object", "properties": { "title": { "type": "string" }, "part": pointer() } }),
+    );
+    let diff = diff_schemas(&short, &renamed);
+    let paths: Vec<&str> = diff.properties.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(paths, ["part/name", "part/title"]);
+}

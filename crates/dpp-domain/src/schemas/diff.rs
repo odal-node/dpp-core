@@ -22,8 +22,9 @@
 //! to disagree.
 //!
 //! It is also not a general JSON-Schema differ. It walks `properties` and
-//! `required` at every level, which is where a schema states its obligations, and
-//! ignores the rest of the vocabulary.
+//! `required` at every level, through an array's `items` and through a `$ref` into the same
+//! document, which is where a schema states its obligations, and ignores the rest of the
+//! vocabulary. A changed `x-disclosure` is not listed either.
 //!
 //! **The known blind spot is the combinators.** A property declared with
 //! `oneOf`, `anyOf` or `allOf` is reported as added, removed or retyped, but the
@@ -34,6 +35,7 @@
 //! worse than a gap this comment names.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ptr;
 
 use serde_json::Value;
 
@@ -79,19 +81,70 @@ impl SchemaDiff {
 /// Diff two schema documents of the same family.
 ///
 /// `prev` and `next` are whole JSON Schema documents. Walks `properties`
-/// recursively — through nested objects and through an array's `items` — so a
-/// field added inside a sub-object is reported at its full path rather than as a
-/// change to the object containing it.
+/// recursively — through nested objects, an array's `items` and a `$ref` into the same
+/// document — so a field added inside a sub-object is reported at its full path rather than
+/// as a change to the object containing it.
 #[must_use]
 pub fn diff_schemas(prev: &Value, next: &Value) -> SchemaDiff {
     let mut diff = SchemaDiff::default();
-    walk(prev, next, "", &mut diff);
+    walk(
+        Side::root(prev),
+        Side::root(next),
+        "",
+        &mut vec![(prev, next)],
+        &mut diff,
+    );
 
     diff.properties.sort_by(|a, b| a.path.cmp(&b.path));
     diff.required_added.sort();
     diff.required_removed.sort();
     diff
 }
+
+/// A subschema of one version, with the document its `$ref`s point into.
+#[derive(Clone, Copy)]
+struct Side<'a> {
+    root: &'a Value,
+    schema: &'a Value,
+}
+
+impl<'a> Side<'a> {
+    const fn root(document: &'a Value) -> Self {
+        Self {
+            root: document,
+            schema: document,
+        }
+    }
+
+    /// `schema`, which stands inside this one, or the definition its `$ref` names.
+    fn at(self, schema: &'a Value) -> Self {
+        let target = schema.get("$ref").and_then(Value::as_str);
+        let definition = target
+            .and_then(|target| target.strip_prefix('#'))
+            .and_then(|name| self.root.pointer(name));
+        Self {
+            schema: definition.unwrap_or(schema),
+            ..self
+        }
+    }
+
+    fn items(self) -> Option<Self> {
+        self.schema.get("items").map(|items| self.at(items))
+    }
+
+    fn properties(self) -> BTreeMap<&'a str, Self> {
+        self.schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(name, schema)| (name.as_str(), self.at(schema)))
+            .collect()
+    }
+}
+
+/// The pairs of subschemas that the comparison is inside of.
+type Open<'a> = Vec<(&'a Value, &'a Value)>;
 
 /// Compare the `required` lists of two subschemas at one level, recording each
 /// difference under its full path.
@@ -124,11 +177,17 @@ fn required_set(schema: &Value) -> BTreeSet<String> {
 
 /// Compare the `properties` maps of two subschemas, recursing into each shared
 /// property.
-fn walk(prev: &Value, next: &Value, prefix: &str, diff: &mut SchemaDiff) {
-    compare_required(prev, next, prefix, diff);
+fn walk<'a>(
+    prev: Side<'a>,
+    next: Side<'a>,
+    prefix: &str,
+    open: &mut Open<'a>,
+    diff: &mut SchemaDiff,
+) {
+    compare_required(prev.schema, next.schema, prefix, diff);
 
-    let prev_props = properties_of(prev);
-    let next_props = properties_of(next);
+    let prev_props = prev.properties();
+    let next_props = next.properties();
 
     for (name, next_prop) in &next_props {
         let path = join(prefix, name);
@@ -137,30 +196,49 @@ fn walk(prev: &Value, next: &Value, prefix: &str, diff: &mut SchemaDiff) {
                 path,
                 kind: ChangeKind::Added,
                 before: String::new(),
-                after: type_of(next_prop),
+                after: type_of(next_prop.schema),
             }),
-            Some(prev_prop) => {
-                compare_property(prev_prop, next_prop, &path, diff);
-                // Recurse into an object's own properties, and through an
-                // array's `items`, so a nested addition is not invisible.
-                walk(prev_prop, next_prop, &path, diff);
-                if let (Some(p), Some(n)) = (prev_prop.get("items"), next_prop.get("items")) {
-                    walk(p, n, &join(&path, "[]"), diff);
-                }
-            }
+            Some(prev_prop) => compare(*prev_prop, *next_prop, &path, open, diff),
         }
     }
 
-    for name in prev_props.keys() {
+    for (name, prev_prop) in &prev_props {
         if !next_props.contains_key(name) {
             diff.properties.push(PropertyChange {
                 path: join(prefix, name),
                 kind: ChangeKind::Removed,
-                before: type_of(&prev_props[name]),
+                before: type_of(prev_prop.schema),
                 after: String::new(),
             });
         }
     }
+}
+
+/// Compare a property or an entry of an array that both versions have, and what is inside it: an
+/// object's properties and an array's `items`, so that a nested addition is not invisible.
+///
+/// A definition can contain itself. The same two subschemas met again inside themselves say nothing
+/// new, so the comparison ends there. It looks at the pair, because one version can write a
+/// definition out where the other points to it.
+fn compare<'a>(
+    prev: Side<'a>,
+    next: Side<'a>,
+    path: &str,
+    open: &mut Open<'a>,
+    diff: &mut SchemaDiff,
+) {
+    let is_this_pair =
+        |(p, n): &(&Value, &Value)| ptr::eq(*p, prev.schema) && ptr::eq(*n, next.schema);
+    if open.iter().any(is_this_pair) {
+        return;
+    }
+    open.push((prev.schema, next.schema));
+    compare_property(prev.schema, next.schema, path, diff);
+    walk(prev, next, path, open, diff);
+    if let (Some(p), Some(n)) = (prev.items(), next.items()) {
+        compare(p, n, &join(path, "[]"), open, diff);
+    }
+    open.pop();
 }
 
 /// Type and constraint comparison for one property present in both versions.
@@ -189,14 +267,6 @@ fn compare_property(prev: &Value, next: &Value, path: &str, diff: &mut SchemaDif
     }
 }
 
-fn properties_of(schema: &Value) -> BTreeMap<String, Value> {
-    schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-        .unwrap_or_default()
-}
-
 fn join(prefix: &str, name: &str) -> String {
     if prefix.is_empty() {
         name.to_owned()
@@ -206,7 +276,7 @@ fn join(prefix: &str, name: &str) -> String {
 }
 
 /// A property's declared type, rendered. Empty where the subschema declares
-/// none, which a `$ref` or a bare `enum` legitimately does.
+/// none, which a bare `enum` legitimately does.
 fn type_of(prop: &Value) -> String {
     match prop.get("type") {
         Some(Value::String(s)) => s.clone(),
