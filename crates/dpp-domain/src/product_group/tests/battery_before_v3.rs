@@ -137,7 +137,7 @@ fn a_passport_is_held_to_the_version_it_declares() {
     assert!(refused.contains("/batteryChemistry"), "{refused}");
 }
 
-/// What is set on a published passport is stated in the words of the version it declares. The codes
+/// What is set on a draft of an earlier version is stated in the words of that version. The codes
 /// are those of v3.0.0, and an earlier version refuses them.
 #[test]
 fn a_value_set_on_an_earlier_passport_takes_the_word_of_its_version() {
