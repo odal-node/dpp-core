@@ -25,8 +25,8 @@ fn a_histogram_keeps_its_units_and_its_bins_in_order() {
     assert_eq!(
         serde_json::to_value(&histogram).expect("serialises"),
         json!({
-            "rangeUnit": "celsius",
-            "valueUnit": "hours",
+            "rangeUnit": "degreeCelsius",
+            "valueUnit": "hour",
             "bins": [
                 { "lowerBound": -20.0, "upperBound": 0.0, "value": 1.5 },
                 { "lowerBound": 0.0, "upperBound": 40.0, "value": 0.0 }
@@ -89,20 +89,20 @@ fn bounds_that_are_reversed_or_overlap_are_kept_as_recorded() {
 
 #[test]
 fn reading_refuses_what_construction_refuses_and_nothing_else() {
-    let wire = |bins: serde_json::Value| json!({ "rangeUnit": "celsius", "valueUnit": "hours", "bins": bins });
+    let wire = |bins: serde_json::Value| json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour", "bins": bins });
     let bin = |value: f64| json!({ "lowerBound": 0.0, "upperBound": 1.0, "value": value });
     assert!(serde_json::from_value::<Histogram>(wire(json!([bin(1.0)]))).is_ok());
     assert!(serde_json::from_value::<Histogram>(wire(json!([]))).is_err());
     assert!(serde_json::from_value::<Histogram>(wire(json!([bin(-1.0)]))).is_err());
     assert!(
         serde_json::from_value::<Histogram>(
-            json!({ "rangeUnit": "kelvin", "valueUnit": "hours", "bins": [bin(1.0)] })
+            json!({ "rangeUnit": "kelvin", "valueUnit": "hour", "bins": [bin(1.0)] })
         )
         .is_err()
     );
     assert!(
         serde_json::from_value::<Histogram>(
-            json!({ "rangeUnit": "celsius", "valueUnit": "hours" })
+            json!({ "rangeUnit": "degreeCelsius", "valueUnit": "hour" })
         )
         .is_err()
     );
@@ -117,13 +117,13 @@ fn a_temperature_histogram_states_celsius_and_no_other_unit() {
         HistogramRangeUnit::Celsius
     );
     let wire = serde_json::to_value(&histogram).expect("serialises");
-    assert_eq!(wire["rangeUnit"], json!("celsius"));
+    assert_eq!(wire["rangeUnit"], json!("degreeCelsius"));
     assert_eq!(
         serde_json::from_value::<TemperatureHistogram>(wire).expect("reads back"),
         histogram
     );
 
-    let percent = json!({ "rangeUnit": "percent", "valueUnit": "hours", "bins": [
+    let percent = json!({ "rangeUnit": "percent", "valueUnit": "hour", "bins": [
         { "lowerBound": 0.0, "upperBound": 1.0, "value": 1.0 }
     ] });
     assert!(serde_json::from_value::<TemperatureHistogram>(percent.clone()).is_err());
@@ -152,7 +152,7 @@ fn a_state_of_charge_histogram_states_percent_and_no_other_unit() {
         histogram
     );
 
-    let celsius = json!({ "rangeUnit": "celsius", "valueUnit": "percent", "bins": [
+    let celsius = json!({ "rangeUnit": "degreeCelsius", "valueUnit": "percent", "bins": [
         { "lowerBound": 0.0, "upperBound": 1.0, "value": 1.0 }
     ] });
     assert!(serde_json::from_value::<StateOfChargeHistogram>(celsius.clone()).is_err());

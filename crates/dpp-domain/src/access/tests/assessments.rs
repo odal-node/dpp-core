@@ -19,7 +19,7 @@ const VERSION: &str = "2.12.0";
 /// about no single field.
 fn passport() -> Passport {
     let mut battery = crate::test_support::sample_battery_data();
-    battery.battery_status = Some(BatteryStatus::ReUsed);
+    battery.battery_status = Some(BatteryStatus::ReUsed.into());
     let mut passport = Passport {
         product_group: ProductGroup::Battery,
         product_group_data: Some(ProductGroupData::Battery(Box::new(battery))),

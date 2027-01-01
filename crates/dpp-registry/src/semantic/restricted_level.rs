@@ -71,8 +71,7 @@ fn res3_battery(draft: &mut Draft, battery: &BatteryData) -> Result<(), Projecti
         "batteryStatus",
         battery
             .battery_status
-            .as_ref()
-            .map(vocabulary::battery_status)
+            .map(|status| vocabulary::battery_status(status.value()))
             .transpose()?
             .map(Value::from),
         "the battery's status (original, re-used, repurposed, remanufactured or waste) is not recorded",

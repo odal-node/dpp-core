@@ -182,11 +182,11 @@ fn the_schema_and_the_type_agree_on_blank_titles() {
 #[test]
 fn the_schema_and_the_type_agree_that_a_symbol_is_stated_once() {
     for symbols in [
-        json!(["cadmium"]),
-        json!(["lead", "cadmium"]),
-        json!(["cadmium", "cadmium"]),
-        json!(["lead", "cadmium", "lead"]),
-        json!(["cadmium", "mercury"]),
+        json!(["cadmiumSymbol"]),
+        json!(["leadSymbol", "cadmiumSymbol"]),
+        json!(["cadmiumSymbol", "cadmiumSymbol"]),
+        json!(["leadSymbol", "cadmiumSymbol", "leadSymbol"]),
+        json!(["cadmiumSymbol", "mercurySymbol"]),
     ] {
         let by_schema = schema_accepts(&battery_with("chemicalSymbols", symbols.clone()));
         let by_type = serde_json::from_value::<ChemicalSymbols>(symbols.clone()).is_ok();

@@ -96,7 +96,7 @@ fn a_type_is_given_to_the_named_property_at_any_depth_and_to_no_other() {
 #[test]
 fn an_optional_value_is_written_as_its_wire_text_or_not_at_all() {
     let status = Some(dpp_domain::BatteryStatus::ReUsed);
-    assert_eq!(opt_enum_wire_str(&status).as_deref(), Some("re-used"));
+    assert_eq!(opt_enum_wire_str(&status).as_deref(), Some("reused"));
     assert_eq!(opt_enum_wire_str(&None::<dpp_domain::BatteryStatus>), None);
     // Not text on the wire, so there is no text to write.
     assert_eq!(opt_enum_wire_str(&Some(5)), None);

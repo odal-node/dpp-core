@@ -378,6 +378,12 @@ It is the first version that takes keys away and writes a value in another form:
   The library does: `dpp_rules::batteries::chemistry` has the codes, and an author who writes
   `LFP` in the list is told the code. A text that reads like a listed chemistry, `LiFePO4` for
   example, is a question to the author and is never replaced.
+- **The status, the chemical symbols, the units of a histogram and the critical raw materials are
+  stated by the Commission's codes** as well: `reused`, `cadmiumSymbol`, `leadSymbol`, `hour`,
+  `degreeCelsius` and, for example, `cokingCoal`. The law closes the first two lists, so the schema has
+  them. The list of raw materials is in `dpp_rules::batteries::critical_raw_material`, and a name that is
+  not on it is refused when the passport is written. The envelope's `lifeStatus` keeps the words of the
+  annex, `re-used` among them, because it has no version to change with.
 - **Each document of points 1(r), 2(b) to 2(d) and 3 states a SHA-256 digest**, and there can be
   several declarations of conformity.
 - **A new battery states no figure that nobody has measured.** The remaining capacity and the
@@ -386,7 +392,8 @@ It is the first version that takes keys away and writes a value in another form:
   `initialSelfDischargeRate` is `public`.
 
 A passport written under an earlier version keeps its form. `BatteryChemistries` remembers that it
-was one text and writes back that text, so the signature over it still fits, and
+was one text and writes back that text, `AsWritten` does the same for a code that had another word, so
+the signature over them still fits, and
 `validate_passport` holds a passport to the version it declares. The tests of
 `crates/dpp-domain/src/product_group/tests/battery_before_v3.rs` hold this.
 
@@ -506,7 +513,7 @@ certified energy and nothing else, and the stationary set is the annex's own lis
 
 A histogram has a range unit, a value unit and at least one bin of a lower bound, an upper
 bound and a non-negative value. The key fixes the quantity and so the range unit: the bounds
-of `temperatureHistogram` are in `celsius` and those of `stateOfChargeHistogram` in `percent`,
+of `temperatureHistogram` are in `degreeCelsius` and those of `stateOfChargeHistogram` in `percent`,
 and each key refuses the other's unit, in the schema and in the types `TemperatureHistogram`
 and `StateOfChargeHistogram`, on construction and on read. `rangeUnit` stays in the document.
 The bins are the ones the recorder chose and are never rebuilt from the dated readings. The schema and the type refuse the same histograms: the
@@ -597,6 +604,8 @@ markings as text.
 
 **Helper types:**
 
+- `AsWritten<C>`: a code of a closed list, in the word it was written with, the code or the word an earlier
+  version had for it
 - `BatteryChemistries`: the chemistries a battery states, each once, as a list of `BatteryChemistry` or as
   the one text of a passport from before v3.0.0, which is written back as it was
 - `MaterialComposition { name, weight_pct, cas_number }`

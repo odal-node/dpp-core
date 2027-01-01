@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::super::common::CriticalRawMaterial;
+use super::as_written::AsWritten;
 use super::carbon_footprint_declaration::CarbonFootprintDeclaration;
 use super::chemical_symbols::ChemicalSymbols;
 use super::dynamic_performance::DynamicPerformance;
@@ -523,7 +524,7 @@ pub struct BatteryData {
     /// that knows only this key still reads a passport that carries it. New
     /// passports populate [`chemical_symbols`](Self::chemical_symbols).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub hazard_symbol: Option<HazardSymbol>,
+    pub hazard_symbol: Option<AsWritten<HazardSymbol>>,
 
     /// **Legacy.** Reference to the EU declaration of conformity under Art. 18 —
     /// Annex XIII point 1(r), as one bare string.
@@ -611,7 +612,7 @@ pub struct BatteryData {
 
     /// Where this battery is in its life — Annex XIII point 4(c).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub battery_status: Option<BatteryStatus>,
+    pub battery_status: Option<AsWritten<BatteryStatus>>,
 
     /// Recorded use history for **this** battery — Annex XIII point 4(d). See
     /// [`UsageHistory`].

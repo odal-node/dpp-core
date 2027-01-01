@@ -22,14 +22,14 @@ pub mod unmodelled;
 
 pub use aluminium::{AluminiumData, AluminiumProductionRoute};
 pub use battery::{
-    BatteryChemistries, BatteryChemistriesError, BatteryChemistry, BatteryData, BatteryStatus,
-    BatteryType, CarbonFootprintByStage, CarbonFootprintDeclaration, CarbonFootprintReview,
-    CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError, DueDiligenceOperatorScope,
-    DynamicPerformance, EnvironmentalReading, ExpectedLifetime, HarmfulEvents, HazardSymbol,
-    HazardousSubstance, Histogram, HistogramBin, HistogramError, HistogramRangeUnit,
-    HistogramValueUnit, MaterialComposition, SelfDischargeRate, SelfDischargeReading,
-    SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading, StateOfHealth,
-    TemperatureHistogram, TemperatureRange, UsageHistory, WasteBatteryManagement,
+    AsWritten, BatteryChemistries, BatteryChemistriesError, BatteryChemistry, BatteryData,
+    BatteryStatus, BatteryType, CarbonFootprintByStage, CarbonFootprintDeclaration,
+    CarbonFootprintReview, CarbonFootprintReviewType, ChemicalSymbols, ChemicalSymbolsError,
+    DueDiligenceOperatorScope, DynamicPerformance, EarlierWords, EnvironmentalReading,
+    ExpectedLifetime, HarmfulEvents, HazardSymbol, HazardousSubstance, Histogram, HistogramBin,
+    HistogramError, HistogramRangeUnit, HistogramValueUnit, MaterialComposition, SelfDischargeRate,
+    SelfDischargeReading, SelfDischargeUnit, StateOfChargeHistogram, StateOfChargeReading,
+    StateOfHealth, TemperatureHistogram, TemperatureRange, UsageHistory, WasteBatteryManagement,
     battery_recycled_chemistry_conflicts, validate_battery_operating_temp,
 };
 pub use common::{CriticalRawMaterial, SvhcSubstance, validate_svhc_substances};

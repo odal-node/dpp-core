@@ -1,5 +1,7 @@
 //! The fully populated sample of `battery`.
 
+use serde_json::json;
+
 use super::shared::{at, critical_raw_material, gs1_identifier, on};
 use crate::product_group::*;
 use crate::test_support::{
@@ -130,7 +132,7 @@ fn current() -> BatteryData {
             expected_lifetime_years: Some(10.0),
             remaining_usable_energy_kwh: Some(61.5),
         })),
-        battery_status: Some(BatteryStatus::Original),
+        battery_status: Some(BatteryStatus::Original.into()),
         usage_history: Some(Box::new(UsageHistory {
             charge_discharge_cycles: Some(120),
             charging_cycles: Some(125),
@@ -213,17 +215,29 @@ pub(in crate::product_group::tests) fn battery_of_v2_12() -> BatteryData {
         expected_lifetime_reference_test: Some("IEC 62660-1:2018".into()),
         not_in_use_temperature_reference_test: Some("IEC 62620".into()),
         marking_information: Some("Li-ion, see the label".into()),
-        hazard_symbol: Some(HazardSymbol::Lead),
+        battery_status: Some(stored(json!("re-used"))),
+        hazard_symbol: Some(stored(json!("lead"))),
+        chemical_symbols: Some(stored(json!(["cadmium", "lead"]))),
         eu_declaration_of_conformity: Some("https://example.com/declaration".into()),
         waste_battery_information: Some("Return to a collection point".into()),
         safety_measures: Some("Fuse and thermal cut-off".into()),
         test_report_results: Some("pass".into()),
         usage_history: current.usage_history.clone().map(|mut usage| {
             usage.negative_events = Some(vec!["overcurrent".into()]);
+            usage.temperature_histogram = Some(stored(json!({
+                "rangeUnit": "celsius",
+                "valueUnit": "hours",
+                "bins": [{ "lowerBound": -20.0, "upperBound": 0.0, "value": 12.5 }]
+            })));
             usage
         }),
         eu_declaration_of_conformity_document: Some(sample_document("declaration-of-conformity")),
         eu_declarations_of_conformity: None,
         ..current
     }
+}
+
+/// A value in the words a passport from before v3.0.0 has.
+fn stored<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> T {
+    serde_json::from_value(value).expect("an earlier word is read")
 }

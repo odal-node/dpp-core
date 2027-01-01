@@ -35,7 +35,7 @@ impl BatteryData {
         placed_on_market: Option<NaiveDate>,
     ) -> Result<BatteryFacts, FieldError> {
         let placed = self.declared_placing_date(placed_on_market)?;
-        let second_life = match self.battery_status {
+        let second_life = match self.battery_status.map(|status| status.value()) {
             Some(
                 BatteryStatus::Repurposed | BatteryStatus::ReUsed | BatteryStatus::Remanufactured,
             ) => DueDiligenceSecondLife::PlacedBeforeOperations,

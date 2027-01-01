@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://w3id.org/odal-node/schema/battery/3.0.0",
   "title": "Odal Node — Battery Product Group Data (v3.0.0)",
-  "description": "Battery-specific fields per EU Battery Regulation 2023/1542, Annex XIII. v3.0.0 follows release 2.0.0 of the European Commission's battery passport model (17 December 2026) and version 5 of its guidance. batteryChemistry is a list, so a pack that mixes two chemistries can state both, and a chemistry on the Commission's list is stated by the Commission's code. euDeclarationsOfConformity is a list of documents, in place of euDeclarationOfConformityDocument, which held one. Each document of Annex XIII points 1(r), 2(b) to 2(d) and 3 states a SHA-256 digest: the Commission's model asks for one, and SHA-256 is the one algorithm that both it and the Subresource Integrity syntax have. stateOfHealth no longer requires the remaining capacity and the self-discharge rate, because a new battery has none yet. Each letter of Annex XIII point 2 has a class of its own: composition for 2(a), parts for 2(b), dismantling for 2(c) and safety for 2(d). Whoever reads restricted reads all four. sohMethodology is labelled individual, as the state of health it explains is, and initialSelfDischargeRate public, because no point of Annex XIII withholds a value of the model when new. The keys that an earlier version superseded are gone: batteryPassportNumber, disassemblyInstructionsUrl, euDeclarationOfConformity, euDeclarationOfConformityDocument, expectedLifetimeReferenceTest, hazardSymbol, internalResistanceMohm, markingInformation, notInUseTemperatureReferenceTest, roundTripEfficiencyPct, safetyMeasures, stateOfHealthPct, testReportResults, usableExtinguishingAgent, voltageTemperatureRange, wasteBatteryInformation and usageHistory.negativeEvents. A passport written under an earlier version keeps what it was written with, and stays valid against that version. An optional value that is absent states nothing. None is derived from another. The history of the earlier versions is in their own descriptions.",
+  "description": "Battery-specific fields per EU Battery Regulation 2023/1542, Annex XIII. v3.0.0 follows release 2.0.0 of the European Commission's battery passport model (17 December 2026) and version 5 of its guidance. batteryChemistry is a list, so a pack that mixes two chemistries can state both, and a chemistry on the Commission's list is stated by the Commission's code. The status, the chemical symbols, the units of a histogram and the critical raw materials are stated by the Commission's codes too: reused, cadmiumSymbol, leadSymbol, hour, degreeCelsius and cokingCoal, for example, where the earlier versions had words of their own or a text. euDeclarationsOfConformity is a list of documents, in place of euDeclarationOfConformityDocument, which held one. Each document of Annex XIII points 1(r), 2(b) to 2(d) and 3 states a SHA-256 digest: the Commission's model asks for one, and SHA-256 is the one algorithm that both it and the Subresource Integrity syntax have. stateOfHealth no longer requires the remaining capacity and the self-discharge rate, because a new battery has none yet. Each letter of Annex XIII point 2 has a class of its own: composition for 2(a), parts for 2(b), dismantling for 2(c) and safety for 2(d). Whoever reads restricted reads all four. sohMethodology is labelled individual, as the state of health it explains is, and initialSelfDischargeRate public, because no point of Annex XIII withholds a value of the model when new. The keys that an earlier version superseded are gone: batteryPassportNumber, disassemblyInstructionsUrl, euDeclarationOfConformity, euDeclarationOfConformityDocument, expectedLifetimeReferenceTest, hazardSymbol, internalResistanceMohm, markingInformation, notInUseTemperatureReferenceTest, roundTripEfficiencyPct, safetyMeasures, stateOfHealthPct, testReportResults, usableExtinguishingAgent, voltageTemperatureRange, wasteBatteryInformation and usageHistory.negativeEvents. A passport written under an earlier version keeps what it was written with, and stays valid against that version. An optional value that is absent states nothing. None is derived from another. The history of the earlier versions is in their own descriptions.",
   "type": "object",
   "x-public-envelope-fields": [
     "batchId",
@@ -76,12 +76,12 @@
       "enum": [
         "original",
         "repurposed",
-        "re-used",
+        "reused",
         "remanufactured",
         "waste",
         null
       ],
-      "description": "Status of this individual battery (Annex XIII point 4(c)). The annex enumerates the set inline, so it is closed. Accessible only to persons with a legitimate interest.",
+      "description": "Status of this individual battery (Annex XIII point 4(c)), by the European Commission's code: the annex's 're-used' is reused. The annex enumerates the set inline, so it is closed. Accessible only to persons with a legitimate interest.",
       "x-disclosure": "individual"
     },
     "batteryType": {
@@ -509,8 +509,8 @@
       "items": {
         "type": "string",
         "enum": [
-          "cadmium",
-          "lead"
+          "cadmiumSymbol",
+          "leadSymbol"
         ]
       },
       "minItems": 1,
@@ -2281,7 +2281,7 @@
           "type": "string",
           "x-disclosure": "public",
           "minLength": 1,
-          "description": "Material name, e.g. cobalt, lithium."
+          "description": "The code of the material on the European Commission's critical-raw-material list, which holds the materials of Annex II to Regulation (EU) 2024/1252: cobalt, cokingCoal or nickelBatteryGrade, for example. The list can grow, so this schema does not enforce it. An empty criticalRawMaterials says that the battery has none."
         },
         "casNumber": {
           "type": [
@@ -2352,14 +2352,14 @@
       "properties": {
         "rangeUnit": {
           "type": "string",
-          "const": "celsius",
+          "const": "degreeCelsius",
           "x-disclosure": "individual",
-          "description": "The unit the bounds of the bins are stated in. Always celsius: the key says the histogram is of the temperature, and a temperature in any other unit is refused."
+          "description": "The unit the bounds of the bins are stated in. Always degreeCelsius: the key says the histogram is of the temperature, and a temperature in any other unit is refused."
         },
         "valueUnit": {
           "type": "string",
           "enum": [
-            "hours",
+            "hour",
             "percent"
           ],
           "x-disclosure": "individual",
@@ -2398,7 +2398,7 @@
         "valueUnit": {
           "type": "string",
           "enum": [
-            "hours",
+            "hour",
             "percent"
           ],
           "x-disclosure": "individual",

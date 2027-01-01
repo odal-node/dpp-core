@@ -21,7 +21,7 @@ fn a_battery_with_only_the_superseded_keys_is_refused_for_the_typed_forms() {
         b.dismantling_information_document = None;
         b.waste_battery_information = Some("Return to a collection point.".into());
         b.waste_battery_management = None;
-        b.hazard_symbol = Some(crate::product_group::HazardSymbol::Lead);
+        b.hazard_symbol = Some(crate::product_group::HazardSymbol::Lead.into());
         b.safety_measures = Some("Do not puncture".into());
         b.safety_measures_document = None;
         b.test_report_results = Some("Report 42: pass".into());

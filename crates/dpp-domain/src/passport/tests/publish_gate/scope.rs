@@ -219,14 +219,16 @@ fn a_second_life_battery_needs_no_date_and_no_declaration() {
         BatteryStatus::Remanufactured,
     ] {
         let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-        battery_field(&mut p, |b| b.battery_status = Some(status));
+        battery_field(&mut p, |b| b.battery_status = Some(status.into()));
         p.placed_on_market_date = None;
         assert_eq!(refusal_paths(&p), Vec::<String>::new(), "{status:?}");
     }
 
     // `waste` is not a second-life operation, so it gets no exemption.
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.battery_status = Some(BatteryStatus::Waste));
+    battery_field(&mut p, |b| {
+        b.battery_status = Some(BatteryStatus::Waste.into())
+    });
     p.placed_on_market_date = None;
     assert_eq!(refusal_paths(&p), ["/placedOnMarketDate"]);
 }
@@ -345,7 +347,7 @@ fn the_gate_asks_for_exactly_the_facts_the_public_mapping_leaves_undetermined() 
         for status in every_battery_status() {
             let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
             battery_field(&mut p, |b| {
-                b.battery_status = status;
+                b.battery_status = status.map(Into::into);
                 b.due_diligence_operator_scope = None;
             });
             p.placed_on_market_date = placed;

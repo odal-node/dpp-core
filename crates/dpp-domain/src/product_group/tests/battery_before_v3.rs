@@ -13,7 +13,10 @@ use crate::catalog::ProductGroupCatalog;
 use crate::disclosure::DisclosureSet;
 use crate::passport::Passport;
 use crate::personal_data::PersonalDataStatement;
-use crate::product_group::{BatteryChemistries, BatteryData, ProductGroup, ProductGroupData};
+use crate::product_group::{
+    AsWritten, BatteryChemistries, BatteryData, BatteryStatus, HazardSymbol, Histogram,
+    HistogramBin, HistogramRangeUnit, HistogramValueUnit, ProductGroup, ProductGroupData,
+};
 use crate::schemas::VersionedSchemaRegistry;
 use crate::schemas::lens::LensRegistry;
 use crate::validation::{check_personal_data, personal_data_marks, validate_passport};
@@ -65,7 +68,14 @@ fn the_battery_type_holds_all_of_v2_12() {
 #[test]
 fn a_stored_passport_is_written_back_as_it_was() {
     let stored = serde_json::to_value(passport_of_v2_12()).expect("serialises");
-    assert_eq!(stored["productGroupData"]["batteryChemistry"], "NMC");
+    let data = &stored["productGroupData"];
+    assert_eq!(data["batteryChemistry"], "NMC");
+    assert_eq!(data["batteryStatus"], "re-used");
+    assert_eq!(data["hazardSymbol"], "lead");
+    assert_eq!(data["chemicalSymbols"], json!(["cadmium", "lead"]));
+    let histogram = &data["usageHistory"]["temperatureHistogram"];
+    assert_eq!(histogram["rangeUnit"], "celsius");
+    assert_eq!(histogram["valueUnit"], "hours");
     let read = read(stored.clone());
     assert_eq!(read.schema_version, "2.12.0");
     read.check_nothing_left_out()
@@ -125,6 +135,51 @@ fn a_passport_is_held_to_the_version_it_declares() {
         .expect_err("v3.0.0 has none of the earlier forms")
         .to_string();
     assert!(refused.contains("/batteryChemistry"), "{refused}");
+}
+
+/// What is set on a draft of an earlier version is stated in the words of that version. The codes
+/// are those of v3.0.0, and an earlier version refuses them.
+#[test]
+fn a_value_set_on_an_earlier_passport_takes_the_word_of_its_version() {
+    let histogram = Histogram::new(
+        HistogramRangeUnit::Celsius,
+        HistogramValueUnit::Hours,
+        vec![HistogramBin::new(0.0, 40.0, 1.0)],
+    )
+    .expect("a histogram");
+    let changed = |status, symbol: AsWritten<HazardSymbol>, temperature: Histogram| {
+        let mut battery = battery_of_v2_12();
+        battery.battery_status = Some(status);
+        battery.chemical_symbols = Some(vec![symbol].try_into().expect("one symbol"));
+        let usage = battery.usage_history.as_mut().expect("a use history");
+        usage.temperature_histogram = Some(temperature.try_into().expect("in Celsius"));
+        validate_passport(&Passport {
+            product_group_data: Some(ProductGroupData::Battery(Box::new(battery))),
+            ..passport_of_v2_12()
+        })
+    };
+
+    changed(
+        AsWritten::earlier(BatteryStatus::ReUsed),
+        AsWritten::earlier(HazardSymbol::Lead),
+        histogram.clone().in_earlier_words(),
+    )
+    .expect("v2.12.0 knows these words");
+    let refused = changed(
+        BatteryStatus::ReUsed.into(),
+        HazardSymbol::Lead.into(),
+        histogram,
+    )
+    .expect_err("v2.12.0 has no codes")
+    .to_string();
+    for field in [
+        "/batteryStatus",
+        "/chemicalSymbols/0",
+        "/rangeUnit",
+        "/valueUnit",
+    ] {
+        assert!(refused.contains(field), "{field}: {refused}");
+    }
 }
 
 /// The other way round too: a passport cannot state a list under a version that has one text.
@@ -233,6 +288,7 @@ fn a_read_through_the_lenses_goes_no_further_than_it_has_to() {
 fn shown_as_v3_the_data_is_a_v3_battery() {
     let mut data = payload(battery_of_v2_12());
     data["batteryChemistry"] = "lead-acid".into();
+    data["criticalRawMaterials"] = json!([{ "name": "Coking coal" }, { "name": "nickel" }]);
     data["safetyMeasuresDocument"][0]
         .as_object_mut()
         .expect("a reference")
@@ -248,6 +304,19 @@ fn shown_as_v3_the_data_is_a_v3_battery() {
         .expect("the view is a v3.0.0 battery");
 
     assert_eq!(shown["batteryChemistry"], json!(["leadAcid"]));
+    assert_eq!(shown["batteryStatus"], "reused");
+    assert_eq!(
+        shown["chemicalSymbols"],
+        json!(["cadmiumSymbol", "leadSymbol"])
+    );
+    let histogram = &shown["usageHistory"]["temperatureHistogram"];
+    assert_eq!(histogram["rangeUnit"], "degreeCelsius");
+    assert_eq!(histogram["valueUnit"], "hour");
+    // Plain nickel is not the battery-grade nickel of the list, so it stays the text it is.
+    assert_eq!(
+        shown["criticalRawMaterials"],
+        json!([{ "name": "cokingCoal" }, { "name": "nickel" }])
+    );
     assert_eq!(
         shown["euDeclarationsOfConformity"],
         json!([data["euDeclarationOfConformityDocument"]])

@@ -1,6 +1,7 @@
 //! How a `battery` document written under an earlier schema version is read under a later one.
 
 use dpp_rules::batteries::chemistry::LISTED_CHEMISTRIES;
+use dpp_rules::batteries::critical_raw_material::critical_raw_material;
 use semver::Version;
 use serde_json::Value;
 
@@ -184,8 +185,9 @@ pub(super) fn lenses() -> Vec<Lens> {
             Version::new(3, 0, 0),
             true,
             "v3.0.0 follows release 2.0.0 of the Commission's battery passport model: the \
-             chemistry becomes a list with the Commission's codes, and the declaration of \
-             conformity a list of documents. It loses two things, because v3.0.0 has no place \
+             chemistry becomes a list, the declaration of conformity a list of documents, and \
+             the status, the symbols, the units and the critical raw materials take the \
+             Commission's codes, as the chemistry does. It loses two things, because v3.0.0 has no place \
              for them: a value under a key an earlier version superseded, which is never moved \
              into the key that replaced it, and a reference to a document that states no SHA-256 \
              digest. The passport itself keeps both.",
@@ -256,7 +258,8 @@ const GONE_IN_V3: [&str; 15] = [
 /// Battery `v2.12.0 → v3.0.0`. See the note of the lens for what it loses.
 ///
 /// A chemistry is given its code only where the earlier versions had a word of their own for it.
-/// Any other text stays the text it is, because `LiFePO4` was never read as LFP.
+/// Any other text stays the text it is, because `LiFePO4` was never read as LFP. A critical raw
+/// material was free text, so it is given its code where the text is the name of one.
 fn battery_v2_12_to_v3(v: &Value) -> Result<Value, LensError> {
     let mut out = v.clone();
     let obj = out
@@ -276,11 +279,52 @@ fn battery_v2_12_to_v3(v: &Value) -> Result<Value, LensError> {
         obj.insert("batteryChemistry".to_owned(), serde_json::json!([stated]));
     }
 
+    let recode = |value: Option<&mut Value>, codes: &[(&str, &str)]| {
+        if let Some(Value::String(word)) = value
+            && let Some((_, code)) = codes.iter().find(|(earlier, _)| earlier == word)
+        {
+            *word = (*code).to_owned();
+        }
+    };
+    recode(obj.get_mut("batteryStatus"), &[("re-used", "reused")]);
+    for symbol in obj
+        .get_mut("chemicalSymbols")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        recode(
+            Some(symbol),
+            &[("cadmium", "cadmiumSymbol"), ("lead", "leadSymbol")],
+        );
+    }
+    for material in obj
+        .get_mut("criticalRawMaterials")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(Value::String(name)) = material.get_mut("name")
+            && let Some(listed) = critical_raw_material(name)
+        {
+            *name = listed.code.to_owned();
+        }
+    }
+
     for key in GONE_IN_V3 {
         obj.remove(key);
     }
     if let Some(Value::Object(usage)) = obj.get_mut("usageHistory") {
         usage.remove("negativeEvents");
+        for key in ["temperatureHistogram", "stateOfChargeHistogram"] {
+            if let Some(histogram) = usage.get_mut(key) {
+                recode(
+                    histogram.get_mut("rangeUnit"),
+                    &[("celsius", "degreeCelsius")],
+                );
+                recode(histogram.get_mut("valueUnit"), &[("hours", "hour")]);
+            }
+        }
     }
 
     if let Some(declaration) = obj.remove("euDeclarationOfConformityDocument") {

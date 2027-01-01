@@ -235,6 +235,7 @@ No property or requirement changed.
 | `batteryChemistry` | constraint changed | `minLength=1` | none |
 | `batteryChemistry` | constraint changed | none | `uniqueItems=true` |
 | `batteryPassportNumber` | removed | `string\|null` | absent |
+| `batteryStatus` | constraint changed | `enum=["original","repurposed","re-used","remanufactured","waste",null]` | `enum=["original","repurposed","reused","remanufactured","waste",null]` |
 | `disassemblyInstructionsUrl` | removed | `string\|null` | absent |
 | `dismantlingInformationDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
 | `euDeclarationOfConformity` | removed | `string\|null` | absent |

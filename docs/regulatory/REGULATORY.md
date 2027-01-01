@@ -164,8 +164,8 @@ and the deprecated `stateOfHealthPct` both carry the `individual` disclosure cla
 legitimate-interest holders see them, authorities do not. Before v2.2.0 neither field was
 classified, so both defaulted to public.
 
-The flat `stateOfHealthPct` is kept for schema versions up to v2.1.0 and cannot represent
-either list.
+The flat `stateOfHealthPct` cannot represent either list. Schema v3.0.0 no longer has it, and a
+passport of an earlier version keeps it.
 
 **When to update:** when the Art. 10(5) delegated acts are published. Then implement the
 minimum values here, keyed by battery category, and switch the battery plugin from

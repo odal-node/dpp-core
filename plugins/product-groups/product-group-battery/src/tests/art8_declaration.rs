@@ -85,23 +85,27 @@ fn without_a_second_life_status_the_shortfall_is_reported() {
 }
 
 #[test]
-fn a_remanufactured_battery_is_excused_and_told_so() {
-    let mut data = ev_short_on_cobalt();
-    data["batteryStatus"] = json!("remanufactured");
-    let result = assess(&data);
-    assert!(
-        !findings(&result).any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
-        "Art. 8(4) removes the duty, so no shortfall may be reported; got: {:?}",
-        result.warnings
-    );
-    assert!(
-        result
-            .warnings
-            .iter()
-            .any(|w| w.code == "battery.recycled_content.exempt_second_life"),
-        "the exemption must be stated, not left as silence; got: {:?}",
-        result.warnings
-    );
+fn a_second_life_battery_is_excused_and_told_so() {
+    // `re-used` is the word of a passport from before v3.0.0.
+    for status in ["remanufactured", "repurposed", "reused", "re-used"] {
+        let mut data = ev_short_on_cobalt();
+        data["batteryStatus"] = json!(status);
+        let result = assess(&data);
+        assert!(
+            !findings(&result)
+                .any(|w| w.code == "battery.recycled_content.cobalt_below_2031_target"),
+            "{status}: Art. 8(4) removes the duty, so no shortfall may be reported; got: {:?}",
+            result.warnings
+        );
+        assert!(
+            result
+                .warnings
+                .iter()
+                .any(|w| w.code == "battery.recycled_content.exempt_second_life"),
+            "{status}: the exemption must be stated, not left as silence; got: {:?}",
+            result.warnings
+        );
+    }
 }
 
 #[test]

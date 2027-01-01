@@ -166,11 +166,16 @@ fn a_bare_gtin_is_no_product_identifier_in_the_public_view() {
     }
 }
 
+const CHEMISTRY: &str = "products/batteries/2.0.0/vocabs/battery-chemistry";
+const STATUS: &str = "products/batteries/2.0.0/vocabs/battery-status";
+const SYMBOL: &str = "products/batteries/2.0.0/vocabs/battery-chemical-symbol";
+const MATERIAL: &str = "core/2.0.0/vocabs/critical-raw-material";
+const UNIT: &str = "core/2.0.0/vocabs/measurement-unit";
+
 /// The codes of one of the release's vocabularies, in its order: the last part of each concept it
 /// lists as a top concept.
 fn codes(files: &BTreeMap<String, Vec<u8>>, vocabulary: &str) -> Vec<String> {
-    let name = format!("products/batteries/2.0.0/vocabs/{vocabulary}.ttl");
-    let text = std::str::from_utf8(&files[&name]).expect("Turtle is UTF-8");
+    let text = std::str::from_utf8(&files[&format!("{vocabulary}.ttl")]).expect("Turtle is UTF-8");
     let (_, list) = text
         .split_once("skos:hasTopConcept")
         .expect("a list of concepts");
@@ -192,5 +197,59 @@ fn the_listed_chemistries_are_the_commissions() {
         .map(|listed| listed.code)
         .chain(["otherChemistry"])
         .collect();
-    assert_eq!(codes(&release(), "battery-chemistry"), ours);
+    assert_eq!(codes(&release(), CHEMISTRY), ours);
+}
+
+/// The same for the critical raw materials. `none` says that a battery has none of them, which a
+/// passport says with an empty list.
+#[test]
+fn the_critical_raw_materials_are_the_commissions() {
+    let ours: Vec<&str> = dpp_rules::batteries::critical_raw_material::CRITICAL_RAW_MATERIALS
+        .iter()
+        .map(|listed| listed.code)
+        .chain(["none"])
+        .collect();
+    assert_eq!(codes(&release(), MATERIAL), ours);
+}
+
+/// The lists the law closes stand in our schema, so they are compared as the schema has them.
+/// `noneSymbol` says that a battery has no symbol, which a passport says by leaving the key out.
+#[test]
+fn the_codes_of_the_battery_schema_are_the_commissions() {
+    let schemas = dpp_domain::schemas::VersionedSchemaRegistry::new();
+    let (_, schema) = schemas.latest("battery").expect("a battery has a schema");
+    let schema: Value = serde_json::from_str(schema).expect("JSON");
+    let listed = |pointer: &str| -> Vec<String> {
+        let mut codes: Vec<String> = schema
+            .pointer(pointer)
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| panic!("no list at {pointer}"))
+            .iter()
+            .filter_map(|code| code.as_str().map(str::to_owned))
+            .collect();
+        codes.sort();
+        codes
+    };
+    let files = release();
+    let theirs = |vocabulary: &str| {
+        let mut codes = codes(&files, vocabulary);
+        codes.sort();
+        codes
+    };
+
+    assert_eq!(listed("/properties/batteryStatus/enum"), theirs(STATUS));
+    let mut symbols = theirs(SYMBOL);
+    symbols.retain(|code| code != "noneSymbol");
+    assert_eq!(listed("/properties/chemicalSymbols/items/enum"), symbols);
+
+    let units = theirs(UNIT);
+    for histogram in ["temperatureHistogram", "stateOfChargeHistogram"] {
+        let member = |name: &str| format!("/definitions/{histogram}/properties/{name}");
+        let range = schema.pointer(&member("rangeUnit/const"));
+        let range = range.and_then(Value::as_str).expect("one range unit");
+        assert!(units.iter().any(|unit| unit == range), "{range}");
+        for value in listed(&member("valueUnit/enum")) {
+            assert!(units.contains(&value), "{value}");
+        }
+    }
 }

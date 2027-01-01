@@ -144,7 +144,7 @@ const OTHER_MEANING: &[(&str, &str, &str)] = &[
         "a type of furniture until furniture v1.2.0",
     ),
     (
-        "crates/dpp-registry/src/semantic/vocabulary.rs",
+        "crates/dpp-rules/src/batteries/critical_raw_material.rs",
         "aluminium",
         "a critical raw material in a battery",
     ),

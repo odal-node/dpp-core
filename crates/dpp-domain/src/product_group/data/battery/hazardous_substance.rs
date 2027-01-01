@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::as_written::EarlierWords;
+
 /// A hazardous substance declared under Annex VI Part A point 8.
 ///
 /// Deliberately **not** [`SvhcSubstance`](crate::product_group::SvhcSubstance), which
@@ -31,9 +33,15 @@ pub struct HazardousSubstance {
 /// applicable"*. "No symbol required" is `Option::None`, which is why there is
 /// no variant for it.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
 #[non_exhaustive]
 pub enum HazardSymbol {
+    #[serde(rename = "cadmiumSymbol")]
     Cadmium,
+    #[serde(rename = "leadSymbol")]
     Lead,
+}
+
+impl EarlierWords for HazardSymbol {
+    const EARLIER_WORDS: &'static [(Self, &'static str)] =
+        &[(Self::Cadmium, "cadmium"), (Self::Lead, "lead")];
 }

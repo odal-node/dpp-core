@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::as_written::EarlierWords;
+
 /// The unit the bounds of a histogram's bins are stated in.
 ///
 /// Core states a quantity's unit in its field name (`temperatureC`,
@@ -16,9 +18,14 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub enum HistogramRangeUnit {
     /// Degrees Celsius, for a temperature.
+    #[serde(rename = "degreeCelsius")]
     Celsius,
     /// Percent, for a state of charge.
     Percent,
+}
+
+impl EarlierWords for HistogramRangeUnit {
+    const EARLIER_WORDS: &'static [(Self, &'static str)] = &[(Self::Celsius, "celsius")];
 }
 
 /// The unit the value of each bin of a histogram is stated in: what was
@@ -28,8 +35,13 @@ pub enum HistogramRangeUnit {
 #[non_exhaustive]
 pub enum HistogramValueUnit {
     /// The hours the battery spent in the bin's range.
+    #[serde(rename = "hour")]
     Hours,
     /// The share of the recorded time, as a percentage, the battery spent in the
     /// bin's range.
     Percent,
+}
+
+impl EarlierWords for HistogramValueUnit {
+    const EARLIER_WORDS: &'static [(Self, &'static str)] = &[(Self::Hours, "hours")];
 }

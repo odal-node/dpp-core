@@ -161,7 +161,7 @@ fn chemical_symbols(battery: &BatteryData) -> Result<Option<Value>, ProjectionEr
     let legacy = battery.hazard_symbol.filter(|_| listed.is_empty());
     let mut iris: Vec<String> = Vec::new();
     for symbol in listed.iter().copied().chain(legacy) {
-        iris.push(vocabulary::chemical_symbol(symbol)?);
+        iris.push(vocabulary::chemical_symbol(symbol.value())?);
     }
     Ok((!iris.is_empty()).then(|| json!(iris)))
 }

@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::as_written::AsWritten;
 use super::error::ChemicalSymbolsError;
 use super::hazardous_substance::HazardSymbol;
 
@@ -16,8 +17,11 @@ use super::hazardous_substance::HazardSymbol;
 /// An empty list is accepted and states nothing: a battery that carries no symbol leaves
 /// the key out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<HazardSymbol>", into = "Vec<HazardSymbol>")]
-pub struct ChemicalSymbols(Vec<HazardSymbol>);
+#[serde(
+    try_from = "Vec<AsWritten<HazardSymbol>>",
+    into = "Vec<AsWritten<HazardSymbol>>"
+)]
+pub struct ChemicalSymbols(Vec<AsWritten<HazardSymbol>>);
 
 impl ChemicalSymbols {
     /// Build the list, refusing a symbol stated twice.
@@ -26,30 +30,35 @@ impl ChemicalSymbols {
     ///
     /// [`ChemicalSymbolsError::Repeated`], naming the first symbol that repeats.
     pub fn new(symbols: Vec<HazardSymbol>) -> Result<Self, ChemicalSymbolsError> {
-        for (at, symbol) in symbols.iter().enumerate() {
-            if symbols[..at].contains(symbol) {
-                return Err(ChemicalSymbolsError::Repeated(*symbol));
-            }
-        }
-        Ok(Self(symbols))
+        symbols
+            .into_iter()
+            .map(AsWritten::from)
+            .collect::<Vec<_>>()
+            .try_into()
     }
 
     /// The symbols, in the order they were given.
     #[must_use]
-    pub fn as_slice(&self) -> &[HazardSymbol] {
+    pub fn as_slice(&self) -> &[AsWritten<HazardSymbol>] {
         &self.0
     }
 }
 
-impl TryFrom<Vec<HazardSymbol>> for ChemicalSymbols {
+impl TryFrom<Vec<AsWritten<HazardSymbol>>> for ChemicalSymbols {
     type Error = ChemicalSymbolsError;
 
-    fn try_from(symbols: Vec<HazardSymbol>) -> Result<Self, Self::Error> {
-        Self::new(symbols)
+    fn try_from(symbols: Vec<AsWritten<HazardSymbol>>) -> Result<Self, Self::Error> {
+        for (at, symbol) in symbols.iter().enumerate() {
+            let symbol = symbol.value();
+            if symbols[..at].iter().any(|before| before.value() == symbol) {
+                return Err(ChemicalSymbolsError::Repeated(symbol));
+            }
+        }
+        Ok(Self(symbols))
     }
 }
 
-impl From<ChemicalSymbols> for Vec<HazardSymbol> {
+impl From<ChemicalSymbols> for Vec<AsWritten<HazardSymbol>> {
     fn from(symbols: ChemicalSymbols) -> Self {
         symbols.0
     }
