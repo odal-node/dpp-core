@@ -267,11 +267,11 @@ pub(super) fn product_group_data_instance(
 /// signed, unless the passport states what is held about it.
 ///
 /// The data is held to the schema version the passport **declares**, where this build has it.
-/// A passport published under an earlier version is signed again when its status or its text
-/// changes, and it is never moved to a later version for that. One that is so old that reading it
-/// converts its data is held to the form it was converted to, within the same major version.
-/// [`validate_product_group_data`]
-/// has no passport to ask, so it holds data to the current version.
+/// A draft of an earlier version is written again when it is edited, and a published passport of
+/// one when its status changes. Neither is moved to a later version for that. One that is so old
+/// that reading it converts its data is held to the form it was converted to, within the same major
+/// version. [`validate_product_group_data`] has no passport to ask, so it holds data to the current
+/// version.
 ///
 /// This is the pairing [`Passport::validate`] used to do alone, split because
 /// the two halves are not the same kind of check.

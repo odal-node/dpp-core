@@ -19,6 +19,16 @@ fn a_code_and_an_earlier_word_name_a_listed_chemistry_in_any_letter_case() {
 }
 
 #[test]
+fn a_code_is_told_from_the_earlier_word() {
+    for name in ["lithiumIonLFP", "lithiumionlfp", " leadAcid "] {
+        assert!(is_chemistry_code(name), "{name}");
+    }
+    for name in ["LFP", "lead-acid", "LiFePO4", "solid-state", ""] {
+        assert!(!is_chemistry_code(name), "{name}");
+    }
+}
+
+#[test]
 fn another_way_to_write_one_is_a_question_and_a_known_name_is_not() {
     for (name, code) in [
         ("Lithium Iron Phosphate", "lithiumIonLFP"),
