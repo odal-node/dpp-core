@@ -15,15 +15,13 @@ use dpp_domain::schemas::VersionedSchemaRegistry;
 use dpp_domain::{Passport, ProductGroupCatalog};
 use serde_json::{Value, json};
 
-/// The battery members that do not project, each a document, a contact, a legacy figure or
-/// usage history and not technical data. `battery.rs` in `dpp-aas` gives the reasons.
+/// The battery members that do not project, each a document, a contact or usage history and not
+/// technical data. `battery.rs` in `dpp-aas` gives the reasons.
 const NOT_TECHNICAL_DATA: &str = "\
 carbonFootprintDeclaration, componentPartNumbers, detailedComposition, \
-dueDiligenceAssurances, dueDiligenceOperatorScope, euDeclarationOfConformity, euDeclarationOfConformityDocument, \
-internalResistanceMohm, markingInformation, roundTripEfficiencyPct, safetyMeasures, \
+dueDiligenceAssurances, dueDiligenceOperatorScope, euDeclarationsOfConformity, \
 safetyMeasuresDocument, separateCollectionSymbolApplied, sparePartsContacts, \
-sparePartsDocument, testReportDocument, testReportResults, usageHistory, \
-wasteBatteryInformation, wasteBatteryManagement";
+sparePartsDocument, testReportDocument, usageHistory, wasteBatteryManagement";
 
 fn passport(group: &str, data: Value) -> Passport {
     let version = ProductGroupCatalog::new()

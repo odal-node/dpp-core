@@ -27,7 +27,7 @@ pub(super) fn build_battery_submodel(
     passport_id: &str,
 ) -> Result<AasSubmodel, AasError> {
     let mut elements = vec![
-        string_property("batteryChemistry", b.battery_chemistry.wire_str(), None),
+        chemistry(&b.battery_chemistry),
         double_property("nominalVoltageV", b.nominal_voltage_v, None),
         double_property("nominalCapacityAh", b.nominal_capacity_ah, None),
     ];
@@ -79,7 +79,7 @@ pub(super) fn build_battery_submodel(
     push_opt_double!(b.recycled_content_cobalt_pct, "recycledContentCobaltPct");
     push_opt_double!(b.recycled_content_lithium_pct, "recycledContentLithiumPct");
     push_opt_double!(b.recycled_content_nickel_pct, "recycledContentNickelPct");
-    push_opt_double!(b.state_of_health_pct, "stateOfHealthPct");
+    push_opt_double!(b.state_of_health_pct.flatten(), "stateOfHealthPct");
     push_opt_double!(b.rated_capacity_kwh, "ratedCapacityKwh");
     push_opt_double!(b.rated_energy_wh, "ratedEnergyWh");
     push_opt_double!(b.battery_weight_kg, "batteryWeightKg");
@@ -107,7 +107,7 @@ pub(super) fn build_battery_submodel(
     // oversight — a distinction the absence itself cannot make:
     //
     // - **Document-shaped point 1 items** — `euDeclarationOfConformity`,
-    //   `euDeclarationOfConformityDocument`, `markingInformation`,
+    //   `euDeclarationOfConformityDocument`, `euDeclarationsOfConformity`, `markingInformation`,
     //   `wasteBatteryInformation`, `wasteBatteryManagement`,
     //   `separateCollectionSymbolApplied` (the statement about a marking, beside
     //   `markingInformation`),
@@ -505,5 +505,25 @@ pub(super) fn build_battery_submodel(
         kind: "Instance".into(),
         semantic_id: Some(AasSemId::external(TEMPLATE.semantic_id)),
         submodel_elements: elements,
+    })
+}
+
+/// The chemistry in the form the passport states it: one property for the one text of a passport
+/// from before schema v3.0.0, and a collection with one property for each entry of a list.
+fn chemistry(stated: &dpp_domain::BatteryChemistries) -> AasSubmodelElement {
+    if let Some(text) = stated.earlier_text() {
+        return string_property("batteryChemistry", text, None);
+    }
+    AasSubmodelElement::SubmodelElementCollection(AasCollection {
+        id_short: "batteryChemistry".to_owned(),
+        value: stated
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(i, chemistry)| {
+                string_property(&format!("batteryChemistry_{i}"), chemistry.code(), None)
+            })
+            .collect(),
+        semantic_id: None,
     })
 }

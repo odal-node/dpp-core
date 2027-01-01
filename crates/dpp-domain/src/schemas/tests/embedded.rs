@@ -25,10 +25,10 @@ fn get_battery_v1() {
 }
 
 #[test]
-fn latest_battery_returns_v2_7() {
+fn latest_battery_is_the_newest_version() {
     let reg = VersionedSchemaRegistry::new();
     let (version, _json) = reg.latest("battery").expect("battery schema exists");
-    assert_eq!(*version, "2.12.0".parse::<Version>().unwrap());
+    assert_eq!(*version, "3.0.0".parse::<Version>().unwrap());
 }
 
 #[test]
@@ -181,12 +181,13 @@ fn register_or_replace_existing_returns_true() {
 #[test]
 fn register_bumps_latest() {
     let mut reg = VersionedSchemaRegistry::new();
-    let schema = r#"{"type": "object", "title": "battery v3"}"#;
-    reg.register("battery", "3.0.0", schema.to_owned()).unwrap();
+    let schema = r#"{"type": "object", "title": "battery v99"}"#;
+    reg.register("battery", "99.0.0", schema.to_owned())
+        .unwrap();
 
     let (ver, json) = reg.latest("battery").unwrap();
-    assert_eq!(*ver, "3.0.0".parse::<Version>().unwrap());
-    assert!(json.contains("battery v3"));
+    assert_eq!(*ver, "99.0.0".parse::<Version>().unwrap());
+    assert!(json.contains("battery v99"));
 }
 
 #[test]

@@ -58,7 +58,7 @@ fn the_waste_block_has_no_row_of_its_own() {
 #[test]
 fn each_typed_document_that_supersedes_a_key_is_mandatory_for_every_category() {
     for field in [
-        "euDeclarationOfConformityDocument",
+        "euDeclarationsOfConformity",
         "dismantlingInformationDocument",
         "safetyMeasuresDocument",
         "testReportDocument",

@@ -218,21 +218,16 @@ fn an_older_version_classifies_only_the_fields_it_declared() {
 /// prevents: one entry's difference is enough to move the served bytes, and a
 /// signature is a commitment to bytes.
 ///
-/// **It is not a regression guard for the fix, and cannot be one yet.** Every
-/// battery schema version currently carries identical classes — deliberately,
-/// since no passport has been published under any of them — so no two versions
-/// disagree about anything and no test can distinguish "use the passport's
-/// version" from "use the current version". The first genuine divergence will
-/// be the first reclassification made after a passport exists, and that is the
-/// point at which this test should be replaced by one that pins an old
-/// passport's bytes against a newer version's map.
+/// The versions themselves disagree since v3.0.0, which labels `sohMethodology` individual
+/// where v2.12.0 has it restricted: see
+/// [`a_passport_keeps_the_classes_of_the_version_it_declares`].
 #[test]
 fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
     let before = battery_policy();
     assert_eq!(
         before.field_disclosure.get("sohMethodology"),
-        Some(&Disclosure::Restricted),
-        "fixture assumption: sohMethodology is restricted in the current schema"
+        Some(&Disclosure::Individual),
+        "fixture assumption: sohMethodology is not public in the current schema"
     );
 
     let data = json!({
@@ -243,7 +238,7 @@ fn one_reclassified_field_is_enough_to_move_the_served_bytes() {
     let served_before = filter_payload(&data, &before, DisclosureSet::PUBLIC).filtered_data;
     assert!(
         served_before.get("sohMethodology").is_none(),
-        "restricted today, so the public view must not carry it"
+        "not public today, so the public view must not carry it"
     );
 
     // One delegated act later: the same field is public.
@@ -309,4 +304,21 @@ fn for_passport_classifies_the_envelope_where_for_schema_version_does_not() {
 fn for_passport_fails_closed_on_an_unknown_product_group_or_version() {
     assert!(ProductGroupAccessPolicy::for_passport("battery", "not-a-version").is_none());
     assert!(ProductGroupAccessPolicy::for_passport("no-such-group", "1.0.0").is_none());
+}
+
+/// v3.0.0 labels `sohMethodology` individual, where v2.12.0 has it restricted. A passport is served
+/// by the classes of the version it declares, so an authority that could read it still can.
+#[test]
+fn a_passport_keeps_the_classes_of_the_version_it_declares() {
+    let data = json!({ "sohMethodology": "IEC 62660-1:2018" });
+    for (version, read_by_authorities) in [("2.12.0", true), ("3.0.0", false)] {
+        let policy = ProductGroupAccessPolicy::for_schema_version("battery", version)
+            .expect("the version has a schema");
+        let view = filter_payload(&data, &policy, POINTS_2_AND_3).filtered_data;
+        assert_eq!(
+            view.get("sohMethodology").is_some(),
+            read_by_authorities,
+            "{version}"
+        );
+    }
 }

@@ -12,6 +12,7 @@ fn the_descriptor_names_the_product_group_and_the_current_schema() {
     let descriptor = BatteryPlugin.descriptor();
     assert_eq!(descriptor.check_product_group("battery"), Ok(()));
     assert_eq!(descriptor.check_schema_version("2.12.0"), Ok(()));
+    assert_eq!(descriptor.check_schema_version("3.0.0"), Ok(()));
 }
 
 #[test]
@@ -175,4 +176,75 @@ fn metrics_reject_invalid_input() {
             .calculate_metrics(&data, &PluginContext::default())
             .is_err()
     );
+}
+
+/// The chemistry is one text up to v2.12.0 and a list from v3.0.0 on. Neither may be empty, and
+/// each entry of the list names one that is not stated before.
+#[test]
+fn a_chemistry_is_a_text_or_a_list_and_says_something() {
+    for (chemistry, valid) in [
+        (json!("LFP"), true),
+        (json!(["lithiumIonLFP"]), true),
+        (json!(""), false),
+        (json!([]), false),
+        (json!(["lithiumIonLFP", "solid-state"]), true),
+        (json!([null]), false),
+        (json!([" "]), false),
+        (json!(["lithiumIonLFP", "lithiumIonLFP"]), false),
+        (json!(1), false),
+        (json!(null), false),
+    ] {
+        let mut data = crate::test_support::valid_battery();
+        data["batteryChemistry"] = chemistry.clone();
+        let result = BatteryPlugin.validate_input(&data, &PluginContext::default());
+        assert_eq!(result.is_ok(), valid, "{chemistry}");
+    }
+}
+
+/// The version says which of the two forms the chemistry has. A host that does not know the version
+/// gives none, and then either form is read, as the test above shows.
+#[test]
+fn a_chemistry_has_the_form_of_its_schema_version() {
+    for (version, chemistry, valid) in [
+        ("2.7.0", json!("LFP"), true),
+        ("2.12.0", json!("LFP"), true),
+        ("2.12.0", json!(["lithiumIonLFP"]), false),
+        ("3.0.0", json!(["lithiumIonLFP"]), true),
+        ("3.0.0", json!("LFP"), false),
+    ] {
+        let mut data = valid_battery();
+        data["batteryChemistry"] = chemistry.clone();
+        let context = PluginContext {
+            schema_version: Some(version.into()),
+            ..PluginContext::default()
+        };
+        match BatteryPlugin.validate_input(&data, &context) {
+            Ok(()) => assert!(valid, "{version} has no {chemistry}"),
+            Err(PluginError::ValidationErrors(errors)) => {
+                assert!(!valid, "{version} has {chemistry}: {errors:?}");
+                assert_eq!(errors.len(), 1, "{errors:?}");
+                assert_eq!(errors[0].field, "/batteryChemistry");
+                assert_eq!(errors[0].code, "type");
+            }
+            Err(other) => panic!("expected ValidationErrors, got {other:?}"),
+        }
+    }
+}
+
+/// A list states a chemistry on the Commission's list by its code. The word of an earlier version
+/// and another letter case are refused, and the answer names the code.
+#[test]
+fn a_listed_chemistry_is_stated_by_its_code() {
+    for name in ["LFP", "lithiumionlfp", " lithiumIonLFP"] {
+        let mut data = valid_battery();
+        data["batteryChemistry"] = json!(["solid-state", name]);
+        match BatteryPlugin.validate_input(&data, &PluginContext::default()) {
+            Err(PluginError::ValidationErrors(errors)) => {
+                assert_eq!(errors.len(), 1, "{errors:?}");
+                assert_eq!(errors[0].field, "/batteryChemistry/1");
+                assert!(errors[0].message.contains("'lithiumIonLFP'"), "{errors:?}");
+            }
+            other => panic!("{name}: expected ValidationErrors, got {other:?}"),
+        }
+    }
 }

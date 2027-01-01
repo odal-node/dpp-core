@@ -47,7 +47,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
             min_version: "2.7.0".into(),
-            max_version: "2.12.0".into(),
+            max_version: "3.0.0".into(),
         }
     }
 

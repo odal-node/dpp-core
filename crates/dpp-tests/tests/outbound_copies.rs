@@ -35,7 +35,7 @@ fn battery() -> Passport {
     let mut data: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     // One from before the obligation: the document states fields that are not for one after.
     data.as_object_mut().unwrap().remove("placedOnMarketDate");
-    data["usageHistory"]["negativeEvents"] = json!([WRITTEN_BY_A_PERSON[0]]);
+    data["usageHistory"]["negativeEventsDescription"] = json!({ "en-IE": WRITTEN_BY_A_PERSON[0] });
     data["usageHistory"]["operatingConditions"][0]["note"] = WRITTEN_BY_A_PERSON[1].into();
     let version = ProductGroupCatalog::new()
         .current_schema_version("battery")
@@ -62,7 +62,6 @@ fn battery() -> Passport {
         },
         "productGroupData": data,
         "personalData": {
-            "usageHistory.negativeEvents": nothing,
             "usageHistory.negativeEventsDescription": nothing,
             "usageHistory.operatingConditions.note": nothing,
         },

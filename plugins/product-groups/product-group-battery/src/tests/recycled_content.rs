@@ -289,7 +289,8 @@ fn small_industrial_below_target_gets_no_phase1_advisory() {
 
 /// A cell of lithium iron phosphate has no cobalt, however its chemistry is spelled. The
 /// plugin knows `LFP` and not `LiFePO4`, and does not accuse a battery of what it does not
-/// know.
+/// know. A code in the text of a version before v3.0.0 is not known either: those versions had
+/// words and no codes.
 #[test]
 fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
     let data = |chemistry: &str| {
@@ -304,18 +305,20 @@ fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
         })
     };
     let code = "battery.recycled_content.cobalt_below_2031_target";
-    let unknown = assess(&data("LiFePO4"));
-    assert_eq!(
-        unknown.compliance_status,
-        PluginComplianceStatus::NotAssessed
-    );
-    assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
-    let warning = unknown
-        .warnings
-        .iter()
-        .find(|w| w.code == code)
-        .expect("said, and left to a person");
-    assert!(warning.message.contains("chemistry"), "{}", warning.message);
+    for chemistry in ["LiFePO4", "lithiumIonLFP", "lithiumIonNMC"] {
+        let unknown = assess(&data(chemistry));
+        assert_eq!(
+            unknown.compliance_status,
+            PluginComplianceStatus::NotAssessed
+        );
+        assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
+        let warning = unknown
+            .warnings
+            .iter()
+            .find(|w| w.code == code)
+            .expect("said, and left to a person");
+        assert!(warning.message.contains("chemistry"), "{}", warning.message);
+    }
 
     assert!(!findings(&assess(&data("LFP"))).any(|w| w.code == code));
     assert!(
@@ -380,4 +383,23 @@ fn cobalt_declared_on_lfp_emits_chemistry_conflict_advisory() {
         "cobalt-on-LFP must emit a chemistry-conflict advisory; got: {:?}",
         result.warnings
     );
+}
+
+/// From v3.0.0 on the chemistry is a list of codes. The code and the earlier word are assessed
+/// alike, and a pack that mixes two chemistries holds the metals of both.
+#[test]
+fn a_list_of_chemistries_is_assessed_like_the_earlier_words() {
+    let cobalt_conflict = |chemistry: serde_json::Value| {
+        let mut data = crate::test_support::valid_battery();
+        data["batteryChemistry"] = chemistry;
+        data["recycledContentCobaltPct"] = json!(5.0);
+        crate::test_support::assess(&data)
+            .warnings
+            .iter()
+            .any(|w| w.code == "battery.recycled_content.cobalt_not_in_chemistry")
+    };
+    assert!(cobalt_conflict(json!("LFP")));
+    assert!(cobalt_conflict(json!(["lithiumIonLFP"])));
+    assert!(!cobalt_conflict(json!(["lithiumIonLFP", "lithiumIonNMC"])));
+    assert!(!cobalt_conflict(json!(["lithiumIonLFP", "solid-state"])));
 }

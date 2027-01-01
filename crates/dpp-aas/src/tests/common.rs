@@ -19,9 +19,10 @@ use chrono::Utc;
 use dpp_domain::identifier::ProductIdentifier;
 use dpp_domain::unsold_goods::UnsoldGoodsReport;
 use dpp_domain::{
-    BatteryChemistry, BatteryData, BatteryType, CarbonFootprint, CarbonFootprintClass, Disclosure,
-    DisclosureSet, Gtin, ManufacturerInfo, MaterialComposition, MaterialEntry, Passport,
-    PassportId, PassportStatus, ProductGroup, ProductGroupCatalog, RepairabilityScore,
+    BatteryChemistries, BatteryChemistry, BatteryData, BatteryType, CarbonFootprint,
+    CarbonFootprintClass, Disclosure, DisclosureSet, Gtin, ManufacturerInfo, MaterialComposition,
+    MaterialEntry, Passport, PassportId, PassportStatus, ProductGroup, ProductGroupCatalog,
+    RepairabilityScore,
 };
 
 /// Points 1, 2 and 3 of Annex XIII: what an authority reads.
@@ -150,7 +151,8 @@ pub(super) fn minimal_passport(product_group: ProductGroup) -> Passport {
 pub(super) fn battery_data_with_due_diligence() -> BatteryData {
     BatteryData {
         product_identifier: ProductIdentifier::gs1(Gtin::parse("09506000134352").unwrap()),
-        battery_chemistry: BatteryChemistry::Lfp,
+        battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+            .expect("one chemistry"),
         nominal_voltage_v: 3.2,
         nominal_capacity_ah: 100.0,
         expected_lifetime_cycles: Some(3000),
@@ -158,7 +160,7 @@ pub(super) fn battery_data_with_due_diligence() -> BatteryData {
         recycled_content_cobalt_pct: None,
         recycled_content_lithium_pct: Some(12.5),
         recycled_content_nickel_pct: None,
-        state_of_health_pct: Some(95.0),
+        state_of_health_pct: Some(Some(95.0)),
         state_of_health: None,
         hazardous_substances: None,
         usable_extinguishing_agent: None,
@@ -189,6 +191,7 @@ pub(super) fn battery_data_with_due_diligence() -> BatteryData {
         usage_history: None,
         due_diligence_operator_scope: None,
         eu_declaration_of_conformity_document: None,
+        eu_declarations_of_conformity: None,
         dismantling_information_document: None,
         spare_parts_document: None,
         safety_measures_document: None,

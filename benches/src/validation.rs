@@ -4,7 +4,8 @@ use dpp_domain::ProductGroupCatalog;
 use dpp_domain::identifier::{Gtin, ProductIdentifier};
 use dpp_domain::lint::lint_product_group_data;
 use dpp_domain::product_group::{
-    BatteryChemistry, BatteryData, BatteryType, FibreEntry, ProductGroupData, TextileData,
+    BatteryChemistries, BatteryChemistry, BatteryData, BatteryType, FibreEntry, ProductGroupData,
+    TextileData,
 };
 use dpp_domain::schemas::VersionedSchemaRegistry;
 use dpp_domain::validation::{
@@ -19,7 +20,8 @@ mod fixtures;
 fn valid_battery() -> ProductGroupData {
     ProductGroupData::Battery(Box::new(BatteryData {
         product_identifier: ProductIdentifier::gs1(Gtin::parse("09506000134352").unwrap()),
-        battery_chemistry: BatteryChemistry::Lfp,
+        battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+            .expect("one chemistry"),
         nominal_voltage_v: 48.0,
         nominal_capacity_ah: 100.0,
         expected_lifetime_cycles: Some(3000),
@@ -58,6 +60,7 @@ fn valid_battery() -> ProductGroupData {
         usage_history: None,
         due_diligence_operator_scope: None,
         eu_declaration_of_conformity_document: None,
+        eu_declarations_of_conformity: None,
         dismantling_information_document: None,
         spare_parts_document: None,
         safety_measures_document: None,

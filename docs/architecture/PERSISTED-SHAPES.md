@@ -124,7 +124,17 @@ construction and on read, so a stored map that could not have been built cannot 
 639-1 and ISO 3166-1 tables each time a passport is read. Removing a code from either table is
 therefore a non-additive change, even when the standard has withdrawn it: a battery passport that
 names it would no longer read as typed data, and a signed one cannot be rewritten. Add new codes,
-and keep the old ones.
+and keep the old ones. A rule that uses a list the other way round, to refuse a text that should
+have been a code, belongs in the checks before a write and not in the read: a code added later
+could match a text in a passport that is already signed. A battery's chemistry is checked that way.
+
+**Worked example: a value that takes another form.** Battery schema v3.0.0 made
+`batteryChemistry` a list of codes, `["lithiumIonLFP"]`, where it was one text, `"LFP"`. That is not
+additive, so it came with a new major version. Reading the old form was not enough. A view is
+built from the typed passport, and its signature covers the letters `LFP`, so the type also
+remembers the form it was read in and writes that one back. The same version stopped writing
+`stateOfHealthPct`, which a battery without the figure had always written as `null`. The signature
+covers the `null` too, so the type tells it from an absent key.
 
 ---
 
@@ -136,8 +146,19 @@ A non-additive change to `product_group_data` is allowed when it ships with:
 2. a lens bridging the previous version to it, and
 3. a frozen fixture for the new version.
 
-`Passport::from_stored` then upcasts a stored document through the registered lens chain
-before deserialising it.
+`Passport::from_stored` then upcasts a stored document through the registered lens chain, one
+version at a time, and stops at the first version the types read. A later lens may drop a value the
+types still hold: the step to battery v3.0.0 drops the keys that version has no place for. Such a
+lens is marked lossy. It is for showing a passport as a newer version beside the passport itself, and
+a stored read never uses it. A document that only such a lens would make readable is kept whole, as
+described below.
+
+`validate_passport` holds a passport to the schema version it **declares** when it is written. So a
+draft of an earlier version can still be edited, and a published passport of one can still change its
+status. Its content is frozen, and a correction needs a new passport. A document so old that the
+read converts it, from a bare `gtin` to a `productIdentifier` for example, keeps the version it
+declares and is held to the form it has now, within the same major version.
+`validate_product_group_data` has only the data, so it holds it to the current version.
 
 If the direct read and lens-upcast read both fail, `from_stored` has one narrower fallback:
 for a **known** product group, it validates the complete `productGroupData` payload against

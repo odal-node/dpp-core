@@ -127,7 +127,7 @@
           "modelType": "Property",
           "idShort": "schemaVersion",
           "valueType": "xs:string",
-          "value": "2.12.0"
+          "value": "3.0.0"
         },
         {
           "modelType": "Property",
@@ -333,10 +333,16 @@
       },
       "submodelElements": [
         {
-          "modelType": "Property",
+          "modelType": "SubmodelElementCollection",
           "idShort": "batteryChemistry",
-          "valueType": "xs:string",
-          "value": "LFP"
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "batteryChemistry_0",
+              "valueType": "xs:string",
+              "value": "lithiumIonLFP"
+            }
+          ]
         },
         {
           "modelType": "Property",

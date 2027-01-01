@@ -742,9 +742,13 @@ impl Passport {
     /// registered lens chain and retrying, so a version gap that needs no
     /// lens (the common case) never pays for one.
     ///
-    /// The fallback upcasts as far toward the product group's current version as the
-    /// registered lenses reach ([`crate::schemas::lens::LensRegistry::upcast_toward`]),
-    /// not to a chain landing on it exactly. A product group whose schema has moved on
+    /// The fallback upcasts one version at a time toward the product group's current version
+    /// ([`crate::schemas::lens::LensRegistry::upcasts_str_toward`]) and stops at the first one
+    /// the current types read. It goes no further than it has to, because a later hop may drop
+    /// a value these types still hold, and it never uses a hop marked
+    /// [`lossy`](crate::schemas::lens::Lens::lossy): a passport that only such a hop would make
+    /// readable is kept whole, as [`ProductGroupData::Unread`]. It does not need a chain that lands
+    /// on the current version exactly. A product group whose schema has moved on
     /// additively since its last lens has no hop ending at the current version,
     /// and requiring one would refuse every document the lenses it *does* have
     /// would have made readable. The additive remainder needs no transform by
@@ -815,19 +819,34 @@ impl Passport {
         };
         let mut typed_error = DppError::Serialisation(direct_err.to_string());
         if recorded != current {
-            let product_group_data = doc["productGroupData"].clone();
-            match lenses.upcast_str_toward(
+            match lenses.upcasts_str_toward(
                 &product_group_key,
-                &product_group_data,
+                &doc["productGroupData"],
                 &recorded,
                 current,
             ) {
-                Ok(derived) => {
-                    let mut upcast_doc = doc.clone();
-                    upcast_doc["productGroupData"] = derived.data;
-                    match Self::deserialize(&upcast_doc) {
-                        Ok(passport) => return passport.noting_what_was_left_out(&upcast_doc),
-                        Err(error) => typed_error = DppError::Serialisation(error.to_string()),
+                Ok(upcasts) => {
+                    // The first version this build can read, and no further: a later hop may
+                    // drop a value that the typed model still holds. A view that may have lost
+                    // something is never the passport: what it lost is on neither side of the
+                    // comparison that finds what was left out.
+                    for derived in upcasts {
+                        match derived {
+                            Ok(derived) if derived.lossy => {}
+                            Ok(derived) => {
+                                let mut upcast_doc = doc.clone();
+                                upcast_doc["productGroupData"] = derived.data;
+                                match Self::deserialize(&upcast_doc) {
+                                    Ok(passport) => {
+                                        return passport.noting_what_was_left_out(&upcast_doc);
+                                    }
+                                    Err(error) => {
+                                        typed_error = DppError::Serialisation(error.to_string());
+                                    }
+                                }
+                            }
+                            Err(error) => typed_error = DppError::SchemaIncompatible(error),
+                        }
                     }
                 }
                 Err(error) => typed_error = DppError::SchemaIncompatible(error),

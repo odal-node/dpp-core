@@ -32,11 +32,17 @@ fn build_aas_with_battery_product_group_data_adds_sixth_submodel() {
     );
 
     let battery_sub = battery_sub.unwrap();
-    let has_chemistry = battery_sub.submodel_elements.iter().any(|e| match e {
-        AasSubmodelElement::Property(p) => p.id_short == "batteryChemistry",
-        _ => false,
+    let chemistry = battery_sub.submodel_elements.iter().find_map(|e| match e {
+        AasSubmodelElement::SubmodelElementCollection(c) if c.id_short == "batteryChemistry" => {
+            Some(&c.value)
+        }
+        _ => None,
     });
-    assert!(has_chemistry, "batteryChemistry property missing");
+    assert_eq!(
+        chemistry.expect("batteryChemistry missing").len(),
+        1,
+        "one property for each chemistry"
+    );
 
     let has_co2e = battery_sub.submodel_elements.iter().any(|e| match e {
         AasSubmodelElement::Property(p) => p.id_short == "co2ePerUnitKg",
@@ -145,6 +151,8 @@ fn one_over_long_translation_refuses_the_whole_export() {
             .expect("a text"),
         );
         let mut passport = minimal_passport(ProductGroup::Battery);
+        // The last version that has the plain string beside the text by language.
+        passport.schema_version = "2.12.0".into();
         passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
         passport
     };
@@ -178,4 +186,46 @@ fn one_over_long_translation_refuses_the_whole_export() {
         json.contains("notInUseTemperatureRangeTest"),
         "the text by language"
     );
+}
+
+/// A pack that mixes two chemistries shows both. A passport from before v3.0.0 has one text, and
+/// shows it as it was written.
+#[test]
+fn the_chemistry_projects_in_the_form_the_passport_states_it() {
+    use dpp_domain::{BatteryChemistries, BatteryChemistry};
+
+    let chemistry = |stated: BatteryChemistries, version: &str| {
+        let mut data = battery_data_with_due_diligence();
+        data.battery_chemistry = stated;
+        let mut passport = minimal_passport(ProductGroup::Battery);
+        passport.schema_version = version.into();
+        passport.product_group_data = Some(ProductGroupData::Battery(Box::new(data)));
+        let (_, submodels) =
+            build_aas_from_passport(&passport, identity_of(&passport), DisclosureSet::PUBLIC)
+                .expect("exports");
+        let battery = submodels
+            .into_iter()
+            .find(|s| s.id_short == "BatteryTechnicalData")
+            .expect("the battery submodel");
+        let element = battery
+            .submodel_elements
+            .into_iter()
+            .find(|e| e.id_short() == "batteryChemistry")
+            .expect("the chemistry");
+        serde_json::to_value(element).expect("serialises")
+    };
+    let mixed = BatteryChemistries::new(vec![
+        BatteryChemistry::Lfp,
+        BatteryChemistry::Other("solid-state".into()),
+    ])
+    .expect("two chemistries");
+    let list = chemistry(mixed, "3.0.0");
+    assert_eq!(list["modelType"], "SubmodelElementCollection");
+    assert_eq!(list["value"][0]["idShort"], "batteryChemistry_0");
+    assert_eq!(list["value"][0]["value"], "lithiumIonLFP");
+    assert_eq!(list["value"][1]["value"], "solid-state");
+
+    let text = chemistry(BatteryChemistries::from_earlier_text("LFP"), "2.12.0");
+    assert_eq!(text["modelType"], "Property");
+    assert_eq!(text["value"], "LFP");
 }

@@ -29,7 +29,7 @@ pub(crate) fn recycled_content_findings(
     input: &PluginInput,
     placed_on_market: Option<CalendarDate>,
     battery_type: &str,
-    chemistry: &str,
+    chemistries: &[&str],
     declared: RecycledContentInput,
 ) -> RecycledContentFindings {
     let RecycledContentInput {
@@ -43,9 +43,9 @@ pub(crate) fn recycled_content_findings(
         mut warnings,
     } = RecycledContentFindings::default();
 
-    let regulated = chemistry_regulated_metals(chemistry);
+    let regulated = chemistry_regulated_metals(chemistries);
     let contains = |metal: &str| {
-        known_chemistry_metals(chemistry).is_some_and(|contained| match metal {
+        known_chemistry_metals(chemistries).is_some_and(|contained| match metal {
             "cobalt" => contained.cobalt,
             "lithium" => contained.lithium,
             "nickel" => contained.nickel,
@@ -68,13 +68,14 @@ pub(crate) fn recycled_content_findings(
     // Data integrity: recycled content declared for a metal the chemistry
     // does not contain (e.g. cobalt on an LFP cell) is a contradiction —
     // surface it as an advisory rather than folding it into the mean silently.
-    for metal in recycled_content_chemistry_conflicts(chemistry, cobalt, lithium, nickel, lead) {
+    for metal in recycled_content_chemistry_conflicts(chemistries, cobalt, lithium, nickel, lead) {
         warnings.push(PluginFinding::new(
             format!("battery.recycled_content.{metal}_not_in_chemistry"),
             share_pointer(metal),
             format!(
-                "Declared {metal} recycled content, but a {chemistry} battery contains \
-                 no {metal} — check the declaration."
+                "Declared {metal} recycled content, but a {} battery contains \
+                 no {metal} — check the declaration.",
+                chemistries.join(" and ")
             ),
         ));
     }

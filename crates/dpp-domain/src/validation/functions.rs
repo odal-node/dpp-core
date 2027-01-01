@@ -67,6 +67,16 @@ pub fn validate_product_group_data_with_registry(
     product_group_data: &ProductGroupData,
     registry: &ProductGroupValidatorRegistry,
 ) -> Result<(), ValidationErrors> {
+    validate_data(product_group_data, None, registry)
+}
+
+/// [`validate_product_group_data_with_registry`], against the schema of the version `declared`,
+/// or of the current one where nothing is declared.
+fn validate_data(
+    product_group_data: &ProductGroupData,
+    declared: Option<&str>,
+    registry: &ProductGroupValidatorRegistry,
+) -> Result<(), ValidationErrors> {
     let mut errors: Vec<FieldError> = Vec::new();
     if let ProductGroupData::Unread { reason, .. } = product_group_data {
         errors.push(FieldError {
@@ -80,7 +90,7 @@ pub fn validate_product_group_data_with_registry(
         // survives deserialization precisely so a product group with no typed variant
         // in this build can still be handled by name.
         //
-        // Delegated to `validate_raw_product_group_data` rather than going straight to
+        // Delegated to `validate_raw` rather than going straight to
         // `registry`, so an untyped product group still gets the **embedded** schema
         // when the catalog has one. Those two facts are independent: a schema
         // ships as a data file, a typed variant is Rust code, and a product group can
@@ -88,9 +98,10 @@ pub fn validate_product_group_data_with_registry(
         // every such product group outright — which is the opposite of what the open
         // product group lane is for, and would have turned removing a typed lane into
         // a hard regression for any product group whose schema we already ship.
-        if let Err(ve) = validate_raw_product_group_data(
+        if let Err(ve) = validate_raw(
             unmodelled.product_group(),
             &product_group_data_instance(product_group_data),
+            declared,
             registry,
         ) {
             errors.extend(ve.errors);
@@ -99,7 +110,13 @@ pub fn validate_product_group_data_with_registry(
         errors.extend(refuse_non_finite(|wanted| {
             product_group_data.numbers(wanted)
         }));
-        schema_errors(product_group_data, &mut errors);
+        let group = product_group_data.product_group();
+        let instance = product_group_data_instance(product_group_data);
+        let mut refused = Vec::new();
+        embedded_schema_errors(group.catalog_key(), declared, &instance, &mut refused);
+        if !refused.is_empty() && !fits_a_later_minor(group.catalog_key(), declared, &instance) {
+            errors.extend(refused);
+        }
         errors.extend(product_group_data.cross_field_errors());
     }
     if errors.is_empty() {
@@ -128,8 +145,17 @@ pub fn validate_raw_product_group_data(
     data: &serde_json::Value,
     registry: &ProductGroupValidatorRegistry,
 ) -> Result<(), ValidationErrors> {
+    validate_raw(product_group_key, data, None, registry)
+}
+
+fn validate_raw(
+    product_group_key: &str,
+    data: &serde_json::Value,
+    declared: Option<&str>,
+    registry: &ProductGroupValidatorRegistry,
+) -> Result<(), ValidationErrors> {
     let mut errors: Vec<FieldError> = Vec::new();
-    let has_schema = embedded_schema_errors(product_group_key, data, &mut errors);
+    let has_schema = embedded_schema_errors(product_group_key, declared, data, &mut errors);
 
     match registry.get(product_group_key) {
         Some(v) => {
@@ -155,18 +181,40 @@ pub fn validate_raw_product_group_data(
     }
 }
 
-/// Schema validation via the registry at the catalog-resolved current version.
-fn schema_errors(product_group_data: &ProductGroupData, errors: &mut Vec<FieldError>) {
-    let product_group = product_group_data.product_group();
-    embedded_schema_errors(
-        product_group.catalog_key(),
-        &product_group_data_instance(product_group_data),
-        errors,
-    );
+/// The version of `key`'s schema to hold data to: the one `declared`, where the embedded registry
+/// has it, and the current one otherwise. `None` when the catalog does not know `key`.
+pub(super) fn schema_version_for<'a>(key: &str, declared: Option<&'a str>) -> Option<&'a str> {
+    let current = default_catalog().current_schema_version(key)?;
+    let known = |version: &&str| {
+        version
+            .parse::<Version>()
+            .is_ok_and(|version| default_registry().get(key, &version).is_some())
+    };
+    Some(declared.filter(known).unwrap_or(current))
 }
 
-/// Validate `instance` against the embedded schema at `key`'s current catalog
-/// version, and say whether the catalog has a schema for `key` at all.
+/// Whether `instance` has the form of a later version than the `declared` one, of the same major
+/// version.
+///
+/// `Passport::from_stored` converts an old document to the first form the types have, a bare
+/// `gtin` to a `productIdentifier` for example, and the passport keeps the version it declares.
+/// Such data is as valid as it was. The next major version is another matter: a passport that
+/// states its forms has to declare it.
+fn fits_a_later_minor(key: &str, declared: Option<&str>, instance: &serde_json::Value) -> bool {
+    let Some(declared) = declared.and_then(|version| version.parse::<Version>().ok()) else {
+        return false;
+    };
+    let registry = default_registry();
+    let mut later = registry.versions_for(key).into_iter();
+    later.any(|version| {
+        version.major == declared.major
+            && *version > declared
+            && registry.validate(key, version, instance).is_ok()
+    })
+}
+
+/// Validate `instance` against the embedded schema [`schema_version_for`] picks,
+/// and say whether the catalog has a schema for `key` at all.
 ///
 /// The one home for this rule, which both the typed and the untyped path need:
 /// a catalog entry whose current version will not parse is a misconfiguration,
@@ -174,11 +222,12 @@ fn schema_errors(product_group_data: &ProductGroupData, errors: &mut Vec<FieldEr
 /// fail-closed rule are two chances for one of them to start failing open.
 fn embedded_schema_errors(
     key: &str,
+    declared: Option<&str>,
     instance: &serde_json::Value,
     errors: &mut Vec<FieldError>,
 ) -> bool {
     // No catalog entry (e.g. an unmodelled product group) → no schema.
-    let Some(version_str) = default_catalog().current_schema_version(key) else {
+    let Some(version_str) = schema_version_for(key, declared) else {
         return false;
     };
     match version_str.parse::<Version>() {
@@ -217,6 +266,13 @@ pub(super) fn product_group_data_instance(
 /// able to hold personal data is refused here, before anything is stored or
 /// signed, unless the passport states what is held about it.
 ///
+/// The data is held to the schema version the passport **declares**, where this build has it.
+/// A draft of an earlier version is written again when it is edited, and a published passport of
+/// one when its status changes. Neither is moved to a later version for that. One that is so old
+/// that reading it converts its data is held to the form it was converted to, within the same major
+/// version. [`validate_product_group_data`] has no passport to ask, so it holds data to the current
+/// version.
+///
 /// This is the pairing [`Passport::validate`] used to do alone, split because
 /// the two halves are not the same kind of check.
 ///
@@ -242,7 +298,11 @@ pub fn validate_passport(passport: &Passport) -> Result<(), DppError> {
     };
 
     if let Some(ref data) = passport.product_group_data
-        && let Err(ve) = validate_product_group_data(data)
+        && let Err(ve) = validate_data(
+            data,
+            Some(&passport.schema_version),
+            &ProductGroupValidatorRegistry::default(),
+        )
     {
         errors.extend(ve.errors);
     }

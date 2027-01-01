@@ -4,7 +4,8 @@
 use super::super::*;
 use crate::field_error::FieldError;
 use crate::product_group::{
-    BatteryChemistry, BatteryData, FibreEntry, ProductGroup, ProductGroupData, TextileData,
+    BatteryChemistries, BatteryChemistry, BatteryData, FibreEntry, ProductGroup, ProductGroupData,
+    TextileData,
 };
 use crate::schemas::VersionedSchemaRegistry;
 use semver::Version;
@@ -53,11 +54,13 @@ fn battery_inner() -> BatteryData {
 #[test]
 fn a_battery_whose_chemistry_is_blank_is_refused() {
     let mut b = battery_inner();
-    b.battery_chemistry = BatteryChemistry::Other(" ".into());
+    // Only a passport from before v3.0.0 can hold one: a list refuses a blank entry.
+    b.battery_chemistry = BatteryChemistries::from_earlier_text(" ");
     let refused =
         validate_product_group_data(&ProductGroupData::Battery(Box::new(b))).expect_err("refused");
     let at: Vec<&str> = refused.errors.iter().map(|e| e.field.as_str()).collect();
-    assert_eq!(at, ["/batteryChemistry"]);
+    assert!(at.contains(&"/batteryChemistry"), "{at:?}");
+    assert!(BatteryChemistries::new(vec![BatteryChemistry::Other(" ".into())]).is_err());
 }
 
 /// Typed data still answers to the schema, which states ranges the types do not.
@@ -295,7 +298,7 @@ fn validate_raw_product_group_data_known_product_group_succeeds() {
     // "battery" has an embedded schema — validate known-good raw JSON.
     let data = serde_json::json!({
         "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
-        "batteryChemistry": "LFP",
+        "batteryChemistry": ["lithiumIonLFP"],
         "nominalVoltageV": 48.0,
         "nominalCapacityAh": 100.0,
         "expectedLifetimeCycles": 3000,

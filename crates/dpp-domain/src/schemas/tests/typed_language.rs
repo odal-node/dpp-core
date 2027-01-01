@@ -14,19 +14,12 @@
 
 use serde_json::json;
 
-use super::typed_values::{battery_with, schema_accepts};
+use super::typed_values::{
+    DIGEST, DOCUMENT_KEYS, battery_with, battery_with_document, battery_with_study, schema_accepts,
+};
 use crate::document::DocumentReference;
 use crate::product_group::BatteryData;
 use crate::schemas::VersionedSchemaRegistry;
-
-/// The five properties that hold document references.
-const DOCUMENT_KEYS: [&str; 5] = [
-    "euDeclarationOfConformityDocument",
-    "dismantlingInformationDocument",
-    "sparePartsDocument",
-    "safetyMeasuresDocument",
-    "testReportDocument",
-];
 
 /// Tags of the right shape that the type refuses and the schema cannot: a language or a
 /// country no registry assigns, or one it withdrew or only reserves.
@@ -60,7 +53,8 @@ fn reference(language: &str) -> serde_json::Value {
     json!({
         "url": "https://example.com/d",
         "mediaType": "application/pdf",
-        "language": language
+        "language": language,
+        "integrity": DIGEST
     })
 }
 
@@ -69,13 +63,7 @@ fn by_type(language: &str) -> bool {
 }
 
 fn by_schema(key: &str, language: &str) -> bool {
-    let member = reference(language);
-    let value = if key == "euDeclarationOfConformityDocument" {
-        member
-    } else {
-        json!([member])
-    };
-    schema_accepts(&battery_with(key, value))
+    schema_accepts(&battery_with_document(key, reference(language)))
 }
 
 #[test]
@@ -108,21 +96,14 @@ fn a_tag_of_the_right_shape_that_is_not_assigned_is_the_gap_between_the_two() {
 
 #[test]
 fn a_null_language_reads_as_absent_where_the_schema_allows_it() {
-    let null = json!({
-        "url": "https://example.com/d",
-        "mediaType": "application/pdf",
-        "language": null
-    });
-    let null_in_list = null.clone();
+    let mut null = reference("en-IE");
+    null["language"] = serde_json::Value::Null;
     assert!(serde_json::from_value::<DocumentReference>(null.clone()).is_ok());
-    assert!(schema_accepts(&battery_with(
-        "euDeclarationOfConformityDocument",
-        null.clone()
-    )));
+    assert!(schema_accepts(&battery_with_study(null.clone())));
     // Inside a list the schema does not allow a null member, as for a title.
-    assert!(!schema_accepts(&battery_with(
+    assert!(!schema_accepts(&battery_with_document(
         "testReportDocument",
-        json!([null_in_list])
+        null
     )));
 }
 
@@ -248,8 +229,18 @@ fn a_tag_the_schema_cannot_judge_is_the_gap_between_the_two() {
     }
 }
 
-/// A plain string never gets a language: each superseded key stays a plain string in the schema
-/// and in the type, and refuses a language map.
+/// Whether v2.12.0, the last version that has the superseded keys, accepts `battery`, with the
+/// chemistry as that version states it.
+fn accepted_by_v2_12(battery: &serde_json::Value) -> bool {
+    let mut battery = battery.clone();
+    battery["batteryChemistry"] = json!("LFP");
+    VersionedSchemaRegistry::new()
+        .validate_strict("battery", "2.12.0", &battery)
+        .is_ok()
+}
+
+/// A plain string never gets a language: each superseded key is a plain string in the last version
+/// that has it and in the type, and refuses a language map.
 #[test]
 fn a_superseded_key_stays_plain_and_refuses_a_text_keyed_by_language() {
     for key in [
@@ -258,10 +249,10 @@ fn a_superseded_key_stays_plain_and_refuses_a_text_keyed_by_language() {
         "notInUseTemperatureReferenceTest",
     ] {
         let plain = battery_with(key, json!("IEC 62660-1"));
-        assert!(schema_accepts(&plain), "{key}");
+        assert!(accepted_by_v2_12(&plain), "{key}");
         assert!(read_by_type(plain), "{key}");
         let keyed = battery_with(key, json!({ "en-IE": "IEC 62660-1" }));
-        assert!(!schema_accepts(&keyed), "{key}");
+        assert!(!accepted_by_v2_12(&keyed), "{key}");
         assert!(!read_by_type(keyed), "{key}");
     }
     // The negative events stay a list of texts, and the successor is one text, not a list.
@@ -279,14 +270,14 @@ fn a_superseded_key_stays_plain_and_refuses_a_text_keyed_by_language() {
         (successor(json!(["collision"])), false),
         (successor(json!("collision")), false),
     ] {
-        assert_eq!(schema_accepts(&battery), valid, "{battery}");
+        assert_eq!(accepted_by_v2_12(&battery), valid, "{battery}");
         assert_eq!(read_by_type(battery.clone()), valid, "{battery}");
     }
 }
 
-/// Every one of the fifteen is marked `x-multilingual` in the current schema, nothing else is,
-/// and no earlier version marks any: a key that was plain in a released version has not become
-/// a language map in the current one.
+/// Every one of the fifteen is marked `x-multilingual` in v2.12.0, which added them, and in every
+/// version after it. Nothing else is, and no earlier version marks any: a key that was plain in a
+/// released version has not become a language map.
 #[test]
 fn exactly_the_fifteen_values_are_marked_multilingual() {
     fn marked(node: &serde_json::Value, path: &str, out: &mut Vec<String>) {
@@ -318,7 +309,8 @@ fn exactly_the_fifteen_values_are_marked_multilingual() {
         let mut found = Vec::new();
         marked(&schema, "", &mut found);
         found.sort();
-        let mut expected = if group == "battery" && version.to_string() == "2.12.0" {
+        let since = semver::Version::new(2, 12, 0);
+        let mut expected = if group == "battery" && *version >= since {
             multilingual_paths()
         } else {
             Vec::new()
@@ -329,11 +321,13 @@ fn exactly_the_fifteen_values_are_marked_multilingual() {
 }
 
 /// A key new in v2.12.0 carries the class of the key it supersedes, and the successor of the
-/// negative events carries its personal-data mark too.
+/// negative events carries its personal-data mark too. v2.12.0 is the one version with both.
 #[test]
 fn a_successor_carries_the_class_and_the_personal_data_mark_of_its_legacy_key() {
     let registry = VersionedSchemaRegistry::new();
-    let (_, schema) = registry.latest("battery").expect("battery schema exists");
+    let schema = registry
+        .get("battery", &semver::Version::new(2, 12, 0))
+        .expect("the schema is held");
     let schema: serde_json::Value = serde_json::from_str(schema).expect("JSON");
     let properties = &schema["properties"];
     for (successor, legacy) in [

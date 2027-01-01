@@ -45,7 +45,7 @@ pub struct CarbonFootprintDeclaration {
 
     /// The identification number of the EU declaration of conformity of the battery —
     /// **Art. 7(1)(f)**. A number, not the declaration, which is
-    /// [`BatteryData::eu_declaration_of_conformity_document`](super::BatteryData::eu_declaration_of_conformity_document).
+    /// [`BatteryData::eu_declarations_of_conformity`](super::BatteryData::eu_declarations_of_conformity).
     /// It holds no language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity_number: Option<String>,

@@ -16,19 +16,18 @@ fn state_of_health_round_trips_both_annex_vii_parameter_sets() {
     assert_eq!(serde_json::from_value::<StateOfHealth>(json).unwrap(), ev);
 
     let stationary = StateOfHealth::StationaryOrLmt {
-        remaining_capacity_pct: 88.0,
+        remaining_capacity_pct: Some(88.0),
         remaining_capacity_ah: None,
         remaining_power_capability_pct: None,
         remaining_power_capability_w: None,
         remaining_round_trip_efficiency_pct: Some(94.0),
-        self_discharge_rate_pct_per_month: 1.5,
+        self_discharge_rate_pct_per_month: Some(1.5),
         self_discharge_rate_series: None,
         ohmic_resistance_mohm: None,
     };
     let json = serde_json::to_value(&stationary).unwrap();
     assert_eq!(json["parameterSet"], "stationaryOrLmt");
-    // The two unconditional items are always present; the three "where
-    // possible" items are omitted when absent rather than serialised as null.
+    // An item that is not stated is omitted rather than serialised as null.
     assert_eq!(json["remainingCapacityPct"], 88.0);
     assert_eq!(json["selfDischargeRatePctPerMonth"], 1.5);
     assert!(json.get("remainingPowerCapabilityPct").is_none());
@@ -48,28 +47,18 @@ fn state_of_health_round_trips_both_annex_vii_parameter_sets() {
 }
 
 #[test]
-fn annex_vii_unconditional_parameters_are_required() {
+fn a_new_battery_states_no_figure_that_has_not_been_measured() {
     use crate::product_group::StateOfHealth;
 
-    // Annex VII Part A qualifies items 2, 3 and 5 with "where possible" but not
-    // items 1 and 4, so the latter two have no serde default and a payload
-    // omitting either must fail to deserialize.
-    let missing_self_discharge = serde_json::json!({
-        "parameterSet": "stationaryOrLmt",
-        "remainingCapacityPct": 88.0,
-    });
-    assert!(serde_json::from_value::<StateOfHealth>(missing_self_discharge).is_err());
+    // A stationary or LMT battery that has just been made has no remaining capacity and no
+    // self-discharge rate yet, and is not made to invent them.
+    let new = serde_json::json!({ "parameterSet": "stationaryOrLmt" });
+    let read: StateOfHealth = serde_json::from_value(new.clone()).expect("reads");
+    assert_eq!(serde_json::to_value(read).unwrap(), new);
 
+    // The certified energy is the one figure of an electric-vehicle battery.
     let missing_soce = serde_json::json!({ "parameterSet": "electricVehicle" });
     assert!(serde_json::from_value::<StateOfHealth>(missing_soce).is_err());
-
-    // Omitting only the "where possible" items is valid.
-    let minimal = serde_json::json!({
-        "parameterSet": "stationaryOrLmt",
-        "remainingCapacityPct": 88.0,
-        "selfDischargeRatePctPerMonth": 1.5,
-    });
-    assert!(serde_json::from_value::<StateOfHealth>(minimal).is_ok());
 }
 
 #[test]
@@ -84,7 +73,7 @@ fn state_of_health_is_withheld_from_authorities() {
 
     let catalog = ProductGroupCatalog::new();
     let battery = catalog.get("battery").expect("battery in catalog");
-    for field in ["stateOfHealth", "stateOfHealthPct"] {
+    for field in ["stateOfHealth", "sohMethodology"] {
         assert_eq!(
             battery.disclosure.get(field),
             Some(&Disclosure::Individual),

@@ -1,51 +1,75 @@
-//! [`BatteryChemistry`] — the cell chemistry a battery declares.
+//! [`BatteryChemistry`] — one chemistry a battery states.
 
 use serde::{Deserialize, Serialize};
 
-/// The chemistry a battery declares: one of the codes this build knows, or
+/// One chemistry: one on the European Commission's battery-chemistry list, or
 /// [`Other`](Self::Other) with the text as declared.
 ///
-/// The schema types it as free text, because no act closes the list and new chemistries
-/// reach the market. So nothing is replaced: `Na-ion` is read, stored and signed as
-/// `Na-ion`.
+/// No act closes the list and new chemistries reach the market, so nothing is replaced:
+/// `solid-state` is read, stored and signed as `solid-state`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
 #[non_exhaustive]
 pub enum BatteryChemistry {
-    #[serde(rename = "LFP")]
-    Lfp,
-    #[serde(rename = "NMC")]
-    Nmc,
-    #[serde(rename = "NCA")]
-    Nca,
-    #[serde(rename = "LCO")]
-    Lco,
-    #[serde(rename = "NiMH")]
-    NiMh,
-    #[serde(rename = "NiCd")]
-    NiCd,
-    #[serde(rename = "lead-acid")]
     LeadAcid,
-    #[serde(rename = "solid-state")]
-    SolidState,
-    /// A chemistry this build has no code for, as it was declared.
-    #[serde(untagged)]
+    NiCd,
+    NiMh,
+    Nmc,
+    Lfp,
+    Lmo,
+    Lco,
+    Nca,
+    LithiumMetal,
+    SodiumIon,
+    /// A chemistry that is not on the list, as it was declared.
     Other(String),
 }
 
 impl BatteryChemistry {
-    /// The chemistry as it is written, e.g. `"LFP"`, `"lead-acid"`, or the declared text
-    /// of an [`Other`](Self::Other).
-    pub fn wire_str(&self) -> &str {
+    /// The Commission's code, e.g. `"lithiumIonLFP"`, or the declared text of an
+    /// [`Other`](Self::Other).
+    #[must_use]
+    pub fn code(&self) -> &str {
         match self {
-            Self::Lfp => "LFP",
-            Self::Nmc => "NMC",
-            Self::Nca => "NCA",
-            Self::Lco => "LCO",
-            Self::NiMh => "NiMH",
-            Self::NiCd => "NiCd",
-            Self::LeadAcid => "lead-acid",
-            Self::SolidState => "solid-state",
+            Self::LeadAcid => "leadAcid",
+            Self::NiCd => "nickelCadmium",
+            Self::NiMh => "nickelMetalHydride",
+            Self::Nmc => "lithiumIonNMC",
+            Self::Lfp => "lithiumIonLFP",
+            Self::Lmo => "lithiumIonLMO",
+            Self::Lco => "lithiumIonLCO",
+            Self::Nca => "lithiumIonNCA",
+            Self::LithiumMetal => "lithiumMetal",
+            Self::SodiumIon => "sodiumIon",
             Self::Other(declared) => declared,
+        }
+    }
+}
+
+/// A code is matched exactly, and any other text is kept as it was declared.
+impl From<String> for BatteryChemistry {
+    fn from(declared: String) -> Self {
+        match declared.as_str() {
+            "leadAcid" => Self::LeadAcid,
+            "nickelCadmium" => Self::NiCd,
+            "nickelMetalHydride" => Self::NiMh,
+            "lithiumIonNMC" => Self::Nmc,
+            "lithiumIonLFP" => Self::Lfp,
+            "lithiumIonLMO" => Self::Lmo,
+            "lithiumIonLCO" => Self::Lco,
+            "lithiumIonNCA" => Self::Nca,
+            "lithiumMetal" => Self::LithiumMetal,
+            "sodiumIon" => Self::SodiumIon,
+            _ => Self::Other(declared),
+        }
+    }
+}
+
+impl From<BatteryChemistry> for String {
+    fn from(chemistry: BatteryChemistry) -> Self {
+        match chemistry {
+            BatteryChemistry::Other(declared) => declared,
+            listed => listed.code().to_owned(),
         }
     }
 }

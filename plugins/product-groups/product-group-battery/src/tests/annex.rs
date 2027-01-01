@@ -477,3 +477,17 @@ fn a_battery_outside_annex_vii_part_a_is_not_flagged() {
         codes(&result)
     );
 }
+
+/// Article 13(4) exempts no battery from the symbol, so a no is announced as a refusal.
+#[test]
+fn a_marking_requirement_that_is_not_met_is_announced() {
+    for (statement, announced) in [(json!(false), true), (json!(true), false)] {
+        let mut data = valid_battery();
+        data["batteryType"] = json!("ev");
+        data["separateCollectionSymbolApplied"] = statement.clone();
+        let result = assess(&data);
+        let found =
+            codes(&result).contains(&"battery.annex_xiii.separateCollectionSymbolApplied_false");
+        assert_eq!(found, announced, "{statement}");
+    }
+}

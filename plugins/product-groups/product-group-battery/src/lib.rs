@@ -16,12 +16,13 @@
 use dpp_plugin_sdk::export_plugin;
 use dpp_plugin_sdk::rules::batteries::battery_facts::BatteryFacts;
 use dpp_plugin_sdk::rules::batteries::category::BATTERY_TYPES;
+use dpp_plugin_sdk::rules::batteries::chemistry::{is_chemistry_code, listed_chemistry};
 use dpp_plugin_sdk::rules::batteries::degradation::{
     Annex7ParameterSet, annex_vii_parameter_set_for,
 };
 use dpp_plugin_sdk::rules::batteries::due_diligence::{DueDiligenceSecondLife, OperatorScope};
 use dpp_plugin_sdk::rules::batteries::passport_content::{
-    MissingFact, fields_not_applicable, mandatory_alternatives, mandatory_fields,
+    MissingFact, NEVER_FALSE, fields_not_applicable, mandatory_alternatives, mandatory_fields,
     undetermined_fields,
 };
 use dpp_plugin_sdk::rules::batteries::passport_scope::shown_to_owe_no_passport;
@@ -32,6 +33,7 @@ use dpp_plugin_sdk::traits::{
 };
 use dpp_plugin_sdk::validate::{Validator, num, str_of};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 mod recycled_content;
 
@@ -57,7 +59,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
     fn schema_version_range(&self) -> SchemaVersionRange {
         SchemaVersionRange {
             min_version: "2.7.0".into(),
-            max_version: "2.12.0".into(),
+            max_version: "3.0.0".into(),
         }
     }
 
@@ -66,7 +68,15 @@ impl DppProductGroupPlugin for BatteryPlugin {
         input: &PluginInput,
         context: &PluginContext,
     ) -> Result<(), PluginError> {
-        Validator::new(input)
+        let mut validator = Validator::new(input);
+        let list = input.get("batteryChemistry").and_then(Value::as_array);
+        if states_a_list_of_chemistries(context).unwrap_or(list.is_some()) {
+            validator.require_non_empty_array("batteryChemistry");
+            refuse_wrong_chemistries(list.map_or(&[], Vec::as_slice), &mut validator);
+        } else {
+            validator.require_str("batteryChemistry");
+        }
+        validator
             .require_product_identifier("productIdentifier")
             // 🚨 The category is not one field among several: it selects which
             // obligations apply at all. Art. 8(2) does not reach LMT batteries,
@@ -76,7 +86,6 @@ impl DppProductGroupPlugin for BatteryPlugin {
             // which let the plugin declare itself satisfied with input its own
             // calculation then reads as `unwrap_or("")`.
             .require_enum("batteryType", &BATTERY_TYPES)
-            .require_str("batteryChemistry")
             .require_positive("nominalVoltageV")
             .require_positive("nominalCapacityAh")
             // Optional from schema v2.8.0, where the guidance defers the carbon
@@ -120,10 +129,12 @@ impl DppProductGroupPlugin for BatteryPlugin {
         // then the four inputs are gone.
         let declared = recycled_content::declared_shares(input);
 
-        let chemistry = input
-            .get("batteryChemistry")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let chemistries: Vec<&str> = match input.get("batteryChemistry") {
+            Some(Value::Array(entries)) => entries.iter().filter_map(Value::as_str).collect(),
+            // A code in an earlier version's text is free text, so its metals are not known.
+            Some(Value::String(text)) if !is_chemistry_code(text) => vec![text],
+            _ => Vec::new(),
+        };
         let battery_type = input
             .get("batteryType")
             .and_then(Value::as_str)
@@ -137,7 +148,7 @@ impl DppProductGroupPlugin for BatteryPlugin {
             input,
             placed_on_market(input, context),
             battery_type,
-            chemistry,
+            &chemistries,
             declared,
         );
         warnings.extend(recycled.warnings);
@@ -194,6 +205,43 @@ impl DppProductGroupPlugin for BatteryPlugin {
         Ok(warnings
             .into_iter()
             .fold(result, PluginResult::with_warning))
+    }
+}
+
+/// Whether the data is in a schema version that states its chemistries as a list, which v3.0.0 is
+/// the first to do. `None` when the host does not say which version it is.
+fn states_a_list_of_chemistries(context: &PluginContext) -> Option<bool> {
+    let (major, _) = context.schema_version.as_deref()?.split_once('.')?;
+    Some(major.parse::<u64>().ok()? >= 3)
+}
+
+/// Refuse an entry of the list of chemistries that is no text, one that is blank, one that is
+/// stated twice and one that names a listed chemistry by anything but its code. The schema refuses
+/// the first three too, and the domain the last.
+fn refuse_wrong_chemistries(stated: &[Value], validator: &mut Validator<'_>) {
+    let mut seen = BTreeSet::new();
+    for (at, entry) in stated.iter().enumerate() {
+        let (code, message) = match entry.as_str() {
+            None => ("type", "a chemistry must be a text".to_owned()),
+            Some(text) if text.trim().is_empty() => {
+                ("empty", "a chemistry must be named".to_owned())
+            }
+            Some(text) if !seen.insert(text) => {
+                ("duplicate", "a chemistry is stated once".to_owned())
+            }
+            Some(text) => match listed_chemistry(text) {
+                Some(listed) if listed.code != text => (
+                    "out_of_range",
+                    format!(
+                        "'{text}' is on the Commission's battery-chemistry list, so it is stated \
+                         by its code: write '{}'",
+                        listed.code
+                    ),
+                ),
+                _ => continue,
+            },
+        };
+        validator.refuse(format!("/batteryChemistry/{at}"), code, message);
     }
 }
 
@@ -300,6 +348,20 @@ fn annex_xiii_content_findings(
                  been adopted, so a value filed today cannot be the one it will ask for."
             ),
         ));
+    }
+
+    for field in NEVER_FALSE {
+        if input.get(*field) == Some(&Value::Bool(false)) {
+            out.push(PluginFinding::new(
+                format!("battery.annex_xiii.{field}_false"),
+                format!("/{field}"),
+                format!(
+                    "'{field}' is false, which says that a requirement of Regulation (EU) \
+                     2023/1542 is not met. No battery is exempt from it, so publishing will be \
+                     refused."
+                ),
+            ));
+        }
     }
 
     let mut waiting: Vec<(MissingFact, Vec<&str>)> = Vec::new();

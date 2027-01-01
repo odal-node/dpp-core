@@ -1,4 +1,4 @@
-//! The publish gate on the typed forms battery schema v2.12.0 added: a superseded key
+//! The publish gate on the typed forms of the battery schema: a superseded key
 //! does not stand in for its successor, and an absent waste item is named by its own
 //! pointer.
 
@@ -7,14 +7,16 @@ use crate::localized_text::LocalizedText;
 use crate::product_group::BatteryType;
 use crate::status::PassportStatus;
 
-/// A record that states only the keys it had before v2.12.0 still reads, and is
+/// A record that states only the superseded keys still reads, and is
 /// refused at first publish for what the typed forms would have said.
 #[test]
 fn a_battery_with_only_the_superseded_keys_is_refused_for_the_typed_forms() {
     let mut p = publishable_battery(BatteryType::Ev);
     battery_field(&mut p, |b| {
         b.eu_declaration_of_conformity = Some("https://example.invalid/doc".into());
-        b.eu_declaration_of_conformity_document = None;
+        b.eu_declaration_of_conformity_document =
+            Some(crate::test_support::sample_document("declaration"));
+        b.eu_declarations_of_conformity = None;
         b.disassembly_instructions_url = Some("https://example.invalid/dismantling".into());
         b.dismantling_information_document = None;
         b.waste_battery_information = Some("Return to a collection point.".into());
@@ -27,7 +29,7 @@ fn a_battery_with_only_the_superseded_keys_is_refused_for_the_typed_forms() {
     });
     let paths = refusal_paths(&p);
     for expected in [
-        "/productGroupData/euDeclarationOfConformityDocument",
+        "/productGroupData/euDeclarationsOfConformity",
         "/productGroupData/dismantlingInformationDocument",
         "/productGroupData/safetyMeasuresDocument",
         "/productGroupData/testReportDocument",
@@ -67,13 +69,12 @@ fn a_symbol_list_is_never_owed() {
 
 /// A point is owed once, through the key that states the format version 4 of the guidance
 /// gives it. The key that loses the row is optional: a battery that leaves out the structured
-/// composition, the text of the markings, the part numbers and the contacts publishes, and one
-/// that states them publishes too.
+/// composition, the part numbers and the contacts publishes, and one that states them publishes
+/// too.
 #[test]
 fn the_keys_that_lost_their_rows_are_neither_demanded_nor_barred() {
     let mut p = publishable_battery(BatteryType::Ev);
     battery_field(&mut p, |b| {
-        b.marking_information = None;
         b.cathode_material = None;
         b.anode_material = None;
         b.electrolyte_material = None;
@@ -82,30 +83,29 @@ fn the_keys_that_lost_their_rows_are_neither_demanded_nor_barred() {
     });
     assert_eq!(refusal_paths(&p), Vec::<String>::new());
     p.transition_to(PassportStatus::Published)
-        .expect("points 41, 46 and 47 are owed through their own keys");
+        .expect("points 46 and 47 are owed through their own keys");
 
     let p = publishable_battery(BatteryType::Industrial);
     assert_eq!(refusal_paths(&p), Vec::<String>::new());
 }
 
-/// Data point 41, "[Yes/No]": either answer is a statement and satisfies the point, and an
-/// absent one does not. The text of the markings is not the statement.
+/// Data point 41: Art. 13(4) exempts no battery from the symbol, so a battery that states the
+/// requirement is not met is refused, as one that states nothing is. The text of the markings
+/// is not the statement.
 #[test]
-fn the_symbol_statement_is_owed_and_either_answer_satisfies_it() {
-    for answer in [true, false] {
+fn the_symbol_statement_is_owed_and_a_no_is_refused() {
+    for answer in [None, Some(false)] {
         let mut p = publishable_battery(BatteryType::Lmt);
         battery_field(&mut p, |b| {
-            b.separate_collection_symbol_applied = Some(answer)
+            b.separate_collection_symbol_applied = answer;
+            b.marking_information = Some("Separate collection symbol".into());
         });
-        assert_eq!(refusal_paths(&p), Vec::<String>::new(), "{answer}");
+        assert_eq!(
+            refusal_paths(&p),
+            ["/productGroupData/separateCollectionSymbolApplied"],
+            "{answer:?}"
+        );
     }
-    let mut p = publishable_battery(BatteryType::Lmt);
-    battery_field(&mut p, |b| b.separate_collection_symbol_applied = None);
-    assert_eq!(
-        refusal_paths(&p),
-        ["/productGroupData/separateCollectionSymbolApplied"],
-        "the text of markingInformation is not the statement"
-    );
 }
 
 /// Data point 46, "[free text]": the detailed composition is owed as text. The structured
@@ -228,10 +228,10 @@ fn a_mandatory_text_that_is_only_whitespace_is_absent() {
 }
 
 /// The extinguishing agent and the two reference tests are owed through the keys that state
-/// them by language. The plain-text key each replaces stands in for nothing, and is not
-/// refused either: losing a row makes a key optional, never barred.
+/// them by language. The plain-text key each replaces stands in for nothing, and v3.0.0 has no
+/// place for it, so a new passport leaves it out.
 #[test]
-fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_never_barred() {
+fn the_prose_keys_are_owed_by_language_and_not_by_the_keys_they_replaced() {
     let mut p = publishable_battery(BatteryType::Ev);
     battery_field(&mut p, |b| {
         b.extinguishing_agent = None;
@@ -251,7 +251,6 @@ fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_never_barred() 
         "the plain text is not the text by language"
     );
 
-    // Stating the successors publishes, with the legacy keys beside them.
     battery_field(&mut p, |b| {
         b.extinguishing_agent = Some(crate::test_support::sample_text("Class D dry powder"));
         b.cycle_life_reference_test = Some(crate::test_support::sample_text("IEC 62660-1:2018"));
@@ -259,5 +258,12 @@ fn the_prose_keys_are_owed_by_language_and_their_legacy_keys_are_never_barred() 
             Some(crate::test_support::sample_text("IEC 62660-1:2018"));
     });
     p.transition_to(PassportStatus::Published)
-        .expect("the legacy keys beside the new ones are not refused");
+        .expect_err("the current version has none of the replaced keys");
+    battery_field(&mut p, |b| {
+        b.usable_extinguishing_agent = None;
+        b.expected_lifetime_reference_test = None;
+        b.not_in_use_temperature_reference_test = None;
+    });
+    p.transition_to(PassportStatus::Published)
+        .expect("the texts by language are what is owed");
 }

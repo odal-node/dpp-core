@@ -16,7 +16,7 @@ pub(crate) fn battery_case() -> (ProductGroup, ProductGroupData, &'static str) {
     let data = serde_json::from_value(serde_json::json!({
         "productGroup": "battery",
         "productIdentifier": { "scheme": "gs1", "gtin": VALID_GTIN },
-        "batteryChemistry": "LFP",
+        "batteryChemistry": ["lithiumIonLFP"],
         "nominalVoltageV": 3.7,
         "nominalCapacityAh": 50.0,
         "expectedLifetimeCycles": 1000,
@@ -25,9 +25,13 @@ pub(crate) fn battery_case() -> (ProductGroup, ProductGroupData, &'static str) {
         "cathodeMaterial": [{ "name": "lithium-iron-phosphate", "weightPct": 30.0 }],
         "electrolyteMaterial": [{ "name": "LiPF6", "weightPct": 12.0 }],
         "dueDiligenceUrl": "https://acme.example.com/due-diligence",
-        "disassemblyInstructionsUrl": "https://acme.example.com/disassembly",
+        "dismantlingInformationDocument": [{
+            "url": "https://acme.example.com/dismantling.pdf",
+            "mediaType": "application/pdf",
+            "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+        }],
         "sohMethodology": "IEC 62660-1 capacity fade",
-        "stateOfHealthPct": 97.5,
+        "stateOfHealth": { "parameterSet": "electricVehicle", "socePct": 97.5 },
         // Texts stated by language, so the committed Environment holds a MultiLanguageProperty
         // and the external AAS implementations load one.
         "extinguishingAgent": {

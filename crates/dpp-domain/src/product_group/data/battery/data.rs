@@ -19,7 +19,7 @@ use super::waste_battery_management::WasteBatteryManagement;
 use crate::document::{DocumentList, DocumentReference};
 use crate::identifier::ProductIdentifier;
 use crate::localized_text::LocalizedText;
-use crate::product_group::{BatteryChemistry, BatteryStatus, BatteryType, CarbonFootprintClass};
+use crate::product_group::{BatteryChemistries, BatteryStatus, BatteryType, CarbonFootprintClass};
 
 /// Battery-specific fields required by the EU Battery Regulation 2023/1542.
 ///
@@ -61,8 +61,9 @@ pub struct BatteryData {
     /// The unique product identifier for the battery model, in whichever EN 18219
     /// clause 5 scheme issued it — a 14-digit GTIN under scheme 1.
     pub product_identifier: ProductIdentifier,
-    /// Battery electrochemical chemistry.
-    pub battery_chemistry: BatteryChemistry,
+    /// The chemistry of the battery — Annex VI Part A point 7: one, or several for a pack that
+    /// mixes cells.
+    pub battery_chemistry: BatteryChemistries,
     /// Nominal voltage in volts.
     pub nominal_voltage_v: f64,
     /// Capacity, in ampere-hours. **Annex VI Part A point 6** — "the capacity",
@@ -115,14 +116,22 @@ pub struct BatteryData {
     pub recycled_content_lithium_pct: Option<f64>,
     /// Recycled nickel content as a percentage of total nickel (0.0–100.0).
     pub recycled_content_nickel_pct: Option<f64>,
-    /// Current state of health as a percentage of original rated capacity.
+    /// **Legacy.** Current state of health as a percentage of original rated capacity.
     ///
     /// **Narrower than Annex VII Part A** — that annex defines state of health
     /// as state of certified energy for EV batteries and a five-parameter list
     /// for stationary storage and LMT, neither of which a single percentage can
-    /// represent. Retained for schema versions up to v2.1.0; new passports
-    /// should populate [`state_of_health`](Self::state_of_health) instead.
-    pub state_of_health_pct: Option<f64>,
+    /// represent. New passports populate [`state_of_health`](Self::state_of_health).
+    ///
+    /// `Some(None)` is an explicit `null`. Before v3.0.0 a battery without the figure was
+    /// written with one, and a signature covers it, so it is written back. v3.0.0 has no such
+    /// key, and a new passport leaves this `None`, which writes nothing.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "stated_even_as_null"
+    )]
+    pub state_of_health_pct: Option<Option<f64>>,
     /// Rated energy in kilowatt-hours (distinct from capacity in Ah).
     pub rated_capacity_kwh: Option<f64>,
 
@@ -522,8 +531,8 @@ pub struct BatteryData {
     /// Retained so a record written against v2.11.0 or earlier keeps its value,
     /// and so a build that knows only this key still reads a passport that
     /// carries it. New passports populate
-    /// [`eu_declaration_of_conformity_document`](Self::eu_declaration_of_conformity_document),
-    /// which states the media type of the declaration beside its link.
+    /// [`eu_declarations_of_conformity`](Self::eu_declarations_of_conformity),
+    /// which states the media type and the digest of each document beside its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity: Option<String>,
 
@@ -546,8 +555,8 @@ pub struct BatteryData {
     // that submodel is a technical-data snapshot.
     /// Part numbers for components — Annex XIII point 2(b).
     ///
-    /// `restricted`: point 2 is available to notified bodies, market
-    /// surveillance authorities **and** holders of a legitimate interest. The
+    /// `parts`, and `restricted` before schema v3.0.0: point 2 is available to notified bodies,
+    /// market surveillance authorities **and** holders of a legitimate interest. The
     /// other half of 2(b) is [`BatteryData::spare_parts_contacts`].
     ///
     /// Optional detail, with no row in the content table: version 4 of the guidance
@@ -558,7 +567,7 @@ pub struct BatteryData {
     pub component_part_numbers: Option<Vec<String>>,
 
     /// Contact details of sources for replacement spares — Annex XIII point
-    /// 2(b). `restricted`.
+    /// 2(b). `parts`, and `restricted` before schema v3.0.0.
     ///
     /// Optional detail, with no row in the content table: the point is carried by
     /// [`spare_parts_document`](Self::spare_parts_document). Stays readable.
@@ -625,14 +634,15 @@ pub struct BatteryData {
     // passport written by this build is read by a build that knows only the
     // earlier keys, and a build refuses a known key in a new shape. A key goes
     // under a new name, never into a new type.
-    /// The EU declaration of conformity under Art. 18 — Annex XIII point 1(r) —
-    /// as a typed reference to the declaration. Supersedes
-    /// [`eu_declaration_of_conformity`](Self::eu_declaration_of_conformity).
+    /// **Legacy.** The EU declaration of conformity under Art. 18 — Annex XIII
+    /// point 1(r) — as one typed reference. Retained so a record written against
+    /// v2.12.0 keeps its value. New passports populate
+    /// [`eu_declarations_of_conformity`](Self::eu_declarations_of_conformity).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eu_declaration_of_conformity_document: Option<DocumentReference>,
 
     /// The dismantling information — Annex XIII point 2(c) — as typed references to
-    /// the documents, one to each. `restricted`. Supersedes
+    /// the documents, one to each. `dismantling`, and `restricted` before schema v3.0.0. Supersedes
     /// [`disassembly_instructions_url`](Self::disassembly_instructions_url).
     ///
     /// A list, as version 4 of the Commission's guidance asks for "web link(s)" to
@@ -642,7 +652,7 @@ pub struct BatteryData {
     pub dismantling_information_document: Option<DocumentList>,
 
     /// The documents giving the spare part replacement details — Annex XIII point
-    /// 2(b) — as typed references, one to each. `restricted`.
+    /// 2(b) — as typed references, one to each. `parts`, and `restricted` before schema v3.0.0.
     ///
     /// **Beside**, and not in place of,
     /// [`component_part_numbers`](Self::component_part_numbers) and
@@ -659,7 +669,7 @@ pub struct BatteryData {
     pub spare_parts_document: Option<DocumentList>,
 
     /// The documents setting out the safety measures — Annex XIII point 2(d) — as
-    /// typed references, one to each. `restricted`. Supersedes
+    /// typed references, one to each. `safety`, and `restricted` before schema v3.0.0. Supersedes
     /// [`safety_measures`](Self::safety_measures).
     ///
     /// A list, never empty and never repeating, in the schema and in the type. See
@@ -695,7 +705,7 @@ pub struct BatteryData {
     pub chemical_symbols: Option<ChemicalSymbols>,
 
     /// The detailed composition of the battery, as free text keyed by language, for Annex XIII
-    /// point 2(a). `restricted`.
+    /// point 2(a). `composition`, and `restricted` before schema v3.0.0.
     ///
     /// Beside, and not instead of, the structured
     /// [`cathode_material`](Self::cathode_material),
@@ -796,7 +806,7 @@ pub struct BatteryData {
     pub power_to_energy_ratio_w_per_wh: Option<f64>,
 
     /// The self-discharge rate of the model when new, with the unit it is stated
-    /// in. `restricted`: the rate is not in the public tier.
+    /// in. `public`, and `restricted` before schema v3.0.0.
     ///
     /// Not [`StateOfHealth`]'s current rate or its series, which belong to one
     /// battery and sit in the individual tier.
@@ -852,17 +862,37 @@ pub struct BatteryData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub maximum_voltage_temperature_range: Option<TemperatureRange>,
 
-    /// Whether the symbol for separate collection is applied to the battery — the marking of
-    /// **Art. 13(4)** of Regulation (EU) 2023/1542, Annex XIII point 1(q). `true` when it is,
-    /// `false` when the operator states it is not, absent when nothing is stated.
+    /// Whether the marking requirement of **Art. 13(4)** of Regulation (EU) 2023/1542, the
+    /// symbol for separate collection, is met — Annex XIII point 1(q): on the battery or, where
+    /// the article allows it, on its packaging and the documents that come with it. Absent when
+    /// nothing is stated.
+    ///
+    /// No battery is exempt from the symbol, so `false` says that the requirement is not met, and
+    /// a first publish refuses it.
     ///
     /// An explicit statement and never an inference: [`marking_information`](Self::marking_information)
     /// holds the markings as text, and a text that says something is not the statement that
     /// this symbol is on the battery. It carries the row of the marking point in the content
-    /// table, because version 4 of the Commission's guidance gives that data point (41) as
-    /// "Yes/No": either answer is a statement and satisfies it, and absent does not.
+    /// table.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub separate_collection_symbol_applied: Option<bool>,
+
+    // ── v3.0.0 ───────────────────────────────────────────────────────────
+    /// The EU declarations of conformity under Art. 18 — Annex XIII point 1(r) — as typed
+    /// references, one to each document, for example one for each language it is drawn up in.
+    /// Supersedes
+    /// [`eu_declaration_of_conformity_document`](Self::eu_declaration_of_conformity_document),
+    /// which holds one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eu_declarations_of_conformity: Option<DocumentList>,
+}
+
+/// A key that is there is stated, also when its value is `null`.
+fn stated_even_as_null<'de, D>(deserializer: D) -> Result<Option<Option<f64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::deserialize(deserializer).map(Some)
 }
 
 impl crate::product_group::payload::ProductGroupPayload for BatteryData {

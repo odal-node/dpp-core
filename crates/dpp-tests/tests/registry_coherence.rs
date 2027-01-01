@@ -30,7 +30,7 @@ const CARRIER: &str = "https://id.example.com/01/09506000134352/21/SN0001";
 fn battery_data(model: &str) -> BatteryData {
     serde_json::from_value(serde_json::json!({
         "productIdentifier": SchemeIdentifier::gs1(Gtin::parse("09506000134352").unwrap()),
-        "batteryChemistry": BatteryChemistry::Lfp,
+        "batteryChemistry": [BatteryChemistry::Lfp],
         "nominalVoltageV": 3.2,
         "nominalCapacityAh": 100.0,
         "batteryType": BatteryType::Ev,

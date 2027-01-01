@@ -53,18 +53,18 @@ let policy = ProductGroupAccessPolicy::for_schema_version("battery", &battery.cu
 // its own payload and has no authority over the envelope around it.
 let full = json!({
     "productName": "EcoCell",
-    "productGroupData": { "productGroup": "battery", "stateOfHealthPct": 87.5 }
+    "productGroupData": { "productGroup": "battery", "batteryStatus": "original" }
 });
 let public = filter_by_classes(&full, &policy, DisclosureSet::PUBLIC);
 
-// State of health is Annex XIII point 4: data about one individual battery. Its
+// The status is Annex XIII point 4: data about one individual battery. Its
 // purchaser reads it. The public does not, and neither does a repairer.
 assert_eq!(public.filtered_data["productName"], "EcoCell");
-assert!(public.filtered_data["productGroupData"].get("stateOfHealthPct").is_none());
+assert!(public.filtered_data["productGroupData"].get("batteryStatus").is_none());
 
 let purchaser = ProductGroup::Battery.classes_for(&CredentialRole::Purchaser);
 let theirs = filter_by_classes(&full, &policy, purchaser);
-assert_eq!(theirs.filtered_data["productGroupData"]["stateOfHealthPct"], 87.5);
+assert_eq!(theirs.filtered_data["productGroupData"]["batteryStatus"], "original");
 ```
 
 To filter a bare product-group payload (a document already inside `productGroupData`,

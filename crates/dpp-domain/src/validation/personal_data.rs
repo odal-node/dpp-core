@@ -13,7 +13,7 @@ use crate::instrument::{CustomerPersonalData, InstrumentCatalog};
 use crate::passport::Passport;
 use crate::personal_data::{LawfulBasis, PersonalDataStatement};
 
-use super::functions::{default_catalog, default_registry, product_group_data_instance};
+use super::functions::{default_registry, product_group_data_instance, schema_version_for};
 
 /// The schema keyword that marks a property as able to hold personal data.
 pub const PERSONAL_DATA_MARK: &str = "x-personal-data";
@@ -110,10 +110,12 @@ fn collect_marks(
 ///
 /// # Which schema, and which acts
 ///
-/// Marks are read from the schema at the product group's **current** version,
-/// which is the version [`super::validate_product_group_data`] checks the data
-/// against. This is a write-time check, and a write is made at the current
-/// version.
+/// Marks are read from every version of the product group's schema, from the one the passport
+/// **declares**, which [`super::validate_passport`] holds the data to, up to the **current** one.
+/// A field that only an earlier version has still needs its statement in a passport of that
+/// version, and a field that was marked later needs one in every passport that is written. The
+/// versions between the two count as well, because a field can be marked in one of them and be
+/// gone from the current one.
 ///
 /// The governing acts are the passport's
 /// [`applicable_instruments`](Passport::applicable_instruments). When it records
@@ -145,10 +147,7 @@ pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
         }];
     }
     let key = passport.product_group.catalog_key();
-    let marks = default_catalog()
-        .current_schema_version(key)
-        .and_then(|version| personal_data_marks(key, version))
-        .unwrap_or_default();
+    let marks = marks_since(key, &passport.schema_version);
 
     let mut errors = Vec::new();
 
@@ -216,6 +215,25 @@ pub fn check_personal_data(passport: &Passport) -> Vec<FieldError> {
     }
 
     errors
+}
+
+/// The marks of every version of `key`'s schema from the one `declared` up to the current one.
+fn marks_since(key: &str, declared: &str) -> BTreeSet<String> {
+    let version = |declared| {
+        schema_version_for(key, declared)?
+            .parse::<semver::Version>()
+            .ok()
+    };
+    let (Some(declared), Some(current)) = (version(Some(declared)), version(None)) else {
+        return BTreeSet::new();
+    };
+    default_registry()
+        .versions_for(key)
+        .into_iter()
+        .filter(|version| (&declared..=&current).contains(version))
+        .filter_map(|version| personal_data_marks(key, &version.to_string()))
+        .flatten()
+        .collect()
 }
 
 /// A lawful basis as the operator wrote it, for a message that quotes it back.

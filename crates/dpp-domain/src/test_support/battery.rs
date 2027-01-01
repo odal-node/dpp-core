@@ -3,7 +3,7 @@
 use chrono::Utc;
 
 use super::{sample_document, sample_text};
-use crate::product_group::{BatteryChemistry, BatteryData, BatteryType};
+use crate::product_group::{BatteryChemistries, BatteryChemistry, BatteryData, BatteryType};
 
 /// All ten waste-battery items, each stated in one language.
 pub(crate) fn sample_waste_battery_management() -> crate::product_group::WasteBatteryManagement {
@@ -122,7 +122,8 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         product_identifier: crate::identifier::ProductIdentifier::gs1(
             crate::Gtin::parse("09506000134352").expect("valid GTIN literal"),
         ),
-        battery_chemistry: BatteryChemistry::Lfp,
+        battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Lfp])
+            .expect("one chemistry"),
         nominal_voltage_v: 3.2,
         nominal_capacity_ah: 100.0,
         expected_lifetime_cycles: Some(3000),
@@ -162,6 +163,7 @@ pub(crate) fn sample_battery_data() -> BatteryData {
         usage_history: None,
         due_diligence_operator_scope: None,
         eu_declaration_of_conformity_document: None,
+        eu_declarations_of_conformity: None,
         dismantling_information_document: None,
         spare_parts_document: None,
         safety_measures_document: None,

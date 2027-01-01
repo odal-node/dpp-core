@@ -114,13 +114,17 @@ fn points_two_three_and_four_each_reach_a_different_audience() {
     let policy = battery_policy();
     let data = json!({
         "productIdentifier": { "scheme": "gs1", "gtin": "09506000134352" },
-        "safetyMeasures": "Do not puncture",
-        "testReportResults": "Report 42: pass",
+        "safetyMeasuresDocument": [{ "url": "https://example.invalid/safety" }],
+        "testReportDocument": [{ "url": "https://example.invalid/report-42" }],
         "batteryStatus": "original",
     });
 
     let public = filter_payload(&data, &policy, DisclosureSet::PUBLIC).filtered_data;
-    for key in ["safetyMeasures", "testReportResults", "batteryStatus"] {
+    for key in [
+        "safetyMeasuresDocument",
+        "testReportDocument",
+        "batteryStatus",
+    ] {
         assert!(
             public.get(key).is_none(),
             "the public view carries '{key}', which is not point 1 content"
@@ -128,18 +132,18 @@ fn points_two_three_and_four_each_reach_a_different_audience() {
     }
 
     let authority = filter_payload(&data, &policy, POINTS_2_AND_3).filtered_data;
-    assert!(authority.get("safetyMeasures").is_some(), "point 2");
-    assert!(authority.get("testReportResults").is_some(), "point 3");
+    assert!(authority.get("safetyMeasuresDocument").is_some(), "point 2");
+    assert!(authority.get("testReportDocument").is_some(), "point 3");
     assert!(
         authority.get("batteryStatus").is_none(),
         "point 4 is withheld from authorities — Art. 77(2)(b) does not reach it"
     );
 
     let holder = filter_payload(&data, &policy, POINTS_2_AND_4).filtered_data;
-    assert!(holder.get("safetyMeasures").is_some(), "point 2");
+    assert!(holder.get("safetyMeasuresDocument").is_some(), "point 2");
     assert!(holder.get("batteryStatus").is_some(), "point 4");
     assert!(
-        holder.get("testReportResults").is_none(),
+        holder.get("testReportDocument").is_none(),
         "point 3 is authorities only — a legitimate interest does not reach test reports"
     );
 }

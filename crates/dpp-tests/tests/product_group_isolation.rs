@@ -109,6 +109,11 @@ const DISPATCH: &[(&str, &str)] = &[
 /// that group.
 const OTHER_MEANING: &[(&str, &str, &str)] = &[
     (
+        "crates/dpp-rules/src/batteries/chemistry/names.rs",
+        "aluminium",
+        "a metal in the full name of a chemistry",
+    ),
+    (
         "crates/dpp-calc/src/repairability_index/calculator.rs",
         "battery",
         "a part of a phone",

@@ -13,9 +13,10 @@ use super::self_discharge_reading::SelfDischargeReading;
 /// EV battery with an ohmic resistance but no SOCE" representable, which the
 /// annex does not permit.
 ///
-/// The optionality below is Annex VII's own wording, not a modelling choice:
-/// items 1 and 4 of the stationary/LMT list are unconditional, while items 2, 3
-/// and 5 are each qualified *"where possible"*.
+/// Annex VII qualifies items 2, 3 and 5 of the stationary/LMT list with *"where possible"*, and
+/// items 1 and 4 are unconditional. All five are optional here, because a new battery has not
+/// been measured yet and an invented figure would be signed. An earlier schema version required
+/// items 1 and 4.
 ///
 /// Art. 14(1) has required these to be held in the battery management system
 /// since 18 August 2024. Annex XIII point 4(b) makes state of health accessible
@@ -36,7 +37,8 @@ pub enum StateOfHealth {
     #[serde(rename_all = "camelCase")]
     StationaryOrLmt {
         /// 1. The remaining capacity, as a percentage of rated capacity.
-        remaining_capacity_pct: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        remaining_capacity_pct: Option<f64>,
         /// The remaining capacity as measured, in ampere-hours, beside the percentage of
         /// item 1, which carries the item. Stored, never computed from the percentage: the
         /// two hold together only if they were measured under the same conditions, and
@@ -55,8 +57,8 @@ pub enum StateOfHealth {
         #[serde(skip_serializing_if = "Option::is_none")]
         remaining_round_trip_efficiency_pct: Option<f64>,
         /// 4. The evolution of self-discharging rates, in percent per month.
-        ///    Unconditional in the annex, unlike items 2, 3 and 5.
-        self_discharge_rate_pct_per_month: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        self_discharge_rate_pct_per_month: Option<f64>,
         /// The same item as a series: each rate with the moment it was measured and its
         /// unit, "the evolution of self-discharging rates" of item 4. It stands beside
         /// `self_discharge_rate_pct_per_month`, which stays the current rate and carries

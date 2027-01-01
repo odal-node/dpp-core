@@ -87,7 +87,6 @@ fn draft() -> Passport {
         "operatorIdentifier": "529900T8BM49AURSDO55",
         "productGroupData": data,
         "personalData": {
-            "usageHistory.negativeEvents": { "held": "nothing" },
             "usageHistory.negativeEventsDescription": { "held": "nothing" },
             "usageHistory.operatingConditions.note": { "held": "nothing" },
         },

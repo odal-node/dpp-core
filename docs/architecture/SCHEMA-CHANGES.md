@@ -226,6 +226,39 @@ No property or requirement changed.
 | `usageHistory/temperatureHistogram` | added | absent | none |
 | `wasteBatteryManagement` | added | absent | `object\|null` |
 
+### v2.12.0 → v3.0.0
+
+| Property | Change | Before | After |
+|---|---|---|---|
+| `batteryChemistry` | type changed | `string` | `array` |
+| `batteryChemistry` | constraint changed | none | `minItems=1` |
+| `batteryChemistry` | constraint changed | `minLength=1` | none |
+| `batteryChemistry` | constraint changed | none | `uniqueItems=true` |
+| `batteryPassportNumber` | removed | `string\|null` | absent |
+| `disassemblyInstructionsUrl` | removed | `string\|null` | absent |
+| `dismantlingInformationDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
+| `euDeclarationOfConformity` | removed | `string\|null` | absent |
+| `euDeclarationOfConformityDocument` | removed | `object\|null` | absent |
+| `euDeclarationsOfConformity` | added | absent | `array\|null` |
+| `expectedLifetimeReferenceTest` | removed | `string\|null` | absent |
+| `hazardSymbol` | removed | `string\|null` | absent |
+| `internalResistanceMohm` | removed | `number\|null` | absent |
+| `markingInformation` | removed | `string\|null` | absent |
+| `notInUseTemperatureReferenceTest` | removed | `string\|null` | absent |
+| `roundTripEfficiencyPct` | removed | `number\|null` | absent |
+| `safetyMeasures` | removed | `string\|null` | absent |
+| `safetyMeasuresDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
+| `sparePartsDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
+| `stateOfHealthPct` | removed | `number\|null` | absent |
+| `testReportDocument/[]/integrity` | constraint changed | `pattern="^(?:sha256-[A-Za-z0-9+/]{43}=\|sha384-[A-Za-z0-9+/]{64}\|sha512-[A-Za-z0-9+/]{86}==)$"` | `pattern="^sha256-[A-Za-z0-9+/]{43}=$"` |
+| `testReportResults` | removed | `string\|null` | absent |
+| `usableExtinguishingAgent` | removed | `string\|null` | absent |
+| `usageHistory/negativeEvents` | removed | `array\|null` | absent |
+| `voltageTemperatureRange` | removed | `object\|null` | absent |
+| `wasteBatteryInformation` | removed | `string\|null` | absent |
+
+**Newly required:** `dismantlingInformationDocument/[]/integrity`, `safetyMeasuresDocument/[]/integrity`, `sparePartsDocument/[]/integrity`, `testReportDocument/[]/integrity`
+
 ## construction
 
 

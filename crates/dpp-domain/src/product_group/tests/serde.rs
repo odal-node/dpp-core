@@ -22,7 +22,10 @@ fn product_group_data_battery_round_trip() {
         json["productGroup"], "battery",
         "product_group tag must be lowercase"
     );
-    assert_eq!(json["batteryChemistry"], "LFP");
+    assert_eq!(
+        json["batteryChemistry"],
+        serde_json::json!(["lithiumIonLFP"])
+    );
     assert_eq!(json["productIdentifier"]["scheme"], "gs1");
     assert_eq!(json["productIdentifier"]["gtin"], "09506000134352");
     let back: ProductGroupData = serde_json::from_value(json).unwrap();
@@ -53,14 +56,16 @@ fn battery_enum_wire_values_match_schema() {
     }
 
     let chem_cases: &[(BatteryChemistry, &str)] = &[
-        (BatteryChemistry::Lfp, "LFP"),
-        (BatteryChemistry::Nmc, "NMC"),
-        (BatteryChemistry::Nca, "NCA"),
-        (BatteryChemistry::Lco, "LCO"),
-        (BatteryChemistry::NiMh, "NiMH"),
-        (BatteryChemistry::NiCd, "NiCd"),
-        (BatteryChemistry::LeadAcid, "lead-acid"),
-        (BatteryChemistry::SolidState, "solid-state"),
+        (BatteryChemistry::LeadAcid, "leadAcid"),
+        (BatteryChemistry::NiCd, "nickelCadmium"),
+        (BatteryChemistry::NiMh, "nickelMetalHydride"),
+        (BatteryChemistry::Nmc, "lithiumIonNMC"),
+        (BatteryChemistry::Lfp, "lithiumIonLFP"),
+        (BatteryChemistry::Lmo, "lithiumIonLMO"),
+        (BatteryChemistry::Lco, "lithiumIonLCO"),
+        (BatteryChemistry::Nca, "lithiumIonNCA"),
+        (BatteryChemistry::LithiumMetal, "lithiumMetal"),
+        (BatteryChemistry::SodiumIon, "sodiumIon"),
     ];
     for (variant, expected) in chem_cases {
         let json = serde_json::to_value(variant).unwrap();
@@ -68,6 +73,10 @@ fn battery_enum_wire_values_match_schema() {
             json.as_str().unwrap(),
             *expected,
             "BatteryChemistry::{variant:?} must serialise as \"{expected}\""
+        );
+        assert_eq!(
+            &serde_json::from_value::<BatteryChemistry>(json).unwrap(),
+            variant
         );
     }
 }
@@ -234,7 +243,8 @@ fn product_group_discriminant_matches_variant() {
         product_identifier: crate::identifier::ProductIdentifier::gs1(
             crate::Gtin::parse("00000000000000").unwrap(),
         ),
-        battery_chemistry: BatteryChemistry::Nmc,
+        battery_chemistry: BatteryChemistries::new(vec![BatteryChemistry::Nmc])
+            .expect("one chemistry"),
         nominal_voltage_v: 4.0,
         nominal_capacity_ah: 50.0,
         expected_lifetime_cycles: Some(1000),

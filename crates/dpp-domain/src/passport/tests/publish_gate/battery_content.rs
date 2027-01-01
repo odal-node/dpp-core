@@ -60,11 +60,8 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         internal_cell_resistance_mohm: Some(1.2),
         internal_pack_resistance_mohm: Some(30.0),
         cycle_life_test_c_rate: Some(1.0),
-        // Data point 41 is a yes or a no, and either answer is a statement: `false` states
-        // that the symbol is not applied, and the gate takes it as stated.
         separate_collection_symbol_applied: Some(true),
-        marking_information: Some("Separate collection symbol".into()),
-        eu_declaration_of_conformity_document: Some(crate::test_support::sample_document(
+        eu_declarations_of_conformity: Some(crate::test_support::sample_documents(
             "declaration-of-conformity",
         )),
         waste_battery_management: Some(crate::test_support::sample_waste_battery_management()),
@@ -97,9 +94,7 @@ pub(super) fn publishable_battery(battery_type: crate::product_group::BatteryTyp
         })),
         state_of_health: Some(Box::new(StateOfHealth::ElectricVehicle { soce_pct: 99.0 })),
         battery_status: Some(BatteryStatus::Original),
-        // Guidance data points 1, 7, 8 and 9 — mandatory for every covered
-        // category, and unrepresentable until v2.6.0 declared them.
-        battery_passport_number: Some("URN:UUID:6F1C9D2E-0000-4000-8000-000000000000".into()),
+        // Guidance data points 7, 8 and 9 — mandatory for every covered category.
         battery_model_id: Some("LFP-64-A".into()),
         manufacturing_place: Some("PL:Wrocław".into()),
         manufacturing_date: Some(
@@ -315,7 +310,6 @@ fn any_one_identification_field_meets_data_point_7() {
 #[test]
 fn the_art_77_3_identifier_is_the_carrier_not_a_payload_field() {
     let mut p = publishable_battery(crate::product_group::BatteryType::Ev);
-    battery_field(&mut p, |b| b.battery_passport_number = None);
     assert!(!p.effective_carrier_serial().is_empty());
     p.transition_to(PassportStatus::Published)
         .expect("the carrier identifier is the Art. 77(3) identifier");

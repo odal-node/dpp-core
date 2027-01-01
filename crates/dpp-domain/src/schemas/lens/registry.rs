@@ -132,6 +132,45 @@ impl LensRegistry {
         self.apply(data, from, &reached, &path)
     }
 
+    /// [`Self::upcast_toward`], one version at a time: `data` at every version the lenses reach
+    /// between `from` and `to`, the oldest first. The last one is what `upcast_toward` returns.
+    ///
+    /// For a reader that needs the data readable and not new. A later hop may drop what an
+    /// earlier one still holds, so it takes the first version it can read.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Self::upcast_toward`], when no version is reached at all. A hop that refuses is
+    /// an error in its own place in the sequence.
+    pub fn upcasts_str_toward<'a>(
+        &'a self,
+        product_group: &str,
+        data: &'a Value,
+        from: &str,
+        to: &str,
+    ) -> Result<impl Iterator<Item = Result<DerivedView, UpcastError>> + 'a, UpcastError> {
+        let (from, to) = (parse_version(from)?, parse_version(to)?);
+        if to < from {
+            return Err(UpcastError::NotAnUpcast { from, to });
+        }
+        let mut reached: Vec<(Version, Vec<usize>)> = self
+            .reachable(product_group, &from)
+            .into_iter()
+            .filter(|(v, _)| *v <= to)
+            .collect();
+        if reached.is_empty() {
+            return Err(UpcastError::NoPath {
+                product_group: product_group.to_owned(),
+                from,
+                to,
+            });
+        }
+        reached.sort_by(|(a, _), (b, _)| a.cmp(b));
+        Ok(reached
+            .into_iter()
+            .map(move |(version, path)| self.apply(data, &from, &version, &path)))
+    }
+
     /// [`Self::upcast_toward`] taking version *strings*, mirroring
     /// [`Self::upcast_str`].
     pub fn upcast_str_toward(

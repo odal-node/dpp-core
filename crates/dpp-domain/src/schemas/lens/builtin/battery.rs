@@ -1,5 +1,6 @@
 //! How a `battery` document written under an earlier schema version is read under a later one.
 
+use dpp_rules::batteries::chemistry::LISTED_CHEMISTRIES;
 use semver::Version;
 use serde_json::Value;
 
@@ -177,6 +178,19 @@ pub(super) fn lenses() -> Vec<Lens> {
              own names, so it passes through untouched.",
             pass_through,
         ),
+        Lens::new(
+            "battery",
+            Version::new(2, 12, 0),
+            Version::new(3, 0, 0),
+            true,
+            "v3.0.0 follows release 2.0.0 of the Commission's battery passport model: the \
+             chemistry becomes a list with the Commission's codes, and the declaration of \
+             conformity a list of documents. It loses two things, because v3.0.0 has no place \
+             for them: a value under a key an earlier version superseded, which is never moved \
+             into the key that replaced it, and a reference to a document that states no SHA-256 \
+             digest. The passport itself keeps both.",
+            battery_v2_12_to_v3,
+        ),
     ]
 }
 
@@ -218,6 +232,82 @@ fn battery_v2_4_to_v2_5(v: &Value) -> Result<Value, LensError> {
                 .to_owned(),
         )),
     }
+}
+
+/// The keys of v2.12.0 that v3.0.0 leaves out, at the top of the data.
+const GONE_IN_V3: [&str; 15] = [
+    "batteryPassportNumber",
+    "disassemblyInstructionsUrl",
+    "euDeclarationOfConformity",
+    "expectedLifetimeReferenceTest",
+    "hazardSymbol",
+    "internalResistanceMohm",
+    "markingInformation",
+    "notInUseTemperatureReferenceTest",
+    "roundTripEfficiencyPct",
+    "safetyMeasures",
+    "stateOfHealthPct",
+    "testReportResults",
+    "usableExtinguishingAgent",
+    "voltageTemperatureRange",
+    "wasteBatteryInformation",
+];
+
+/// Battery `v2.12.0 → v3.0.0`. See the note of the lens for what it loses.
+///
+/// A chemistry is given its code only where the earlier versions had a word of their own for it.
+/// Any other text stays the text it is, because `LiFePO4` was never read as LFP.
+fn battery_v2_12_to_v3(v: &Value) -> Result<Value, LensError> {
+    let mut out = v.clone();
+    let obj = out
+        .as_object_mut()
+        .ok_or_else(|| LensError("battery product_group data must be a JSON object".to_owned()))?;
+
+    if let Some(Value::String(text)) = obj.get("batteryChemistry") {
+        if text.trim().is_empty() {
+            return Err(LensError(
+                "batteryChemistry is blank, and v3.0.0 needs a chemistry to be named".to_owned(),
+            ));
+        }
+        let stated = LISTED_CHEMISTRIES
+            .iter()
+            .find(|listed| listed.earlier_word == Some(text.as_str()))
+            .map_or(text.as_str(), |listed| listed.code);
+        obj.insert("batteryChemistry".to_owned(), serde_json::json!([stated]));
+    }
+
+    for key in GONE_IN_V3 {
+        obj.remove(key);
+    }
+    if let Some(Value::Object(usage)) = obj.get_mut("usageHistory") {
+        usage.remove("negativeEvents");
+    }
+
+    if let Some(declaration) = obj.remove("euDeclarationOfConformityDocument") {
+        obj.insert(
+            "euDeclarationsOfConformity".to_owned(),
+            Value::Array(vec![declaration]),
+        );
+    }
+    for key in [
+        "euDeclarationsOfConformity",
+        "dismantlingInformationDocument",
+        "sparePartsDocument",
+        "safetyMeasuresDocument",
+        "testReportDocument",
+    ] {
+        if let Some(Value::Array(documents)) = obj.get_mut(key) {
+            documents.retain(|document| {
+                document["integrity"]
+                    .as_str()
+                    .is_some_and(|integrity| integrity.starts_with("sha256-"))
+            });
+            if documents.is_empty() {
+                obj.remove(key);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Battery `v2.5.0 → v2.6.0`: additions pass through, one key is renamed, and

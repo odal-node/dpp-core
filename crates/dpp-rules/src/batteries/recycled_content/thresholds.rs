@@ -2,6 +2,7 @@
 
 use alloc::vec::Vec;
 
+use crate::batteries::chemistry::listed_chemistry;
 use crate::common::date::CalendarDate;
 use crate::common::schedule::{ChangeKind, ScheduledChange};
 
@@ -354,110 +355,126 @@ pub struct RegulatedMetals {
     pub lead: bool,
 }
 
-/// Map a battery chemistry code (e.g. `"LFP"`, `"NMC"`, `"lead-acid"`) to the
-/// Art. 8 regulated metals it may contain.
-///
-/// Matching is case-insensitive. Unknown chemistries return **all `true`**
-/// (conservative: every declared value is checked, since we cannot rule a metal
-/// out). The caller still skips any metal whose declared percentage is absent.
-///
-/// `NiMH` and `NiCd` cells usually hold cobalt beside the nickel: in the hydrogen storage
-/// alloy of the one, and as an additive to the positive electrode of both. There are
-/// alloys without it.
-///
-/// That is right for a hint and not for a verdict: see [`known_chemistry_metals`].
-#[must_use]
-pub fn chemistry_regulated_metals(chemistry: &str) -> RegulatedMetals {
-    match known_chemistry_metals(chemistry) {
-        Some(metals) => RegulatedMetals {
-            cobalt: metals.cobalt || is_nickel_based(chemistry),
-            ..metals
-        },
-        // Unknown chemistry — cannot exclude any metal; check whatever is declared.
-        None => RegulatedMetals {
-            cobalt: true,
-            lithium: true,
-            nickel: true,
-            lead: true,
-        },
+impl RegulatedMetals {
+    const NONE: Self = Self {
+        cobalt: false,
+        lithium: false,
+        nickel: false,
+        lead: false,
+    };
+    const ALL: Self = Self {
+        cobalt: true,
+        lithium: true,
+        nickel: true,
+        lead: true,
+    };
+
+    /// The metals of either.
+    const fn with(self, other: Self) -> Self {
+        Self {
+            cobalt: self.cobalt || other.cobalt,
+            lithium: self.lithium || other.lithium,
+            nickel: self.nickel || other.nickel,
+            lead: self.lead || other.lead,
+        }
     }
 }
 
-fn is_nickel_based(chemistry: &str) -> bool {
-    ["NiMH", "NiCd"]
+/// The Art. 8 regulated metals a battery of `chemistries` may contain, each named by its code, such
+/// as `lithiumIonLFP`, or by the word earlier schema versions had for it.
+///
+/// A battery that mixes several may contain the metals of each. For a chemistry not known here by
+/// name, and for none at all, the answer is **all of them** (conservative: every declared value is
+/// checked, since we cannot rule a metal out). The caller still skips any metal whose declared
+/// percentage is absent.
+///
+/// That is right for a hint and not for a verdict: see [`known_chemistry_metals`].
+#[must_use]
+pub fn chemistry_regulated_metals(chemistries: &[&str]) -> RegulatedMetals {
+    if chemistries.is_empty() {
+        return RegulatedMetals::ALL;
+    }
+    chemistries
         .iter()
-        .any(|name| chemistry.trim().eq_ignore_ascii_case(name))
+        .map(|chemistry| {
+            metals_of(chemistry).map_or(RegulatedMetals::ALL, |(contained, possible)| {
+                contained.with(possible)
+            })
+        })
+        .fold(RegulatedMetals::NONE, RegulatedMetals::with)
 }
 
-/// The Art. 8 regulated metals every battery of a chemistry contains, as far as its name
-/// says, and `None` for a chemistry not known here by name.
+/// The Art. 8 regulated metals every battery of `chemistries` contains, as far as their names
+/// say, and `None` where none of them is known here by name.
 ///
 /// A minimum of Art. 8(2) binds a battery that contains the metal "in active materials", so
-/// a verdict needs this and not what the battery may contain. A chemistry is free text:
-/// `LiFePO4` is not known although `LFP` is, and what it contains is not either.
-/// `solid-state` names the electrolyte and not the electrodes, whose metals it leaves open.
+/// a verdict needs this and not what the battery may contain. A battery that mixes several
+/// contains the metals of each, also where another one is not known. A chemistry is free text:
+/// `LiFePO4` is not known although `lithiumIonLFP` is, and what it contains is not either.
 #[must_use]
-pub fn known_chemistry_metals(chemistry: &str) -> Option<RegulatedMetals> {
-    let c = chemistry.trim();
-    let eq = |s: &str| c.eq_ignore_ascii_case(s);
-    let metals = if eq("LFP") {
-        RegulatedMetals {
-            cobalt: false,
-            lithium: true,
-            nickel: false,
-            lead: false,
-        }
-    } else if eq("NMC") || eq("NCA") {
-        RegulatedMetals {
-            cobalt: true,
-            lithium: true,
-            nickel: true,
-            lead: false,
-        }
-    } else if eq("LCO") {
-        RegulatedMetals {
-            cobalt: true,
-            lithium: true,
-            nickel: false,
-            lead: false,
-        }
-    } else if is_nickel_based(chemistry) {
-        // Cobalt is usual and not certain: see `chemistry_regulated_metals`.
-        RegulatedMetals {
-            cobalt: false,
-            lithium: false,
-            nickel: true,
-            lead: false,
-        }
-    } else if eq("lead-acid") {
-        RegulatedMetals {
-            cobalt: false,
-            lithium: false,
-            nickel: false,
-            lead: true,
-        }
-    } else {
-        return None;
+pub fn known_chemistry_metals(chemistries: &[&str]) -> Option<RegulatedMetals> {
+    chemistries
+        .iter()
+        .filter_map(|chemistry| metals_of(chemistry))
+        .map(|(contained, _)| contained)
+        .reduce(RegulatedMetals::with)
+}
+
+/// What a listed chemistry contains for certain, and what some batteries of it contain besides.
+///
+/// - Both nickel chemistries usually hold cobalt beside the nickel: in the hydrogen storage alloy
+///   of `nickelMetalHydride`, and as an additive to the positive electrode of both. There are
+///   alloys without it.
+/// - Cells sold as LMO often blend it with NMC, so nickel and cobalt are possible.
+/// - `lithiumMetal` names the negative electrode and leaves the positive one open.
+/// - A sodium-ion cell has no lithium. Its positive electrode can be a layered oxide with nickel
+///   or cobalt.
+fn metals_of(chemistry: &str) -> Option<(RegulatedMetals, RegulatedMetals)> {
+    const NONE: RegulatedMetals = RegulatedMetals::NONE;
+    const LITHIUM: RegulatedMetals = RegulatedMetals {
+        lithium: true,
+        ..NONE
+    };
+    const NICKEL: RegulatedMetals = RegulatedMetals {
+        nickel: true,
+        ..NONE
+    };
+    const COBALT: RegulatedMetals = RegulatedMetals {
+        cobalt: true,
+        ..NONE
+    };
+    const LEAD: RegulatedMetals = RegulatedMetals { lead: true, ..NONE };
+    const NICKEL_AND_COBALT: RegulatedMetals = NICKEL.with(COBALT);
+
+    let metals = match listed_chemistry(chemistry)?.code {
+        "leadAcid" => (LEAD, NONE),
+        "nickelCadmium" | "nickelMetalHydride" => (NICKEL, COBALT),
+        "lithiumIonNMC" | "lithiumIonNCA" => (LITHIUM.with(NICKEL_AND_COBALT), NONE),
+        "lithiumIonLFP" => (LITHIUM, NONE),
+        "lithiumIonLCO" => (LITHIUM.with(COBALT), NONE),
+        "lithiumIonLMO" | "lithiumMetal" => (LITHIUM, NICKEL_AND_COBALT),
+        "sodiumIon" => (NONE, NICKEL_AND_COBALT),
+        _ => return None,
     };
     Some(metals)
 }
 
-/// Metals whose recycled content is declared **> 0** but which the chemistry
-/// does **not** contain — a data-integrity contradiction (e.g. cobalt recycled
+/// Metals whose recycled content is declared **> 0** but which `chemistries`
+/// do **not** contain — a data-integrity contradiction (e.g. cobalt recycled
 /// content on an LFP cell, which has no cobalt).
 ///
 /// A declared `0.0` is *not* a conflict (it states "no recycled content", which
-/// is trivially true for an absent metal). Unknown chemistries contain every
-/// metal per [`chemistry_regulated_metals`], so they never conflict.
+/// is trivially true for an absent metal). An unknown chemistry may contain every
+/// metal per [`chemistry_regulated_metals`], so it never conflicts.
 #[must_use]
 pub fn recycled_content_chemistry_conflicts(
-    chemistry: &str,
+    chemistries: &[&str],
     cobalt_pct: Option<f64>,
     lithium_pct: Option<f64>,
     nickel_pct: Option<f64>,
     lead_pct: Option<f64>,
 ) -> Vec<&'static str> {
-    let reg = chemistry_regulated_metals(chemistry);
+    let reg = chemistry_regulated_metals(chemistries);
     let positive = |v: Option<f64>| matches!(v, Some(x) if x.is_finite() && x > 0.0);
     let mut out = Vec::new();
     if positive(cobalt_pct) && !reg.cobalt {
