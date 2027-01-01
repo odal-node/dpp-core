@@ -289,7 +289,8 @@ fn small_industrial_below_target_gets_no_phase1_advisory() {
 
 /// A cell of lithium iron phosphate has no cobalt, however its chemistry is spelled. The
 /// plugin knows `LFP` and not `LiFePO4`, and does not accuse a battery of what it does not
-/// know.
+/// know. A code in the text of a version before v3.0.0 is not known either: those versions had
+/// words and no codes.
 #[test]
 fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
     let data = |chemistry: &str| {
@@ -304,18 +305,20 @@ fn a_shortfall_of_a_chemistry_the_plugin_does_not_know_is_a_warning() {
         })
     };
     let code = "battery.recycled_content.cobalt_below_2031_target";
-    let unknown = assess(&data("LiFePO4"));
-    assert_eq!(
-        unknown.compliance_status,
-        PluginComplianceStatus::NotAssessed
-    );
-    assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
-    let warning = unknown
-        .warnings
-        .iter()
-        .find(|w| w.code == code)
-        .expect("said, and left to a person");
-    assert!(warning.message.contains("chemistry"), "{}", warning.message);
+    for chemistry in ["LiFePO4", "lithiumIonLFP", "lithiumIonNMC"] {
+        let unknown = assess(&data(chemistry));
+        assert_eq!(
+            unknown.compliance_status,
+            PluginComplianceStatus::NotAssessed
+        );
+        assert!(unknown.violations.is_empty(), "{:?}", unknown.violations);
+        let warning = unknown
+            .warnings
+            .iter()
+            .find(|w| w.code == code)
+            .expect("said, and left to a person");
+        assert!(warning.message.contains("chemistry"), "{}", warning.message);
+    }
 
     assert!(!findings(&assess(&data("LFP"))).any(|w| w.code == code));
     assert!(

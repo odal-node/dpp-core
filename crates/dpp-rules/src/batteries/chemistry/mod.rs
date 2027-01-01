@@ -52,4 +52,7 @@ mod names;
 mod tests;
 
 pub use limits::*;
-pub use names::{LISTED_CHEMISTRIES, ListedChemistry, chemistry_perhaps_meant, listed_chemistry};
+pub use names::{
+    LISTED_CHEMISTRIES, ListedChemistry, chemistry_perhaps_meant, is_chemistry_code,
+    listed_chemistry,
+};

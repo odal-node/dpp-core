@@ -117,8 +117,8 @@ fn the_public_view_states_what_was_signed() {
     }
 }
 
-/// A status or a text of a published passport can still change, which signs it again: it is held
-/// to the version it declares and not to the newest one.
+/// A draft can still be edited, and the status of a published passport can still change: each is
+/// held to the version it declares and not to the newest one.
 #[test]
 fn a_passport_is_held_to_the_version_it_declares() {
     let passport = passport_of_v2_12();
